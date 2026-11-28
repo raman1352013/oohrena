@@ -10,6 +10,7 @@ import { ListingReviewQueue, VendorKycQueue } from "@/components/app/admin/Revie
 import { UserManagement } from "@/components/app/admin/UserManagement";
 import { SystemOverview } from "@/components/app/admin/SystemOverview";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
+import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -22,6 +23,7 @@ const TITLES = {
   inbox: "Inbox",
   bookings: "Bookings",
   campaigns: "Campaigns",
+  inventory: "Inventory",
   proofs: "Proofs",
   issues: "Issues",
   vendors: "Vendors",
@@ -104,6 +106,7 @@ function AdminTower() {
       {tab === "inbox" && <Inbox />}
       {tab === "bookings" && <Bookings />}
       {tab === "campaigns" && <CampaignBoard />}
+      {tab === "inventory" && <InventoryDashboard />}
       {tab === "vendors" && (
         <>
           <VendorKycQueue />

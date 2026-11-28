@@ -405,3 +405,22 @@ export function useRemoveVendorStaff() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vendor", "team"] }),
   });
 }
+
+export type InventorySummary = {
+  today: string;
+  total: number;
+  status: Record<ListingStatus, number>;
+  demo: number;
+  live: number;
+  bookedToday: number;
+  heldToday: number;
+  availableToday: number;
+  byCategory: { category: string; name: string; count: number; value: number }[];
+  byCity: { city: string; count: number }[];
+  days: { date: string; booked: number }[];
+};
+export const useInventorySummary = () =>
+  useQuery({
+    queryKey: [...K.adminInventory, "summary"],
+    queryFn: () => api<InventorySummary>("/admin/inventory/summary"),
+  });

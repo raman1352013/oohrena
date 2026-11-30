@@ -5,7 +5,8 @@ import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { dayRange, fmtDate, inr } from "@/lib/format";
 import { useMyLeads } from "@/lib/marketplace-api";
-import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 
 const LABEL: Record<LeadStatus, string> = {
   new: "Received",
@@ -47,43 +48,105 @@ export function ClientHeading() {
 /** Real inquiries (Lead IDs) for the signed-in client. */
 export function MyInquiries() {
   const leads = useMyLeads();
+  const rows = leads.data ?? [];
+  const columns: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "leadId",
+      header: "ID",
+      accessorKey: "leadId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "requirement",
+      header: "Requirement",
+      accessorKey: "requirement",
+      cell: (l) => (
+        <div>
+          <div className="font-medium line-clamp-1">{l.requirement}</div>
+          <div className="text-mute text-[12px]">
+            {l.inventoryIds.length
+              ? `${l.inventoryIds.length} ${l.inventoryIds.length === 1 ? "site" : "sites"}`
+              : l.city}
+            {l.budget ? ` · Budget ${inr(l.budget)}` : ""}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "city",
+      header: "City",
+      accessorKey: "city",
+      filterable: true,
+      filterOptions: Array.from(
+        new Set(rows.map((r) => r.city).filter((x): x is string => Boolean(x))),
+      )
+        .sort()
+        .map((c) => ({ label: c, value: c })),
+    },
+    {
+      id: "dates",
+      header: "Date range",
+      accessorFn: (l) => dayRange(l.from, l.to),
+      className: "whitespace-nowrap text-[12px] text-mute",
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      filterable: true,
+      filterOptions: (Object.keys(LABEL) as LeadStatus[]).map((s) => ({
+        label: LABEL[s],
+        value: s,
+      })),
+      cell: (l) => <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>,
+    },
+    {
+      id: "createdAt",
+      header: "Created",
+      accessorKey: "createdAt",
+      sortable: true,
+      className: "text-mute text-[12px] whitespace-nowrap",
+      cell: (l) => fmtDate(l.createdAt),
+    },
+  ];
   return (
     <KCard
       title="Inquiries"
-      bodyClass="divide-y divide-line"
+      bodyClass="p-4"
       right={
         <Link to="/marketplace">
           <Btn className="h-8 px-3 text-[12px]">New inquiry</Btn>
         </Link>
       }
     >
-      {leads.isPending ? (
-        <Loading />
-      ) : leads.isError ? (
+      {leads.isError ? (
         <div className="p-6 text-center text-destructive text-[13px]">{leads.error.message}</div>
-      ) : !leads.data.length ? (
-        <Empty title="No inquiries" />
       ) : (
-        leads.data.map((l) => (
-          <div
-            key={l.leadId}
-            className="px-5 py-3.5 flex flex-wrap items-center gap-3 text-[13px] hover:bg-canvas/60 transition-colors"
-          >
-            <span className="font-mono text-[12px] w-36">{l.leadId}</span>
-            <div className="flex-1 min-w-48">
+        <DataTable
+          data={rows}
+          columns={columns}
+          keyExtractor={(l) => l.leadId}
+          loading={leads.isPending}
+          emptyTitle="No inquiries"
+          searchPlaceholder="Search inquiries..."
+          mobileCard={(l) => (
+            <div className="space-y-1.5 text-[13px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[12px]">{l.leadId}</span>
+                <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>
+              </div>
               <div className="font-medium line-clamp-1">{l.requirement}</div>
               <div className="text-mute text-[12px]">
                 {l.inventoryIds.length
                   ? `${l.inventoryIds.length} ${l.inventoryIds.length === 1 ? "site" : "sites"}`
                   : l.city}{" "}
                 · {dayRange(l.from, l.to)}
-                {l.budget ? ` · Budget ${inr(l.budget)}` : ""}
+                {l.budget ? ` · ${inr(l.budget)}` : ""}
               </div>
             </div>
-            <span className="text-mute text-[12px]">{fmtDate(l.createdAt)}</span>
-            <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>
-          </div>
-        ))
+          )}
+        />
       )}
     </KCard>
   );

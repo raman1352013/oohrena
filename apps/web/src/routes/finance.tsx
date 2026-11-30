@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Btn, Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
@@ -130,87 +131,141 @@ function PaymentList({ status }: { status?: PaymentStatus }) {
     );
     return undefined;
   };
+  const rows = list.data ?? [];
+  const columns: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "paymentId",
+      header: "Payment ID",
+      accessorKey: "paymentId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "details",
+      header: "Booking & Record",
+      accessorFn: (p) =>
+        `${p.label} ${p.bookingId} ${p.vendorId ?? ""} ${p.invoiceId ?? ""} ${p.reference ?? ""} ${p.recordedBy}`,
+      cell: (p) => (
+        <div>
+          <div className="font-semibold">
+            {p.label}{" "}
+            <span className="font-normal text-mute">
+              {p.mode?.toUpperCase()} {p.reference}
+            </span>
+          </div>
+          <div className="text-[12px] text-mute">
+            {p.bookingId}
+            {p.vendorId ? ` · ${p.vendorId}` : ""}
+            {p.invoiceId ? ` · ${p.invoiceId}` : ""} · recorded by {p.recordedByRole} {p.recordedBy}
+            {p.verifiedBy ? ` · checked by ${p.verifiedBy}` : ""}
+          </div>
+          {p.ruleApplied && <div className="text-[12px] text-mute">Rule: {p.ruleApplied}</div>}
+          {p.rejectReason && (
+            <div className="text-[12px] text-destructive">Rejected: {p.rejectReason}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "amount",
+      header: "Amount",
+      accessorKey: "amount",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (p) => inr(p.amount),
+    },
+    {
+      id: "mode",
+      header: "Mode",
+      accessorKey: "mode",
+      filterable: true,
+      filterOptions: PAYMENT_MODES.map((m) => ({ label: m.toUpperCase(), value: m })),
+      cell: (p) => <span className="uppercase text-[12px]">{p.mode ?? "—"}</span>,
+    },
+    {
+      id: "paidOn",
+      header: "Date",
+      accessorKey: "paidOn",
+      sortable: true,
+      className: "text-[12px] text-mute whitespace-nowrap",
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      filterable: true,
+      filterOptions: [
+        { label: "Unverified", value: "unverified" },
+        { label: "Verified", value: "verified" },
+        { label: "Rejected", value: "rejected" },
+      ],
+      cell: (p) => <Pill tone={PAY_TONE[p.status]}>{p.status}</Pill>,
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (p) => {
+        const own = p.recordedBy === me?.userId;
+        return (
+          <div className="inline-flex items-center gap-2">
+            <a
+              href={assetUrl(`/api/v1/finance/payments/${p.paymentId}/proof`)}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[12px] text-saffron-deep font-semibold inline-flex items-center gap-1"
+            >
+              <Eye size={13} />
+              Evidence
+            </a>
+            <button
+              className="text-[12px] text-mute hover:text-ink"
+              onClick={() => setHist(p.paymentId)}
+            >
+              History
+            </button>
+            {p.status === "unverified" &&
+              (own ? (
+                <span className="text-[11px] text-mute">Needs another checker</span>
+              ) : (
+                <>
+                  <Btn
+                    variant="secondary"
+                    className="h-8 px-3 text-[12px]"
+                    onClick={() => decide(p.paymentId, "reject")}
+                  >
+                    Reject
+                  </Btn>
+                  <Btn
+                    variant="dark"
+                    className="h-8 px-3 text-[12px]"
+                    onClick={() => decide(p.paymentId, "verify")}
+                  >
+                    <ShieldCheck size={13} />
+                    Verify
+                  </Btn>
+                </>
+              ))}
+          </div>
+        );
+      },
+    },
+  ];
   return (
     <KCard
       title={status === "unverified" ? "Waiting for a checker" : "All payments"}
-      bodyClass="divide-y divide-line"
+      bodyClass="p-4"
     >
-      {list.isPending ? (
-        <Loading />
-      ) : !list.data?.length ? (
-        <Empty title={status ? "Nothing to verify" : "No payments yet"} />
-      ) : (
-        list.data.map((p) => {
-          const own = p.recordedBy === me?.userId;
-          return (
-            <div
-              key={p.paymentId}
-              className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
-            >
-              <span className="font-mono text-[12px] w-36">{p.paymentId}</span>
-              <div className="flex-1 min-w-60">
-                <div className="font-semibold">
-                  {p.label} · {inr(p.amount)}{" "}
-                  <span className="font-normal text-mute">
-                    {p.mode?.toUpperCase()} {p.reference} · {p.paidOn}
-                  </span>
-                </div>
-                <div className="text-[12px] text-mute">
-                  {p.bookingId}
-                  {p.vendorId ? ` · ${p.vendorId}` : ""}
-                  {p.invoiceId ? ` · ${p.invoiceId}` : ""} · recorded by {p.recordedByRole}{" "}
-                  {p.recordedBy}
-                  {p.verifiedBy ? ` · checked by ${p.verifiedBy}` : ""}
-                </div>
-                {p.ruleApplied && (
-                  <div className="text-[12px] text-mute">Rule: {p.ruleApplied}</div>
-                )}
-                {p.rejectReason && (
-                  <div className="text-[12px] text-destructive">Rejected: {p.rejectReason}</div>
-                )}
-              </div>
-              <a
-                href={assetUrl(`/api/v1/finance/payments/${p.paymentId}/proof`)}
-                target="_blank"
-                rel="noreferrer"
-                className="text-[12px] text-saffron-deep font-semibold flex items-center gap-1"
-              >
-                <Eye size={13} />
-                Evidence
-              </a>
-              <button
-                className="text-[12px] text-mute hover:text-ink"
-                onClick={() => setHist(p.paymentId)}
-              >
-                History
-              </button>
-              <Pill tone={PAY_TONE[p.status]}>{p.status}</Pill>
-              {p.status === "unverified" &&
-                (own ? (
-                  <span className="text-[11px] text-mute w-40">Needs another Finance user</span>
-                ) : (
-                  <>
-                    <Btn
-                      variant="secondary"
-                      className="h-8 px-3 text-[12px]"
-                      onClick={() => decide(p.paymentId, "reject")}
-                    >
-                      Reject
-                    </Btn>
-                    <Btn
-                      variant="dark"
-                      className="h-8 px-3 text-[12px]"
-                      onClick={() => decide(p.paymentId, "verify")}
-                    >
-                      <ShieldCheck size={13} />
-                      Verify
-                    </Btn>
-                  </>
-                ))}
-            </div>
-          );
-        })
-      )}
+      <DataTable
+        data={rows}
+        columns={columns}
+        keyExtractor={(p) => p.paymentId}
+        loading={list.isPending}
+        emptyTitle={status ? "Nothing to verify" : "No payments yet"}
+        searchPlaceholder="Search payment, booking, reference..."
+        exportable
+        exportFilename="payments.csv"
+      />
       <HistoryDialog id={hist} onClose={() => setHist(undefined)} />
     </KCard>
   );

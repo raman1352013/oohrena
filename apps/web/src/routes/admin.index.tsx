@@ -5,6 +5,7 @@ import { fmtDate, inr } from "@/lib/format";
 import { useAdminBookings, useDashboard, useInbox } from "@/lib/deals-api";
 import { cn } from "@/lib/utils";
 import { Empty, KCard, Loading, Pill, type StatItem, Stats } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { IssueTracker, ProofQueue } from "@/components/app/admin/ExecutionQueues";
 import { ListingReviewQueue, VendorKycQueue } from "@/components/app/admin/ReviewQueues";
 import { UserManagement } from "@/components/app/admin/UserManagement";
@@ -124,10 +125,106 @@ function AdminTower() {
 function Inbox() {
   const [status, setStatus] = useState<LeadStatus | undefined>("new");
   const inbox = useInbox(status);
+  const rows = inbox.data?.items ?? [];
+  const columns: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "leadId",
+      header: "Lead ID",
+      accessorKey: "leadId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+      cell: (l) => (
+        <Link
+          to="/admin/leads/$leadId"
+          params={{ leadId: l.leadId }}
+          className="text-saffron-deep hover:underline"
+        >
+          {l.leadId}
+        </Link>
+      ),
+    },
+    {
+      id: "client",
+      header: "Client",
+      accessorFn: (l) => `${l.contact?.company ?? ""} ${l.contact?.name ?? ""}`,
+      cell: (l) => (
+        <>
+          <div className="font-semibold">{l.contact?.company ?? "—"}</div>
+          <div className="text-[12px] text-mute">{l.contact?.name}</div>
+        </>
+      ),
+    },
+    {
+      id: "requirement",
+      header: "Requirement",
+      accessorFn: (l) => `${l.requirement} ${l.inventoryIds.join(", ")} ${l.city}`,
+      className: "max-w-72",
+      cell: (l) => (
+        <>
+          <div className="line-clamp-2">{l.requirement}</div>
+          <div className="text-[11px] text-mute font-mono">
+            {l.inventoryIds.join(", ") || l.city}
+          </div>
+          {l.possibleDuplicates.length > 0 && (
+            <Pill tone="hold" className="mt-1">
+              Possible duplicate
+            </Pill>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "dates",
+      header: "Dates",
+      accessorKey: "from",
+      sortable: true,
+      className: "whitespace-nowrap text-[12px]",
+      cell: (l) => (
+        <>
+          {l.from}
+          <br />
+          {l.to}
+        </>
+      ),
+    },
+    {
+      id: "budget",
+      header: "Budget",
+      accessorKey: "budget",
+      sortable: true,
+      cell: (l) => (l.budget ? inr(l.budget) : "—"),
+    },
+    {
+      id: "source",
+      header: "Source",
+      accessorKey: "source",
+      filterable: true,
+      filterOptions: Array.from(new Set(rows.map((r) => r.source)))
+        .sort()
+        .map((s) => ({ label: s.replace("_", " "), value: s })),
+      cell: (l) => <Pill>{l.source.replace("_", " ")}</Pill>,
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      cell: (l) => (
+        <Pill tone={LEAD_TONE[l.status] ?? "neutral"}>{l.status.replace("_", " ")}</Pill>
+      ),
+    },
+    {
+      id: "createdAt",
+      header: "Received",
+      accessorKey: "createdAt",
+      sortable: true,
+      className: "text-[12px] text-mute whitespace-nowrap",
+      cell: (l) => age(l.createdAt),
+    },
+  ];
   return (
     <KCard
       title="Inquiries"
-      bodyClass=""
+      bodyClass="p-4"
       right={
         <div className="flex flex-wrap gap-1 text-[12px]">
           {STATUS_TABS.map((s) => (
@@ -147,82 +244,17 @@ function Inbox() {
         </div>
       }
     >
-      {inbox.isPending ? (
-        <Loading />
-      ) : inbox.isError ? (
+      {inbox.isError ? (
         <div className="p-8 text-center text-destructive text-[13px]">{inbox.error.message}</div>
-      ) : !inbox.data.items.length ? (
-        <Empty title={status === "new" ? "No new inquiries" : "Nothing in this view"} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px] min-w-[880px]">
-            <thead>
-              <tr className="text-left text-[12px] text-mute border-b border-line">
-                {[
-                  "Lead ID",
-                  "Client",
-                  "Requirement",
-                  "Dates",
-                  "Budget",
-                  "Source",
-                  "Status",
-                  "Received",
-                ].map((h) => (
-                  <th key={h} className="font-normal px-4 py-2.5">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {inbox.data.items.map((l) => (
-                <tr key={l.leadId} className="border-b border-line last:border-0 hover:bg-canvas">
-                  <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">
-                    <Link
-                      to="/admin/leads/$leadId"
-                      params={{ leadId: l.leadId }}
-                      className="text-saffron-deep hover:underline"
-                    >
-                      {l.leadId}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="font-semibold">{l.contact?.company ?? "—"}</div>
-                    <div className="text-[12px] text-mute">{l.contact?.name}</div>
-                  </td>
-                  <td className="px-4 py-3 max-w-72">
-                    <div className="line-clamp-2">{l.requirement}</div>
-                    <div className="text-[11px] text-mute font-mono">
-                      {l.inventoryIds.join(", ") || l.city}
-                    </div>
-                    {l.possibleDuplicates.length > 0 && (
-                      <Pill tone="hold" className="mt-1">
-                        Possible duplicate
-                      </Pill>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-[12px]">
-                    {l.from}
-                    <br />
-                    {l.to}
-                  </td>
-                  <td className="px-4 py-3">{l.budget ? inr(l.budget) : "—"}</td>
-                  <td className="px-4 py-3">
-                    <Pill>{l.source.replace("_", " ")}</Pill>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Pill tone={LEAD_TONE[l.status] ?? "neutral"}>
-                      {l.status.replace("_", " ")}
-                    </Pill>
-                  </td>
-                  <td className="px-4 py-3 text-[12px] text-mute whitespace-nowrap">
-                    {age(l.createdAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={rows}
+          columns={columns}
+          keyExtractor={(l) => l.leadId}
+          loading={inbox.isPending}
+          emptyTitle={status === "new" ? "No new inquiries" : "Nothing in this view"}
+          searchPlaceholder="Search lead, client, city..."
+        />
       )}
     </KCard>
   );
@@ -230,46 +262,96 @@ function Inbox() {
 
 function Bookings() {
   const b = useAdminBookings();
+  const rows = b.data ?? [];
+  const columns: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "bookingId",
+      header: "Booking ID",
+      accessorKey: "bookingId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "leadId",
+      header: "Lead",
+      accessorKey: "leadId",
+      cell: (x) => (
+        <Link
+          to="/admin/leads/$leadId"
+          params={{ leadId: x.leadId }}
+          className="font-mono text-[12px] text-saffron-deep hover:underline"
+        >
+          {x.leadId}
+        </Link>
+      ),
+    },
+    {
+      id: "sites",
+      header: "Sites",
+      accessorFn: (x) => x.items.map((i) => i.title).join(", "),
+    },
+    {
+      id: "dates",
+      header: "Dates",
+      accessorKey: "start",
+      sortable: true,
+      className: "text-mute whitespace-nowrap",
+      cell: (x) => `${x.start} → ${x.end}`,
+    },
+    {
+      id: "total",
+      header: "Amount",
+      accessorKey: "total",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (x) => inr(x.total),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      filterable: true,
+      filterOptions: [
+        { label: "Confirmed", value: "confirmed" },
+        { label: "Live", value: "live" },
+        { label: "Completed", value: "completed" },
+        { label: "Cancelled", value: "cancelled" },
+      ],
+      cell: (x) => (
+        <Pill
+          tone={
+            x.status === "cancelled"
+              ? "danger"
+              : x.status === "confirmed"
+                ? "verified"
+                : "neutral"
+          }
+        >
+          {x.status}
+        </Pill>
+      ),
+    },
+    {
+      id: "createdAt",
+      header: "Created",
+      accessorKey: "createdAt",
+      sortable: true,
+      className: "text-[12px] text-mute whitespace-nowrap",
+      cell: (x) => fmtDate(x.createdAt),
+    },
+  ];
   return (
-    <KCard title="Bookings" bodyClass="divide-y divide-line">
-      {b.isPending ? (
-        <Loading />
-      ) : !b.data?.length ? (
-        <Empty title="No bookings" />
-      ) : (
-        b.data.map((x) => (
-          <div
-            key={x.bookingId}
-            className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
-          >
-            <span className="font-mono text-[12px] w-36">{x.bookingId}</span>
-            <Link
-              to="/admin/leads/$leadId"
-              params={{ leadId: x.leadId }}
-              className="font-mono text-[12px] text-saffron-deep hover:underline"
-            >
-              {x.leadId}
-            </Link>
-            <span className="flex-1 min-w-48">{x.items.map((i) => i.title).join(", ")}</span>
-            <span className="text-mute">
-              {x.start} → {x.end}
-            </span>
-            <span className="font-semibold">{inr(x.total)}</span>
-            <Pill
-              tone={
-                x.status === "cancelled"
-                  ? "danger"
-                  : x.status === "confirmed"
-                    ? "verified"
-                    : "neutral"
-              }
-            >
-              {x.status}
-            </Pill>
-            <span className="text-[12px] text-mute">{fmtDate(x.createdAt)}</span>
-          </div>
-        ))
-      )}
+    <KCard title="Bookings" bodyClass="p-4">
+      <DataTable
+        data={rows}
+        columns={columns}
+        keyExtractor={(x) => x.bookingId}
+        loading={b.isPending}
+        emptyTitle="No bookings"
+        searchPlaceholder="Search booking, lead, site..."
+        exportable
+        exportFilename="admin-bookings.csv"
+      />
     </KCard>
   );
 }

@@ -15,6 +15,7 @@ import {
 import type { ListingStatus } from "@oohrena/shared";
 import { useAdminInventory, useInventorySummary } from "@/lib/inventory-api";
 import { Empty, KCard, Loading, Photo } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ListingPill } from "@/components/app/status";
 import { cn } from "@/lib/utils";
 
@@ -155,120 +156,138 @@ const FILTERS: { id: ListingStatus | undefined; label: string }[] = [
 
 function SitesTable() {
   const [status, setStatus] = useState<ListingStatus | undefined>(undefined);
-  const [q, setQ] = useState("");
   const list = useAdminInventory(status);
-  const needle = q.trim().toLowerCase();
-  const rows = (list.data?.items ?? []).filter(
-    (l) =>
-      !needle ||
-      [l.inventoryId, l.title, l.city, l.locality, l.vendor?.legalName ?? ""]
-        .join(" ")
-        .toLowerCase()
-        .includes(needle),
-  );
+  const rows = list.data?.items ?? [];
+  const formatOptions = Array.from(
+    new Set(rows.map((l) => l.categoryName.split(" /")[0]).filter((x): x is string => Boolean(x))),
+  )
+    .sort()
+    .map((f) => ({ label: f, value: f }));
+  const cityOptions = Array.from(
+    new Set(["Orai", "Jhansi", "Gwalior", "Guna", "Shivpuri", ...rows.map((l) => l.city)]),
+  )
+    .filter(Boolean)
+    .sort()
+    .map((c) => ({ label: c, value: c }));
+
+  const columns: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "site",
+      header: "Site",
+      accessorFn: (l) => `${l.inventoryId} ${l.title} ${l.locality}`,
+      cell: (l) => (
+        <div className="flex items-center gap-3">
+          <Photo src={l.photos[0]?.url} alt={l.title} className="w-12 h-9 rounded-md shrink-0" />
+          <div className="min-w-0">
+            <div className="font-mono text-[11px] text-mute">{l.inventoryId}</div>
+            <div className="truncate max-w-[220px]">{l.title}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "city",
+      header: "City",
+      accessorKey: "city",
+      sortable: true,
+      filterable: true,
+      filterOptions: cityOptions,
+      cell: (l) => (
+        <>
+          {l.city}
+          <div className="text-[11px] text-mute">{l.locality}</div>
+        </>
+      ),
+    },
+    {
+      id: "format",
+      header: "Format",
+      accessorFn: (l) => l.categoryName.split(" /")[0] ?? l.categoryName,
+      filterable: true,
+      filterOptions: formatOptions,
+    },
+    {
+      id: "size",
+      header: "Size",
+      className: "tabular-nums whitespace-nowrap",
+      accessorFn: (l) =>
+        l.attributes["widthFt"] && l.attributes["heightFt"]
+          ? `${String(l.attributes["widthFt"])} × ${String(l.attributes["heightFt"])} ft`
+          : "—",
+    },
+    {
+      id: "vendor",
+      header: "Vendor",
+      accessorFn: (l) => l.vendor?.legalName ?? "—",
+      cell: (l) =>
+        l.vendor ? (
+          <Link
+            to="/admin/vendors/$vendorId"
+            params={{ vendorId: l.vendor.vendorId }}
+            className="hover:underline"
+          >
+            {l.vendor.legalName}
+          </Link>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      filterable: true,
+      filterOptions: [
+        { label: "Live", value: "approved" },
+        { label: "In review", value: "pending" },
+        { label: "Draft", value: "draft" },
+        { label: "Rejected", value: "rejected" },
+        { label: "Suspended", value: "suspended" },
+      ],
+      cell: (l) => (
+        <>
+          <ListingPill status={l.status} />
+          {l.dataType === "DEMO" && <span className="ml-1 text-[11px] text-mute">DEMO</span>}
+        </>
+      ),
+    },
+  ];
+
   return (
     <KCard className="p-5 min-w-0">
-      <div className="flex flex-wrap items-center gap-3 mb-4">
+      <div className="flex flex-wrap items-center gap-3 mb-3">
         <h2 className="font-semibold text-[15px] mr-auto">Sites</h2>
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label="Search sites"
-          placeholder="Search ID, location or vendor"
-          className="h-9 w-full sm:w-64 rounded-lg border border-line bg-background px-3 text-[13px]"
-        />
-      </div>
-      <div className="flex gap-1.5 overflow-x-auto mb-3">
-        {FILTERS.map((f) => (
-          <button
-            key={f.label}
-            type="button"
-            onClick={() => setStatus(f.id)}
-            className={cn(
-              "px-3 h-8 rounded-full text-[12px] border whitespace-nowrap",
-              status === f.id
-                ? "bg-navy text-navy-foreground border-navy"
-                : "border-line text-mute hover:bg-muted",
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-      {list.isPending ? (
-        <Loading />
-      ) : list.isError ? (
-        <div className="text-destructive text-[13px]">{list.error.message}</div>
-      ) : rows.length === 0 ? (
-        <Empty title="No sites" />
-      ) : (
-        <div className="overflow-x-auto -mx-5">
-          <table className="w-full text-[13px] min-w-[720px]">
-            <thead>
-              <tr className="text-left text-[12px] text-mute border-b border-line">
-                <th className="px-5 py-2 font-medium">Site</th>
-                <th className="px-3 py-2 font-medium">City</th>
-                <th className="px-3 py-2 font-medium">Format</th>
-                <th className="px-3 py-2 font-medium">Size</th>
-                <th className="px-3 py-2 font-medium">Vendor</th>
-                <th className="px-5 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, 25).map((l) => (
-                <tr key={l.inventoryId} className="border-b border-line last:border-0">
-                  <td className="px-5 py-2.5">
-                    <div className="flex items-center gap-3">
-                      <Photo
-                        src={l.photos[0]?.url}
-                        alt={l.title}
-                        className="w-12 h-9 rounded-md shrink-0"
-                      />
-                      <div className="min-w-0">
-                        <div className="font-mono text-[11px] text-mute">{l.inventoryId}</div>
-                        <div className="truncate max-w-[220px]">{l.title}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5">
-                    {l.city}
-                    <div className="text-[11px] text-mute">{l.locality}</div>
-                  </td>
-                  <td className="px-3 py-2.5">{l.categoryName.split(" /")[0]}</td>
-                  <td className="px-3 py-2.5 tabular-nums">
-                    {l.attributes["widthFt"] && l.attributes["heightFt"]
-                      ? `${String(l.attributes["widthFt"])} × ${String(l.attributes["heightFt"])} ft`
-                      : "—"}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    {l.vendor ? (
-                      <Link
-                        to="/admin/vendors/$vendorId"
-                        params={{ vendorId: l.vendor.vendorId }}
-                        className="hover:underline"
-                      >
-                        {l.vendor.legalName}
-                      </Link>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="px-5 py-2.5">
-                    <ListingPill status={l.status} />
-                    {l.dataType === "DEMO" && (
-                      <span className="ml-1 text-[11px] text-mute">DEMO</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {(list.data?.total ?? 0) > rows.slice(0, 25).length && !needle && (
-            <div className="px-5 pt-3 text-[12px] text-mute">
-              Showing {Math.min(25, rows.length)} of {list.data?.total}
-            </div>
-          )}
+        <div className="flex gap-1.5 overflow-x-auto">
+          {FILTERS.map((f) => (
+            <button
+              key={f.label}
+              type="button"
+              onClick={() => setStatus(f.id)}
+              className={cn(
+                "px-3 h-8 rounded-full text-[12px] border whitespace-nowrap",
+                status === f.id
+                  ? "bg-navy text-navy-foreground border-navy"
+                  : "border-line text-mute hover:bg-muted",
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
+      </div>
+      {list.isError ? (
+        <div className="text-destructive text-[13px]">{list.error.message}</div>
+      ) : (
+        <DataTable
+          data={rows}
+          columns={columns}
+          keyExtractor={(l) => l.inventoryId}
+          loading={list.isPending}
+          emptyTitle="No sites"
+          searchPlaceholder="Search ID, location or vendor..."
+          exportable
+          exportFilename="admin-inventory.csv"
+        />
       )}
     </KCard>
   );

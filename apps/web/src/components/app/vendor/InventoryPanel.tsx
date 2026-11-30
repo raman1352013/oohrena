@@ -12,6 +12,7 @@ import {
   type Listing,
 } from "@/lib/inventory-api";
 import { Btn, Empty, KCard, Loading, Photo, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ListingPill } from "@/components/app/status";
 import { fmtDate } from "@/lib/format";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -73,69 +74,107 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[13px] min-w-[720px]">
-              <thead>
-                <tr className="text-left text-[12px] text-mute border-b border-line">
-                  {["Listing", "Your rate", "Status", "Updated", ""].map((h) => (
-                    <th key={h} className="font-normal px-4 py-2.5">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((l) => (
-                  <tr
-                    key={l.inventoryId}
-                    className="border-b border-line last:border-0 align-top hover:bg-canvas/60 transition-colors"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex gap-3">
-                        <Photo
-                          src={l.photos[0]?.url}
-                          alt={l.title}
-                          className="size-14 rounded-lg shrink-0"
-                        />
-                        <div className="min-w-0">
-                          <div className="font-semibold">{l.title}</div>
-                          <div className="text-mute text-[12px]">
-                            {l.categoryName} · {l.locality}, {l.city}
-                          </div>
-                          <div className="font-mono text-[11px] text-mute mt-0.5">
-                            {l.inventoryId}
-                            {l.photos.length === 0 ? (
-                              <span className="font-sans text-destructive"> · No photo</span>
-                            ) : (
-                              ` · ${l.photos.length} photo${l.photos.length === 1 ? "" : "s"}`
-                            )}
-                          </div>
-                          {l.statusReason && (
-                            <div
-                              className={`text-[12px] mt-1 ${l.status === "rejected" ? "text-destructive" : "text-hold"}`}
-                            >
-                              {l.statusReason}
-                            </div>
+          <div className="p-4">
+            <DataTable
+              data={items}
+              keyExtractor={(l) => l.inventoryId}
+              searchPlaceholder="Search sites, IDs, cities..."
+              exportable
+              exportFilename="my-inventory.csv"
+              columns={[
+                {
+                  id: "listing",
+                  header: "Listing",
+                  accessorFn: (l) => `${l.title} ${l.inventoryId} ${l.categoryName} ${l.locality} ${l.city}`,
+                  cell: (l) => (
+                    <div className="flex gap-3">
+                      <Photo
+                        src={l.photos[0]?.url}
+                        alt={l.title}
+                        className="size-14 rounded-lg shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-semibold">{l.title}</div>
+                        <div className="text-mute text-[12px]">
+                          {l.categoryName} · {l.locality}, {l.city}
+                        </div>
+                        <div className="font-mono text-[11px] text-mute mt-0.5">
+                          {l.inventoryId}
+                          {l.photos.length === 0 ? (
+                            <span className="font-sans text-destructive"> · No photo</span>
+                          ) : (
+                            ` · ${l.photos.length} photo${l.photos.length === 1 ? "" : "s"}`
                           )}
                         </div>
+                        {l.statusReason && (
+                          <div
+                            className={`text-[12px] mt-1 ${l.status === "rejected" ? "text-destructive" : "text-hold"}`}
+                          >
+                            {l.statusReason}
+                          </div>
+                        )}
                       </div>
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    </div>
+                  ),
+                },
+                {
+                  id: "city",
+                  header: "City",
+                  accessorKey: "city",
+                  sortable: true,
+                  filterable: true,
+                  filterOptions: Array.from(new Set(items.map((i) => i.city)))
+                    .sort()
+                    .map((c) => ({ label: c, value: c })),
+                },
+                {
+                  id: "rate",
+                  header: "Your rate",
+                  accessorKey: "rate",
+                  sortable: true,
+                  className: "whitespace-nowrap",
+                  cell: (l) => (
+                    <>
                       {inr(l.rate)}{" "}
                       <span className="text-mute text-[12px]">
                         {PRICING_UNIT_LABEL[l.pricingUnit]}
                       </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-1">
-                        <ListingPill status={l.status} />
-                        {l.dataType === "DEMO" && <Pill tone="hold">DEMO</Pill>}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-mute text-[12px] whitespace-nowrap">
-                      {fmtDate(l.updatedAt)}
-                    </td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                    </>
+                  ),
+                },
+                {
+                  id: "status",
+                  header: "Status",
+                  accessorKey: "status",
+                  filterable: true,
+                  filterOptions: [
+                    { label: "Approved", value: "approved" },
+                    { label: "Pending", value: "pending" },
+                    { label: "Draft", value: "draft" },
+                    { label: "Rejected", value: "rejected" },
+                    { label: "Suspended", value: "suspended" },
+                  ],
+                  cell: (l) => (
+                    <div className="flex flex-col gap-1">
+                      <ListingPill status={l.status} />
+                      {l.dataType === "DEMO" && <Pill tone="hold">DEMO</Pill>}
+                    </div>
+                  ),
+                },
+                {
+                  id: "updatedAt",
+                  header: "Updated",
+                  accessorKey: "updatedAt",
+                  sortable: true,
+                  className: "text-mute text-[12px] whitespace-nowrap",
+                  cell: (l) => fmtDate(l.updatedAt),
+                },
+                {
+                  id: "actions",
+                  header: "",
+                  className: "text-right whitespace-nowrap space-x-2",
+                  cell: (l) => (
+                    <>
                       <button
                         className="text-mute hover:text-ink align-middle"
                         aria-label={`History of ${l.inventoryId}`}
@@ -182,11 +221,38 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                           Submit
                         </Btn>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </>
+                  ),
+                },
+              ]}
+              mobileCard={(l) => (
+                <div className="space-y-3">
+                  <div className="flex gap-3">
+                    <Photo src={l.photos[0]?.url} alt={l.title} className="size-14 rounded-lg shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-semibold text-[13px] truncate">{l.title}</div>
+                        <ListingPill status={l.status} />
+                      </div>
+                      <div className="text-[12px] text-mute">
+                        {l.city} · {inr(l.rate)} {PRICING_UNIT_LABEL[l.pricingUnit]}
+                      </div>
+                      <div className="font-mono text-[11px] text-mute">{l.inventoryId}</div>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {l.status === "approved" && (
+                      <Btn variant="secondary" size="sm" onClick={() => setCalFor(l)}>
+                        Availability
+                      </Btn>
+                    )}
+                    <Btn variant="secondary" size="sm" onClick={() => setEditing({ open: true, listing: l })}>
+                      {l.status === "pending" || l.status === "suspended" ? "View" : "Edit"}
+                    </Btn>
+                  </div>
+                </div>
+              )}
+            />
           </div>
         )}
       </KCard>

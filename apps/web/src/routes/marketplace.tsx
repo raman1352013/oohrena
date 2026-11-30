@@ -78,6 +78,8 @@ export const Route = createFileRoute("/marketplace")({
   component: Marketplace,
 });
 
+const PILOT_CITIES = ["Orai", "Jhansi", "Gwalior", "Guna", "Shivpuri"] as const;
+
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const plus = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
 const priceText = (l: PublicListing) =>
@@ -132,6 +134,19 @@ function Marketplace() {
   const cart = useQuoteCart(isClient);
   const savedIds = useMemo(() => new Set(cart.sites.map((s) => s.inventoryId)), [cart.sites]);
   const quotable = cart.sites.filter((s) => s.bookable);
+  const quotableEstimate = useMemo(() => {
+    const byId = new Map((search.data?.items ?? []).map((x) => [x.inventoryId, x.indicativePrice]));
+    let sum = 0;
+    let hasPrice = false;
+    for (const s of quotable) {
+      const p = byId.get(s.inventoryId);
+      if (typeof p === "number" && p > 0) {
+        sum += p;
+        hasPrice = true;
+      }
+    }
+    return hasPrice ? sum : 0;
+  }, [quotable, search.data?.items]);
   const [quoting, setQuoting] = useState(false);
   const items = (search.data?.items ?? []).filter((x) => !savedOnly || savedIds.has(x.inventoryId));
 
@@ -303,6 +318,26 @@ function Marketplace() {
             </button>
           </div>
         </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 mb-2 no-scrollbar">
+          {PILOT_CITIES.map((c) => {
+            const active = city.trim().toLowerCase() === c.toLowerCase();
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCity(active ? "" : c)}
+                className={cn(
+                  "shrink-0 px-3 py-1 rounded-full text-[12px] border transition-colors",
+                  active
+                    ? "bg-saffron text-primary-foreground border-saffron font-semibold"
+                    : "border-line bg-card text-ink hover:border-saffron",
+                )}
+              >
+                {c}
+              </button>
+            );
+          })}
+        </div>
         <div className="flex gap-6 border-b border-line text-[13px] overflow-x-auto no-scrollbar">
           {[{ id: "", name: "All media" }, ...CATEGORY_DEFS].map((c) => (
             <button
@@ -335,19 +370,34 @@ function Marketplace() {
           ) : !items.length ? (
             <Empty title={savedOnly ? "Shortlist is empty" : "No media found"} />
           ) : view === "map" ? (
-            <Suspense fallback={<div className="h-[560px] rounded-xl bg-muted animate-pulse" />}>
-              <MapView
-                points={items.map((x) => ({
-                  id: x.inventoryId,
-                  lat: x.lat,
-                  lng: x.lng,
-                  title: x.title,
-                  subtitle: `${x.locality}, ${x.city}`,
-                  price: priceText(x),
-                }))}
-                onOpen={(id) => setOpen(items.find((x) => x.inventoryId === id))}
-              />
-            </Suspense>
+            <div className="grid lg:grid-cols-[420px_1fr] gap-5 items-start">
+              <div className="hidden lg:block max-h-[580px] overflow-y-auto pr-1 space-y-4">
+                {items.map((x) => (
+                  <ListingCard
+                    key={x.inventoryId}
+                    x={x}
+                    saved={savedIds.has(x.inventoryId)}
+                    onSave={() => save(x)}
+                    onOpen={() => setOpen(x)}
+                  />
+                ))}
+              </div>
+              <div className="lg:sticky lg:top-20">
+                <Suspense fallback={<div className="h-[560px] rounded-xl bg-muted animate-pulse" />}>
+                  <MapView
+                    points={items.map((x) => ({
+                      id: x.inventoryId,
+                      lat: x.lat,
+                      lng: x.lng,
+                      title: x.title,
+                      subtitle: `${x.locality}, ${x.city}`,
+                      price: priceText(x),
+                    }))}
+                    onOpen={(id) => setOpen(items.find((x) => x.inventoryId === id))}
+                  />
+                </Suspense>
+              </div>
+            </div>
           ) : (
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {items.map((x) => (
@@ -391,6 +441,11 @@ function Marketplace() {
               <span className="text-[13px]">
                 <span className="font-semibold">{quotable.length}</span>{" "}
                 {quotable.length === 1 ? "site" : "sites"} selected
+                {quotableEstimate > 0 && (
+                  <span className="text-saffron-deep font-semibold ml-2">
+                    ~{inr(quotableEstimate)}
+                  </span>
+                )}
               </span>
               <Btn className="ml-auto" onClick={() => setQuoting(true)}>
                 Get quote
@@ -451,8 +506,13 @@ function ListingCard({
 }) {
   return (
     <article className="bg-card border border-line rounded-xl overflow-hidden hover:border-saffron transition min-w-0 flex flex-col">
-      <button onClick={onOpen} className="text-left">
+      <button onClick={onOpen} className="text-left relative">
         <Photo src={x.photos[0]} alt={x.title} className="h-44 w-full" />
+        {x.photos.length > 1 && (
+          <span className="absolute bottom-2 right-2 rounded-md bg-navy/80 px-2 py-0.5 text-[11px] font-medium text-navy-foreground backdrop-blur-sm">
+            {x.photos.length} photos
+          </span>
+        )}
       </button>
       <div className="p-4 flex-1 flex flex-col">
         <div className="flex items-start gap-2">

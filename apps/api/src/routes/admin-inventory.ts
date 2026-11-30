@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
-import { CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, dataTypeInput, listingDecisionInput, type ListingStatus } from "@oohrena/shared";
+import { CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, fromDay, listingDecisionInput, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
+import { AvailabilityBlock } from "../models/availability.js";
 import { addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
@@ -53,6 +54,61 @@ export function adminInventoryRoutes(cfg: Config) {
           };
         }),
         total, page: q.page, pageSize: q.pageSize,
+      },
+    });
+  });
+
+  /**
+   * Inventory dashboard numbers, aggregated in the database (not limited to one page of listings).
+   * "Booked" and "held" are counted from availability blocks that cover the day; DEMO listings are
+   * reported separately and never counted as live.
+   */
+  r.get("/inventory/summary", async (_req, res) => {
+    const today = todayIST();
+    const start = new Date(toDay(today));
+    const DAYS = 14;
+    const end = new Date(toDay(today) + (DAYS - 1) * dayMs);
+    const live = { status: "approved", dataType: { $ne: "DEMO" } } as never;
+
+    const [byStatus, byCategory, byCity, demo, liveIds, blocks] = await Promise.all([
+      Inventory.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+      Inventory.aggregate<{ _id: string; n: number; value: number }>([
+        { $match: live },
+        { $group: { _id: "$category", n: { $sum: 1 }, value: { $sum: { $ifNull: ["$indicativePrice", 0] } } } },
+        { $sort: { n: -1 } },
+      ]),
+      Inventory.aggregate<{ _id: string; n: number }>([{ $match: live }, { $group: { _id: "$city", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }]),
+      Inventory.countDocuments({ dataType: "DEMO" }),
+      Inventory.find(live).select("_id").lean<{ _id: string }[]>(),
+      AvailabilityBlock.find({ status: { $in: ["booked", "held", "pending_vendor"] }, from: { $lte: end }, to: { $gte: start } })
+        .select("inventoryId status from to").lean<{ inventoryId: string; status: string; from: Date; to: Date }[]>(),
+    ]);
+
+    const liveSet = new Set(liveIds.map((x) => x._id));
+    const covering = (t: number, status: string[]) =>
+      new Set(blocks.filter((b) => status.includes(b.status) && liveSet.has(b.inventoryId) && b.from.getTime() <= t && b.to.getTime() >= t).map((b) => b.inventoryId));
+    const t0 = toDay(today);
+    const bookedToday = covering(t0, ["booked"]);
+    const heldToday = [...covering(t0, ["held", "pending_vendor"])].filter((id) => !bookedToday.has(id)).length;
+    const days = Array.from({ length: DAYS }, (_, i) => {
+      const t = t0 + i * dayMs;
+      return { date: fromDay(t), booked: covering(t, ["booked"]).size };
+    });
+
+    const status = Object.fromEntries(LISTING_STATUSES.map((s) => [s, byStatus.find((x) => x._id === s)?.n ?? 0])) as Record<ListingStatus, number>;
+    res.json({
+      data: {
+        today,
+        total: byStatus.reduce((a, x) => a + x.n, 0),
+        status,
+        demo,
+        live: liveSet.size,
+        bookedToday: bookedToday.size,
+        heldToday,
+        availableToday: liveSet.size - bookedToday.size - heldToday,
+        byCategory: byCategory.map((c) => ({ category: c._id, name: categoryDef(c._id)?.name ?? c._id, count: c.n, value: c.value })),
+        byCity: byCity.map((c) => ({ city: c._id, count: c.n })),
+        days,
       },
     });
   });

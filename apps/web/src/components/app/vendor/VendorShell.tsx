@@ -7,6 +7,7 @@ import {
   Layers,
   Store,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import type { VendorRole } from "@oohrena/shared";
@@ -18,6 +19,7 @@ export const VENDOR_TABS = [
   "requests",
   "work-orders",
   "finance",
+  "wallet",
   "kyc",
   "team",
 ] as const;
@@ -80,6 +82,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
             ...(can("owner", "accounts")
               ? [to("finance", "Finances", CreditCard, counts?.payables)]
               : []),
+            to("wallet", "Wallet", Wallet),
             ...(can("owner", "manager")
               ? [to("kyc", "KYC & Profile", FileCheck), to("team", "Team", Users)]
               : []),

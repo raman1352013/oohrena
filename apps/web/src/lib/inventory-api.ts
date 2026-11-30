@@ -71,6 +71,26 @@ export type Listing = {
   pricingUnit: PricingUnit;
   quantity: number;
   indicativePrice: number | null;
+  faces?: number | null;
+  faceDirection?: string | null;
+  trafficSide?: string | null;
+  illumination?: "yes" | "no" | "na" | null;
+  minBookingDays?: number | null;
+  leadTimeDays?: number | null;
+  nextFreeDate?: string | null;
+  ownership?: "owned" | "agreement" | "authorised" | "other" | null;
+  rateIncludes?: {
+    printing?: boolean;
+    mounting?: boolean;
+    permission?: boolean;
+    transport?: boolean;
+  } | null;
+  printingRate?: number | null;
+  mountingRate?: number | null;
+  gstApplicable?: boolean | null;
+  gstRatePct?: number | null;
+  rateValidUntil?: string | null;
+  minBookingValue?: number | null;
   photos: { fileId: string; url: string; uploadedAt: string; capturedAt: string | null }[];
   status: ListingStatus;
   statusReason: string | null;

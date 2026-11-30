@@ -235,6 +235,47 @@ describe("Module 4 — versioned edits, demo flag, isolation", () => {
     expect((await request(app).get(`/api/v1/vendors/me/inventory/${id}/history`).set(bearer(v.token))).body.data.length).toBeGreaterThan(2);
   });
 
+  it("T7: stores new listing fields and sends approved listing back to review when money fields change", async () => {
+    const v = await approvedVendor();
+    const id = await liveListing(v.token);
+
+    // Non-critical T7 fields (faces, illumination, ownership) keep status approved
+    const nonCrit = await request(app)
+      .patch(`/api/v1/vendors/me/inventory/${id}`)
+      .set(bearer(v.token))
+      .send({
+        faces: 2,
+        faceDirection: "North",
+        illumination: "yes",
+        ownership: "owned",
+        rateIncludes: { printing: true, mounting: false },
+      });
+    expect(nonCrit.status).toBe(200);
+    expect(nonCrit.body.data).toMatchObject({
+      status: "approved",
+      faces: 2,
+      faceDirection: "North",
+      illumination: "yes",
+      ownership: "owned",
+    });
+
+    // Invalid gstRatePct > 28 fails validation
+    const bad = await request(app)
+      .patch(`/api/v1/vendors/me/inventory/${id}`)
+      .set(bearer(v.token))
+      .send({ gstRatePct: 40 });
+    expect(bad.status).toBe(400);
+
+    // Changing a new money field (printingRate) sends approved listing back to pending
+    const moneyEdit = await request(app)
+      .patch(`/api/v1/vendors/me/inventory/${id}`)
+      .set(bearer(v.token))
+      .send({ printingRate: 3500 });
+    expect(moneyEdit.status).toBe(200);
+    expect(moneyEdit.body.data.status).toBe("pending");
+    expect(moneyEdit.body.data.printingRate).toBe(3500);
+  });
+
   it("DEMO records are badged, hidden by default and never bookable", async () => {
     const v = await approvedVendor();
     const id = await liveListing(v.token);

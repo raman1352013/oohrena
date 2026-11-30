@@ -57,7 +57,24 @@ export const DATA_TYPES = ["DEMO", "VERIFIED"] as const;
 export type DataType = (typeof DATA_TYPES)[number];
 
 /** Fields whose change on an approved listing sends it back to admin review. */
-export const CRITICAL_FIELDS = ["lat", "lng", "address", "city", "pin", "rate", "pricingUnit"] as const;
+export const CRITICAL_FIELDS = [
+  "lat",
+  "lng",
+  "address",
+  "city",
+  "pin",
+  "rate",
+  "pricingUnit",
+  "printingRate",
+  "mountingRate",
+  "gstApplicable",
+  "gstRatePct",
+  "minBookingValue",
+] as const;
+
+export const ILLUMINATION_OPTS = ["yes", "no", "na"] as const;
+export const OWNERSHIP_OPTS = ["owned", "agreement", "authorised", "other"] as const;
+const isoDay = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional();
 
 const num = (msg: string) => z.coerce.number({ error: msg }).finite(msg);
 const req = (max: number) => z.string({ error: "This field is required" }).trim().min(1, "This field is required").max(max, `Use ${max} characters or fewer`);
@@ -78,6 +95,28 @@ const listingCore = z.object({
   pricingUnit: z.enum(PRICING_UNITS, { error: "Choose a pricing unit" }),
   quantity: z.coerce.number().int("Use a whole number").min(1, "Quantity must be at least 1").max(100000).default(1),
   attributes: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
+  faces: z.coerce.number().int("Use a whole number").min(1).max(100).optional(),
+  faceDirection: opt(80),
+  trafficSide: opt(80),
+  illumination: z.enum(ILLUMINATION_OPTS).optional(),
+  minBookingDays: z.coerce.number().int("Use a whole number").min(1).max(3650).optional(),
+  leadTimeDays: z.coerce.number().int("Use a whole number").min(0).max(365).optional(),
+  nextFreeDate: isoDay,
+  ownership: z.enum(OWNERSHIP_OPTS).optional(),
+  rateIncludes: z
+    .object({
+      printing: z.boolean().optional(),
+      mounting: z.boolean().optional(),
+      permission: z.boolean().optional(),
+      transport: z.boolean().optional(),
+    })
+    .optional(),
+  printingRate: z.coerce.number().min(0).max(1e9).optional(),
+  mountingRate: z.coerce.number().min(0).max(1e9).optional(),
+  gstApplicable: z.boolean().optional(),
+  gstRatePct: z.coerce.number().min(0).max(28).optional(),
+  rateValidUntil: isoDay,
+  minBookingValue: z.coerce.number().min(0).max(1e10).optional(),
 });
 
 /** Checks category-specific required attributes and that the pricing unit fits the category. */

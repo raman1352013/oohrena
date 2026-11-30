@@ -4,8 +4,10 @@ import { ImagePlus, MapPin, X } from "lucide-react";
 import type { ZodIssue } from "zod";
 import {
   CATEGORY_DEFS,
+  ILLUMINATION_OPTS,
   MAX_PHOTOS_PER_LISTING,
   MAX_PHOTO_BYTES,
+  OWNERSHIP_OPTS,
   PRICING_UNIT_LABEL,
   categoryDef,
   inventoryCreateInput,
@@ -44,6 +46,21 @@ type Form = {
   rate: string;
   pricingUnit: PricingUnit;
   quantity: string;
+  faces: string;
+  faceDirection: string;
+  trafficSide: string;
+  illumination: "" | "yes" | "no" | "na";
+  minBookingDays: string;
+  leadTimeDays: string;
+  nextFreeDate: string;
+  ownership: "" | "owned" | "agreement" | "authorised" | "other";
+  printingRate: string;
+  mountingRate: string;
+  gstApplicable: boolean;
+  gstRatePct: string;
+  rateValidUntil: string;
+  minBookingValue: string;
+  rateIncludes: { printing: boolean; mounting: boolean; permission: boolean; transport: boolean };
   attributes: Record<string, string | boolean>;
 };
 
@@ -61,6 +78,21 @@ const blank = (): Form => ({
   rate: "",
   pricingUnit: "per_month",
   quantity: "1",
+  faces: "",
+  faceDirection: "",
+  trafficSide: "",
+  illumination: "",
+  minBookingDays: "",
+  leadTimeDays: "",
+  nextFreeDate: "",
+  ownership: "",
+  printingRate: "",
+  mountingRate: "",
+  gstApplicable: false,
+  gstRatePct: "",
+  rateValidUntil: "",
+  minBookingValue: "",
+  rateIncludes: { printing: false, mounting: false, permission: false, transport: false },
   attributes: {},
 });
 
@@ -78,6 +110,26 @@ const fromListing = (l: Listing): Form => ({
   rate: String(l.rate),
   pricingUnit: l.pricingUnit,
   quantity: String(l.quantity),
+  faces: l.faces != null ? String(l.faces) : "",
+  faceDirection: l.faceDirection ?? "",
+  trafficSide: l.trafficSide ?? "",
+  illumination: l.illumination ?? "",
+  minBookingDays: l.minBookingDays != null ? String(l.minBookingDays) : "",
+  leadTimeDays: l.leadTimeDays != null ? String(l.leadTimeDays) : "",
+  nextFreeDate: l.nextFreeDate ?? "",
+  ownership: l.ownership ?? "",
+  printingRate: l.printingRate != null ? String(l.printingRate) : "",
+  mountingRate: l.mountingRate != null ? String(l.mountingRate) : "",
+  gstApplicable: Boolean(l.gstApplicable),
+  gstRatePct: l.gstRatePct != null ? String(l.gstRatePct) : "",
+  rateValidUntil: l.rateValidUntil ?? "",
+  minBookingValue: l.minBookingValue != null ? String(l.minBookingValue) : "",
+  rateIncludes: {
+    printing: Boolean(l.rateIncludes?.printing),
+    mounting: Boolean(l.rateIncludes?.mounting),
+    permission: Boolean(l.rateIncludes?.permission),
+    transport: Boolean(l.rateIncludes?.transport),
+  },
   attributes: Object.fromEntries(
     Object.entries(l.attributes).map(([k, v]) => [k, typeof v === "boolean" ? v : String(v)]),
   ),
@@ -166,6 +218,21 @@ export function ListingEditor({
       rate: f.rate,
       pricingUnit: f.pricingUnit,
       quantity: f.quantity || 1,
+      ...(f.faces ? { faces: f.faces } : {}),
+      ...(f.faceDirection ? { faceDirection: f.faceDirection } : {}),
+      ...(f.trafficSide ? { trafficSide: f.trafficSide } : {}),
+      ...(f.illumination ? { illumination: f.illumination } : {}),
+      ...(f.minBookingDays ? { minBookingDays: f.minBookingDays } : {}),
+      ...(f.leadTimeDays ? { leadTimeDays: f.leadTimeDays } : {}),
+      ...(f.nextFreeDate ? { nextFreeDate: f.nextFreeDate } : {}),
+      ...(f.ownership ? { ownership: f.ownership } : {}),
+      rateIncludes: f.rateIncludes,
+      ...(f.printingRate ? { printingRate: f.printingRate } : {}),
+      ...(f.mountingRate ? { mountingRate: f.mountingRate } : {}),
+      gstApplicable: f.gstApplicable,
+      ...(f.gstRatePct ? { gstRatePct: f.gstRatePct } : {}),
+      ...(f.rateValidUntil ? { rateValidUntil: f.rateValidUntil } : {}),
+      ...(f.minBookingValue ? { minBookingValue: f.minBookingValue } : {}),
       attributes: Object.fromEntries(Object.entries(f.attributes).filter(([, v]) => v !== "")),
     };
   }
@@ -414,6 +481,73 @@ export function ListingEditor({
               onChange={set("quantity")}
             />
             <div />
+
+            <div className="sm:col-span-2 pt-2 text-[12px] uppercase tracking-wider text-mute font-semibold">
+              Site &amp; rate specifications
+            </div>
+            <Field id="faces" label="Faces" inputMode="numeric" value={f.faces} onChange={set("faces")} />
+            <Field id="faceDirection" label="Facing direction" value={f.faceDirection} onChange={set("faceDirection")} />
+            <Field id="trafficSide" label="Traffic side" value={f.trafficSide} onChange={set("trafficSide")} />
+            <div className="space-y-1.5">
+              <Label htmlFor="illumination" className="text-[13px]">Illumination</Label>
+              <select
+                id="illumination"
+                className={selectCls}
+                value={f.illumination}
+                onChange={(e) => setF({ ...f, illumination: e.target.value as Form["illumination"] })}
+              >
+                <option value="">Select</option>
+                {ILLUMINATION_OPTS.map((o) => (
+                  <option key={o} value={o}>{o.toUpperCase()}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ownership" className="text-[13px]">Ownership</Label>
+              <select
+                id="ownership"
+                className={selectCls}
+                value={f.ownership}
+                onChange={(e) => setF({ ...f, ownership: e.target.value as Form["ownership"] })}
+              >
+                <option value="">Select</option>
+                {OWNERSHIP_OPTS.map((o) => (
+                  <option key={o} value={o}>{o}</option>
+                ))}
+              </select>
+            </div>
+            <Field id="minBookingDays" label="Min booking days" inputMode="numeric" value={f.minBookingDays} onChange={set("minBookingDays")} />
+            <Field id="leadTimeDays" label="Lead time (days)" inputMode="numeric" value={f.leadTimeDays} onChange={set("leadTimeDays")} />
+            <Field id="nextFreeDate" label="Next free date" type="date" value={f.nextFreeDate} onChange={set("nextFreeDate")} />
+            <Field id="printingRate" label="Printing rate (₹)" inputMode="decimal" value={f.printingRate} onChange={set("printingRate")} />
+            <Field id="mountingRate" label="Mounting rate (₹)" inputMode="decimal" value={f.mountingRate} onChange={set("mountingRate")} />
+            <Field id="minBookingValue" label="Min booking value (₹)" inputMode="decimal" value={f.minBookingValue} onChange={set("minBookingValue")} />
+            <Field id="rateValidUntil" label="Rate valid until" type="date" value={f.rateValidUntil} onChange={set("rateValidUntil")} />
+            <label className="flex items-center gap-2 text-[13px] pt-2">
+              <input
+                type="checkbox"
+                checked={f.gstApplicable}
+                onChange={(e) => setF({ ...f, gstApplicable: e.target.checked })}
+              />
+              GST applicable
+            </label>
+            {f.gstApplicable && (
+              <Field id="gstRatePct" label="GST rate (%)" inputMode="decimal" value={f.gstRatePct} onChange={set("gstRatePct")} />
+            )}
+            <div className="sm:col-span-2 flex flex-wrap gap-4 pt-1 text-[13px]">
+              {(["printing", "mounting", "permission", "transport"] as const).map((k) => (
+                <label key={k} className="flex items-center gap-1.5 capitalize">
+                  <input
+                    type="checkbox"
+                    checked={f.rateIncludes[k]}
+                    onChange={(e) =>
+                      setF({ ...f, rateIncludes: { ...f.rateIncludes, [k]: e.target.checked } })
+                    }
+                  />
+                  Includes {k}
+                </label>
+              ))}
+            </div>
 
             <div className="sm:col-span-2 pt-2 text-[12px] uppercase tracking-wider text-mute font-semibold">
               {def.name} details

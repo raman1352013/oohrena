@@ -33,7 +33,14 @@ function toDoc(input: InventoryCreateInput, vendorId: string, userId: string) {
     city: input.city, locality: input.locality, landmark: input.landmark ?? null, address: input.address, pin: input.pin,
     location: { type: "Point" as const, coordinates: [input.lng, input.lat] },
     attributes: normaliseAttributes(input.category, input.attributes), rate: input.rate, pricingUnit: input.pricingUnit,
-    quantity: input.quantity, status: "draft" as const, createdBy: userId,
+    quantity: input.quantity,
+    faces: input.faces ?? null, faceDirection: input.faceDirection ?? null, trafficSide: input.trafficSide ?? null,
+    illumination: input.illumination ?? null, minBookingDays: input.minBookingDays ?? null, leadTimeDays: input.leadTimeDays ?? null,
+    nextFreeDate: input.nextFreeDate ?? null, ownership: input.ownership ?? null, rateIncludes: input.rateIncludes ?? null,
+    printingRate: input.printingRate ?? null, mountingRate: input.mountingRate ?? null,
+    gstApplicable: input.gstApplicable ?? null, gstRatePct: input.gstRatePct ?? null,
+    rateValidUntil: input.rateValidUntil ?? null, minBookingValue: input.minBookingValue ?? null,
+    status: "draft" as const, createdBy: userId,
   };
 }
 

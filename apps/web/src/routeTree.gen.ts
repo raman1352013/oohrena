@@ -26,6 +26,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VendorRouteImport } from './routes/vendor'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as VVendorIdRouteImport } from './routes/v.$vendorId'
 import { Route as AdminLeadsLeadIdRouteImport } from './routes/admin.leads.$leadId'
 import { Route as AdminVendorsVendorIdRouteImport } from './routes/admin.vendors.$vendorId'
 import { Route as PrintDossierCampaignIdRouteImport } from './routes/print.dossier.$campaignId'
@@ -116,6 +117,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const VVendorIdRoute = VVendorIdRouteImport.update({
+  id: '/v/$vendorId',
+  path: '/v/$vendorId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminLeadsLeadIdRoute = AdminLeadsLeadIdRouteImport.update({
   id: '/leads/$leadId',
   path: '/leads/$leadId',
@@ -154,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/vendor': typeof VendorRoute
+  '/v/$vendorId': typeof VVendorIdRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/leads/$leadId': typeof AdminLeadsLeadIdRoute
   '/admin/vendors/$vendorId': typeof AdminVendorsVendorIdRoute
@@ -176,6 +183,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/vendor': typeof VendorRoute
+  '/v/$vendorId': typeof VVendorIdRoute
   '/admin': typeof AdminIndexRoute
   '/admin/leads/$leadId': typeof AdminLeadsLeadIdRoute
   '/admin/vendors/$vendorId': typeof AdminVendorsVendorIdRoute
@@ -200,6 +208,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/terms': typeof TermsRoute
   '/vendor': typeof VendorRoute
+  '/v/$vendorId': typeof VVendorIdRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/leads/$leadId': typeof AdminLeadsLeadIdRoute
   '/admin/vendors/$vendorId': typeof AdminVendorsVendorIdRoute
@@ -225,6 +234,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/terms'
     | '/vendor'
+    | '/v/$vendorId'
     | '/admin/'
     | '/admin/leads/$leadId'
     | '/admin/vendors/$vendorId'
@@ -247,6 +257,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/terms'
     | '/vendor'
+    | '/v/$vendorId'
     | '/admin'
     | '/admin/leads/$leadId'
     | '/admin/vendors/$vendorId'
@@ -270,6 +281,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/terms'
     | '/vendor'
+    | '/v/$vendorId'
     | '/admin/'
     | '/admin/leads/$leadId'
     | '/admin/vendors/$vendorId'
@@ -294,6 +306,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
   VendorRoute: typeof VendorRoute
+  VVendorIdRoute: typeof VVendorIdRoute
   PrintDossierCampaignIdRoute: typeof PrintDossierCampaignIdRoute
   PrintQuoteQuoteIdRoute: typeof PrintQuoteQuoteIdRoute
 }
@@ -419,6 +432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/v/$vendorId': {
+      id: '/v/$vendorId'
+      path: '/v/$vendorId'
+      fullPath: '/v/$vendorId'
+      preLoaderRoute: typeof VVendorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/leads/$leadId': {
       id: '/admin/leads/$leadId'
       path: '/leads/$leadId'
@@ -481,6 +501,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
   VendorRoute: VendorRoute,
+  VVendorIdRoute: VVendorIdRoute,
   PrintDossierCampaignIdRoute: PrintDossierCampaignIdRoute,
   PrintQuoteQuoteIdRoute: PrintQuoteQuoteIdRoute,
 }

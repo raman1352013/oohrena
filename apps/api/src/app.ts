@@ -15,6 +15,7 @@ import { adminUserRoutes } from "./routes/admin-users.js";
 import { auditRoutes } from "./routes/audit.js";
 import { adminSystemRoutes, consentRoutes, healthRoutes } from "./routes/system.js";
 import { inventoryRoutes } from "./routes/inventory.js";
+import { publicRoutes } from "./routes/public.js";
 import { fileRoutes } from "./routes/files.js";
 import { adminVendorRoutes } from "./routes/admin-vendors.js";
 import { adminInventoryRoutes } from "./routes/admin-inventory.js";
@@ -93,6 +94,7 @@ export function createApp(cfg: Config) {
   v1.use("/audit-logs", auditRoutes());
   v1.use("/admin/audit-logs", auditRoutes());
   v1.use("/inventory", inventoryRoutes(cfg));
+  v1.use("/public", publicRoutes());
   v1.use("/holds", holdRoutes(cfg));
   v1.use("/availability-requests", availabilityRequestRoutes());
   v1.use("/leads", leadRoutes());

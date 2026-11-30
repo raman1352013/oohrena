@@ -14,11 +14,17 @@ export async function nextInventoryId(category: string, session?: ClientSession)
 
 type Flat = Record<string, unknown>;
 /** Flattens a listing into comparable fields for history rows. */
-export function flatten(i: Pick<InventoryDoc, "title" | "description" | "city" | "locality" | "landmark" | "address" | "pin" | "location" | "attributes" | "rate" | "pricingUnit" | "quantity">): Flat {
+export function flatten(i: InventoryDoc): Flat {
   const [lng, lat] = i.location?.coordinates ?? [];
   const out: Flat = {
     title: i.title, description: i.description ?? null, city: i.city, locality: i.locality, landmark: i.landmark ?? null,
     address: i.address, pin: i.pin, lat: lat ?? null, lng: lng ?? null, rate: i.rate, pricingUnit: i.pricingUnit, quantity: i.quantity,
+    faces: i.faces ?? null, faceDirection: i.faceDirection ?? null, trafficSide: i.trafficSide ?? null, illumination: i.illumination ?? null,
+    minBookingDays: i.minBookingDays ?? null, leadTimeDays: i.leadTimeDays ?? null, nextFreeDate: i.nextFreeDate ?? null,
+    ownership: i.ownership ?? null, rateIncludes: i.rateIncludes ?? null,
+    printingRate: i.printingRate ?? null, mountingRate: i.mountingRate ?? null,
+    gstApplicable: i.gstApplicable ?? null, gstRatePct: i.gstRatePct ?? null,
+    rateValidUntil: i.rateValidUntil ?? null, minBookingValue: i.minBookingValue ?? null,
   };
   for (const [k, v] of Object.entries((i.attributes ?? {}) as Flat)) out[`attributes.${k}`] = v;
   return out;
@@ -129,6 +135,12 @@ export function toOwnerView(i: InventoryDoc) {
     title: i.title, description: i.description ?? null, city: i.city, locality: i.locality, landmark: i.landmark ?? null,
     address: i.address, pin: i.pin, lat, lng, attributes: i.attributes ?? {}, rate: i.rate, pricingUnit: i.pricingUnit,
     quantity: i.quantity, indicativePrice: i.indicativePrice ?? null,
+    faces: i.faces ?? null, faceDirection: i.faceDirection ?? null, trafficSide: i.trafficSide ?? null,
+    illumination: i.illumination ?? null, minBookingDays: i.minBookingDays ?? null, leadTimeDays: i.leadTimeDays ?? null,
+    nextFreeDate: i.nextFreeDate ?? null, ownership: i.ownership ?? null, rateIncludes: i.rateIncludes ?? null,
+    printingRate: i.printingRate ?? null, mountingRate: i.mountingRate ?? null,
+    gstApplicable: i.gstApplicable ?? null, gstRatePct: i.gstRatePct ?? null,
+    rateValidUntil: i.rateValidUntil ?? null, minBookingValue: i.minBookingValue ?? null,
     photos: (i.photos ?? []).map((p) => ({ fileId: p.fileId, url: vendorPhotoUrl(p.fileId), uploadedAt: p.uploadedAt, capturedAt: p.capturedAt ?? null })),
     status: i.status, statusReason: i.statusReason ?? null, dataType: i.dataType ?? null, version: i.version,
     submittedAt: i.submittedAt ?? null, approvedAt: i.approvedAt ?? null, createdAt: i.createdAt, updatedAt: i.updatedAt,

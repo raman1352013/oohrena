@@ -22,8 +22,8 @@ describe("workspace access rules", () => {
 });
 
 describe("public pages (everything else needs sign-in)", () => {
-  it("opens the landing page, marketplace and auth pages without a session", () => {
-    for (const p of ["/", "/marketplace", "/login", "/register", "/forgot-password", "/terms"])
+  it("opens the landing page, marketplace, public vendor profiles and auth pages without a session", () => {
+    for (const p of ["/", "/marketplace", "/login", "/register", "/forgot-password", "/terms", "/v/VND-000001"])
       expect(isPublicPath(p)).toBe(true);
     expect(isPublicPath("/marketplace/")).toBe(true);
   });
@@ -32,6 +32,8 @@ describe("public pages (everything else needs sign-in)", () => {
     for (const p of [
       "/admin",
       "/client",
+      "/vendor",
+      "/vendor/x",
       "/reports",
       "/print/quote/QT-1",
       "/settings",

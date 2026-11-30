@@ -6,10 +6,11 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useCreatePartnerLead, usePartnerEarnings, usePartnerLeads } from "@/lib/partner-api";
-import { HandCoins, ListChecks, UserPlus } from "lucide-react";
+import { HandCoins, ListChecks, UserPlus, Wallet } from "lucide-react";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
+import { WalletPanel } from "@/components/app/WalletPanel";
 
-const PARTNER_TABS = ["refer", "referrals", "commission"] as const;
+const PARTNER_TABS = ["refer", "referrals", "commission", "wallet"] as const;
 type PartnerTab = (typeof PARTNER_TABS)[number];
 
 export const Route = createFileRoute("/partner")({
@@ -87,6 +88,7 @@ function Partner() {
             item("refer", "New referral", UserPlus),
             item("referrals", "Referrals", ListChecks, leads?.length),
             item("commission", "Commission", HandCoins),
+            item("wallet", "Wallet", Wallet),
           ],
         },
       ]}
@@ -258,6 +260,7 @@ function Partner() {
             )}
           </KCard>
         )}
+        {tab === "wallet" && <WalletPanel role="growth_partner" />}
       </div>
     </WorkspaceShell>
   );

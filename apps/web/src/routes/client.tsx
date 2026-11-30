@@ -1,16 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarCheck, FileText, Inbox, ReceiptIndianRupee, UserRound } from "lucide-react";
+import { CalendarCheck, FileText, Inbox, ReceiptIndianRupee, UserRound, Wallet } from "lucide-react";
 import { ClientHeading, MyInquiries } from "@/components/app/client/MyInquiries";
 import { MyBookings, MyQuotations } from "@/components/app/client/QuotesBookings";
 import { ClientPayments } from "@/components/app/FinanceCards";
 import { ClientProfileCard } from "@/components/app/client/ClientProfileCard";
+import { WalletPanel } from "@/components/app/WalletPanel";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { Stats } from "@/components/app/kit";
 import { useMyLeads } from "@/lib/marketplace-api";
 import { useMyBookings, useMyQuotes } from "@/lib/deals-api";
 import { useMyPayments } from "@/lib/finance-api";
 
-const CLIENT_TABS = ["inquiries", "quotations", "bookings", "payments", "profile"] as const;
+const CLIENT_TABS = ["inquiries", "quotations", "bookings", "payments", "wallet", "profile"] as const;
 type ClientTab = (typeof CLIENT_TABS)[number];
 
 export const Route = createFileRoute("/client")({
@@ -59,16 +60,23 @@ function ClientPortal() {
       label="Client"
       groups={[
         { items: NAV.map((n) => item(n.tab, n.label, n.icon)) },
-        { label: "Account", items: [item("profile", "Profile", UserRound)] },
+        {
+          label: "Account",
+          items: [
+            item("wallet", "Wallet", Wallet),
+            item("profile", "Profile", UserRound),
+          ],
+        },
       ]}
     >
       <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-5">
         <ClientHeading />
-        {tab !== "profile" && <ClientSummary />}
+        {tab !== "profile" && tab !== "wallet" && <ClientSummary />}
         {tab === "inquiries" && <MyInquiries />}
         {tab === "quotations" && <MyQuotations />}
         {tab === "bookings" && <MyBookings />}
         {tab === "payments" && <ClientPayments />}
+        {tab === "wallet" && <WalletPanel role="client" />}
         {tab === "profile" && <ClientProfileCard />}
       </div>
     </WorkspaceShell>

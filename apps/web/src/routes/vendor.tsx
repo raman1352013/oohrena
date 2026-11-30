@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { useSession } from "@/lib/auth";
@@ -11,9 +12,11 @@ import { TeamPanel } from "@/components/app/vendor/TeamPanel";
 import { VendorShell, VENDOR_TABS, type VendorTab } from "@/components/app/vendor/VendorShell";
 import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
 import { VendorPayables } from "@/components/app/FinanceCards";
-import { VENDOR_ROLE_LABELS, type VendorRole } from "@oohrena/shared";
+import { VENDOR_ROLE_LABELS, type OnboardingReward, type VendorRole } from "@oohrena/shared";
 import { OnboardingWizard } from "@/components/app/vendor/OnboardingWizard";
 import { VendorDashboard } from "@/components/app/vendor/VendorDashboard";
+import { WalletPanel } from "@/components/app/WalletPanel";
+import { GiftBox } from "@/components/app/GiftBox";
 
 export const Route = createFileRoute("/vendor")({
   validateSearch: (search: Record<string, unknown>): { tab?: VendorTab | undefined } => {
@@ -47,6 +50,7 @@ function VendorHub() {
   const nav = useNavigate();
   const search = Route.useSearch();
   const currentTab: VendorTab = search.tab ?? "overview";
+  const [reward, setReward] = useState<OnboardingReward>(null);
 
   if (me.isPending) return <Loading />;
   if (me.isError)
@@ -66,7 +70,10 @@ function VendorHub() {
     // Next step after the profile is the vendor's sites, so open Inventory straight away.
     return (
       <OnboardingWizard
-        onSubmitted={() => void nav({ to: "/vendor", search: { tab: "inventory" } })}
+        onSubmitted={(res) => {
+          if (res.reward) setReward(res.reward);
+          void nav({ to: "/vendor", search: { tab: "inventory" } });
+        }}
       />
     );
   }
@@ -92,6 +99,15 @@ function VendorHub() {
           </div>
           <div className="flex items-center gap-2">
             {v.kycStatus === "pending" && <Pill tone="saffron">Under review</Pill>}
+            {v.kycStatus === "approved" && (
+              <Link
+                to="/v/$vendorId"
+                params={{ vendorId: v.vendorId }}
+                className="text-[12px] font-medium text-saffron-deep hover:underline"
+              >
+                View public profile
+              </Link>
+            )}
             <KycPill status={v.kycStatus} />
           </div>
         </div>
@@ -150,6 +166,8 @@ function VendorHub() {
           </div>
         )}
 
+        {currentTab === "wallet" && <WalletPanel role="vendor" />}
+
         {currentTab === "kyc" && (isOwner || isManager) && (
           <div className="grid lg:grid-cols-2 gap-5">
             <KycPanel me={v} />
@@ -159,6 +177,14 @@ function VendorHub() {
 
         {currentTab === "team" && (isOwner || isManager) && <TeamPanel isOwner={isOwner} />}
       </div>
+      <GiftBox
+        reward={reward}
+        onShare={() => {
+          setReward(null);
+          void nav({ to: "/vendor", search: { tab: "wallet" } });
+        }}
+        onClose={() => setReward(null)}
+      />
     </VendorShell>
   );
 }

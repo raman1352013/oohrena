@@ -55,7 +55,7 @@ export const PUBLIC_PATHS = [
 /** Pages anyone may open. Every other page needs a signed-in user (deny by default). */
 export const isPublicPath = (path: string) => {
   const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
-  return PUBLIC_PATHS.includes(p);
+  return PUBLIC_PATHS.includes(p) || p.startsWith("/v/");
 };
 
 export function rolesFor(path: string) {

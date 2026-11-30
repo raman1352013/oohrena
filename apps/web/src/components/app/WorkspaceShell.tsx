@@ -64,11 +64,11 @@ export function WorkspaceShell({
         "group flex items-center gap-2.5 rounded-lg text-[13px] transition-[background-color,color,box-shadow] duration-150 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-saffron/50",
         compact ? "h-9 px-3 shrink-0" : "h-9 px-2.5",
         x.active
-          ? "bg-card text-ink font-semibold shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-line"
-          : "text-mute hover:text-ink hover:bg-card/70",
+          ? "bg-navy text-navy-foreground font-semibold shadow-sm"
+          : "text-mute hover:text-ink hover:bg-card/80",
       )}
     >
-      <x.icon size={16} strokeWidth={1.75} className={x.active ? "text-saffron-deep" : ""} />
+      <x.icon size={16} strokeWidth={1.75} className={x.active ? "text-saffron" : ""} />
       {x.label}
       {!!x.n && (
         <span
@@ -85,7 +85,7 @@ export function WorkspaceShell({
 
   return (
     <div className="md:grid md:grid-cols-[232px_minmax(0,1fr)]">
-      <aside className="no-print hidden md:flex flex-col sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto border-r border-line px-3 py-4 gap-1">
+      <aside className="no-print hidden md:flex flex-col sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto border-r border-line bg-card/50 px-3 py-4 gap-1">
         {action && (
           <button
             type="button"

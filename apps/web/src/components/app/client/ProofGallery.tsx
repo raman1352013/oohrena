@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Download } from "lucide-react";
-import { useBookingProofs } from "@/lib/execution-api";
+import { Download, Expand, X } from "lucide-react";
+import { PROOF_TYPE_LABEL, type ProofType } from "@oohrena/shared";
+import { useBookingProofs, type ProofView } from "@/lib/execution-api";
 import { assetUrl } from "@/lib/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Btn, Empty, Pill } from "@/components/app/kit";
+import { Btn, Empty, Pill, Tabs } from "@/components/app/kit";
 import { ProofTile } from "@/components/app/ProofMedia";
 import { IssueForm } from "@/components/app/vendor/WorkOrdersCard";
+
+type FilterTab = "all" | ProofType;
 
 /** Client view: only proof that OOHRENA has verified, for this client's own booking. Links expire after a few minutes. */
 export function ProofGallery({
@@ -17,12 +20,27 @@ export function ProofGallery({
 }) {
   const g = useBookingProofs(bookingId);
   const [report, setReport] = useState(false);
+  const [tab, setTab] = useState<FilterTab>("all");
+  const [lightbox, setLightbox] = useState<ProofView>();
+
+  const proofs = g.data?.proofs ?? [];
+  const filtered = tab === "all" ? proofs : proofs.filter((p) => p.type === tab);
+  const tabList = [
+    { id: "all" as const, label: "All", n: proofs.length },
+    ...(["before", "periodic", "after"] as const).map((t) => ({
+      id: t,
+      label: PROOF_TYPE_LABEL[t],
+      n: proofs.filter((p) => p.type === t).length,
+    })),
+  ];
+
   return (
     <Dialog
       open={!!bookingId}
       onOpenChange={(o) => {
         if (!o) {
           setReport(false);
+          setLightbox(undefined);
           onClose();
         }
       }}
@@ -47,10 +65,23 @@ export function ProofGallery({
           <p className="text-destructive">{g.error.message}</p>
         ) : (
           <div className="space-y-4 text-[13px]">
-            {g.data.proofs.length ? (
-              <div className="flex flex-wrap gap-3">
-                {g.data.proofs.map((p) => (
-                  <ProofTile key={p.proofId} p={p} />
+            {proofs.length > 0 && <Tabs tabs={tabList} value={tab} onChange={setTab} />}
+            {filtered.length ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {filtered.map((p) => (
+                  <div key={p.proofId} className="relative group">
+                    <ProofTile p={p} />
+                    {!p.mime.startsWith("video/") && (
+                      <button
+                        type="button"
+                        aria-label={`Expand ${p.proofId}`}
+                        onClick={() => setLightbox(p)}
+                        className="absolute top-2 right-2 size-7 rounded-md bg-navy/75 text-navy-foreground grid place-items-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <Expand size={13} />
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             ) : (
@@ -97,6 +128,29 @@ export function ProofGallery({
           </div>
         )}
       </DialogContent>
+      {lightbox && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightbox(undefined)}
+          className="fixed inset-0 z-50 bg-black/85 grid place-items-center p-4"
+        >
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={() => setLightbox(undefined)}
+            className="absolute top-4 right-4 size-9 rounded-full bg-card text-ink grid place-items-center"
+          >
+            <X size={18} />
+          </button>
+          <img
+            src={assetUrl(lightbox.url)}
+            alt={`${PROOF_TYPE_LABEL[lightbox.type]} proof`}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[88vh] max-w-[92vw] rounded-lg object-contain"
+          />
+        </div>
+      )}
     </Dialog>
   );
 }

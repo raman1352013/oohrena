@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AVAILABILITY_STATE_LABEL, type DayAvailability } from "@oohrena/shared";
 import { cn } from "@/lib/utils";
 
@@ -11,16 +12,25 @@ const CELL: Record<string, string> = {
   expired: "bg-card text-mute border-line",
 };
 
-/** Month grids of days coloured by state. Partly used days (LED slots, fleets) show free/total. */
+/** Month grids of days coloured by state. Supports optional click-and-drag range selection. */
 export function AvailabilityCalendar({
   days,
   unitLabel,
   showUnits,
+  selectedFrom,
+  selectedTo,
+  onSelectRange,
 }: {
   days: DayAvailability[];
-  unitLabel?: string;
-  showUnits?: boolean;
+  unitLabel?: string | undefined;
+  showUnits?: boolean | undefined;
+  selectedFrom?: string | undefined;
+  selectedTo?: string | undefined;
+  onSelectRange?: ((from: string, to: string) => void) | undefined;
 }) {
+  const [dragAnchor, setDragAnchor] = useState<string | null>(null);
+  const [dragHover, setDragHover] = useState<string | null>(null);
+
   if (!days.length) return null;
   const months = new Map<string, DayAvailability[]>();
   for (const d of days) {
@@ -28,8 +38,29 @@ export function AvailabilityCalendar({
     if (!months.has(k)) months.set(k, []);
     months.get(k)!.push(d);
   }
+
+  const activeFrom =
+    dragAnchor && dragHover ? (dragAnchor < dragHover ? dragAnchor : dragHover) : selectedFrom;
+  const activeTo =
+    dragAnchor && dragHover ? (dragAnchor > dragHover ? dragAnchor : dragHover) : selectedTo;
+
+  const commitDrag = (endDate?: string) => {
+    if (!dragAnchor || !onSelectRange) return;
+    const end = endDate ?? dragHover ?? dragAnchor;
+    const f = dragAnchor < end ? dragAnchor : end;
+    const t = dragAnchor > end ? dragAnchor : end;
+    setDragAnchor(null);
+    setDragHover(null);
+    onSelectRange(f, t);
+  };
+
   return (
-    <div className="space-y-3">
+    <div
+      className="space-y-3 select-none"
+      onMouseLeave={() => {
+        if (dragAnchor) commitDrag();
+      }}
+    >
       <div className="grid sm:grid-cols-2 gap-4">
         {[...months.entries()].map(([k, list]) => {
           const first = new Date(`${list[0]!.date}T00:00:00Z`);
@@ -54,12 +85,40 @@ export function AvailabilityCalendar({
                 ))}
                 {list.map((d) => {
                   const partial = d.state === "available" && d.used > 0;
+                  const inRange =
+                    !!activeFrom && !!activeTo && d.date >= activeFrom && d.date <= activeTo;
                   return (
                     <div
                       key={d.date}
+                      role={onSelectRange ? "button" : undefined}
+                      tabIndex={onSelectRange ? 0 : undefined}
+                      onMouseDown={
+                        onSelectRange
+                          ? () => {
+                              setDragAnchor(d.date);
+                              setDragHover(d.date);
+                            }
+                          : undefined
+                      }
+                      onMouseEnter={
+                        onSelectRange && dragAnchor ? () => setDragHover(d.date) : undefined
+                      }
+                      onMouseUp={onSelectRange ? () => commitDrag(d.date) : undefined}
+                      onKeyDown={
+                        onSelectRange
+                          ? (e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                onSelectRange(d.date, d.date);
+                              }
+                            }
+                          : undefined
+                      }
                       title={`${d.date}: ${partial ? `${d.free} of ${d.capacity} ${unitLabel ?? ""} free` : AVAILABILITY_STATE_LABEL[d.state]}`}
                       className={cn(
-                        "h-7 rounded border grid place-items-center leading-none",
+                        "h-7 rounded border grid place-items-center leading-none transition-shadow",
+                        onSelectRange && "cursor-pointer hover:ring-1 hover:ring-saffron",
+                        inRange && "ring-2 ring-saffron ring-offset-1",
                         CELL[partial ? "limited" : d.state],
                       )}
                     >

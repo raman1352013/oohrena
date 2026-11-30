@@ -131,7 +131,13 @@ export function OwnerAvailabilityDialog({
               )}
             </div>
 
-            <AvailabilityCalendar days={cal.data.days} showUnits={cap > 1} />
+            <AvailabilityCalendar
+              days={cal.data.days}
+              showUnits={cap > 1}
+              selectedFrom={form.from}
+              selectedTo={form.to}
+              onSelectRange={(f, t) => setForm((prev) => ({ ...prev, from: f, to: t }))}
+            />
 
             <div>
               <div className="font-semibold mb-2">Holds, bookings and blocks (next 90 days)</div>

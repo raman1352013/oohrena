@@ -31,7 +31,7 @@ import { ROLE_HOME, useSession } from "@/lib/auth";
 import { inr, selectCls } from "@/lib/format";
 import { useSearch, type SearchItem } from "@/lib/marketplace-api";
 import { cn } from "@/lib/utils";
-import { Btn, Photo, Pill } from "@/components/app/kit";
+import { Btn, Photo, Pill, Stats } from "@/components/app/kit";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/")({
@@ -81,6 +81,14 @@ const STEPS: { title: string; body: string; icon: LucideIcon }[] = [
   { title: "Grow", body: "Proof photos and a report for every campaign.", icon: TrendingUp },
 ];
 
+const PILOT_CITIES = [
+  { name: "Orai", state: "U.P.", landmark: "Vindhyavasini Temple" },
+  { name: "Jhansi", state: "U.P.", landmark: "Jhansi Fort" },
+  { name: "Gwalior", state: "M.P.", landmark: "Gwalior Fort" },
+  { name: "Guna", state: "M.P.", landmark: "Parvati River Bridge" },
+  { name: "Shivpuri", state: "M.P.", landmark: "Madhav National Park" },
+] as const;
+
 const wrap = "max-w-[1216px] mx-auto px-4 md:px-8";
 
 function Landing() {
@@ -89,12 +97,106 @@ function Landing() {
   return (
     <main>
       <Hero signedIn={!!user} homeHref={user ? ROLE_HOME[user.role] : undefined} />
+      <PilotCities />
       <Formats />
       <LiveMedia />
       <HowItWorks />
+      {!user && <AudienceCtas />}
       {!user && <VendorBand />}
       <Footer />
     </main>
+  );
+}
+
+function PilotCities() {
+  return (
+    <section className="border-b border-line bg-card">
+      <div className={`${wrap} py-10 space-y-6`}>
+        <Stats
+          items={[
+            { label: "Media formats", value: CATEGORY_DEFS.length },
+            { label: "Pilot cities", value: PILOT_CITIES.length },
+            { label: "Verified inventory", value: "100%", tone: "verified" },
+          ]}
+        />
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {PILOT_CITIES.map((c) => (
+            <Link
+              key={c.name}
+              to="/marketplace"
+              search={{ city: c.name }}
+              className="group rounded-xl border border-line bg-canvas p-4 transition-all hover:-translate-y-0.5 hover:border-saffron/50"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-[16px] text-ink">{c.name}</span>
+                <Pill tone="neutral">{c.state}</Pill>
+              </div>
+              <div className="mt-1.5 flex items-center gap-1 text-[12px] text-mute">
+                <MapPin size={12} className="shrink-0 text-saffron-deep" aria-hidden />
+                <span className="truncate">{c.landmark}</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function AudienceCtas() {
+  return (
+    <section className={`${wrap} pb-12`}>
+      <div className="grid md:grid-cols-2 gap-4">
+        <div className="rounded-2xl border border-line bg-card p-6 md:p-8 flex flex-col justify-between gap-6">
+          <div className="space-y-3">
+            <Pill tone="saffron">For Brands & Clients</Pill>
+            <h2 className="text-[22px] font-semibold tracking-tight">Plan & book verified OOH</h2>
+            <ul className="space-y-1.5 text-[14px] text-mute">
+              <li className="flex items-center gap-2">
+                <Check size={15} className="text-verified shrink-0" /> Verified sites with honest availability
+              </li>
+              <li className="flex items-center gap-2">
+                <Check size={15} className="text-verified shrink-0" /> Itemised GST quotations
+              </li>
+              <li className="flex items-center gap-2">
+                <Check size={15} className="text-verified shrink-0" /> Time & GPS-stamped proof of display
+              </li>
+            </ul>
+          </div>
+          <div>
+            <Link to="/marketplace">
+              <Btn>
+                Explore inventory <ArrowRight size={15} />
+              </Btn>
+            </Link>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-line bg-card p-6 md:p-8 flex flex-col justify-between gap-6">
+          <div className="space-y-3">
+            <Pill tone="verified">For Vendors & Media Owners</Pill>
+            <h2 className="text-[22px] font-semibold tracking-tight">Manage inventory & payouts</h2>
+            <ul className="space-y-1.5 text-[14px] text-mute">
+              <li className="flex items-center gap-2">
+                <Check size={15} className="text-verified shrink-0" /> Bulk CSV & mobile site onboarding
+              </li>
+              <li className="flex items-center gap-2">
+                <Check size={15} className="text-verified shrink-0" /> Live calendar & offline date blocking
+              </li>
+              <li className="flex items-center gap-2">
+                <Check size={15} className="text-verified shrink-0" /> Traceable work orders & settlements
+              </li>
+            </ul>
+          </div>
+          <div>
+            <Link to="/register" search={{ as: "vendor" }}>
+              <Btn variant="dark">
+                List your sites <ArrowRight size={15} />
+              </Btn>
+            </Link>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 

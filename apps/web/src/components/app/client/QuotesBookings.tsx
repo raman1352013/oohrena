@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { QuoteBreakdown, QuotePill } from "@/components/app/QuoteBreakdown";
 import { cn } from "@/lib/utils";
 import { ProofGallery } from "./ProofGallery";
@@ -39,34 +40,99 @@ export function MyQuotations() {
       {},
     ),
   );
+  const columns: ColumnDef<(typeof latest)[number]>[] = [
+    {
+      id: "quoteId",
+      header: "Quote ID",
+      accessorKey: "quoteId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "sites",
+      header: "Sites",
+      accessorFn: (q) => `${q.items.map((i) => i.title).join(", ")} ${q.leadId}`,
+      cell: (q) => (
+        <div>
+          <div className="line-clamp-1">{q.items.map((i) => i.title).join(", ")}</div>
+          <div className="text-mute text-[12px]">Lead {q.leadId}</div>
+        </div>
+      ),
+    },
+    {
+      id: "total",
+      header: "Total",
+      accessorKey: "total",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (q) => inr(q.total),
+    },
+    {
+      id: "validUntil",
+      header: "Valid until",
+      accessorKey: "validUntil",
+      sortable: true,
+      className: "text-mute text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      filterable: true,
+      filterOptions: [
+        { label: "Released", value: "released" },
+        { label: "Approved", value: "approved" },
+        { label: "Rejected", value: "rejected" },
+        { label: "Revision requested", value: "revision_requested" },
+        { label: "Expired", value: "expired" },
+        { label: "Booked", value: "booked" },
+      ],
+      cell: (q) => <QuotePill status={q.status} />,
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (q) => (
+        <Btn
+          variant={q.status === "released" ? "primary" : "secondary"}
+          className="h-8 px-3 text-[12px]"
+          onClick={() => setOpen(q.quoteId)}
+        >
+          {q.status === "released" ? "Review & decide" : "View"}
+        </Btn>
+      ),
+    },
+  ];
   return (
-    <KCard title="Quotes" bodyClass="divide-y divide-line">
-      {quotes.isPending ? (
-        <Loading />
-      ) : !latest.length ? (
-        <Empty title="No quotes" />
-      ) : (
-        latest.map((q) => (
-          <div key={q.quoteId} className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]">
-            <span className="font-mono text-[12px] w-44">{q.quoteId}</span>
-            <span className="flex-1 min-w-48">
-              {q.items.map((i) => i.title).join(", ")}
-              <span className="text-mute text-[12px] block">
-                Lead {q.leadId} · valid until {q.validUntil}
-              </span>
-            </span>
-            <span className="font-semibold">{inr(q.total)}</span>
-            <QuotePill status={q.status} />
-            <Btn
-              variant={q.status === "released" ? "primary" : "secondary"}
-              className="h-8 px-3 text-[12px]"
-              onClick={() => setOpen(q.quoteId)}
-            >
-              {q.status === "released" ? "Review & decide" : "View"}
-            </Btn>
+    <KCard title="Quotes" bodyClass="p-4">
+      <DataTable
+        data={latest}
+        columns={columns}
+        keyExtractor={(q) => q.quoteId}
+        loading={quotes.isPending}
+        emptyTitle="No quotes"
+        searchPlaceholder="Search quotes..."
+        mobileCard={(q) => (
+          <div className="space-y-2 text-[13px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[12px]">{q.quoteId}</span>
+              <QuotePill status={q.status} />
+            </div>
+            <div className="line-clamp-1">{q.items.map((i) => i.title).join(", ")}</div>
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">{inr(q.total)}</span>
+              <Btn
+                variant={q.status === "released" ? "primary" : "secondary"}
+                size="sm"
+                onClick={() => setOpen(q.quoteId)}
+              >
+                {q.status === "released" ? "Review & decide" : "View"}
+              </Btn>
+            </div>
           </div>
-        ))
-      )}
+        )}
+      />
       <QuoteDialog id={open} onClose={() => setOpen(undefined)} onPick={setOpen} />
     </KCard>
   );
@@ -225,6 +291,48 @@ function QuoteDialog({
   );
 }
 
+const CAMPAIGN_STEPS = ["Inquiry", "Quotation", "Booking", "Execution", "Report"] as const;
+
+function CampaignStepper({ step }: { step: number }) {
+  return (
+    <ol className="flex items-center w-full gap-1" aria-label="Campaign progress">
+      {CAMPAIGN_STEPS.map((label, i) => {
+        const done = i < step;
+        const active = i === step;
+        return (
+          <li key={label} className="flex items-center flex-1 min-w-0 last:flex-none">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span
+                className={cn(
+                  "size-5 rounded-full grid place-items-center text-[10px] font-bold border shrink-0",
+                  done
+                    ? "bg-verified border-verified text-white"
+                    : active
+                      ? "bg-saffron border-saffron text-white"
+                      : "bg-card border-line text-mute",
+                )}
+              >
+                {done ? "✓" : i + 1}
+              </span>
+              <span
+                className={cn(
+                  "text-[11px] truncate hidden sm:inline",
+                  i <= step ? "text-ink font-medium" : "text-mute",
+                )}
+              >
+                {label}
+              </span>
+            </div>
+            {i < CAMPAIGN_STEPS.length - 1 && (
+              <div className={cn("flex-1 h-0.5 mx-1.5", done ? "bg-verified" : "bg-line")} />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function MyBookings() {
   const b = useMyBookings();
   const { cancel } = useClientActions();
@@ -250,6 +358,19 @@ export function MyBookings() {
               <span className="block text-[12px] text-mute">
                 {dayRange(x.start, x.end)} · Booked {fmtDate(x.createdAt)}
               </span>
+              {x.status !== "cancelled" && (
+                <div className="mt-2 max-w-md">
+                  <CampaignStepper
+                    step={
+                      x.status === "completed"
+                        ? 4
+                        : x.status === "live"
+                          ? 3
+                          : 2
+                    }
+                  />
+                </div>
+              )}
               {x.cancellation && (
                 <span className="block text-[12px] text-destructive">
                   Cancelled: fee {inr(x.cancellation.fee)}, refundable{" "}

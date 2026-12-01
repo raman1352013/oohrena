@@ -7,6 +7,7 @@ import {
   Images,
   Inbox,
   Layers,
+  LayoutDashboard,
   Megaphone,
   Plus,
   Server,
@@ -20,6 +21,7 @@ import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { NewLeadDialog } from "./NewLeadDialog";
 
 export const ADMIN_TABS = [
+  "overview",
   "inbox",
   "bookings",
   "campaigns",
@@ -47,7 +49,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
     icon,
     n,
     to: "/admin",
-    search: t === "inbox" ? {} : { tab: t },
+    search: t === "overview" ? {} : { tab: t },
     active: !onReports && tab === t,
   });
 
@@ -58,6 +60,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
       groups={[
         {
           items: [
+            to("overview", "Overview", LayoutDashboard),
             to("inbox", "Inbox", Inbox, d?.leads.new),
             to(
               "bookings",

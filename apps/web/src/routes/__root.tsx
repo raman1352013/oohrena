@@ -140,7 +140,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <div className="min-h-screen bg-canvas font-sans text-ink">
+      <div className="min-h-screen bg-canvas font-sans text-ink [&:has([data-workspace-shell])_.app-top-header]:md:hidden">
         <AppHeader />
         <AuthGate>
           <Outlet />

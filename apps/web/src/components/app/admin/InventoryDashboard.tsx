@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   FileSearch,
+  Inbox,
   Layers,
   MapPin,
   Store,
@@ -32,7 +33,7 @@ const CAT_COLORS = [
 ];
 
 /** Admin inventory dashboard. Counts come from GET /admin/inventory/summary (aggregated in the DB). */
-export function InventoryDashboard() {
+export function InventoryDashboard({ hideTiles = false }: { hideTiles?: boolean | undefined } = {}) {
   const s = useInventorySummary();
   if (s.isPending) return <Loading rows={4} />;
   if (s.isError) return <div className="text-destructive text-[13px]">{s.error.message}</div>;
@@ -57,14 +58,16 @@ export function InventoryDashboard() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-        <Tile icon={Layers} label="Total sites" value={d.total} tone="bg-navy" />
-        <Tile icon={CheckCircle2} label="Live" value={d.live} tone="bg-verified" />
-        <Tile icon={MapPin} label="Available today" value={d.availableToday} tone="bg-[#0891b2]" />
-        <Tile icon={CalendarClock} label="Booked today" value={d.bookedToday} tone="bg-saffron" />
-        <Tile icon={Clock} label="On hold today" value={d.heldToday} tone="bg-hold" />
-        <Tile icon={FileSearch} label="In review" value={d.status.pending} tone="bg-[#7c3aed]" />
-      </div>
+      {!hideTiles && (
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <Tile icon={Layers} label="Total sites" value={d.total} tone="bg-navy" />
+          <Tile icon={CheckCircle2} label="Live" value={d.live} tone="bg-verified" />
+          <Tile icon={MapPin} label="Available today" value={d.availableToday} tone="bg-[#0891b2]" />
+          <Tile icon={CalendarClock} label="Booked today" value={d.bookedToday} tone="bg-saffron" />
+          <Tile icon={Clock} label="On hold today" value={d.heldToday} tone="bg-hold" />
+          <Tile icon={FileSearch} label="In review" value={d.status.pending} tone="bg-[#7c3aed]" />
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-3 gap-5">
         <Panel title="Inventory status">
@@ -133,8 +136,8 @@ export function InventoryDashboard() {
           </Panel>
           <Panel title="Quick actions">
             <div className="grid grid-cols-2 gap-3">
+              <Action icon={Inbox} label="Inquiries" to="/admin" tab="inbox" />
               <Action icon={FileSearch} label="Review queue" to="/admin" tab="vendors" />
-              <Action icon={Store} label="Vendors" to="/admin" tab="vendors" />
               <Action icon={CalendarClock} label="Bookings" to="/admin" tab="bookings" />
               <Action icon={BarChart3} label="Reports" to="/reports" />
             </div>
@@ -354,13 +357,18 @@ function Donut({
         </div>
       </div>
       <ul className="space-y-1.5 text-[12px] flex-1 min-w-0">
-        {slices.map((x) => (
-          <li key={x.name} className="flex items-center gap-2">
-            <span className="size-2.5 rounded-full shrink-0" style={{ background: x.color }} />
-            <span className="flex-1">{x.name}</span>
-            <span className="tabular-nums font-medium">{x.value}</span>
-          </li>
-        ))}
+        {slices.map((x) => {
+          const pct = total > 0 ? Math.round((x.value / total) * 100) : 0;
+          return (
+            <li key={x.name} className="flex items-center gap-2">
+              <span className="size-2.5 rounded-full shrink-0" style={{ background: x.color }} />
+              <span className="flex-1 truncate">{x.name}</span>
+              <span className="tabular-nums font-medium">
+                {x.value} <span className="text-[11px] text-mute">({pct}%)</span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -408,7 +416,7 @@ function Action({
   icon: LucideIcon;
   label: string;
   to: "/admin" | "/reports";
-  tab?: "vendors" | "bookings" | undefined;
+  tab?: "inbox" | "vendors" | "bookings" | undefined;
 }) {
   return (
     <Link

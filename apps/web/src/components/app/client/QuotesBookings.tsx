@@ -293,7 +293,7 @@ function QuoteDialog({
 
 const CAMPAIGN_STEPS = ["Inquiry", "Quotation", "Booking", "Execution", "Report"] as const;
 
-function CampaignStepper({ step }: { step: number }) {
+export function CampaignStepper({ step }: { step: number }) {
   return (
     <ol className="flex items-center w-full gap-1" aria-label="Campaign progress">
       {CAMPAIGN_STEPS.map((label, i) => {

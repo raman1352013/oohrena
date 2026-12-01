@@ -1,7 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Globe, HelpCircle, MapPin, type LucideIcon } from "lucide-react";
+import { useSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { PinLogo } from "@/components/app/kit";
+import { AccountMenu, LeadQuickSearch } from "@/components/app/AppHeader";
 
 /** One sidebar entry. `to` + `search` is where it goes; the open section always lives in the URL. */
 export type NavItem = {
@@ -20,8 +23,10 @@ export type NavGroup = { label?: string | undefined; items: NavItem[] };
 export type ShellAction = { label: string; icon: LucideIcon; onClick: () => void };
 
 /**
- * The one workspace layout for every role: a sidebar on desktop and a scrolling row on phones.
- * Groups are separated by a rule; empty groups are dropped, so role-filtered menus stay tidy.
+ * The unified SaaS workspace layout for every role:
+ * - Full-height Deep Navy sidebar on desktop with OOHRENA brand header
+ * - Crisp white utility top bar on desktop (pilot strip, quick search, account menu)
+ * - Horizontal scrolling pill bar on phones
  */
 export function WorkspaceShell({
   label,
@@ -30,19 +35,17 @@ export function WorkspaceShell({
   padded = false,
   children,
 }: {
-  /** Accessible name of the navigation, e.g. "Admin". */
   label: string;
   groups: NavGroup[];
   action?: ShellAction | undefined;
-  /** Wrap the content in the standard page padding (pages that don't pad themselves). */
   padded?: boolean | undefined;
   children: ReactNode;
 }) {
+  const { data: user } = useSession();
   const visible = groups.filter((g) => g.items.length > 0);
   const all = visible.flatMap((g) => g.items);
   const activeId = all.find((x) => x.active)?.id ?? "";
 
-  // Phones: keep the open section visible in the scrolling row (horizontal only, never the page).
   const row = useRef<HTMLElement>(null);
   useEffect(() => {
     const nav = row.current;
@@ -76,21 +79,27 @@ export function WorkspaceShell({
         size={16}
         strokeWidth={1.75}
         className={cn(
-          compact ? (x.active ? "text-saffron" : "") : x.active ? "text-white" : "text-navy-foreground/65 group-hover:text-white",
+          compact
+            ? x.active
+              ? "text-saffron"
+              : ""
+            : x.active
+              ? "text-white"
+              : "text-navy-foreground/65 group-hover:text-white",
         )}
       />
       {x.label}
       {!!x.n && (
         <span
           className={cn(
-            "ml-auto pl-2 text-[12px] tabular-nums",
+            "ml-auto pl-2 text-[11px] font-semibold tabular-nums rounded-full px-1.5 py-0.5",
             compact
               ? x.active
                 ? "text-navy-foreground"
                 : "text-mute"
               : x.active
-                ? "text-white/90"
-                : "text-navy-foreground/60 group-hover:text-white",
+                ? "bg-white/20 text-white"
+                : "bg-white/10 text-navy-foreground/85",
           )}
         >
           {x.n}
@@ -100,34 +109,83 @@ export function WorkspaceShell({
   );
 
   return (
-    <div className="md:grid md:grid-cols-[236px_minmax(0,1fr)]">
-      <aside className="no-print hidden md:flex flex-col sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto bg-navy text-navy-foreground px-3 py-4 gap-1">
+    <div data-workspace-shell="true" className="md:grid md:grid-cols-[248px_minmax(0,1fr)] min-h-screen">
+      {/* Full-height Deep Navy SaaS Sidebar */}
+      <aside className="no-print hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto bg-navy text-navy-foreground px-3.5 py-4 gap-1 border-r border-white/10">
+        <Link to="/" className="flex items-center gap-2.5 px-2 pb-4 mb-2 border-b border-white/10">
+          <PinLogo size={30} />
+          <div className="min-w-0 leading-tight">
+            <div className="font-bold tracking-wide text-[15px] text-white">OOHRENA</div>
+            <div className="text-[10px] text-navy-foreground/60 truncate">
+              Every Media. One Marketplace.
+            </div>
+          </div>
+        </Link>
+
         {action && (
           <button
             type="button"
             onClick={action.onClick}
-            className="mb-3 h-9 px-2.5 rounded-lg bg-saffron text-primary-foreground text-[13px] font-semibold flex items-center gap-2 hover:bg-saffron-deep transition-colors"
+            className="mb-3 h-9 px-3 rounded-lg bg-saffron text-primary-foreground text-[13px] font-semibold flex items-center gap-2 hover:bg-saffron-deep transition-colors shadow-xs"
           >
             <action.icon size={16} strokeWidth={2} />
             {action.label}
           </button>
         )}
-        {visible.map((g, i) => (
-          <div key={g.label ?? i}>
-            {i > 0 && <div className="my-3 border-t border-white/10" />}
-            {g.label && (
-              <div className="px-2.5 py-1 text-[11px] font-semibold text-navy-foreground/50 uppercase tracking-wider">
-                {g.label}
-              </div>
-            )}
-            <nav aria-label={g.label ? `${label} ${g.label}` : label} className="space-y-0.5">
-              {g.items.map((x) => item(x))}
-            </nav>
-          </div>
-        ))}
+
+        <div className="flex-1 space-y-1">
+          {visible.map((g, i) => (
+            <div key={g.label ?? i}>
+              {i > 0 && <div className="my-3 border-t border-white/10" />}
+              {g.label && (
+                <div className="px-2.5 py-1 text-[10px] font-semibold text-navy-foreground/45 uppercase tracking-wider">
+                  {g.label}
+                </div>
+              )}
+              <nav aria-label={g.label ? `${label} ${g.label}` : label} className="space-y-0.5">
+                {g.items.map((x) => item(x))}
+              </nav>
+            </div>
+          ))}
+        </div>
+
+        <div className="pt-3 mt-3 border-t border-white/10 space-y-1 text-[12px]">
+          <Link
+            to="/marketplace"
+            className="flex items-center gap-2 rounded-lg px-2.5 h-8 text-navy-foreground/75 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <Globe size={14} />
+            Public Marketplace
+          </Link>
+          <Link
+            to="/account"
+            className="flex items-center gap-2 rounded-lg px-2.5 h-8 text-navy-foreground/75 hover:text-white hover:bg-white/10 transition-colors"
+          >
+            <HelpCircle size={14} />
+            Account &amp; Security
+          </Link>
+        </div>
       </aside>
 
-      <div className="min-w-0">
+      {/* Main Content Area with Crisp White SaaS Top Bar */}
+      <div className="min-w-0 flex flex-col bg-canvas">
+        <header className="no-print hidden md:flex items-center gap-4 h-14 px-6 bg-card border-b border-line sticky top-0 z-30">
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-3 h-9 text-[12px] font-medium text-ink shrink-0">
+            <MapPin size={13} className="text-saffron-deep" />
+            <span>Pilot: Orai · Jhansi · Gwalior · Guna · Shivpuri</span>
+          </div>
+          {user?.role === "admin" && <LeadQuickSearch />}
+          <div className="ml-auto flex items-center gap-3">
+            <Link
+              to="/marketplace"
+              className="text-[12px] font-medium text-mute hover:text-ink transition-colors"
+            >
+              Explore Media
+            </Link>
+            <AccountMenu />
+          </div>
+        </header>
+
         <nav
           ref={row}
           aria-label={label}
@@ -137,21 +195,16 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={action.onClick}
-              aria-label={action.label}
-              className="h-9 w-9 shrink-0 rounded-lg bg-navy text-navy-foreground grid place-items-center"
+              className="h-9 px-3 rounded-lg bg-navy text-navy-foreground text-[13px] font-semibold flex items-center gap-1.5 shrink-0 mr-1"
             >
-              <action.icon size={16} />
+              <action.icon size={15} strokeWidth={2} />
+              {action.label}
             </button>
           )}
           {all.map((x) => item(x, true))}
         </nav>
-        {/* Keyed by section, so switching sections fades the new one in instead of snapping. */}
-        <div
-          key={activeId}
-          className="animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out"
-        >
-          {padded ? <div className="p-4 md:p-8">{children}</div> : children}
-        </div>
+
+        <div className={cn("flex-1", padded && "p-4 md:p-6")}>{children}</div>
       </div>
     </div>
   );

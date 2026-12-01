@@ -1,5 +1,6 @@
+import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { ImageOff, Inbox, LoaderCircle, type LucideIcon } from "lucide-react";
+import { ImageOff, Inbox, LoaderCircle, MapPin, type LucideIcon } from "lucide-react";
 import { assetUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -380,6 +381,35 @@ export function ChipGroup<T extends string>({
           >
             {o.label}
           </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const PILOT_CITIES = ["Orai", "Jhansi", "Gwalior", "Guna", "Shivpuri"] as const;
+
+/** Active MVP pilot strip linking directly into each pilot city marketplace. */
+export function PilotBanner() {
+  return (
+    <div className="rounded-xl bg-gradient-to-r from-saffron to-saffron-deep text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px] shadow-xs">
+      <div className="flex items-center gap-2 font-semibold tracking-wide">
+        <span className="size-2 rounded-full bg-white animate-pulse shrink-0" />
+        <span>MVP PILOT ACTIVE</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {PILOT_CITIES.map((city, idx) => (
+          <span key={city} className="inline-flex items-center gap-1.5">
+            {idx > 0 && <span className="opacity-50">|</span>}
+            <Link
+              to="/marketplace"
+              search={{ city }}
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/15 font-medium transition-colors"
+            >
+              <MapPin size={11} className="opacity-90" />
+              {city}
+            </Link>
+          </span>
         ))}
       </div>
     </div>

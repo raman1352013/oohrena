@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarRange, History, Plus, Table2, Upload } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, History, Plus, Table2, Upload } from "lucide-react";
 import { CATEGORY_DEFS, IMPORT_COLUMNS, PRICING_UNIT_LABEL } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { inr } from "@/lib/format";
+import { useMyWorkOrders } from "@/lib/deals-api";
+import { useVendorRequests } from "@/lib/marketplace-api";
 import {
   useImportCsv,
   useListingHistory,
@@ -97,68 +99,11 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
             </div>
           </div>
         ) : view === "timeline" ? (
-          <div className="p-4 space-y-2.5">
-            {items.map((l) => (
-              <div
-                key={l.inventoryId}
-                className="rounded-xl border border-line bg-card p-3 flex flex-wrap items-center gap-4"
-              >
-                <div className="flex items-center gap-3 min-w-56 flex-1">
-                  <Photo
-                    src={l.photos[0]?.url}
-                    alt={l.title}
-                    className="w-16 h-12 rounded-lg shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <div className="font-semibold text-[13px] truncate">{l.title}</div>
-                    <div className="text-[12px] text-mute truncate">
-                      {l.locality}, {l.city} · {inr(l.rate)} {PRICING_UNIT_LABEL[l.pricingUnit]}
-                    </div>
-                    <div className="font-mono text-[11px] text-mute">{l.inventoryId}</div>
-                  </div>
-                </div>
-                <div className="flex-1 min-w-60 space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-mute">
-                    <span>Next 30 days</span>
-                    <ListingPill status={l.status} />
-                  </div>
-                  <div className="h-6 rounded-md overflow-hidden border border-line bg-canvas flex items-center">
-                    <div
-                      className={`h-full px-2.5 text-[11px] font-medium flex items-center w-full ${
-                        l.status === "approved"
-                          ? "bg-verified-soft text-verified"
-                          : l.status === "pending"
-                            ? "bg-hold-soft text-hold"
-                            : "bg-muted text-mute"
-                      }`}
-                    >
-                      {l.status === "approved"
-                        ? "Open for booking — click Calendar to view/block dates"
-                        : `Status: ${l.status}`}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {l.status === "approved" && (
-                    <Btn
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setCalFor(l)}
-                    >
-                      Calendar
-                    </Btn>
-                  )}
-                  <Btn
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setEditing({ open: true, listing: l })}
-                  >
-                    Edit
-                  </Btn>
-                </div>
-              </div>
-            ))}
-          </div>
+          <InventoryGanttTimeline
+            items={items}
+            onCalendar={(l) => setCalFor(l)}
+            onEdit={(l) => setEditing({ open: true, listing: l })}
+          />
         ) : (
           <div className="p-4">
             <DataTable
@@ -576,5 +521,233 @@ export function CsvImportCard() {
         )}
       </div>
     </KCard>
+  );
+}
+
+const DAY_MS = 86_400_000;
+const SHORT_DATE = (d: string) =>
+  new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  });
+
+function InventoryGanttTimeline({
+  items,
+  onCalendar,
+  onEdit,
+}: {
+  items: Listing[];
+  onCalendar: (l: Listing) => void;
+  onEdit: (l: Listing) => void;
+}) {
+  const [shiftWeeks, setShiftWeeks] = useState(0);
+  const wos = useMyWorkOrders();
+  const reqs = useVendorRequests();
+
+  const start = new Date();
+  start.setUTCHours(0, 0, 0, 0);
+  const mondayDelta = (start.getUTCDay() + 6) % 7;
+  start.setUTCDate(start.getUTCDate() - mondayDelta + shiftWeeks * 7);
+
+  const winStartMs = start.getTime();
+  const totalMs = 56 * DAY_MS;
+  const winEndMs = winStartMs + totalMs;
+
+  const weeks = Array.from({ length: 8 }, (_, idx) => {
+    const dt = new Date(winStartMs + idx * 7 * DAY_MS);
+    return {
+      key: dt.toISOString().slice(0, 10),
+      label: dt.toLocaleDateString("en-IN", { day: "2-digit", month: "short", timeZone: "UTC" }),
+    };
+  });
+
+  const endStr = new Date(winEndMs - DAY_MS).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  });
+
+  const allFlights = [
+    ...(wos.data ?? [])
+      .filter((w) => w.status !== "cancelled")
+      .flatMap((w) =>
+        w.items.map((it) => ({
+          id: `${w.workOrderId}-${it.inventoryId}`,
+          inventoryId: it.inventoryId,
+          label: `${w.workOrderId} · ${SHORT_DATE(it.from)} – ${SHORT_DATE(it.to)}`,
+          title: `Work Order ${w.workOrderId} (${w.status.replace("_", " ")})`,
+          kind: "booked" as const,
+          startMs: Date.parse(`${it.from.slice(0, 10)}T00:00:00Z`),
+          endMs: Date.parse(`${it.to.slice(0, 10)}T00:00:00Z`) + DAY_MS,
+        })),
+      ),
+    ...(reqs.data ?? [])
+      .filter((r) => r.status === "pending")
+      .map((r) => ({
+        id: r.requestId,
+        inventoryId: r.inventoryId,
+        label: `Hold · ${SHORT_DATE(r.from)} – ${SHORT_DATE(r.to)}`,
+        title: `Pending confirmation (${r.requestId})`,
+        kind: "hold" as const,
+        startMs: Date.parse(`${r.from.slice(0, 10)}T00:00:00Z`),
+        endMs: Date.parse(`${r.to.slice(0, 10)}T00:00:00Z`) + DAY_MS,
+      })),
+  ];
+
+  return (
+    <div className="p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-1.5 text-mute">
+            <span className="w-3 h-2 rounded-xs bg-[#0891b2]" />
+            Available
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-mute">
+            <span className="w-3 h-2 rounded-xs bg-verified" />
+            Booked campaign
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-mute">
+            <span className="w-3 h-2 rounded-xs bg-[#7c3aed]" />
+            Pending hold
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-mute">
+            <span className="w-3 h-2 rounded-xs bg-hold-soft border border-hold/40" />
+            In review
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Btn
+            variant="secondary"
+            size="sm"
+            onClick={() => setShiftWeeks((w) => w - 4)}
+            title="Previous 4 weeks"
+          >
+            <ChevronLeft size={14} />
+          </Btn>
+          <Btn variant="secondary" size="sm" onClick={() => setShiftWeeks(0)}>
+            Today
+          </Btn>
+          <Btn
+            variant="secondary"
+            size="sm"
+            onClick={() => setShiftWeeks((w) => w + 4)}
+            title="Next 4 weeks"
+          >
+            <ChevronRight size={14} />
+          </Btn>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto border border-line rounded-xl bg-card">
+        <div className="min-w-[820px]">
+          <div className="grid grid-cols-[240px_1fr_124px] bg-canvas border-b border-line text-[11px] font-semibold text-mute">
+            <div className="px-3 py-2.5">Site</div>
+            <div className="grid grid-cols-8 divide-x divide-line/70">
+              {weeks.map((wk) => (
+                <div key={wk.key} className="px-2 py-2.5 text-center tabular-nums">
+                  {wk.label}
+                </div>
+              ))}
+            </div>
+            <div className="px-3 py-2.5 text-right">Actions</div>
+          </div>
+
+          <div className="divide-y divide-line">
+            {items.map((l) => {
+              const flights = allFlights.filter(
+                (f) => f.inventoryId === l.inventoryId && f.endMs > winStartMs && f.startMs < winEndMs,
+              );
+              const baseTone =
+                l.status === "approved"
+                  ? "bg-[#0891b2] text-white"
+                  : l.status === "pending"
+                    ? "bg-hold-soft text-hold border border-hold/30"
+                    : l.status === "rejected"
+                      ? "bg-destructive/10 text-destructive border border-destructive/30"
+                      : "bg-muted text-mute";
+
+              return (
+                <div
+                  key={l.inventoryId}
+                  className="grid grid-cols-[240px_1fr_124px] items-center hover:bg-muted/30 transition-colors"
+                >
+                  <div className="px-3 py-2.5 flex items-center gap-2.5 min-w-0">
+                    <Photo src={l.photos[0]?.url} alt={l.title} className="w-12 h-9 rounded-md shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[12px] truncate">{l.title}</div>
+                      <div className="text-[11px] text-mute truncate">
+                        {l.city} · {inr(l.rate)} {PRICING_UNIT_LABEL[l.pricingUnit]}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="font-mono text-[10px] text-mute">{l.inventoryId}</span>
+                        {l.status !== "approved" && <ListingPill status={l.status} />}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="relative px-1.5 py-2.5 self-stretch flex flex-col justify-center">
+                    <div className="pointer-events-none absolute inset-0 grid grid-cols-8 divide-x divide-line/50">
+                      {weeks.map((wk) => (
+                        <div key={wk.key} />
+                      ))}
+                    </div>
+                    <div className="relative z-10 space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => (l.status === "approved" ? onCalendar(l) : onEdit(l))}
+                        className={`w-full h-6 rounded px-2.5 flex items-center justify-between text-[11px] font-medium ${baseTone}`}
+                      >
+                        <span>
+                          {l.status === "approved"
+                            ? `${weeks[0]?.label ?? ""} · Available`
+                            : `Status: ${l.status}`}
+                        </span>
+                        {l.status === "approved" && <span className="opacity-90">{endStr}</span>}
+                      </button>
+
+                      {flights.map((f) => {
+                        const s = Math.max(winStartMs, f.startMs);
+                        const e = Math.min(winEndMs, f.endMs);
+                        const leftPct = ((s - winStartMs) / totalMs) * 100;
+                        const widthPct = Math.max(4, ((e - s) / totalMs) * 100);
+                        return (
+                          <div key={f.id} className="relative h-6 w-full">
+                            <button
+                              type="button"
+                              onClick={() => onCalendar(l)}
+                              title={f.title}
+                              style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                              className={`absolute top-0 h-6 rounded px-2 text-[11px] font-medium truncate text-left shadow-xs ${
+                                f.kind === "booked"
+                                  ? "bg-verified text-white"
+                                  : "bg-[#7c3aed] text-white"
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="px-3 py-2.5 flex items-center justify-end gap-1.5">
+                    {l.status === "approved" && (
+                      <Btn variant="secondary" size="sm" onClick={() => onCalendar(l)}>
+                        Calendar
+                      </Btn>
+                    )}
+                    <Btn variant="secondary" size="sm" onClick={() => onEdit(l)}>
+                      Edit
+                    </Btn>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

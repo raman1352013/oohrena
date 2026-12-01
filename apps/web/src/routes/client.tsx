@@ -12,12 +12,12 @@ import {
   Wallet,
 } from "lucide-react";
 import { ClientHeading, MyInquiries } from "@/components/app/client/MyInquiries";
-import { MyBookings, MyQuotations } from "@/components/app/client/QuotesBookings";
+import { CampaignStepper, MyBookings, MyQuotations } from "@/components/app/client/QuotesBookings";
 import { ClientPayments } from "@/components/app/FinanceCards";
 import { ClientProfileCard } from "@/components/app/client/ClientProfileCard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
-import { Btn, Empty, KCard, Loading, Pill, Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, PilotBanner, Stats } from "@/components/app/kit";
 import { QuotePill } from "@/components/app/QuoteBreakdown";
 import { dayRange, inr } from "@/lib/format";
 import { useMyLeads } from "@/lib/marketplace-api";
@@ -108,6 +108,7 @@ function ClientOverview() {
 
   return (
     <div className="space-y-5">
+      <PilotBanner />
       <div className="grid lg:grid-cols-2 gap-5">
         <KCard
           title="Quotes waiting for decision"
@@ -154,18 +155,23 @@ function ClientOverview() {
             <Empty title="No active campaigns" />
           ) : (
             activeBookings.map((b) => (
-              <div key={b.bookingId} className="px-5 py-3 flex items-center gap-3 text-[13px]">
-                <div className="min-w-0 flex-1">
-                  <div className="font-mono text-[12px] text-navy font-semibold">{b.bookingId}</div>
-                  <div className="truncate text-ink">{b.items.map((i) => i.title).join(", ")}</div>
-                  <div className="text-[12px] text-mute">{dayRange(b.start, b.end)}</div>
+              <div key={b.bookingId} className="px-5 py-3 space-y-2 text-[13px]">
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-mono text-[12px] text-navy font-semibold">{b.bookingId}</div>
+                    <div className="truncate text-ink">{b.items.map((i) => i.title).join(", ")}</div>
+                    <div className="text-[12px] text-mute">{dayRange(b.start, b.end)}</div>
+                  </div>
+                  <div className="text-right shrink-0 space-y-1">
+                    <div className="font-semibold">{inr(b.total)}</div>
+                    <Pill tone={b.status === "live" || b.status === "confirmed" ? "verified" : "neutral"}>
+                      {b.status}
+                    </Pill>
+                  </div>
                 </div>
-                <div className="text-right shrink-0 space-y-1">
-                  <div className="font-semibold">{inr(b.total)}</div>
-                  <Pill tone={b.status === "live" || b.status === "confirmed" ? "verified" : "neutral"}>
-                    {b.status}
-                  </Pill>
-                </div>
+                <CampaignStepper
+                  step={b.status === "completed" ? 4 : b.status === "live" ? 3 : 2}
+                />
               </div>
             ))
           )}

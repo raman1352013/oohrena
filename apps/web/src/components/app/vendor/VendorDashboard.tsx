@@ -19,7 +19,7 @@ import { useMyInventory } from "@/lib/inventory-api";
 import { useMyWorkOrders } from "@/lib/deals-api";
 import { useVendorRequests } from "@/lib/marketplace-api";
 import { useVendorOverdue } from "@/lib/execution-api";
-import { Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { Empty, KCard, Loading, Photo, Pill, PilotBanner } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 
 const OPEN_WO = ["scheduled", "installed", "inspection_due", "issue_raised"];
@@ -87,6 +87,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
   const cities = [...byCity.entries()].sort((a, b) => b[1].live - a[1].live).slice(0, 6);
 
   // Campaigns running now or starting later
+  const photoBySite = new Map(sites.map((s) => [s.inventoryId, s.photos[0]?.url]));
   const upcoming = (wos.data ?? [])
     .filter((w) => OPEN_WO.includes(w.status))
     .map((w) => {
@@ -98,6 +99,23 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
     .sort((a, b) => a.from.localeCompare(b.from))
     .slice(0, 4);
 
+  const next14 = Array.from({ length: 14 }, (_, idx) => {
+    const dt = new Date(`${t}T00:00:00Z`);
+    dt.setUTCDate(dt.getUTCDate() + idx);
+    const ds = dt.toISOString().slice(0, 10);
+    const ids = new Set(
+      openWos.flatMap((w) =>
+        w.items.filter((i) => day(i.from) <= ds && day(i.to) >= ds).map((i) => i.inventoryId),
+      ),
+    );
+    return {
+      date: ds,
+      weekday: dt.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" }),
+      dayNum: dt.getUTCDate(),
+      bookedCount: live.filter((s) => ids.has(s.inventoryId)).length,
+    };
+  });
+
   const donut = [
     { name: "Available", value: available, color: "var(--verified)" },
     { name: "Booked", value: booked, color: "var(--navy)" },
@@ -107,21 +125,40 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
 
   return (
     <div className="space-y-5">
-      {/* KPI tiles (6 cards matching VBCC layout) */}
+      <PilotBanner />
+      {/* KPI tiles (6 cards matching executive overview layout) */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         <Tile
           icon={Monitor}
           label="Total assets"
           value={sites.length}
-          className="bg-card border border-line text-ink"
-          iconTone="bg-navy text-white"
+          className="bg-gradient-to-br from-navy to-[#133863] border border-transparent text-white"
+          iconTone="bg-white/15 text-white"
+          labelClassName="text-white/80"
         />
         <Tile
           icon={CheckCircle2}
           label="Approved"
           value={live.length}
-          className="bg-card border border-line text-ink"
-          iconTone="bg-verified-soft text-verified"
+          className="bg-gradient-to-br from-[#0F766E] to-verified border border-transparent text-white"
+          iconTone="bg-white/20 text-white"
+          labelClassName="text-white/85"
+        />
+        <Tile
+          icon={CalendarClock}
+          label="Booked"
+          value={booked}
+          className="bg-gradient-to-br from-saffron to-saffron-deep border border-transparent text-white"
+          iconTone="bg-white/20 text-white"
+          labelClassName="text-white/90"
+        />
+        <Tile
+          icon={MapPin}
+          label="Available now"
+          value={available}
+          className="bg-[#EBF4FF] border border-[#BFDBFE] text-navy"
+          iconTone="bg-navy text-white"
+          labelClassName="text-navy/75"
         />
         <Tile
           icon={Clock}
@@ -136,20 +173,6 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
           value={rejected}
           className="bg-card border border-line text-ink"
           iconTone="bg-destructive/10 text-destructive"
-        />
-        <Tile
-          icon={MapPin}
-          label="Available now"
-          value={available}
-          className="bg-card border border-line text-ink"
-          iconTone="bg-verified-soft text-verified"
-        />
-        <Tile
-          icon={CalendarClock}
-          label="Booked"
-          value={booked}
-          className="bg-card border border-line text-ink"
-          iconTone="bg-saffron/15 text-saffron-deep"
         />
       </div>
 
@@ -280,7 +303,12 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
           ) : (
             <ul className="space-y-3 text-[13px]">
               {upcoming.map(({ w, from, to }) => (
-                <li key={w.workOrderId} className="flex items-start gap-2">
+                <li key={w.workOrderId} className="flex items-start gap-3">
+                  <Photo
+                    src={photoBySite.get(w.items[0]?.inventoryId ?? "")}
+                    alt={w.items[0]?.title ?? w.workOrderId}
+                    className="size-11 rounded-lg shrink-0"
+                  />
                   <div className="flex-1 min-w-0">
                     <div className="font-medium truncate">{w.items[0]?.title ?? w.workOrderId}</div>
                     <div className="text-[12px] text-mute">
@@ -297,15 +325,42 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
         </Panel>
       </div>
 
-      {/* Quick actions */}
-      <Panel title="Quick actions">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Action icon={Plus} label="Add site" tab="inventory" />
-          <Action icon={Upload} label="Bulk upload" tab="inventory" />
-          {showRequests && <Action icon={Inbox} label="Requests" tab="requests" />}
-          <Action icon={Wallet} label="Finances" tab="finance" />
-        </div>
-      </Panel>
+      {/* Availability snapshot & Quick actions */}
+      <div className="grid lg:grid-cols-[1fr_360px] gap-5">
+        <Panel title="Booked — next 14 days">
+          <div className="grid grid-cols-7 gap-1.5">
+            {next14.map((d) => {
+              const share = live.length ? d.bookedCount / live.length : 0;
+              return (
+                <div
+                  key={d.date}
+                  title={`${d.date}: ${d.bookedCount} of ${live.length} live sites booked`}
+                  className={cn(
+                    "rounded-md py-2 text-center leading-tight",
+                    share === 0
+                      ? "bg-verified-soft text-verified"
+                      : share < 0.5
+                        ? "bg-saffron/15 text-saffron-deep"
+                        : "bg-saffron text-white",
+                  )}
+                >
+                  <div className="text-[10px] opacity-80">{d.weekday}</div>
+                  <div className="text-[13px] font-semibold">{d.dayNum}</div>
+                  <div className="text-[10px] tabular-nums">{d.bookedCount}</div>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+        <Panel title="Quick actions">
+          <div className="grid grid-cols-2 gap-3">
+            <Action icon={Plus} label="Add site" tab="inventory" />
+            <Action icon={Upload} label="Bulk upload" tab="inventory" />
+            {showRequests && <Action icon={Inbox} label="Requests" tab="requests" />}
+            <Action icon={Wallet} label="Finances" tab="finance" />
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }
@@ -316,20 +371,24 @@ function Tile({
   value,
   className,
   iconTone,
+  labelClassName,
 }: {
   icon: LucideIcon;
   label: string;
   value: number;
   className: string;
   iconTone?: string | undefined;
+  labelClassName?: string | undefined;
 }) {
   return (
     <div className={cn("rounded-xl p-4 flex items-center gap-3 shadow-xs", className)}>
       <div className={cn("size-10 rounded-lg grid place-items-center shrink-0", iconTone ?? "bg-white/15")}>
         <Icon size={20} />
       </div>
-      <div>
-        <div className="text-[12px] text-mute font-medium">{label}</div>
+      <div className="min-w-0">
+        <div className={cn("text-[12px] font-medium truncate", labelClassName ?? "text-mute")}>
+          {label}
+        </div>
         <div className="text-2xl font-bold tabular-nums leading-tight mt-0.5">{value}</div>
       </div>
     </div>

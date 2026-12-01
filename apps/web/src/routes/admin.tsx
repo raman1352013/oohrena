@@ -9,7 +9,7 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminLayout() {
-  const { tab = "inbox" } = Route.useSearch();
+  const { tab = "overview" } = Route.useSearch();
   return (
     <AdminShell tab={tab}>
       <Outlet />

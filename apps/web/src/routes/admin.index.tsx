@@ -5,7 +5,7 @@ import type { LeadStatus } from "@oohrena/shared";
 import { fmtDate, inr } from "@/lib/format";
 import { useAdminBookings, useDashboard, useInbox } from "@/lib/deals-api";
 import { cn } from "@/lib/utils";
-import { Empty, KCard, Loading, Pill, type StatItem, Stats } from "@/components/app/kit";
+import { Empty, KCard, Loading, Pill, PilotBanner, type StatItem, Stats } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { IssueTracker, ProofQueue } from "@/components/app/admin/ExecutionQueues";
 import { ListingReviewQueue, VendorKycQueue } from "@/components/app/admin/ReviewQueues";
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/admin/")({
 });
 
 const TITLES = {
+  overview: "Overview",
   inbox: "Inbox",
   bookings: "Bookings",
   campaigns: "Campaigns",
@@ -56,7 +57,7 @@ const age = (d: string) => {
 };
 
 function AdminTower() {
-  const { tab = "inbox" } = useSearch({ from: "/admin" });
+  const { tab = "overview" } = useSearch({ from: "/admin" });
   const dash = useDashboard();
   const d = dash.data;
   const kpis: StatItem[] = [
@@ -116,6 +117,13 @@ function AdminTower() {
   return (
     <main className="max-w-[1280px] mx-auto p-4 md:p-8 space-y-5">
       <h1 className="text-[22px] font-semibold">{TITLES[tab]}</h1>
+      {tab === "overview" && (
+        <>
+          <PilotBanner />
+          <Stats items={kpis} />
+          <InventoryDashboard hideTiles />
+        </>
+      )}
       {tab === "inbox" && <Stats items={kpis} />}
       {tab === "inbox" && <Inbox />}
       {tab === "bookings" && <Bookings />}

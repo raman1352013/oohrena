@@ -87,24 +87,27 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
     <div className="space-y-5">
       {/* KPI tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile icon={Monitor} label="Total sites" value={sites.length} className="bg-navy text-white" />
+        <Tile icon={Monitor} label="Total sites" value={sites.length} className="bg-card border border-line text-ink" iconTone="bg-navy text-white" />
         <Tile
           icon={CheckCircle2}
           label="Verified sites"
           value={live.length}
-          className="bg-verified text-white"
+          className="bg-card border border-line text-ink"
+          iconTone="bg-verified-soft text-verified"
         />
         <Tile
           icon={CalendarClock}
           label="Booked today"
           value={booked}
-          className="bg-saffron text-white"
+          className="bg-card border border-line text-ink"
+          iconTone="bg-saffron/15 text-saffron-deep"
         />
         <Tile
           icon={MapPin}
           label="Available today"
           value={available}
           className="bg-card border border-line text-ink"
+          iconTone="bg-muted text-ink"
         />
       </div>
 
@@ -241,20 +244,22 @@ function Tile({
   label,
   value,
   className,
+  iconTone,
 }: {
   icon: LucideIcon;
   label: string;
   value: number;
   className: string;
+  iconTone?: string | undefined;
 }) {
   return (
-    <div className={cn("rounded-xl p-4 flex items-center gap-3 shadow-sm", className)}>
-      <div className="size-10 rounded-lg bg-white/15 grid place-items-center shrink-0">
-        <Icon size={22} />
+    <div className={cn("rounded-xl p-4 flex items-center gap-3 shadow-xs", className)}>
+      <div className={cn("size-10 rounded-lg grid place-items-center shrink-0", iconTone ?? "bg-white/15")}>
+        <Icon size={20} />
       </div>
       <div>
-        <div className="text-2xl font-semibold tabular-nums leading-tight">{value}</div>
-        <div className="text-[12px] opacity-90">{label}</div>
+        <div className="text-[12px] text-mute font-medium">{label}</div>
+        <div className="text-2xl font-bold tabular-nums leading-tight mt-0.5">{value}</div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { toast } from "sonner";
-import { useRespond, useVendorRequests } from "@/lib/marketplace-api";
-import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { useRespond, useVendorRequests, type VendorRequest } from "@/lib/marketplace-api";
+import { Btn, KCard, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { left } from "@/lib/format";
 
@@ -8,94 +9,146 @@ import { left } from "@/lib/format";
 export function RequestsCard() {
   const reqs = useVendorRequests();
   const respond = useRespond();
-  const pending = (reqs.data ?? []).filter((r) => r.status === "pending");
-  const recent = (reqs.data ?? []).filter((r) => r.status !== "pending").slice(0, 5);
+  const rows = reqs.data ?? [];
+  const pendingCount = rows.filter((r) => r.status === "pending").length;
+
+  const cols: ColumnDef<VendorRequest>[] = [
+    {
+      id: "inventoryId",
+      header: "Site ID",
+      accessorKey: "inventoryId",
+      sortable: true,
+      filterable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "dates",
+      header: "Dates",
+      accessorKey: "from",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (r) => `${r.from} → ${r.to}`,
+    },
+    {
+      id: "qty",
+      header: "Qty",
+      accessorKey: "qty",
+      sortable: true,
+      className: "tabular-nums text-[12px]",
+    },
+    {
+      id: "respondBy",
+      header: "Response window",
+      accessorKey: "respondBy",
+      sortable: true,
+      className: "whitespace-nowrap",
+      cell: (r) =>
+        r.status === "pending" ? (
+          <Pill tone="saffron">
+            Respond within {left(new Date(r.respondBy).getTime() - Date.now())}
+          </Pill>
+        ) : (
+          <span className="text-[12px] text-mute">—</span>
+        ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      filterOptions: [
+        { label: "Pending", value: "pending" },
+        { label: "Confirmed", value: "confirmed" },
+        { label: "Declined", value: "declined" },
+        { label: "Expired", value: "expired" },
+        { label: "Cancelled", value: "cancelled" },
+      ],
+      cell: (r) => (
+        <Pill
+          tone={
+            r.status === "confirmed"
+              ? "verified"
+              : r.status === "pending"
+                ? "saffron"
+                : "neutral"
+          }
+        >
+          {r.status}
+        </Pill>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (r) =>
+        r.status === "pending" ? (
+          <div className="inline-flex gap-2 justify-end">
+            <Btn
+              variant="secondary"
+              className="h-8 px-3 text-[12px]"
+              disabled={respond.isPending}
+              onClick={async () => {
+                const a = await ask({
+                  title: "Decline dates",
+                  action: "Decline",
+                  danger: true,
+                  required: false,
+                });
+                if (!a) return;
+                respond.mutate(
+                  {
+                    id: r.requestId,
+                    response: "decline",
+                    ...(a.reason ? { note: a.reason } : {}),
+                  },
+                  {
+                    onSuccess: () => toast("Declined — dates released"),
+                    onError: (e) => toast.error(e.message),
+                  },
+                );
+              }}
+            >
+              Decline
+            </Btn>
+            <Btn
+              variant="dark"
+              className="h-8 px-3 text-[12px]"
+              disabled={respond.isPending}
+              onClick={() =>
+                respond.mutate(
+                  { id: r.requestId, response: "confirm" },
+                  {
+                    onSuccess: () => toast.success("Dates confirmed"),
+                    onError: (e) => toast.error(e.message),
+                  },
+                )
+              }
+            >
+              Confirm dates
+            </Btn>
+          </div>
+        ) : null,
+    },
+  ];
+
   return (
     <KCard
-      title="Hold requests to confirm"
-      bodyClass="divide-y divide-line"
-      right={pending.length ? <Pill tone="saffron">{pending.length} waiting</Pill> : undefined}
+      title="Hold requests"
+      bodyClass="p-4"
+      right={pendingCount > 0 ? <Pill tone="saffron">{pendingCount} waiting</Pill> : undefined}
     >
-      {reqs.isPending ? (
-        <Loading />
-      ) : !pending.length && !recent.length ? (
-        <Empty title="No hold requests" />
-      ) : (
-        <>
-          {pending.map((r) => (
-            <div
-              key={r.requestId}
-              className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
-            >
-              <span className="font-mono text-[12px]">{r.inventoryId}</span>
-              <span className="font-semibold">
-                {r.from} → {r.to}
-              </span>
-              {r.qty > 1 && <span className="text-mute">{r.qty} units</span>}
-              <Pill tone="saffron" className="ml-auto">
-                Respond within {left(new Date(r.respondBy).getTime() - Date.now())}
-              </Pill>
-              <Btn
-                variant="secondary"
-                className="h-8 px-3 text-[12px]"
-                disabled={respond.isPending}
-                onClick={async () => {
-                  const a = await ask({
-                    title: "Decline dates",
-                    action: "Decline",
-                    danger: true,
-                    required: false,
-                  });
-                  if (!a) return;
-                  respond.mutate(
-                    {
-                      id: r.requestId,
-                      response: "decline",
-                      ...(a.reason ? { note: a.reason } : {}),
-                    },
-                    {
-                      onSuccess: () => toast("Declined — dates released"),
-                      onError: (e) => toast.error(e.message),
-                    },
-                  );
-                }}
-              >
-                Decline
-              </Btn>
-              <Btn
-                variant="dark"
-                className="h-8 px-3 text-[12px]"
-                disabled={respond.isPending}
-                onClick={() =>
-                  respond.mutate(
-                    { id: r.requestId, response: "confirm" },
-                    {
-                      onSuccess: () => toast.success("Dates confirmed"),
-                      onError: (e) => toast.error(e.message),
-                    },
-                  )
-                }
-              >
-                Confirm dates
-              </Btn>
-            </div>
-          ))}
-          {recent.map((r) => (
-            <div
-              key={r.requestId}
-              className="px-5 py-2.5 flex flex-wrap items-center gap-3 text-[12px] text-mute"
-            >
-              <span className="font-mono">{r.inventoryId}</span>
-              <span>
-                {r.from} → {r.to}
-              </span>
-              <Pill tone={r.status === "confirmed" ? "verified" : "neutral"} className="ml-auto">
-                {r.status}
-              </Pill>
-            </div>
-          ))}
-        </>
-      )}
+      <DataTable
+        data={rows}
+        columns={cols}
+        keyExtractor={(r) => r.requestId}
+        loading={reqs.isPending}
+        emptyTitle="No hold requests"
+        searchPlaceholder="Search site ID or status..."
+        exportable
+        exportFilename="hold-requests.csv"
+      />
     </KCard>
   );
 }

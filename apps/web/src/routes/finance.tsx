@@ -182,11 +182,12 @@ function PaymentList({ status }: { status?: PaymentStatus }) {
       sortable: true,
       className: "font-mono text-[12px] whitespace-nowrap",
     },
-    {
+        {
       id: "details",
       header: "Booking & Record",
       accessorFn: (p) =>
         `${p.label} ${p.bookingId} ${p.vendorId ?? ""} ${p.invoiceId ?? ""} ${p.reference ?? ""} ${p.recordedBy}`,
+      sortable: true,
       cell: (p) => (
         <div>
           <div className="font-semibold">
@@ -231,10 +232,11 @@ function PaymentList({ status }: { status?: PaymentStatus }) {
       sortable: true,
       className: "text-[12px] text-mute whitespace-nowrap",
     },
-    {
+        {
       id: "status",
       header: "Status",
       accessorKey: "status",
+      sortable: true,
       filterable: true,
       filterOptions: [
         { label: "Unverified", value: "unverified" },
@@ -315,32 +317,66 @@ function PaymentList({ status }: { status?: PaymentStatus }) {
 
 function HistoryDialog({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   const h = usePaymentHistory(id);
+  const rows = h.data ?? [];
   return (
     <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             Payment history <span className="font-mono text-[13px]">{id}</span>
           </DialogTitle>
         </DialogHeader>
-        {!h.data?.length ? (
-          <Empty title="No changes recorded" />
-        ) : (
-          <table className="w-full text-[12px]">
-            <tbody>
-              {h.data.map((r, i) => (
-                <tr key={i} className="border-b border-line">
-                  <td className="py-2 pr-2 whitespace-nowrap">{fmtDate(r.at)}</td>
-                  <td className="py-2 pr-2 font-mono">{r.field}</td>
-                  <td className="py-2 pr-2 text-mute">{String(r.old ?? "—")}</td>
-                  <td className="py-2 pr-2">{String(r.new ?? "—")}</td>
-                  <td className="py-2 pr-2 font-mono text-mute">{r.changedBy}</td>
-                  <td className="py-2">{r.reason}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <DataTable
+          data={rows}
+          keyExtractor={(r, i) => `${r.at}-${r.field}-${i}`}
+          loading={h.isPending}
+          defaultPageSize={5}
+          emptyTitle="No changes recorded"
+          searchPlaceholder="Filter history..."
+          columns={[
+            {
+              id: "at",
+              header: "When",
+              accessorKey: "at",
+              sortable: true,
+              className: "whitespace-nowrap text-[12px]",
+              cell: (r) => fmtDate(r.at),
+            },
+            {
+              id: "field",
+              header: "Field",
+              accessorKey: "field",
+              sortable: true,
+              filterable: true,
+              className: "font-mono text-[12px]",
+            },
+            {
+              id: "old",
+              header: "Old",
+              accessorFn: (r) => String(r.old ?? "—"),
+              className: "text-mute text-[12px]",
+            },
+            {
+              id: "new",
+              header: "New",
+              accessorFn: (r) => String(r.new ?? "—"),
+              className: "text-[12px]",
+            },
+            {
+              id: "changedBy",
+              header: "Changed by",
+              accessorKey: "changedBy",
+              sortable: true,
+              className: "font-mono text-mute text-[12px]",
+            },
+            {
+              id: "reason",
+              header: "Reason",
+              accessorKey: "reason",
+              className: "text-[12px]",
+            },
+          ]}
+        />
       </DialogContent>
     </Dialog>
   );

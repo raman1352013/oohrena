@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ExternalLink, Eye, FileText } from "lucide-react";
+import { AlertTriangle, ExternalLink, Eye, FileText, History } from "lucide-react";
 import {
   KYC_DOC_LABEL,
   PRICING_UNIT_LABEL,
@@ -22,7 +22,7 @@ import {
   type AdminListing,
   type AdminVendorRow,
 } from "@/lib/inventory-api";
-import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Photo, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { KycPill, ListingPill } from "@/components/app/status";
@@ -224,6 +224,7 @@ export function VendorKycQueue() {
       id: "kycStatus",
       header: "KYC Status",
       accessorKey: "kycStatus",
+      sortable: true,
       filterable: true,
       filterOptions: [
         { label: "Approved", value: "approved" },
@@ -505,23 +506,262 @@ export function ListingReviewQueue() {
   const list = useAdminInventory(filter);
   const decide = useListingDecision();
   const setType = useSetDataType();
+  const resolve = useResolveDuplicate();
   const [dlg, setDlg] = useState<{ l: AdminListing; decision: Decision }>();
+  const [histId, setHistId] = useState<string>();
+  const [calItem, setCalItem] = useState<{ inventoryId: string; title: string }>();
+
+  const rows = list.data?.items ?? [];
+
+  const handleDemo = async (l: AdminListing, dataType: "DEMO" | "VERIFIED") => {
+    const r = await ask({
+      title: dataType === "DEMO" ? "Mark as DEMO" : "Mark as VERIFIED",
+      action: "Mark",
+      ...(dataType === "DEMO" && {
+        body: "DEMO listings can never be quoted or booked.",
+      }),
+    });
+    if (!r) return;
+    setType.mutate(
+      { id: l.inventoryId, dataType, reason: r.reason },
+      {
+        onSuccess: () => toast.success(`${l.inventoryId} marked ${dataType}`),
+        onError: (e) => toast.error(e.message),
+      },
+    );
+  };
+
+  const columns: ColumnDef<AdminListing>[] = [
+    {
+      id: "site",
+      header: "Site",
+      accessorFn: (l) =>
+        `${l.title} ${l.inventoryId} ${l.categoryName} ${l.locality} ${l.city} ${l.vendor?.legalName ?? ""}`,
+      sortValue: (l) => l.title,
+      sortable: true,
+      cell: (l) => (
+        <div className="flex gap-3 min-w-60">
+          <Photo src={l.photos[0]?.url} alt={l.title} className="size-14 rounded-lg shrink-0" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="font-semibold text-ink">
+              {l.title}{" "}
+              <span className="font-mono text-[11px] font-normal text-mute">{l.inventoryId}</span>
+            </div>
+            <div className="text-mute text-[12px]">
+              {l.categoryName} · {l.locality}, {l.city} {l.pin}
+            </div>
+            {l.statusReason && <div className="text-[11px] text-hold">{l.statusReason}</div>}
+            {l.openDuplicates.map((d) => (
+              <div
+                key={d.flagId}
+                className="mt-1 rounded border border-hold/40 bg-hold-soft px-2 py-1 text-[11px] flex flex-wrap items-center gap-2"
+              >
+                <AlertTriangle size={12} className="text-hold shrink-0" />
+                <span>
+                  Dup: <b className="font-mono">{d.other}</b> (score {d.score})
+                </span>
+                <button
+                  type="button"
+                  className="font-semibold text-ink hover:underline"
+                  onClick={async () => {
+                    const r = await ask({
+                      title: "Not a duplicate",
+                      action: "Dismiss flag",
+                      label: "Note",
+                    });
+                    if (r)
+                      resolve.mutate(
+                        { flagId: d.flagId, resolution: "dismissed", note: r.reason },
+                        { onSuccess: () => toast.success("Flag dismissed") },
+                      );
+                  }}
+                >
+                  Dismiss
+                </button>
+                <button
+                  type="button"
+                  className="font-semibold text-destructive hover:underline"
+                  onClick={async () => {
+                    const r = await ask({
+                      title: "Confirm duplicate",
+                      action: "Confirm",
+                      danger: true,
+                      label: "Note",
+                    });
+                    if (r)
+                      resolve.mutate(
+                        { flagId: d.flagId, resolution: "confirmed", note: r.reason },
+                        { onSuccess: () => toast.success("Marked as duplicate") },
+                      );
+                  }}
+                >
+                  Confirm dup
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "vendor",
+      header: "Vendor",
+      accessorFn: (l) => l.vendor?.legalName ?? "—",
+      sortable: true,
+      filterable: true,
+      cell: (l) => (
+        <div className="text-[12px]">
+          <div className="font-medium">{l.vendor?.legalName ?? "—"}</div>
+          <div className="font-mono text-[11px] text-mute">{l.vendor?.vendorId}</div>
+          {l.vendor?.kycStatus !== "approved" && (
+            <Pill tone="hold" className="mt-0.5">
+              KYC {l.vendor?.kycStatus}
+            </Pill>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "city",
+      header: "City",
+      accessorKey: "city",
+      sortable: true,
+      filterable: true,
+    },
+    {
+      id: "rate",
+      header: "Rate",
+      accessorKey: "rate",
+      sortable: true,
+      className: "whitespace-nowrap text-[12px]",
+      cell: (l) => (
+        <div>
+          <div className="font-semibold">
+            {inr(l.rate)}{" "}
+            <span className="font-normal text-mute">{PRICING_UNIT_LABEL[l.pricingUnit]}</span>
+          </div>
+          <div className="text-mute">
+            {l.indicativePrice
+              ? `Client: ${inr(l.indicativePrice)}`
+              : `Suggested: ${inr(l.suggestedPrice)}`}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      filterOptions: [
+        { label: "Approved", value: "approved" },
+        { label: "Pending", value: "pending" },
+        { label: "Rejected", value: "rejected" },
+        { label: "Suspended", value: "suspended" },
+      ],
+      cell: (l) => (
+        <div className="flex flex-col gap-1 items-start">
+          <ListingPill status={l.status} />
+          {l.dataType && (
+            <Pill tone={l.dataType === "DEMO" ? "hold" : "verified"}>{l.dataType}</Pill>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (l) => {
+        const vendorBlocked = l.vendor?.kycStatus !== "approved";
+        return (
+          <div className="inline-flex flex-wrap justify-end gap-1.5">
+            <Btn
+              variant="ghost"
+              className="h-8 px-2 text-[12px]"
+              onClick={() => setHistId(l.inventoryId)}
+              title="Change history"
+            >
+              <History size={13} />
+            </Btn>
+            {l.status === "pending" && (
+              <>
+                <Btn
+                  variant="secondary"
+                  className="h-8 px-2.5 text-[12px]"
+                  onClick={() => setDlg({ l, decision: "reject" })}
+                >
+                  Reject
+                </Btn>
+                <Btn
+                  variant="dark"
+                  className="h-8 px-2.5 text-[12px]"
+                  disabled={vendorBlocked}
+                  title={vendorBlocked ? "Approve the vendor's KYC first" : undefined}
+                  onClick={() => setDlg({ l, decision: "approve" })}
+                >
+                  Approve & list
+                </Btn>
+              </>
+            )}
+            {l.status === "approved" && (
+              <>
+                <Btn
+                  variant="secondary"
+                  className="h-8 px-2.5 text-[12px]"
+                  onClick={() => setCalItem({ inventoryId: l.inventoryId, title: l.title })}
+                >
+                  Dates & holds
+                </Btn>
+                <Btn
+                  variant="secondary"
+                  className="h-8 px-2.5 text-[12px]"
+                  onClick={() => setDlg({ l, decision: "suspend" })}
+                >
+                  Suspend
+                </Btn>
+                <Btn
+                  variant="secondary"
+                  className="h-8 px-2.5 text-[12px]"
+                  onClick={() => void handleDemo(l, l.dataType === "DEMO" ? "VERIFIED" : "DEMO")}
+                >
+                  {l.dataType === "DEMO" ? "Mark VERIFIED" : "Mark DEMO"}
+                </Btn>
+              </>
+            )}
+            {l.status === "suspended" && (
+              <Btn
+                variant="secondary"
+                className="h-8 px-2.5 text-[12px]"
+                disabled={vendorBlocked}
+                onClick={() => setDlg({ l, decision: "reinstate" })}
+              >
+                Reinstate
+              </Btn>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <KCard
-      title="Listings"
-      bodyClass=""
+      title={`Listings (${list.data?.total ?? rows.length})`}
+      bodyClass="p-4"
       right={
-        <div className="flex gap-1 text-[12px]">
+        <div className="flex flex-wrap gap-1 text-[12px]">
           {LISTING_FILTERS.map((f) => (
             <button
               key={f.label}
+              type="button"
               onClick={() => setFilter(f.id)}
               className={cn(
-                "px-2.5 h-7 rounded-md",
+                "px-2.5 h-7 rounded-md transition-colors",
                 filter === f.id
                   ? "bg-navy text-navy-foreground font-semibold"
-                  : "text-mute hover:text-ink",
+                  : "text-mute hover:text-ink hover:bg-canvas",
               )}
             >
               {f.label}
@@ -530,44 +770,23 @@ export function ListingReviewQueue() {
         </div>
       }
     >
-      {list.isPending ? (
-        <Loading />
-      ) : list.isError ? (
+      {list.isError ? (
         <div className="p-8 text-center text-destructive text-[13px]">{list.error.message}</div>
-      ) : !list.data.items.length ? (
-        <Empty
-          title={
+      ) : (
+        <DataTable
+          data={rows}
+          columns={columns}
+          keyExtractor={(l) => l.inventoryId}
+          loading={list.isPending}
+          emptyTitle={
             filter === "pending" ? "No listings waiting for review" : "No listings in this view"
           }
+          searchPlaceholder="Search site title, ID, vendor, city..."
+          exportable
+          exportFilename="admin-listings-queue.csv"
         />
-      ) : (
-        <div className="divide-y divide-line">
-          {list.data.items.map((l) => (
-            <ListingRow
-              key={l.inventoryId}
-              l={l}
-              onDecide={(decision) => setDlg({ l, decision })}
-              onDemo={async (dataType) => {
-                const r = await ask({
-                  title: dataType === "DEMO" ? "Mark as DEMO" : "Mark as VERIFIED",
-                  action: "Mark",
-                  ...(dataType === "DEMO" && {
-                    body: "DEMO listings can never be quoted or booked.",
-                  }),
-                });
-                if (!r) return;
-                setType.mutate(
-                  { id: l.inventoryId, dataType, reason: r.reason },
-                  {
-                    onSuccess: () => toast.success(`${l.inventoryId} marked ${dataType}`),
-                    onError: (e) => toast.error(e.message),
-                  },
-                );
-              }}
-            />
-          ))}
-        </div>
       )}
+
       {dlg && (
         <DecisionDialog
           open
@@ -592,227 +811,75 @@ export function ListingReviewQueue() {
           }
         />
       )}
+
+      <OwnerAvailabilityDialog
+        scope="admin"
+        listing={calItem}
+        onClose={() => setCalItem(undefined)}
+      />
+
+      <ListingHistoryModal id={histId} onClose={() => setHistId(undefined)} />
     </KCard>
   );
 }
 
-function ListingRow({
-  l,
-  onDecide,
-  onDemo,
-}: {
-  l: AdminListing;
-  onDecide: (d: Decision) => void;
-  onDemo: (t: "DEMO" | "VERIFIED") => void;
-}) {
-  const [showHist, setShowHist] = useState(false);
-  const [calOpen, setCalOpen] = useState(false);
-  const resolve = useResolveDuplicate();
-  const hist = useListingHistory(showHist ? l.inventoryId : undefined, "admin");
-  const vendorBlocked = l.vendor?.kycStatus !== "approved";
+function ListingHistoryModal({ id, onClose }: { id: string | undefined; onClose: () => void }) {
+  const hist = useListingHistory(id, "admin");
+  const rows = hist.data ?? [];
   return (
-    <div className="px-5 py-4 text-[13px] space-y-3">
-      <div className="flex flex-wrap gap-4">
-        <div className="flex gap-2 shrink-0">
-          {l.photos.slice(0, 2).map((p) => (
-            <a key={p.fileId} href={assetUrl(p.url)} target="_blank" rel="noreferrer">
-              <img
-                src={assetUrl(p.url)}
-                alt="Site"
-                className="h-20 w-28 object-cover rounded-md border border-line"
-              />
-            </a>
-          ))}
-          {!l.photos.length && (
-            <div className="h-20 w-28 rounded-md border border-dashed border-line grid place-items-center text-[11px] text-mute">
-              No photo
-            </div>
-          )}
-        </div>
-        <div className="flex-1 min-w-60 space-y-0.5">
-          <div className="font-semibold">
-            {l.title} <span className="font-mono text-[12px] text-mute">{l.inventoryId}</span>
-          </div>
-          <div className="text-mute text-[12px]">
-            {l.categoryName} · {l.address}, {l.locality}, {l.city} {l.pin} · {l.lat.toFixed(5)},{" "}
-            {l.lng.toFixed(5)}
-          </div>
-          <div className="text-[12px]">
-            Vendor: <b>{l.vendor?.legalName}</b>{" "}
-            <span className="font-mono text-mute">{l.vendor?.vendorId}</span>{" "}
-            {vendorBlocked && (
-              <Pill tone="hold" className="ml-1">
-                KYC {l.vendor?.kycStatus}
-              </Pill>
-            )}
-          </div>
-          <div className="text-[12px]">
-            Vendor rate {inr(l.rate)} {PRICING_UNIT_LABEL[l.pricingUnit]} · qty {l.quantity}
-            {l.indicativePrice ? (
-              <> · client price {inr(l.indicativePrice)}</>
-            ) : (
-              <> · suggested {inr(l.suggestedPrice)}</>
-            )}
-          </div>
-          <div className="text-[12px] text-mute">
-            {Object.entries(l.attributes)
-              .map(([k, v]) => `${k}: ${String(v)}`)
-              .join(" · ")}
-          </div>
-          {l.statusReason && <div className="text-[12px] text-hold">{l.statusReason}</div>}
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex gap-1.5">
-            <ListingPill status={l.status} />
-            {l.dataType && (
-              <Pill tone={l.dataType === "DEMO" ? "hold" : "verified"}>{l.dataType}</Pill>
-            )}
-          </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            {l.status === "pending" && (
-              <>
-                <Btn
-                  variant="secondary"
-                  className="h-8 px-3 text-[12px]"
-                  onClick={() => onDecide("reject")}
-                >
-                  Reject
-                </Btn>
-                <Btn
-                  variant="dark"
-                  className="h-8 px-3 text-[12px]"
-                  disabled={vendorBlocked}
-                  title={vendorBlocked ? "Approve the vendor's KYC first" : undefined}
-                  onClick={() => onDecide("approve")}
-                >
-                  Approve & list
-                </Btn>
-              </>
-            )}
-            {l.status === "approved" && (
-              <>
-                <Btn
-                  variant="secondary"
-                  className="h-8 px-3 text-[12px]"
-                  onClick={() => setCalOpen(true)}
-                >
-                  Dates & holds
-                </Btn>
-                <Btn
-                  variant="secondary"
-                  className="h-8 px-3 text-[12px]"
-                  onClick={() => onDecide("suspend")}
-                >
-                  Suspend
-                </Btn>
-                <Btn
-                  variant="secondary"
-                  className="h-8 px-3 text-[12px]"
-                  onClick={() => onDemo(l.dataType === "DEMO" ? "VERIFIED" : "DEMO")}
-                >
-                  {l.dataType === "DEMO" ? "Mark VERIFIED" : "Mark DEMO"}
-                </Btn>
-              </>
-            )}
-            {l.status === "suspended" && (
-              <Btn
-                variant="secondary"
-                className="h-8 px-3 text-[12px]"
-                disabled={vendorBlocked}
-                onClick={() => onDecide("reinstate")}
-              >
-                Reinstate
-              </Btn>
-            )}
-          </div>
-          <button
-            className="text-[12px] text-saffron-deep hover:underline"
-            onClick={() => setShowHist(!showHist)}
-          >
-            {showHist ? "Hide history" : "Change history"}
-          </button>
-        </div>
-      </div>
-      <OwnerAvailabilityDialog
-        scope="admin"
-        listing={calOpen ? { inventoryId: l.inventoryId, title: l.title } : undefined}
-        onClose={() => setCalOpen(false)}
-      />
-      {l.openDuplicates.map((d) => (
-        <div
-          key={d.flagId}
-          className="rounded-lg border border-hold/40 bg-hold-soft px-3 py-2 text-[12px] flex flex-wrap items-center gap-3"
-        >
-          <AlertTriangle size={14} className="text-hold" />
-          <span className="flex-1">
-            Possible duplicate of <b className="font-mono">{d.other}</b> — {d.reasons.join(", ")}{" "}
-            (score {d.score})
-          </span>
-          <button
-            className="font-semibold text-ink hover:underline"
-            onClick={async () => {
-              const r = await ask({
-                title: "Not a duplicate",
-                action: "Dismiss flag",
-                label: "Note",
-              });
-              if (r)
-                resolve.mutate(
-                  { flagId: d.flagId, resolution: "dismissed", note: r.reason },
-                  { onSuccess: () => toast.success("Flag dismissed") },
-                );
-            }}
-          >
-            Not a duplicate
-          </button>
-          <button
-            className="font-semibold text-destructive hover:underline"
-            onClick={async () => {
-              const r = await ask({
-                title: "Confirm duplicate",
-                action: "Confirm",
-                danger: true,
-                label: "Note",
-              });
-              if (r)
-                resolve.mutate(
-                  { flagId: d.flagId, resolution: "confirmed", note: r.reason },
-                  {
-                    onSuccess: () =>
-                      toast.success(
-                        "Marked as duplicate — reject the listing to keep it off the marketplace",
-                      ),
-                  },
-                );
-            }}
-          >
-            Confirm duplicate
-          </button>
-        </div>
-      ))}
-      {showHist && (
-        <div className="border border-line rounded-lg max-h-48 overflow-y-auto">
-          {hist.isPending ? (
-            <div className="p-3 text-mute text-[12px]">Loading…</div>
-          ) : (
-            <table className="w-full text-[12px]">
-              <tbody>
-                {(hist.data ?? []).map((h, i) => (
-                  <tr key={i} className="border-b border-line last:border-0">
-                    <td className="px-3 py-1.5 whitespace-nowrap text-mute">
-                      {fmtDate(h.changedAt)}
-                    </td>
-                    <td className="px-3 py-1.5 font-mono">{h.field}</td>
-                    <td className="px-3 py-1.5 text-mute">{String(h.old ?? "—")}</td>
-                    <td className="px-3 py-1.5">{String(h.new ?? "—")}</td>
-                    <td className="px-3 py-1.5 font-mono text-mute">{h.changedBy}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-    </div>
+    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
+            Change history <span className="font-mono text-[13px] text-mute">{id}</span>
+          </DialogTitle>
+        </DialogHeader>
+        <DataTable
+          data={rows}
+          keyExtractor={(h, i) => `${h.changedAt}-${h.field}-${i}`}
+          loading={hist.isPending}
+          defaultPageSize={5}
+          emptyTitle="No changes recorded"
+          searchPlaceholder="Filter field or actor..."
+          columns={[
+            {
+              id: "changedAt",
+              header: "When",
+              accessorKey: "changedAt",
+              sortable: true,
+              className: "whitespace-nowrap text-[12px] text-mute",
+              cell: (h) => fmtDate(h.changedAt),
+            },
+            {
+              id: "field",
+              header: "Field",
+              accessorKey: "field",
+              sortable: true,
+              filterable: true,
+              className: "font-mono text-[12px]",
+            },
+            {
+              id: "old",
+              header: "Old",
+              accessorFn: (h) => String(h.old ?? "—"),
+              className: "text-mute text-[12px]",
+            },
+            {
+              id: "new",
+              header: "New",
+              accessorFn: (h) => String(h.new ?? "—"),
+              className: "text-[12px]",
+            },
+            {
+              id: "changedBy",
+              header: "Changed by",
+              accessorKey: "changedBy",
+              sortable: true,
+              className: "font-mono text-mute text-[12px]",
+            },
+          ]}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }

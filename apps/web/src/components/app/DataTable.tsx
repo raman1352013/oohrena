@@ -10,47 +10,72 @@ import {
   Download,
   Filter,
   Search,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Btn, Empty, Pill, Skeleton } from "@/components/app/kit";
+import { Btn, Empty, Skeleton } from "@/components/app/kit";
 
 export type ColumnDef<T> = {
   id: string;
   header: ReactNode | ((props: { sortOrder?: "asc" | "desc" | null }) => ReactNode);
-  accessorKey?: keyof T;
-  accessorFn?: (row: T) => any;
-  cell?: (row: T, index: number) => ReactNode;
-  sortable?: boolean;
-  filterable?: boolean;
-  filterOptions?: { label: string; value: string }[];
-  filterPlaceholder?: string;
-  className?: string;
-  headerClassName?: string;
+  accessorKey?: keyof T | undefined;
+  accessorFn?: ((row: T) => unknown) | undefined;
+  /** Optional raw value extractor for accurate numeric/date sorting while keeping formatted text. */
+  sortValue?: ((row: T) => string | number | null | undefined) | undefined;
+  /** Optional value extractor for exact dropdown/column filter matching. */
+  filterAccessor?: ((row: T) => string | number | null | undefined) | undefined;
+  /** Optional custom predicate when a column filter is active. */
+  filterFn?: ((row: T, filterValue: string) => boolean) | undefined;
+  cell?: ((row: T, index: number) => ReactNode) | undefined;
+  sortable?: boolean | undefined;
+  /** Set `true` to show a toolbar dropdown + column filter; set `false` to opt out of column filter input. */
+  filterable?: boolean | undefined;
+  filterOptions?: { label: string; value: string }[] | undefined;
+  filterPlaceholder?: string | undefined;
+  className?: string | undefined;
+  headerClassName?: string | undefined;
 };
 
 export type DataTableProps<T> = {
   data: T[];
   columns: ColumnDef<T>[];
   keyExtractor: (row: T, index: number) => string;
-  loading?: boolean;
-  searchPlaceholder?: string;
-  searchFilterFn?: (row: T, query: string) => boolean;
-  actions?: ReactNode;
-  emptyTitle?: string;
-  emptyDescription?: string;
-  emptyAction?: ReactNode;
-  defaultPageSize?: number;
-  pageSizeOptions?: number[];
-  exportable?: boolean;
-  exportFilename?: string;
+  loading?: boolean | undefined;
+  searchPlaceholder?: string | undefined;
+  searchFilterFn?: ((row: T, query: string) => boolean) | undefined;
+  actions?: ReactNode | undefined;
+  emptyTitle?: string | undefined;
+  emptyDescription?: string | undefined;
+  emptyAction?: ReactNode | undefined;
+  defaultPageSize?: number | undefined;
+  pageSizeOptions?: number[] | undefined;
+  defaultColumnFilters?: boolean | undefined;
+  exportable?: boolean | undefined;
+  exportFilename?: string | undefined;
   /** Optional custom mobile card renderer. If supplied, phone screens display cards instead of wide table. */
-  mobileCard?: (row: T, index: number) => ReactNode;
-  className?: string;
-  tableClassName?: string;
-  hideToolbar?: boolean;
-  title?: ReactNode;
+  mobileCard?: ((row: T, index: number) => ReactNode) | undefined;
+  className?: string | undefined;
+  tableClassName?: string | undefined;
+  hideToolbar?: boolean | undefined;
+  title?: ReactNode | undefined;
 };
+
+function readRaw<T>(col: ColumnDef<T>, row: T): unknown {
+  if (col.accessorFn) return col.accessorFn(row);
+  if (col.accessorKey) return row[col.accessorKey];
+  return undefined;
+}
+
+function readFilterRaw<T>(col: ColumnDef<T>, row: T): unknown {
+  if (col.filterAccessor) return col.filterAccessor(row);
+  return readRaw(col, row);
+}
+
+function readSortRaw<T>(col: ColumnDef<T>, row: T): unknown {
+  if (col.sortValue) return col.sortValue(row);
+  return readRaw(col, row);
+}
 
 export function DataTable<T>({
   data,
@@ -64,7 +89,8 @@ export function DataTable<T>({
   emptyDescription,
   emptyAction,
   defaultPageSize = 10,
-  pageSizeOptions = [10, 25, 50],
+  pageSizeOptions = [5, 10, 25, 50],
+  defaultColumnFilters = false,
   exportable = false,
   exportFilename = "export.csv",
   mobileCard,
@@ -75,30 +101,87 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const [colFilters, setColFilters] = useState<Record<string, string>>({});
+  const [showColFilters, setShowColFilters] = useState(defaultColumnFilters);
   const [sortKey, setSortKey] = useState<string | null>(null);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc" | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(defaultPageSize);
 
-  // Extract filterable columns
+  const normalizedPageSizes = useMemo(() => {
+    const merged = new Set([...pageSizeOptions, defaultPageSize]);
+    return [...merged].sort((a, b) => a - b);
+  }, [pageSizeOptions, defaultPageSize]);
+
+  // Resolve options for every column with `filterable: true` (explicit OR auto-derived from `data`)
+  const columnOptionsMap = useMemo(() => {
+    const map = new Map<string, { label: string; value: string }[]>();
+    for (const col of columns) {
+      if (!col.filterable) continue;
+      if (col.filterOptions && col.filterOptions.length > 0) {
+        map.set(col.id, col.filterOptions);
+        continue;
+      }
+      const unique = new Set<string>();
+      for (const row of data) {
+        const val = readFilterRaw(col, row);
+        if (val != null) {
+          const s = String(val).trim();
+          if (s && s !== "—") unique.add(s);
+        }
+      }
+      if (unique.size > 0) {
+        map.set(
+          col.id,
+          [...unique].sort((a, b) => a.localeCompare(b)).map((v) => ({ label: v, value: v })),
+        );
+      }
+    }
+    return map;
+  }, [columns, data]);
+
   const filterableColumns = useMemo(
-    () => columns.filter((c) => c.filterable && c.filterOptions && c.filterOptions.length > 0),
+    () => columns.filter((c) => c.filterable && (columnOptionsMap.get(c.id)?.length ?? 0) > 0),
+    [columns, columnOptionsMap],
+  );
+
+  const hasAnyColumnFilterTarget = useMemo(
+    () =>
+      columns.some(
+        (c) =>
+          c.filterable !== false &&
+          Boolean(c.accessorKey || c.accessorFn || c.filterAccessor || c.filterFn),
+      ),
     [columns],
   );
 
   const activeFilterCount = useMemo(
-    () => Object.values(filters).filter(Boolean).length + (search ? 1 : 0),
-    [filters, search],
+    () =>
+      Object.values(filters).filter(Boolean).length +
+      Object.values(colFilters).filter((v) => v.trim().length > 0).length +
+      (search.trim() ? 1 : 0),
+    [filters, colFilters, search],
   );
 
   const resetFilters = () => {
     setSearch("");
     setFilters({});
+    setColFilters({});
     setPage(1);
   };
 
   const handleFilterChange = (colId: string, val: string) => {
     setFilters((prev) => {
+      const next = { ...prev };
+      if (!val) delete next[colId];
+      else next[colId] = val;
+      return next;
+    });
+    setPage(1);
+  };
+
+  const handleColTextFilterChange = (colId: string, val: string) => {
+    setColFilters((prev) => {
       const next = { ...prev };
       if (!val) delete next[colId];
       else next[colId] = val;
@@ -121,44 +204,53 @@ export function DataTable<T>({
     setPage(1);
   };
 
-  // 1. Filter pipeline
+  // 1. Filter pipeline (global search + toolbar dropdowns + inline column filters)
   const filteredData = useMemo(() => {
     if (!data || !data.length) return [];
     return data.filter((row) => {
-      // Global search
       if (search.trim()) {
         const q = search.trim().toLowerCase();
         if (searchFilterFn) {
           if (!searchFilterFn(row, q)) return false;
         } else {
-          // Default: check all string/number columns
           const match = columns.some((col) => {
-            let val: any;
-            if (col.accessorFn) val = col.accessorFn(row);
-            else if (col.accessorKey) val = row[col.accessorKey];
-            if (val == null) return false;
-            return String(val).toLowerCase().includes(q);
+            const val = readRaw(col, row);
+            const fVal = col.filterAccessor ? col.filterAccessor(row) : undefined;
+            const hay = `${val ?? ""} ${fVal ?? ""}`.toLowerCase();
+            return hay.includes(q);
           });
           if (!match) return false;
         }
       }
 
-      // Column filters
       for (const [colId, filterVal] of Object.entries(filters)) {
         if (!filterVal) continue;
         const col = columns.find((c) => c.id === colId);
         if (!col) continue;
-        let cellVal: any;
-        if (col.accessorFn) cellVal = col.accessorFn(row);
-        else if (col.accessorKey) cellVal = row[col.accessorKey];
-        if (cellVal == null || String(cellVal) !== filterVal) {
-          return false;
+        if (col.filterFn) {
+          if (!col.filterFn(row, filterVal)) return false;
+          continue;
         }
+        const cellVal = readFilterRaw(col, row);
+        if (cellVal == null || String(cellVal) !== filterVal) return false;
+      }
+
+      for (const [colId, rawQuery] of Object.entries(colFilters)) {
+        const q = rawQuery.trim().toLowerCase();
+        if (!q) continue;
+        const col = columns.find((c) => c.id === colId);
+        if (!col) continue;
+        if (col.filterFn) {
+          if (!col.filterFn(row, rawQuery.trim())) return false;
+          continue;
+        }
+        const cellVal = readFilterRaw(col, row) ?? readRaw(col, row);
+        if (cellVal == null || !String(cellVal).toLowerCase().includes(q)) return false;
       }
 
       return true;
     });
-  }, [data, search, searchFilterFn, filters, columns]);
+  }, [data, search, searchFilterFn, filters, colFilters, columns]);
 
   // 2. Sort pipeline
   const sortedData = useMemo(() => {
@@ -167,8 +259,8 @@ export function DataTable<T>({
     if (!col) return filteredData;
 
     return [...filteredData].sort((a, b) => {
-      let aVal: any = col.accessorFn ? col.accessorFn(a) : col.accessorKey ? a[col.accessorKey] : undefined;
-      let bVal: any = col.accessorFn ? col.accessorFn(b) : col.accessorKey ? b[col.accessorKey] : undefined;
+      const aVal = readSortRaw(col, a);
+      const bVal = readSortRaw(col, b);
 
       if (aVal == null && bVal == null) return 0;
       if (aVal == null) return 1;
@@ -199,14 +291,17 @@ export function DataTable<T>({
   // CSV Export utility
   const handleExportCsv = () => {
     if (!sortedData.length) return;
-    const headers = columns.map((c) => (typeof c.header === "string" ? c.header : c.id));
+    const exportCols = columns.filter(
+      (c) => c.accessorKey || c.accessorFn || c.filterAccessor || typeof c.header === "string" && c.header !== "",
+    );
+    const headers = exportCols.map((c) =>
+      `"${(typeof c.header === "string" ? c.header : c.id).replace(/"/g, '""')}"`,
+    );
     const csvRows = [headers.join(",")];
 
     for (const row of sortedData) {
-      const values = columns.map((col) => {
-        let val: any;
-        if (col.accessorFn) val = col.accessorFn(row);
-        else if (col.accessorKey) val = row[col.accessorKey];
+      const values = exportCols.map((col) => {
+        const val = readRaw(col, row) ?? readFilterRaw(col, row);
         const str = val == null ? "" : String(val).replace(/"/g, '""');
         return `"${str}"`;
       });
@@ -224,9 +319,12 @@ export function DataTable<T>({
     URL.revokeObjectURL(url);
   };
 
+  const inlineColsActive = showColFilters && hasAnyColumnFilterTarget;
+  const colFilterCount = Object.values(colFilters).filter((v) => v.trim().length > 0).length;
+
   return (
     <div className={cn("space-y-3", className)}>
-      {/* ── Toolbar: Search, Filters, Actions ── */}
+      {/* ── Toolbar: Search, Dropdown Filters, Column Filters Toggle, Export ── */}
       {!hideToolbar && (
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-1 flex-wrap items-center gap-2">
@@ -250,7 +348,10 @@ export function DataTable<T>({
               {search && (
                 <button
                   type="button"
-                  onClick={() => setSearch("")}
+                  onClick={() => {
+                    setSearch("");
+                    setPage(1);
+                  }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-mute hover:text-ink"
                   aria-label="Clear search"
                 >
@@ -259,12 +360,14 @@ export function DataTable<T>({
               )}
             </div>
 
-            {/* Filter Dropdowns */}
+            {/* Category/Status Toolbar Filter Dropdowns */}
             {filterableColumns.map((col) => {
               const currentVal = filters[col.id] || "";
+              const opts = columnOptionsMap.get(col.id) ?? [];
               return (
                 <div key={col.id} className="relative">
                   <select
+                    aria-label={typeof col.header === "string" ? col.header : col.id}
                     value={currentVal}
                     onChange={(e) => handleFilterChange(col.id, e.target.value)}
                     className={cn(
@@ -277,7 +380,7 @@ export function DataTable<T>({
                     <option value="">
                       {col.filterPlaceholder || `All ${typeof col.header === "string" ? col.header : col.id}`}
                     </option>
-                    {col.filterOptions?.map((opt) => (
+                    {opts.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -292,7 +395,31 @@ export function DataTable<T>({
               );
             })}
 
-            {/* Clear All Pill Button */}
+            {/* Inline Per-Column Filter Row Toggle */}
+            {hasAnyColumnFilterTarget && (
+              <button
+                type="button"
+                onClick={() => setShowColFilters((v) => !v)}
+                aria-pressed={inlineColsActive}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors",
+                  inlineColsActive || colFilterCount > 0
+                    ? "border-navy bg-navy/5 text-navy font-semibold"
+                    : "border-line bg-card text-mute hover:text-ink hover:border-ink/20",
+                )}
+                title="Toggle per-column filters"
+              >
+                <SlidersHorizontal size={13} />
+                <span className="hidden sm:inline">Column filters</span>
+                {colFilterCount > 0 && (
+                  <span className="rounded bg-navy px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    {colFilterCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {/* Reset Filters Pill */}
             {activeFilterCount > 0 && (
               <button
                 type="button"
@@ -309,7 +436,7 @@ export function DataTable<T>({
 
             {/* Total Results Count */}
             {!loading && totalItems > 0 && (
-              <span className="text-[12px] text-mute hidden lg:inline-block ml-1">
+              <span className="text-[12px] text-mute hidden lg:inline-block ml-1 tabular-nums">
                 {totalItems} {totalItems === 1 ? "result" : "results"}
               </span>
             )}
@@ -336,14 +463,12 @@ export function DataTable<T>({
 
       {/* ── Table Container ── */}
       <div className="overflow-hidden rounded-xl border border-line bg-card shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        {/* Optional Title Bar */}
         {title && (
           <div className="border-b border-line px-5 py-3">
             <h3 className="font-semibold text-[14px] text-ink">{title}</h3>
           </div>
         )}
 
-        {/* Loading State */}
         {loading ? (
           <div className="divide-y divide-line p-4 space-y-3" role="status" aria-label="Loading table">
             {Array.from({ length: pageSize > 5 ? 5 : pageSize }, (_, i) => (
@@ -356,7 +481,6 @@ export function DataTable<T>({
             ))}
           </div>
         ) : !data.length ? (
-          /* Empty Initial State */
           <div className="py-12 px-4 text-center">
             <Empty title={emptyTitle} />
             {emptyDescription && (
@@ -365,7 +489,6 @@ export function DataTable<T>({
             {emptyAction && <div className="mt-4 flex justify-center">{emptyAction}</div>}
           </div>
         ) : !filteredData.length ? (
-          /* Filtered to Zero State */
           <div className="py-12 px-4 text-center">
             <Empty title="No matching results" />
             <p className="mt-1 text-[12px] text-mute">
@@ -379,11 +502,14 @@ export function DataTable<T>({
           </div>
         ) : (
           <>
-            {/* ── Mobile Card View (if mobileCard prop provided) ── */}
+            {/* ── Mobile Card View ── */}
             {mobileCard && (
               <div className="divide-y divide-line sm:hidden">
                 {paginatedData.map((row, idx) => (
-                  <div key={keyExtractor(row, startIndex + idx)} className="p-4 hover:bg-canvas/40 transition-colors">
+                  <div
+                    key={keyExtractor(row, startIndex + idx)}
+                    className="p-4 hover:bg-canvas/40 transition-colors"
+                  >
                     {mobileCard(row, startIndex + idx)}
                   </div>
                 ))}
@@ -431,6 +557,49 @@ export function DataTable<T>({
                       );
                     })}
                   </tr>
+
+                  {/* Inline Per-Column Filter Row */}
+                  {inlineColsActive && (
+                    <tr className="border-b border-line bg-canvas/70">
+                      {columns.map((col) => {
+                        const canFilter =
+                          col.filterable !== false &&
+                          Boolean(col.accessorKey || col.accessorFn || col.filterAccessor || col.filterFn);
+                        const opts = columnOptionsMap.get(col.id);
+                        return (
+                          <th key={`${col.id}-filter`} className="px-3 py-2 font-normal">
+                            {!canFilter ? null : opts && opts.length > 0 ? (
+                              <select
+                                aria-label={`Filter ${typeof col.header === "string" ? col.header : col.id}`}
+                                value={filters[col.id] || ""}
+                                onChange={(e) => handleFilterChange(col.id, e.target.value)}
+                                className="h-7 w-full min-w-[90px] rounded border border-line bg-card px-2 text-[11px] text-ink focus:border-navy focus:outline-none"
+                              >
+                                <option value="">All</option>
+                                {opts.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type="text"
+                                aria-label={`Filter ${typeof col.header === "string" ? col.header : col.id}`}
+                                value={colFilters[col.id] || ""}
+                                onChange={(e) => handleColTextFilterChange(col.id, e.target.value)}
+                                placeholder={
+                                  col.filterPlaceholder ??
+                                  `Filter ${typeof col.header === "string" && col.header ? col.header.toLowerCase() : "column"}...`
+                                }
+                                className="h-7 w-full min-w-[90px] rounded border border-line bg-card px-2 text-[11px] text-ink placeholder:text-mute/70 focus:border-navy focus:outline-none"
+                              />
+                            )}
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  )}
                 </thead>
                 <tbody className="divide-y divide-line">
                   {paginatedData.map((row, idx) => (
@@ -443,7 +612,7 @@ export function DataTable<T>({
                         if (col.cell) {
                           cellContent = col.cell(row, startIndex + idx);
                         } else if (col.accessorFn) {
-                          cellContent = col.accessorFn(row);
+                          cellContent = col.accessorFn(row) as ReactNode;
                         } else if (col.accessorKey) {
                           cellContent = row[col.accessorKey] as unknown as ReactNode;
                         } else {
@@ -462,8 +631,8 @@ export function DataTable<T>({
               </table>
             </div>
 
-            {/* ── Pagination Footer ── */}
-            {totalPages > 1 || totalItems > pageSizeOptions[0]! ? (
+            {/* ── Pagination Footer (always shown when rows > 0) ── */}
+            {totalItems > 0 && (
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-line px-4 py-3 text-[12px] text-mute">
                 <div className="flex items-center gap-2">
                   <span>
@@ -475,10 +644,10 @@ export function DataTable<T>({
                     of <strong className="font-semibold text-ink">{totalItems}</strong> entries
                   </span>
 
-                  {/* Rows per page selector */}
-                  <div className="hidden sm:flex items-center gap-1.5 ml-3 border-l border-line pl-3">
+                  <div className="flex items-center gap-1.5 ml-3 border-l border-line pl-3">
                     <span>Rows:</span>
                     <select
+                      aria-label="Rows per page"
                       value={pageSize}
                       onChange={(e) => {
                         setPageSize(Number(e.target.value));
@@ -486,7 +655,7 @@ export function DataTable<T>({
                       }}
                       className="h-7 rounded border border-line bg-card px-1.5 text-[11px] font-medium text-ink focus:border-navy focus:outline-none"
                     >
-                      {pageSizeOptions.map((opt) => (
+                      {normalizedPageSizes.map((opt) => (
                         <option key={opt} value={opt}>
                           {opt}
                         </option>
@@ -495,7 +664,6 @@ export function DataTable<T>({
                   </div>
                 </div>
 
-                {/* Page Navigation Buttons */}
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -516,17 +684,11 @@ export function DataTable<T>({
                     <ChevronLeft size={14} />
                   </button>
 
-                  {/* Page Indicator Number */}
                   <div className="flex items-center gap-1 px-1">
                     {Array.from({ length: totalPages }, (_, i) => i + 1)
-                      .filter((p) => {
-                        // Show current, first, last, and immediate siblings
-                        return (
-                          p === 1 ||
-                          p === totalPages ||
-                          Math.abs(p - currentPage) <= 1
-                        );
-                      })
+                      .filter(
+                        (p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1,
+                      )
                       .map((p, index, array) => {
                         const showEllipsis = index > 0 && p - array[index - 1]! > 1;
                         return (
@@ -569,7 +731,7 @@ export function DataTable<T>({
                   </button>
                 </div>
               </div>
-            ) : null}
+            )}
           </>
         )}
       </div>

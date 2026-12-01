@@ -52,6 +52,7 @@ export function MyQuotations() {
       id: "sites",
       header: "Sites",
       accessorFn: (q) => `${q.items.map((i) => i.title).join(", ")} ${q.leadId}`,
+      sortable: true,
       cell: (q) => (
         <div>
           <div className="line-clamp-1">{q.items.map((i) => i.title).join(", ")}</div>
@@ -78,6 +79,7 @@ export function MyQuotations() {
       id: "status",
       header: "Status",
       accessorKey: "status",
+      sortable: true,
       filterable: true,
       filterOptions: [
         { label: "Released", value: "released" },
@@ -340,63 +342,125 @@ export function MyBookings() {
   const [gallery, setGallery] = useState<string>();
   const [reason, setReason] = useState("");
   const fee = target ? cancellationFor(target.total, target.start, todayIST()) : undefined;
-  return (
-    <KCard title="Bookings" bodyClass="divide-y divide-line">
-      {b.isPending ? (
-        <Loading />
-      ) : !b.data?.length ? (
-        <Empty title="No bookings" />
-      ) : (
-        b.data.map((x) => (
-          <div
-            key={x.bookingId}
-            className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
-          >
-            <span className="font-mono text-[12px] w-36">{x.bookingId}</span>
-            <span className="flex-1 min-w-48">
-              {x.items.map((i) => i.title).join(", ")}
-              <span className="block text-[12px] text-mute">
-                {dayRange(x.start, x.end)} · Booked {fmtDate(x.createdAt)}
-              </span>
-              {x.status !== "cancelled" && (
-                <div className="mt-2 max-w-md">
-                  <CampaignStepper
-                    step={
-                      x.status === "completed"
-                        ? 4
-                        : x.status === "live"
-                          ? 3
-                          : 2
-                    }
-                  />
-                </div>
-              )}
-              {x.cancellation && (
-                <span className="block text-[12px] text-destructive">
-                  Cancelled: fee {inr(x.cancellation.fee)}, refundable{" "}
-                  {inr(x.cancellation.refundable)}
-                </span>
-              )}
-            </span>
-            <span className="font-semibold">{inr(x.total)}</span>
-            <Pill tone={x.status === "cancelled" ? "danger" : "verified"}>{x.status}</Pill>
-            {x.status !== "cancelled" && (
-              <Btn
-                variant="secondary"
-                className="h-8 px-3 text-[12px]"
-                onClick={() => setGallery(x.bookingId)}
-              >
-                Proof & updates
-              </Btn>
-            )}
-            {x.status === "confirmed" && (
-              <Btn variant="ghost" className="h-8 px-3 text-[12px]" onClick={() => setTarget(x)}>
-                Cancel
-              </Btn>
-            )}
+  const rows = b.data ?? [];
+
+  const cols: ColumnDef<BookingView>[] = [
+    {
+      id: "bookingId",
+      header: "Booking ID",
+      accessorKey: "bookingId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "campaign",
+      header: "Campaign & Progress",
+      accessorFn: (x) => x.items.map((i) => i.title).join(", "),
+      sortable: true,
+      cell: (x) => (
+        <div className="min-w-48 space-y-1.5">
+          <div className="font-medium">{x.items.map((i) => i.title).join(", ")}</div>
+          <div className="text-[12px] text-mute">
+            {dayRange(x.start, x.end)} · Booked {fmtDate(x.createdAt)}
           </div>
-        ))
-      )}
+          {x.status !== "cancelled" && (
+            <div className="max-w-md pt-0.5">
+              <CampaignStepper
+                step={x.status === "completed" ? 4 : x.status === "live" ? 3 : 2}
+              />
+            </div>
+          )}
+          {x.cancellation && (
+            <div className="text-[12px] text-destructive">
+              Cancelled: fee {inr(x.cancellation.fee)}, refundable{" "}
+              {inr(x.cancellation.refundable)}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "total",
+      header: "Total",
+      accessorKey: "total",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (x) => inr(x.total),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      cell: (x) => <Pill tone={x.status === "cancelled" ? "danger" : "verified"}>{x.status}</Pill>,
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (x) => (
+        <div className="inline-flex gap-2 justify-end">
+          {x.status !== "cancelled" && (
+            <Btn
+              variant="secondary"
+              className="h-8 px-3 text-[12px]"
+              onClick={() => setGallery(x.bookingId)}
+            >
+              Proof & updates
+            </Btn>
+          )}
+          {x.status === "confirmed" && (
+            <Btn variant="ghost" className="h-8 px-3 text-[12px]" onClick={() => setTarget(x)}>
+              Cancel
+            </Btn>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <KCard title="Bookings" bodyClass="p-4">
+      <DataTable
+        data={rows}
+        columns={cols}
+        keyExtractor={(x) => x.bookingId}
+        loading={b.isPending}
+        emptyTitle="No bookings"
+        searchPlaceholder="Search booking or site..."
+        exportable
+        exportFilename="my-bookings.csv"
+        mobileCard={(x) => (
+          <div className="space-y-2 text-[13px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[12px] font-semibold">{x.bookingId}</span>
+              <Pill tone={x.status === "cancelled" ? "danger" : "verified"}>{x.status}</Pill>
+            </div>
+            <div className="font-medium">{x.items.map((i) => i.title).join(", ")}</div>
+            <div className="text-[12px] text-mute">
+              {dayRange(x.start, x.end)} · {inr(x.total)}
+            </div>
+            {x.status !== "cancelled" && (
+              <CampaignStepper
+                step={x.status === "completed" ? 4 : x.status === "live" ? 3 : 2}
+              />
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              {x.status !== "cancelled" && (
+                <Btn variant="secondary" size="sm" onClick={() => setGallery(x.bookingId)}>
+                  Proof & updates
+                </Btn>
+              )}
+              {x.status === "confirmed" && (
+                <Btn variant="ghost" size="sm" onClick={() => setTarget(x)}>
+                  Cancel
+                </Btn>
+              )}
+            </div>
+          </div>
+        )}
+      />
       <ProofGallery bookingId={gallery} onClose={() => setGallery(undefined)} />
       <Dialog open={!!target} onOpenChange={(o) => !o && setTarget(undefined)}>
         <DialogContent className="max-w-md">

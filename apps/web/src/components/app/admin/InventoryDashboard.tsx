@@ -178,6 +178,8 @@ function SitesTable() {
       id: "site",
       header: "Site",
       accessorFn: (l) => `${l.inventoryId} ${l.title} ${l.locality}`,
+      sortValue: (l) => l.title,
+      sortable: true,
       cell: (l) => (
         <div className="flex items-center gap-3">
           <Photo src={l.photos[0]?.url} alt={l.title} className="w-12 h-9 rounded-md shrink-0" />
@@ -206,6 +208,7 @@ function SitesTable() {
       id: "format",
       header: "Format",
       accessorFn: (l) => l.categoryName.split(" /")[0] ?? l.categoryName,
+      sortable: true,
       filterable: true,
       filterOptions: formatOptions,
     },
@@ -213,6 +216,7 @@ function SitesTable() {
       id: "size",
       header: "Size",
       className: "tabular-nums whitespace-nowrap",
+      sortable: true,
       accessorFn: (l) =>
         l.attributes["widthFt"] && l.attributes["heightFt"]
           ? `${String(l.attributes["widthFt"])} × ${String(l.attributes["heightFt"])} ft`
@@ -222,6 +226,8 @@ function SitesTable() {
       id: "vendor",
       header: "Vendor",
       accessorFn: (l) => l.vendor?.legalName ?? "—",
+      sortable: true,
+      filterable: true,
       cell: (l) =>
         l.vendor ? (
           <Link
@@ -239,6 +245,7 @@ function SitesTable() {
       id: "status",
       header: "Status",
       accessorKey: "status",
+      sortable: true,
       filterable: true,
       filterOptions: [
         { label: "Live", value: "approved" },

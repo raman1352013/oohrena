@@ -215,6 +215,8 @@ function Partner() {
                   id: "client",
                   header: "Client",
                   accessorFn: (l) => `${l.clientName ?? ""} ${l.city} ${l.requirement}`,
+                  sortValue: (l) => l.clientName || l.city,
+                  sortable: true,
                   cell: (l) => (
                     <div>
                       <div className="font-medium">
@@ -235,6 +237,7 @@ function Partner() {
                   id: "status",
                   header: "Status",
                   accessorKey: "status",
+                  sortable: true,
                   filterable: true,
                   filterOptions: [
                     { label: "New", value: "new" },
@@ -260,6 +263,7 @@ function Partner() {
                   id: "booking",
                   header: "Booking / Quotes",
                   accessorFn: (l) => l.booking?.bookingId ?? `${l.quotesCount} quotes`,
+                  sortable: true,
                   cell: (l) =>
                     l.booking ? (
                       <div className="flex items-center gap-2">
@@ -299,12 +303,14 @@ function Partner() {
                   id: "bookingId",
                   header: "Booking",
                   accessorKey: "bookingId",
+                  sortable: true,
                   className: "font-mono text-[12px]",
                 },
                 {
                   id: "leadId",
                   header: "Lead",
                   accessorKey: "leadId",
+                  sortable: true,
                   className: "font-mono text-[12px] text-mute",
                 },
                 {
@@ -319,6 +325,7 @@ function Partner() {
                   id: "earned",
                   header: "Status",
                   accessorFn: (b) => (b.earned ? "earned" : "pending"),
+                  sortable: true,
                   filterable: true,
                   filterOptions: [
                     { label: "Earned", value: "earned" },

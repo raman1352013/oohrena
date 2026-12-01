@@ -61,6 +61,7 @@ export function UserManagement() {
       id: "user",
       header: "User",
       accessorFn: (u) => `${u.fullName} ${u.userId} ${u.email} ${u.orgId ?? ""}`,
+      sortValue: (u) => u.fullName,
       sortable: true,
       cell: (u) => (
         <div className="min-w-0">
@@ -120,12 +121,16 @@ export function UserManagement() {
       id: "role",
       header: "Role",
       accessorKey: "role",
+      sortable: true,
+      filterable: true,
+      filterOptions: ROLES.map((r) => ({ label: ROLE_LABELS[r], value: r })),
       cell: (u) => <Pill tone={roleTone(u.role)}>{ROLE_LABELS[u.role]}</Pill>,
     },
     {
       id: "status",
       header: "Status",
       accessorKey: "status",
+      sortable: true,
       filterable: true,
       filterOptions: [
         { label: "Active", value: "active" },

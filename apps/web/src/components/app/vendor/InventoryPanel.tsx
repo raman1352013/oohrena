@@ -117,6 +117,8 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                   id: "listing",
                   header: "Listing",
                   accessorFn: (l) => `${l.title} ${l.inventoryId} ${l.categoryName} ${l.locality} ${l.city}`,
+                  sortValue: (l) => l.title,
+                  sortable: true,
                   cell: (l) => (
                     <div className="flex gap-3">
                       <Photo
@@ -149,6 +151,14 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                   ),
                 },
                 {
+                  id: "format",
+                  header: "Format",
+                  accessorFn: (l) => l.categoryName.split(" /")[0] ?? l.categoryName,
+                  sortable: true,
+                  filterable: true,
+                  className: "text-[12px] text-mute whitespace-nowrap",
+                },
+                {
                   id: "city",
                   header: "City",
                   accessorKey: "city",
@@ -177,6 +187,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                   id: "status",
                   header: "Status",
                   accessorKey: "status",
+                  sortable: true,
                   filterable: true,
                   filterOptions: [
                     { label: "Approved", value: "approved" },
@@ -312,40 +323,57 @@ function HistoryDialog({ id, onClose }: { id: string | undefined; onClose: () =>
         : String(v);
   return (
     <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             Change history <span className="font-mono text-[13px] text-mute">{id}</span>
           </DialogTitle>
         </DialogHeader>
-        {h.isPending ? (
-          <p className="text-mute text-[13px]">Loading…</p>
-        ) : !h.data?.length ? (
-          <Empty title="No changes" />
-        ) : (
-          <table className="w-full text-[12px]">
-            <thead>
-              <tr className="text-left text-mute border-b border-line">
-                {["When", "Field", "Old", "New", "v"].map((x) => (
-                  <th key={x} className="font-normal py-2 pr-3">
-                    {x}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {h.data.map((r, i) => (
-                <tr key={i} className="border-b border-line last:border-0">
-                  <td className="py-2 pr-3 whitespace-nowrap">{fmtDate(r.changedAt)}</td>
-                  <td className="py-2 pr-3 font-mono">{r.field}</td>
-                  <td className="py-2 pr-3 text-mute break-all">{show(r.old)}</td>
-                  <td className="py-2 pr-3 break-all">{show(r.new)}</td>
-                  <td className="py-2">{r.version}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <DataTable
+          data={h.data ?? []}
+          keyExtractor={(r, i) => `${r.changedAt}-${r.field}-${i}`}
+          loading={h.isPending}
+          defaultPageSize={5}
+          emptyTitle="No changes"
+          searchPlaceholder="Filter history..."
+          columns={[
+            {
+              id: "changedAt",
+              header: "When",
+              accessorKey: "changedAt",
+              sortable: true,
+              className: "whitespace-nowrap text-[12px]",
+              cell: (r) => fmtDate(r.changedAt),
+            },
+            {
+              id: "field",
+              header: "Field",
+              accessorKey: "field",
+              sortable: true,
+              filterable: true,
+              className: "font-mono text-[12px]",
+            },
+            {
+              id: "old",
+              header: "Old",
+              accessorFn: (r) => show(r.old),
+              className: "text-mute break-all text-[12px]",
+            },
+            {
+              id: "new",
+              header: "New",
+              accessorFn: (r) => show(r.new),
+              className: "break-all text-[12px]",
+            },
+            {
+              id: "version",
+              header: "v",
+              accessorKey: "version",
+              sortable: true,
+              className: "tabular-nums text-[12px]",
+            },
+          ]}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -498,26 +526,18 @@ export function CsvImportCard() {
           </p>
         )}
         {!!rows?.length && (
-          <div className="max-h-56 overflow-y-auto border border-line rounded-lg">
-            <table className="w-full text-[12px]">
-              <thead className="sticky top-0 bg-card">
-                <tr className="text-left text-mute border-b border-line">
-                  <th className="font-normal px-3 py-2">Row</th>
-                  <th className="font-normal px-3 py-2">Field</th>
-                  <th className="font-normal px-3 py-2">Problem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={i} className="border-b border-line last:border-0">
-                    <td className="px-3 py-1.5 font-mono">{r.row}</td>
-                    <td className="px-3 py-1.5 font-mono">{r.field}</td>
-                    <td className="px-3 py-1.5">{r.message}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            data={rows}
+            keyExtractor={(r, i) => `${r.row}-${r.field}-${i}`}
+            defaultPageSize={5}
+            emptyTitle="No problems found"
+            searchPlaceholder="Filter validation issues..."
+            columns={[
+              { id: "row", header: "Row", accessorKey: "row", sortable: true, className: "font-mono text-[12px]" },
+              { id: "field", header: "Field", accessorKey: "field", sortable: true, filterable: true, className: "font-mono text-[12px]" },
+              { id: "message", header: "Problem", accessorKey: "message", sortable: true, className: "text-[12px]" },
+            ]}
+          />
         )}
       </div>
     </KCard>

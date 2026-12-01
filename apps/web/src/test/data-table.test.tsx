@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
+
+type Row = { id: string; name: string; city: string; rate: number };
+
+const ROWS: Row[] = [
+  { id: "1", name: "Central Hoarding", city: "Gwalior", rate: 40000 },
+  { id: "2", name: "Station Unipole", city: "Jhansi", rate: 25000 },
+  { id: "3", name: "Airport LED", city: "Gwalior", rate: 65000 },
+  { id: "4", name: "Bus Shelter A", city: "Orai", rate: 12000 },
+  { id: "5", name: "Mall Hoarding", city: "Guna", rate: 30000 },
+  { id: "6", name: "Market Kiosk", city: "Shivpuri", rate: 15000 },
+];
+
+const COLUMNS: ColumnDef<Row>[] = [
+  { id: "name", header: "Name", accessorKey: "name", sortable: true },
+  { id: "city", header: "City", accessorKey: "city", sortable: true, filterable: true },
+  { id: "rate", header: "Rate", accessorKey: "rate", sortable: true },
+];
+
+function setNativeValue(el: HTMLInputElement | HTMLSelectElement, value: string) {
+  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+  setter?.call(el, value);
+  el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+}
+
+describe("DataTable", () => {
+  let host: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it("paginates rows, changes page size, sorts and filters columns", () => {
+    act(() => {
+      root.render(
+        <DataTable
+          data={ROWS}
+          columns={COLUMNS}
+          keyExtractor={(r) => r.id}
+          defaultPageSize={2}
+          pageSizeOptions={[2, 5, 10]}
+        />,
+      );
+    });
+
+    // Page 1 shows first 2 entries
+    expect(host.textContent).toContain("Central Hoarding");
+    expect(host.textContent).not.toContain("Airport LED");
+    expect(host.querySelector('select[aria-label="Rows per page"]')).toBeTruthy();
+
+    // Navigate to page 2
+    const page2Btn = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "2")!;
+    act(() => page2Btn.click());
+    expect(host.textContent).toContain("Airport LED");
+    expect(host.textContent).not.toContain("Central Hoarding");
+
+    // Change page size to 5 (resets to page 1 and shows 5 rows)
+    const rowsSelect = host.querySelector('select[aria-label="Rows per page"]') as HTMLSelectElement;
+    act(() => setNativeValue(rowsSelect, "5"));
+    expect(host.textContent).toContain("Mall Hoarding");
+    expect(host.textContent).not.toContain("Market Kiosk");
+
+    // Sort by Rate ascending -> lowest rate row (Bus Shelter A) becomes first tbody row
+    const rateHeader = Array.from(host.querySelectorAll("th")).find((h) => h.textContent?.includes("Rate"))!;
+    act(() => rateHeader.click());
+    const firstRow = host.querySelector("tbody tr");
+    expect(firstRow?.textContent).toContain("Bus Shelter A");
+
+    // Auto-derived toolbar City dropdown filter -> only Gwalior rows
+    const citySelect = host.querySelector('select[aria-label="City"]') as HTMLSelectElement;
+    act(() => setNativeValue(citySelect, "Gwalior"));
+    expect(host.textContent).toContain("Central Hoarding");
+    expect(host.textContent).toContain("Airport LED");
+    expect(host.textContent).not.toContain("Bus Shelter A");
+
+    // Reset filters, toggle inline per-column filters, and filter by Name column
+    const resetBtn = Array.from(host.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Reset filters"),
+    )!;
+    act(() => resetBtn.click());
+    const colToggle = Array.from(host.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Column filters"),
+    )!;
+    act(() => colToggle.click());
+    const nameInput = host.querySelector('input[aria-label="Filter Name"]') as HTMLInputElement;
+    act(() => setNativeValue(nameInput, "hoard"));
+    expect(host.textContent).toContain("Central Hoarding");
+    expect(host.textContent).toContain("Mall Hoarding");
+    expect(host.textContent).not.toContain("Station Unipole");
+  });
+
+  it("keeps pagination footer visible even when rows fit on one page", () => {
+    act(() => {
+      root.render(
+        <DataTable
+          data={ROWS.slice(0, 2)}
+          columns={COLUMNS}
+          keyExtractor={(r) => r.id}
+          defaultPageSize={10}
+        />,
+      );
+    });
+
+    expect(host.querySelector('select[aria-label="Rows per page"]')).toBeTruthy();
+    const nextBtn = host.querySelector('button[aria-label="Next page"]') as HTMLButtonElement;
+    expect(nextBtn.disabled).toBe(true);
+  });
+});

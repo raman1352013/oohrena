@@ -1,120 +1,296 @@
 import { inr } from "@/lib/format";
 import { useBookingPaymentStatus, useMyPayables, useMyPayments } from "@/lib/finance-api";
-import { Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { KCard, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 
 /** Client: own invoices and payments (verified = received). */
 export function ClientPayments() {
   const d = useMyPayments();
+  const invoices = d.data?.invoices ?? [];
+  const payments = d.data?.payments ?? [];
+
+  const invCols: ColumnDef<(typeof invoices)[number]>[] = [
+    {
+      id: "invoiceId",
+      header: "Invoice ID",
+      accessorKey: "invoiceId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "booking",
+      header: "Booking & Breakdown",
+      accessorFn: (i) => `${i.bookingId} ${i.dueDate}`,
+      sortable: true,
+      cell: (i) => (
+        <div>
+          <div className="font-medium">Booking {i.bookingId}</div>
+          <div className="text-[12px] text-mute">
+            Subtotal {inr(i.subtotal)} · fee {inr(i.serviceFee)} · CGST {inr(i.cgst)} · SGST{" "}
+            {inr(i.sgst)} · advance {i.advancePct}% = {inr(i.advanceAmount)} · due {i.dueDate}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "dueDate",
+      header: "Due",
+      accessorKey: "dueDate",
+      sortable: true,
+      className: "text-[12px] text-mute whitespace-nowrap",
+    },
+    {
+      id: "total",
+      header: "Total",
+      accessorKey: "total",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (i) => inr(i.total),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      cell: (i) => (
+        <Pill tone={i.status === "paid" ? "verified" : "hold"}>
+          {i.status.replace("_", " ")}
+        </Pill>
+      ),
+    },
+  ];
+
+  const payCols: ColumnDef<(typeof payments)[number]>[] = [
+    {
+      id: "paymentId",
+      header: "Payment ID",
+      accessorKey: "paymentId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "details",
+      header: "Details",
+      accessorFn: (p) => `${p.label} ${p.mode ?? ""} ${p.reference ?? ""}`,
+      sortable: true,
+      cell: (p) => (
+        <span>
+          {p.label} · {p.mode?.toUpperCase()} {p.reference}
+        </span>
+      ),
+    },
+    {
+      id: "paidOn",
+      header: "Paid on",
+      accessorKey: "paidOn",
+      sortable: true,
+      className: "text-[12px] text-mute whitespace-nowrap",
+    },
+    {
+      id: "amount",
+      header: "Amount",
+      accessorKey: "amount",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (p) => inr(p.amount),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      cell: (p) => (
+        <Pill tone={p.status === "verified" ? "verified" : "hold"}>
+          {p.status === "verified"
+            ? p.direction === "refund"
+              ? "refunded"
+              : "received"
+            : "being verified"}
+        </Pill>
+      ),
+    },
+  ];
+
   return (
-    <KCard title="Invoices & payments" bodyClass="divide-y divide-line">
-      {d.isPending ? (
-        <Loading />
-      ) : !d.data?.invoices.length && !d.data?.payments.length ? (
-        <Empty title="No invoices" />
-      ) : (
-        <>
-          {d.data!.invoices.map((i) => (
-            <div
-              key={i.invoiceId}
-              className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
-            >
-              <span className="font-mono text-[12px] w-36">{i.invoiceId}</span>
-              <span className="flex-1 min-w-48">
-                Booking {i.bookingId}
-                <span className="block text-[12px] text-mute">
-                  Subtotal {inr(i.subtotal)} · fee {inr(i.serviceFee)} · CGST {inr(i.cgst)} · SGST{" "}
-                  {inr(i.sgst)} · advance {i.advancePct}% = {inr(i.advanceAmount)} · due {i.dueDate}
-                </span>
-              </span>
-              <span className="font-semibold">{inr(i.total)}</span>
-              <Pill tone={i.status === "paid" ? "verified" : "hold"}>
-                {i.status.replace("_", " ")}
-              </Pill>
-            </div>
-          ))}
-          {d.data!.payments.map((p) => (
-            <div
-              key={p.paymentId}
-              className="px-5 py-2.5 flex flex-wrap items-center gap-3 text-[12px]"
-            >
-              <span className="font-mono w-36">{p.paymentId}</span>
-              <span className="flex-1">
-                {p.label} · {p.mode?.toUpperCase()} {p.reference} · {p.paidOn}
-              </span>
-              <span className="font-semibold">{inr(p.amount)}</span>
-              <Pill tone={p.status === "verified" ? "verified" : "hold"}>
-                {p.status === "verified"
-                  ? p.direction === "refund"
-                    ? "refunded"
-                    : "received"
-                  : "being verified"}
-              </Pill>
-            </div>
-          ))}
-        </>
-      )}
-    </KCard>
+    <div className="space-y-5">
+      <KCard title="Invoices" bodyClass="p-4">
+        <DataTable
+          data={invoices}
+          columns={invCols}
+          keyExtractor={(i) => i.invoiceId}
+          loading={d.isPending}
+          defaultPageSize={5}
+          emptyTitle="No invoices"
+          searchPlaceholder="Search invoice or booking..."
+          exportable
+          exportFilename="client-invoices.csv"
+        />
+      </KCard>
+      <KCard title="Payments" bodyClass="p-4">
+        <DataTable
+          data={payments}
+          columns={payCols}
+          keyExtractor={(p) => p.paymentId}
+          loading={d.isPending}
+          defaultPageSize={5}
+          emptyTitle="No payments"
+          searchPlaceholder="Search payment or reference..."
+          exportable
+          exportFilename="client-payments.csv"
+        />
+      </KCard>
+    </div>
   );
 }
 
 /** Vendor: own payables and payouts. */
 export function VendorPayables() {
   const d = useMyPayables();
+  const payables = d.data?.payables ?? [];
+  const payouts = d.data?.payouts ?? [];
+
+  const payableCols: ColumnDef<(typeof payables)[number]>[] = [
+    {
+      id: "bookingId",
+      header: "Booking ID",
+      accessorKey: "bookingId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "amount",
+      header: "Payable",
+      accessorKey: "amount",
+      sortable: true,
+      cell: (p) => (
+        <div>
+          <div className="font-semibold">
+            {inr(p.amount)}
+            {p.gst ? <span className="font-normal text-mute"> (incl. GST {inr(p.gst)})</span> : ""}
+          </div>
+          <div className="text-[12px] text-mute">
+            {p.status === "pending" ? "Becomes due when proof is verified" : `Due by ${p.dueDate}`}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "paid",
+      header: "Paid",
+      accessorKey: "paid",
+      sortable: true,
+      className: "tabular-nums whitespace-nowrap",
+      cell: (p) => inr(p.paid),
+    },
+    {
+      id: "balance",
+      header: "Balance",
+      accessorKey: "balance",
+      sortable: true,
+      className: "font-semibold tabular-nums whitespace-nowrap",
+      cell: (p) => inr(p.balance),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      cell: (p) => (
+        <Pill
+          tone={
+            p.status === "paid"
+              ? "verified"
+              : p.status === "due" || p.status === "partially_paid"
+                ? "saffron"
+                : "neutral"
+          }
+        >
+          {p.status.replace("_", " ")}
+        </Pill>
+      ),
+    },
+  ];
+
+  const payoutCols: ColumnDef<(typeof payouts)[number]>[] = [
+    {
+      id: "paymentId",
+      header: "Payout ID",
+      accessorKey: "paymentId",
+      sortable: true,
+      className: "font-mono text-[12px] whitespace-nowrap",
+    },
+    {
+      id: "bookingId",
+      header: "Booking & Ref",
+      accessorFn: (p) => `${p.bookingId} ${p.mode ?? ""} ${p.reference ?? ""}`,
+      sortable: true,
+      cell: (p) => (
+        <span>
+          {p.bookingId} · {p.mode?.toUpperCase()} {p.reference}
+        </span>
+      ),
+    },
+    {
+      id: "paidOn",
+      header: "Paid on",
+      accessorKey: "paidOn",
+      sortable: true,
+      className: "text-[12px] text-mute whitespace-nowrap",
+    },
+    {
+      id: "amount",
+      header: "Amount",
+      accessorKey: "amount",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (p) => inr(p.amount),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      cell: (p) => (
+        <Pill tone={p.status === "verified" ? "verified" : "hold"}>
+          {p.status === "verified" ? "paid" : "processing"}
+        </Pill>
+      ),
+    },
+  ];
+
   return (
-    <KCard title="Payables & payouts" bodyClass="divide-y divide-line">
-      {d.isPending ? (
-        <Loading />
-      ) : !d.data?.payables.length ? (
-        <Empty title="No payables" />
-      ) : (
-        <>
-          {d.data.payables.map((p) => (
-            <div
-              key={p.bookingId}
-              className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
-            >
-              <span className="font-mono text-[12px] w-36">{p.bookingId}</span>
-              <span className="flex-1 min-w-48">
-                {inr(p.amount)}
-                {p.gst ? ` (incl. GST ${inr(p.gst)})` : ""} · paid {inr(p.paid)} · balance{" "}
-                {inr(p.balance)}
-                <span className="block text-[12px] text-mute">
-                  {p.status === "pending"
-                    ? "Becomes due when proof is verified"
-                    : `Due by ${p.dueDate}`}
-                </span>
-              </span>
-              <Pill
-                tone={
-                  p.status === "paid"
-                    ? "verified"
-                    : p.status === "due" || p.status === "partially_paid"
-                      ? "saffron"
-                      : "neutral"
-                }
-              >
-                {p.status.replace("_", " ")}
-              </Pill>
-            </div>
-          ))}
-          {d.data.payouts.map((p) => (
-            <div
-              key={p.paymentId}
-              className="px-5 py-2.5 flex flex-wrap items-center gap-3 text-[12px]"
-            >
-              <span className="font-mono w-36">{p.paymentId}</span>
-              <span className="flex-1">
-                Payout for {p.bookingId} · {p.mode?.toUpperCase()} {p.reference} · {p.paidOn}
-              </span>
-              <span className="font-semibold">{inr(p.amount)}</span>
-              <Pill tone={p.status === "verified" ? "verified" : "hold"}>
-                {p.status === "verified" ? "paid" : "processing"}
-              </Pill>
-            </div>
-          ))}
-        </>
-      )}
-    </KCard>
+    <div className="space-y-5">
+      <KCard title="Payables" bodyClass="p-4">
+        <DataTable
+          data={payables}
+          columns={payableCols}
+          keyExtractor={(p) => p.bookingId}
+          loading={d.isPending}
+          defaultPageSize={5}
+          emptyTitle="No payables"
+          searchPlaceholder="Search booking..."
+          exportable
+          exportFilename="vendor-payables.csv"
+        />
+      </KCard>
+      <KCard title="Payouts" bodyClass="p-4">
+        <DataTable
+          data={payouts}
+          columns={payoutCols}
+          keyExtractor={(p) => p.paymentId}
+          loading={d.isPending}
+          defaultPageSize={5}
+          emptyTitle="No payouts yet"
+          searchPlaceholder="Search payout or reference..."
+          exportable
+          exportFilename="vendor-payouts.csv"
+        />
+      </KCard>
+    </div>
   );
 }
 

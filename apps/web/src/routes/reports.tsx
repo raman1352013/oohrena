@@ -15,6 +15,7 @@ import {
 } from "@/lib/reports-api";
 import { assetUrl } from "@/lib/api";
 import { Btn, Empty, KCard, Loading, Pill, Stats, Tabs } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/reports")({
@@ -102,69 +103,103 @@ function ReportsScreen() {
 
 function ClientReportsView() {
   const bookings = useMyBookings();
+  const rows = bookings.data ?? [];
+
+  const cols: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "bookingId",
+      header: "Booking ID",
+      accessorKey: "bookingId",
+      sortable: true,
+      className: "font-mono text-[12px] font-semibold whitespace-nowrap",
+    },
+    {
+      id: "sites",
+      header: "Campaign & Sites",
+      accessorFn: (b) => b.items.map((i) => i.title).join(", "),
+      sortable: true,
+      cell: (b) => (
+        <div>
+          <div className="line-clamp-1 font-medium">{b.items.map((i) => i.title).join(", ")}</div>
+          <div className="text-[12px] text-mute">
+            {b.start} → {b.end}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "total",
+      header: "Total",
+      accessorKey: "total",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (b) => inr(b.total),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      cell: (b) => (
+        <Pill
+          tone={
+            b.status === "completed"
+              ? "verified"
+              : b.status === "cancelled"
+                ? "danger"
+                : "neutral"
+          }
+        >
+          {b.status}
+        </Pill>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (b) =>
+        b.campaignId ? (
+          <div className="inline-flex items-center gap-2 justify-end">
+            <a
+              href={`/print/dossier/${b.campaignId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="h-9 px-3 text-[13px] font-semibold text-mute hover:text-ink inline-flex items-center"
+            >
+              Open
+            </a>
+            <Downloads
+              pdf={assetUrl(`/api/v1/reports/client-campaign/${b.campaignId}?format=pdf`)}
+              csv={assetUrl(`/api/v1/reports/client-campaign/${b.campaignId}?format=csv`)}
+            />
+          </div>
+        ) : (
+          <Pill>Not started</Pill>
+        ),
+    },
+  ];
 
   return (
     <main className={pageCls}>
       <h1 className="text-[22px] font-semibold">Reports</h1>
-
-      <KCard title="Campaigns" bodyClass="divide-y divide-line">
-        {bookings.isPending ? (
-          <Loading />
-        ) : bookings.isError ? (
+      <KCard title="Campaigns" bodyClass="p-4">
+        {bookings.isError ? (
           <div role="alert" className="p-8 text-center text-destructive text-[13px]">
             {bookings.error.message}
           </div>
-        ) : !bookings.data?.length ? (
-          <Empty title="No campaigns" />
         ) : (
-          bookings.data.map((b) => (
-            <div
-              key={b.bookingId}
-              className="p-5 flex flex-wrap items-center justify-between gap-4 text-[13px]"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-semibold">{b.bookingId}</span>
-                  <Pill
-                    tone={
-                      b.status === "completed"
-                        ? "verified"
-                        : b.status === "cancelled"
-                          ? "danger"
-                          : "neutral"
-                    }
-                  >
-                    {b.status}
-                  </Pill>
-                </div>
-                <div className="text-mute">
-                  {b.items.map((i) => i.title).join(", ")} · {b.start} → {b.end}
-                </div>
-                <div className="font-semibold">{inr(b.total)}</div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {b.campaignId ? (
-                  <>
-                    <a
-                      href={`/print/dossier/${b.campaignId}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="h-9 px-3 text-[13px] font-semibold text-mute hover:text-ink inline-flex items-center"
-                    >
-                      Open
-                    </a>
-                    <Downloads
-                      pdf={assetUrl(`/api/v1/reports/client-campaign/${b.campaignId}?format=pdf`)}
-                      csv={assetUrl(`/api/v1/reports/client-campaign/${b.campaignId}?format=csv`)}
-                    />
-                  </>
-                ) : (
-                  <Pill>Not started</Pill>
-                )}
-              </div>
-            </div>
-          ))
+          <DataTable
+            data={rows}
+            columns={cols}
+            keyExtractor={(b) => b.bookingId}
+            loading={bookings.isPending}
+            emptyTitle="No campaigns"
+            searchPlaceholder="Search booking or site..."
+            exportable
+            exportFilename="my-campaign-reports.csv"
+          />
         )}
       </KCard>
     </main>
@@ -264,35 +299,44 @@ function FunnelReportTab() {
             ]}
           />
 
-          <KCard title="By source" bodyClass="overflow-x-auto">
-            {!d.bySource.length ? (
-              <Empty title="No inquiries" />
-            ) : (
-              <table className="w-full text-left text-[13px]">
-                <thead>
-                  <tr className="border-b border-line text-mute text-[12px]">
-                    <th className="py-2.5 px-4">Source</th>
-                    <th>Inquiries</th>
-                    <th>Quoted</th>
-                    <th>Won</th>
-                    <th>Completed</th>
-                    <th>Win rate</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.bySource.map((s) => (
-                    <tr key={s.source} className="border-b border-line">
-                      <td className="py-2.5 px-4 font-semibold">{s.source}</td>
-                      <td>{s.leads}</td>
-                      <td>{s.quoted}</td>
-                      <td className="text-verified font-medium">{s.won}</td>
-                      <td>{s.completed}</td>
-                      <td className="font-bold">{s.conversionPct}%</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+          <KCard title="By source" bodyClass="p-4">
+            <DataTable
+              data={d.bySource}
+              keyExtractor={(s) => s.source}
+              defaultPageSize={10}
+              emptyTitle="No inquiries"
+              searchPlaceholder="Search source..."
+              exportable
+              exportFilename="funnel-by-source.csv"
+              columns={[
+                {
+                  id: "source",
+                  header: "Source",
+                  accessorKey: "source",
+                  sortable: true,
+                  filterable: true,
+                  className: "font-semibold",
+                },
+                { id: "leads", header: "Inquiries", accessorKey: "leads", sortable: true, className: "tabular-nums" },
+                { id: "quoted", header: "Quoted", accessorKey: "quoted", sortable: true, className: "tabular-nums" },
+                {
+                  id: "won",
+                  header: "Won",
+                  accessorKey: "won",
+                  sortable: true,
+                  className: "text-verified font-medium tabular-nums",
+                },
+                { id: "completed", header: "Completed", accessorKey: "completed", sortable: true, className: "tabular-nums" },
+                {
+                  id: "conversionPct",
+                  header: "Win rate",
+                  accessorKey: "conversionPct",
+                  sortable: true,
+                  className: "font-bold tabular-nums",
+                  cell: (s) => `${s.conversionPct}%`,
+                },
+              ]}
+            />
           </KCard>
         </>
       )}
@@ -328,59 +372,64 @@ function RevenueReportTab() {
             ]}
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <KCard title="By month" bodyClass="overflow-x-auto">
-              {!d.byMonth.length ? (
-                <Empty title="No bookings" />
-              ) : (
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-line text-mute text-[12px]">
-                      <th className="py-2 px-3">Month</th>
-                      <th>Value</th>
-                      <th>Margin</th>
-                      <th>GST</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.byMonth.map((m) => (
-                      <tr key={m.month} className="border-b border-line">
-                        <td className="py-2 px-3 font-mono">{m.month}</td>
-                        <td>{inr(m.bookingValue)}</td>
-                        <td className="text-verified font-medium">
-                          {inr(m.commission + m.serviceFee)}
-                        </td>
-                        <td>{inr(m.gst)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <KCard title="By month" bodyClass="p-4">
+              <DataTable
+                data={d.byMonth}
+                keyExtractor={(m) => m.month}
+                defaultPageSize={5}
+                emptyTitle="No bookings"
+                searchPlaceholder="Search month..."
+                columns={[
+                  { id: "month", header: "Month", accessorKey: "month", sortable: true, filterable: true, className: "font-mono" },
+                  {
+                    id: "bookingValue",
+                    header: "Value",
+                    accessorKey: "bookingValue",
+                    sortable: true,
+                    className: "tabular-nums",
+                    cell: (m) => inr(m.bookingValue),
+                  },
+                  {
+                    id: "margin",
+                    header: "Margin",
+                    accessorFn: (m) => m.commission + m.serviceFee,
+                    sortable: true,
+                    className: "text-verified font-medium tabular-nums",
+                    cell: (m) => inr(m.commission + m.serviceFee),
+                  },
+                  {
+                    id: "gst",
+                    header: "GST",
+                    accessorKey: "gst",
+                    sortable: true,
+                    className: "tabular-nums",
+                    cell: (m) => inr(m.gst),
+                  },
+                ]}
+              />
             </KCard>
 
-            <KCard title="By city" bodyClass="overflow-x-auto">
-              {!d.byCity.length ? (
-                <Empty title="No bookings" />
-              ) : (
-                <table className="w-full text-left text-[13px]">
-                  <thead>
-                    <tr className="border-b border-line text-mute text-[12px]">
-                      <th className="py-2 px-3">City</th>
-                      <th>Sites</th>
-                      <th>Value</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.byCity.slice(0, 8).map((c) => (
-                      <tr key={c.city} className="border-b border-line">
-                        <td className="py-2 px-3 font-semibold">{c.city}</td>
-                        <td>{c.count}</td>
-                        <td>{inr(c.bookingValue)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+            <KCard title="By city" bodyClass="p-4">
+              <DataTable
+                data={d.byCity}
+                keyExtractor={(c) => c.city}
+                defaultPageSize={5}
+                emptyTitle="No bookings"
+                searchPlaceholder="Search city..."
+                columns={[
+                  { id: "city", header: "City", accessorKey: "city", sortable: true, filterable: true, className: "font-semibold" },
+                  { id: "count", header: "Sites", accessorKey: "count", sortable: true, className: "tabular-nums" },
+                  {
+                    id: "bookingValue",
+                    header: "Value",
+                    accessorKey: "bookingValue",
+                    sortable: true,
+                    className: "tabular-nums font-medium",
+                    cell: (c) => inr(c.bookingValue),
+                  },
+                ]}
+              />
             </KCard>
           </div>
         </>
@@ -427,46 +476,82 @@ function ExceptionsReportTab() {
             ]}
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <KCard title="Overdue proofs" bodyClass="">
-              {!d.overdueProofs.length ? (
-                <Empty title="No overdue proofs" />
-              ) : (
-                <div className="divide-y divide-line text-[13px]">
-                  {d.overdueProofs.slice(0, 10).map((p) => (
-                    <div key={p.scheduleId} className="px-5 py-3 flex justify-between gap-3">
-                      <div>
-                        <span className="font-mono">{p.workOrderId}</span> · {p.inventoryId}
-                      </div>
-                      <span className="text-destructive font-medium">
-                        Due {p.dueDate.slice(0, 10)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <KCard title="Overdue proofs" bodyClass="p-4">
+              <DataTable
+                data={d.overdueProofs}
+                keyExtractor={(p) => p.scheduleId}
+                defaultPageSize={5}
+                emptyTitle="No overdue proofs"
+                searchPlaceholder="Search work order or site..."
+                columns={[
+                  {
+                    id: "workOrderId",
+                    header: "Work Order",
+                    accessorKey: "workOrderId",
+                    sortable: true,
+                    className: "font-mono text-[12px]",
+                  },
+                  {
+                    id: "inventoryId",
+                    header: "Site",
+                    accessorKey: "inventoryId",
+                    sortable: true,
+                    filterable: true,
+                    className: "font-mono text-[12px]",
+                  },
+                  {
+                    id: "dueDate",
+                    header: "Due",
+                    accessorKey: "dueDate",
+                    sortable: true,
+                    className: "text-destructive font-medium whitespace-nowrap",
+                    cell: (p) => p.dueDate.slice(0, 10),
+                  },
+                ]}
+              />
             </KCard>
 
-            <KCard title="Overdue invoices" bodyClass="">
-              {!d.unpaidInvoices.length ? (
-                <Empty title="No overdue invoices" />
-              ) : (
-                <div className="divide-y divide-line text-[13px]">
-                  {d.unpaidInvoices.slice(0, 10).map((i) => (
-                    <div key={i.invoiceId} className="px-5 py-3 flex justify-between gap-3">
-                      <div>
-                        <span className="font-mono">{i.invoiceId}</span> · {i.bookingId}
-                      </div>
-                      <div>
-                        <span className="font-semibold">{inr(i.total)}</span>
-                        <span className="text-mute text-[11px] block text-right">
-                          Due {i.dueDate.slice(0, 10)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <KCard title="Overdue invoices" bodyClass="p-4">
+              <DataTable
+                data={d.unpaidInvoices}
+                keyExtractor={(i) => i.invoiceId}
+                defaultPageSize={5}
+                emptyTitle="No overdue invoices"
+                searchPlaceholder="Search invoice or booking..."
+                columns={[
+                  {
+                    id: "invoiceId",
+                    header: "Invoice",
+                    accessorKey: "invoiceId",
+                    sortable: true,
+                    className: "font-mono text-[12px]",
+                  },
+                  {
+                    id: "bookingId",
+                    header: "Booking",
+                    accessorKey: "bookingId",
+                    sortable: true,
+                    className: "font-mono text-[12px]",
+                  },
+                  {
+                    id: "total",
+                    header: "Total",
+                    accessorKey: "total",
+                    sortable: true,
+                    className: "font-semibold tabular-nums whitespace-nowrap",
+                    cell: (i) => inr(i.total),
+                  },
+                  {
+                    id: "dueDate",
+                    header: "Due",
+                    accessorKey: "dueDate",
+                    sortable: true,
+                    className: "text-mute text-[12px] whitespace-nowrap",
+                    cell: (i) => i.dueDate.slice(0, 10),
+                  },
+                ]}
+              />
             </KCard>
           </div>
         </div>
@@ -479,6 +564,78 @@ function ExceptionsReportTab() {
 function VendorPerformanceTab() {
   const perf = useVendorPerformance();
   const rows = perf.data ?? [];
+  const cols: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "vendor",
+      header: "Vendor",
+      accessorFn: (r) => `${r.legalName} ${r.vendorId}`,
+      sortable: true,
+      cell: (r) => (
+        <div>
+          <div className="font-semibold">{r.legalName}</div>
+          <div className="font-mono text-[11px] text-mute">{r.vendorId}</div>
+        </div>
+      ),
+    },
+    {
+      id: "city",
+      header: "City",
+      accessorKey: "city",
+      sortable: true,
+      filterable: true,
+    },
+    {
+      id: "holdResponseTimeMin",
+      header: "Hold response",
+      accessorKey: "holdResponseTimeMin",
+      sortable: true,
+      className: "tabular-nums whitespace-nowrap",
+      cell: (r) => (r.holdResponseTimeMin !== null ? `${r.holdResponseTimeMin} min` : "—"),
+    },
+    {
+      id: "proofTimelinessPct",
+      header: "Proofs on time",
+      accessorKey: "proofTimelinessPct",
+      sortable: true,
+      className: "font-medium tabular-nums",
+      cell: (r) => `${r.proofTimelinessPct}%`,
+    },
+    {
+      id: "proofRejectionRatePct",
+      header: "Proofs rejected",
+      accessorKey: "proofRejectionRatePct",
+      sortable: true,
+      className: "tabular-nums",
+      cell: (r) => (
+        <span className={r.proofRejectionRatePct > 10 ? "text-destructive font-medium" : ""}>
+          {r.proofRejectionRatePct}%
+        </span>
+      ),
+    },
+    {
+      id: "issuesCount",
+      header: "Issues",
+      accessorKey: "issuesCount",
+      sortable: true,
+      className: "tabular-nums",
+    },
+    {
+      id: "workOrders",
+      header: "Work orders",
+      accessorKey: "workOrdersCompleted",
+      sortable: true,
+      className: "tabular-nums whitespace-nowrap",
+      cell: (r) => `${r.workOrdersCompleted} / ${r.workOrdersTotal}`,
+    },
+    {
+      id: "listings",
+      header: "Listings",
+      accessorKey: "listingsApproved",
+      sortable: true,
+      className: "tabular-nums whitespace-nowrap",
+      cell: (r) => `${r.listingsApproved} / ${r.listingsRejected}`,
+    },
+  ];
 
   return (
     <div className="space-y-4">
@@ -486,54 +643,17 @@ function VendorPerformanceTab() {
         <Downloads {...reportLinks("vendor-performance")} />
       </div>
 
-      <KCard bodyClass="">
-        {perf.isPending ? (
-          <Loading />
-        ) : !rows.length ? (
-          <Empty title="No vendors" />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px]">
-              <thead>
-                <tr className="border-b border-line text-mute text-[12px]">
-                  <th className="py-2.5 px-4">Vendor</th>
-                  <th>City</th>
-                  <th>Hold response</th>
-                  <th>Proofs on time</th>
-                  <th>Proofs rejected</th>
-                  <th>Issues</th>
-                  <th>Work orders done</th>
-                  <th>Listings approved / rejected</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.vendorId} className="border-b border-line">
-                    <td className="py-2.5 px-4">
-                      <div className="font-semibold">{r.legalName}</div>
-                      <div className="font-mono text-[11px] text-mute">{r.vendorId}</div>
-                    </td>
-                    <td>{r.city}</td>
-                    <td>{r.holdResponseTimeMin !== null ? `${r.holdResponseTimeMin} min` : "—"}</td>
-                    <td className="font-medium">{r.proofTimelinessPct}%</td>
-                    <td
-                      className={r.proofRejectionRatePct > 10 ? "text-destructive font-medium" : ""}
-                    >
-                      {r.proofRejectionRatePct}%
-                    </td>
-                    <td>{r.issuesCount}</td>
-                    <td>
-                      {r.workOrdersCompleted} / {r.workOrdersTotal}
-                    </td>
-                    <td>
-                      {r.listingsApproved} / {r.listingsRejected}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <KCard title="Vendor performance" bodyClass="p-4">
+        <DataTable
+          data={rows}
+          columns={cols}
+          keyExtractor={(r) => r.vendorId}
+          loading={perf.isPending}
+          emptyTitle="No vendors"
+          searchPlaceholder="Search vendor or city..."
+          exportable
+          exportFilename="vendor-performance.csv"
+        />
       </KCard>
     </div>
   );
@@ -545,13 +665,14 @@ function AuditSearchTab() {
   const [entity, setEntity] = useState("");
   const [userId, setUserId] = useState("");
   const [page, setPage] = useState(1);
+  const pageSize = 50;
 
   const logs = useAuditLogs({
     action: action.trim() || undefined,
     entity: entity.trim() || undefined,
     userId: userId.trim() || undefined,
     page,
-    pageSize: 30,
+    pageSize,
   });
 
   const exportUrl = (fmt: "csv" | "pdf") => {
@@ -562,6 +683,62 @@ function AuditSearchTab() {
     if (userId.trim()) q.set("userId", userId.trim());
     return assetUrl(`/api/v1/audit-logs?${q.toString()}`);
   };
+
+  const rows = logs.data?.items ?? [];
+  const total = logs.data?.total ?? 0;
+  const totalServerPages = Math.max(1, Math.ceil(total / pageSize));
+
+  const cols: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "at",
+      header: "Timestamp",
+      accessorKey: "at",
+      sortable: true,
+      className: "font-mono text-[12px] text-mute whitespace-nowrap",
+      cell: (i) => i.at.slice(0, 19).replace("T", " "),
+    },
+    {
+      id: "action",
+      header: "Action",
+      accessorKey: "action",
+      sortable: true,
+      filterable: true,
+      className: "font-semibold",
+    },
+    {
+      id: "entity",
+      header: "Entity",
+      accessorKey: "entity",
+      sortable: true,
+      filterable: true,
+      cell: (i) => (
+        <span className="font-mono text-[11px] bg-muted px-1.5 py-0.5 rounded text-mute">
+          {i.entity}:{i.entityId ?? "—"}
+        </span>
+      ),
+    },
+    {
+      id: "role",
+      header: "Role",
+      accessorFn: (i) => i.role ?? "system",
+      sortable: true,
+      filterable: true,
+      cell: (i) => (i.role ? <Pill>{i.role}</Pill> : <span className="text-mute">—</span>),
+    },
+    {
+      id: "actor",
+      header: "Actor & Reason",
+      accessorFn: (i) => `${i.userId ?? "system"} ${i.ip ?? ""} ${i.reason ?? ""}`,
+      sortable: true,
+      cell: (i) => (
+        <div className="text-[12px] text-mute">
+          <span className="font-mono text-ink">{i.userId ?? "system"}</span>
+          {i.ip && ` · ${i.ip}`}
+          {i.reason && ` · “${i.reason}”`}
+        </div>
+      ),
+    },
+  ];
 
   return (
     <div className="space-y-4">
@@ -590,39 +767,46 @@ function AuditSearchTab() {
         </div>
       </div>
 
-      <KCard bodyClass="">
-        {logs.isPending ? (
-          <Loading />
-        ) : !logs.data?.items.length ? (
-          <Empty title="No audit records" />
-        ) : (
-          <div className="divide-y divide-line text-[13px]">
-            {logs.data.items.map((i) => (
-              <div
-                key={i.logId}
-                className="px-5 py-3 flex flex-wrap items-center justify-between gap-2"
+      <KCard
+        title={`Audit log${total > 0 ? ` (${total} total)` : ""}`}
+        bodyClass="p-4 space-y-3"
+        right={
+          totalServerPages > 1 ? (
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="text-mute">
+                Server batch {page} / {totalServerPages}
+              </span>
+              <Btn
+                variant="secondary"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">{i.action}</span>
-                    <span className="font-mono text-[11px] bg-muted px-1.5 py-0.5 rounded text-mute">
-                      {i.entity}:{i.entityId ?? "—"}
-                    </span>
-                    {i.role && <Pill>{i.role}</Pill>}
-                  </div>
-                  <div className="text-mute text-[12px]">
-                    {i.userId ?? "system"}
-                    {i.ip && ` · ${i.ip}`}
-                    {i.reason && ` · “${i.reason}”`}
-                  </div>
-                </div>
-                <div className="font-mono text-mute text-[12px]">
-                  {i.at.slice(0, 19).replace("T", " ")}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+                Prev batch
+              </Btn>
+              <Btn
+                variant="secondary"
+                size="sm"
+                disabled={page >= totalServerPages}
+                onClick={() => setPage((p) => Math.min(totalServerPages, p + 1))}
+              >
+                Next batch
+              </Btn>
+            </div>
+          ) : undefined
+        }
+      >
+        <DataTable
+          data={rows}
+          columns={cols}
+          keyExtractor={(i) => i.logId}
+          loading={logs.isPending}
+          defaultPageSize={10}
+          emptyTitle="No audit records"
+          searchPlaceholder="Filter loaded logs..."
+          exportable
+          exportFilename="audit-logs.csv"
+        />
       </KCard>
     </div>
   );

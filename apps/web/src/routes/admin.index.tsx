@@ -168,6 +168,7 @@ function Inbox() {
       id: "client",
       header: "Client",
       accessorFn: (l) => `${l.contact?.company ?? ""} ${l.contact?.name ?? ""}`,
+      sortable: true,
       cell: (l) => (
         <>
           <div className="font-semibold">{l.contact?.company ?? "—"}</div>
@@ -179,6 +180,7 @@ function Inbox() {
       id: "requirement",
       header: "Requirement",
       accessorFn: (l) => `${l.requirement} ${l.inventoryIds.join(", ")} ${l.city}`,
+      sortable: true,
       className: "max-w-72",
       cell: (l) => (
         <>
@@ -219,6 +221,7 @@ function Inbox() {
       id: "source",
       header: "Source",
       accessorKey: "source",
+      sortable: true,
       filterable: true,
       filterOptions: Array.from(new Set(rows.map((r) => r.source)))
         .sort()
@@ -229,6 +232,8 @@ function Inbox() {
       id: "status",
       header: "Status",
       accessorKey: "status",
+      sortable: true,
+      filterable: true,
       cell: (l) => (
         <Pill tone={LEAD_TONE[l.status] ?? "neutral"}>{l.status.replace("_", " ")}</Pill>
       ),
@@ -275,6 +280,8 @@ function Inbox() {
           loading={inbox.isPending}
           emptyTitle={status === "new" ? "No new inquiries" : "Nothing in this view"}
           searchPlaceholder="Search lead, client, city..."
+          exportable
+          exportFilename="admin-inquiries.csv"
         />
       )}
     </KCard>
@@ -296,6 +303,7 @@ function Bookings() {
       id: "leadId",
       header: "Lead",
       accessorKey: "leadId",
+      sortable: true,
       cell: (x) => (
         <Link
           to="/admin/leads/$leadId"
@@ -310,6 +318,7 @@ function Bookings() {
       id: "sites",
       header: "Sites",
       accessorFn: (x) => x.items.map((i) => i.title).join(", "),
+      sortable: true,
     },
     {
       id: "dates",
@@ -331,6 +340,7 @@ function Bookings() {
       id: "status",
       header: "Status",
       accessorKey: "status",
+      sortable: true,
       filterable: true,
       filterOptions: [
         { label: "Confirmed", value: "confirmed" },

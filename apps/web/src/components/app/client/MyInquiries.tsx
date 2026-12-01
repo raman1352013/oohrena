@@ -61,6 +61,7 @@ export function MyInquiries() {
       id: "requirement",
       header: "Requirement",
       accessorKey: "requirement",
+      sortable: true,
       cell: (l) => (
         <div>
           <div className="font-medium line-clamp-1">{l.requirement}</div>
@@ -77,6 +78,7 @@ export function MyInquiries() {
       id: "city",
       header: "City",
       accessorKey: "city",
+      sortable: true,
       filterable: true,
       filterOptions: Array.from(
         new Set(rows.map((r) => r.city).filter((x): x is string => Boolean(x))),
@@ -88,12 +90,15 @@ export function MyInquiries() {
       id: "dates",
       header: "Date range",
       accessorFn: (l) => dayRange(l.from, l.to),
+      sortValue: (l) => l.from,
+      sortable: true,
       className: "whitespace-nowrap text-[12px] text-mute",
     },
     {
       id: "status",
       header: "Status",
       accessorKey: "status",
+      sortable: true,
       filterable: true,
       filterOptions: (Object.keys(LABEL) as LeadStatus[]).map((s) => ({
         label: LABEL[s],

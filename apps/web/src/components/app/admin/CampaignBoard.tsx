@@ -59,6 +59,7 @@ export function CampaignBoard() {
       id: "status",
       header: "Status",
       accessorKey: "status",
+      sortable: true,
       filterable: true,
       filterOptions: [
         { label: "Scheduled", value: "scheduled" },
@@ -72,6 +73,8 @@ export function CampaignBoard() {
       id: "workOrders",
       header: "Work orders",
       accessorFn: (c) => c.workOrders.map((w) => `${w.vendor} ${w.status}`).join(", "),
+      sortValue: (c) => c.workOrders.length,
+      sortable: true,
       cell: (c) =>
         c.workOrders.length ? (
           <div className="space-y-1">
@@ -93,6 +96,7 @@ export function CampaignBoard() {
       header: "Proof",
       className: "whitespace-nowrap tabular-nums",
       accessorFn: (c) => c.proofs.verified,
+      sortable: true,
       cell: (c) => (
         <>
           <span className="text-verified">{c.proofs.verified} verified</span>

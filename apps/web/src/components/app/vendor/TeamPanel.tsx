@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { VENDOR_ROLE_LABELS, type VendorRole } from "@oohrena/shared";
-import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { ask } from "@/components/app/ask";
 import { selectCls } from "@/lib/format";
@@ -74,10 +75,83 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
   if (team.isError) return <div className="text-destructive text-[13px]">{team.error.message}</div>;
 
   const members = team.data ?? [];
+  const cols: ColumnDef<VendorStaffItem>[] = [
+    {
+      id: "member",
+      header: "Member",
+      accessorFn: (m) => `${m.name} ${m.email} ${m.mobile}`,
+      sortValue: (m) => m.name,
+      sortable: true,
+      cell: (m) => (
+        <div>
+          <div className="font-medium text-ink">{m.name}</div>
+          <div className="text-[12px] text-mute">
+            {m.email} · {m.mobile}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "role",
+      header: "Role",
+      accessorKey: "role",
+      sortable: true,
+      filterable: true,
+      filterOptions: (["owner", "manager", "field", "accounts"] as const).map((r) => ({
+        label: VENDOR_ROLE_LABELS[r],
+        value: r,
+      })),
+      cell: (m) => (
+        <Pill tone={m.role === "owner" ? "navy" : m.role === "manager" ? "saffron" : m.role === "field" ? "verified" : "neutral"}>
+          {VENDOR_ROLE_LABELS[m.role as VendorRole] ?? m.role}
+        </Pill>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      sortable: true,
+      filterable: true,
+      cell: (m) => (
+        <Pill tone={m.status === "active" ? "verified" : m.status === "suspended" ? "danger" : "hold"}>
+          {m.status}
+        </Pill>
+      ),
+    },
+    ...(isOwner
+      ? [
+          {
+            id: "actions",
+            header: "",
+            className: "text-right whitespace-nowrap",
+            cell: (m: VendorStaffItem) =>
+              m.role === "owner" ? null : (
+                <div className="inline-flex items-center gap-2 justify-end">
+                  <select
+                    aria-label={`Role for ${m.name}`}
+                    value={m.role}
+                    onChange={(e) => handleRoleChange(m, e.target.value as "manager" | "field" | "accounts")}
+                    className="h-8 px-2 text-[12px] bg-card border border-line rounded-lg text-ink"
+                  >
+                    <option value="manager">{VENDOR_ROLE_LABELS.manager}</option>
+                    <option value="field">{VENDOR_ROLE_LABELS.field}</option>
+                    <option value="accounts">{VENDOR_ROLE_LABELS.accounts}</option>
+                  </select>
+                  <Btn size="sm" variant="danger" onClick={() => void handleRemove(m)}>
+                    Remove
+                  </Btn>
+                </div>
+              ),
+          } satisfies ColumnDef<VendorStaffItem>,
+        ]
+      : []),
+  ];
 
   return (
     <KCard
       title="Team"
+      bodyClass="p-4"
       right={
         isOwner ? (
           <Btn size="sm" variant={showInvite ? "secondary" : "primary"} onClick={() => setShowInvite((v) => !v)}>
@@ -139,47 +213,13 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
           </form>
         )}
 
-        {members.length === 0 ? (
-          <Empty title="No team members" />
-        ) : (
-          <div className="divide-y divide-line">
-            {members.map((m) => (
-              <div key={m.userId} className="py-3 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="font-medium text-ink flex items-center gap-2">
-                    {m.name}
-                    <Pill tone={m.role === "owner" ? "navy" : m.role === "manager" ? "saffron" : m.role === "field" ? "verified" : "neutral"}>
-                      {VENDOR_ROLE_LABELS[m.role as VendorRole] ?? m.role}
-                    </Pill>
-                    {m.status !== "active" && (
-                      <Pill tone={m.status === "suspended" ? "danger" : "hold"}>{m.status}</Pill>
-                    )}
-                  </div>
-                  <div className="text-[12px] text-mute mt-0.5">
-                    {m.email} · {m.mobile}
-                  </div>
-                </div>
-
-                {isOwner && m.role !== "owner" && (
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={m.role}
-                      onChange={(e) => handleRoleChange(m, e.target.value as "manager" | "field" | "accounts")}
-                      className="h-8 px-2 text-[12px] bg-card border border-line rounded-lg text-ink"
-                    >
-                      <option value="manager">{VENDOR_ROLE_LABELS.manager}</option>
-                      <option value="field">{VENDOR_ROLE_LABELS.field}</option>
-                      <option value="accounts">{VENDOR_ROLE_LABELS.accounts}</option>
-                    </select>
-                    <Btn size="sm" variant="danger" onClick={() => void handleRemove(m)}>
-                      Remove
-                    </Btn>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+        <DataTable
+          data={members}
+          columns={cols}
+          keyExtractor={(m) => m.userId}
+          emptyTitle="No team members"
+          searchPlaceholder="Search member name, email..."
+        />
       </div>
     </KCard>
   );

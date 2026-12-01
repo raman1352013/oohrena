@@ -64,6 +64,16 @@ export function AppHeader() {
         <PinLogo size={26} />
         <span className="font-bold tracking-wide hidden sm:inline">OOHRENA</span>
       </Link>
+      <nav aria-label="Primary" className="hidden md:flex items-center gap-5 text-[13px] text-navy-foreground/80">
+        <Link to="/marketplace" className="hover:text-white transition-colors">
+          Explore Media
+        </Link>
+        {!user && (
+          <Link to="/register" search={{ as: "vendor" }} className="hover:text-white transition-colors">
+            For Vendors
+          </Link>
+        )}
+      </nav>
       {isAdmin && (
         <form
           onSubmit={search}
@@ -91,9 +101,19 @@ export function AppHeader() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Account menu"
-                className="w-8 h-8 rounded-full bg-navy-foreground/15 grid place-items-center text-[12px] font-semibold"
+                className="flex items-center gap-2 rounded-full bg-white/10 hover:bg-white/15 pl-1.5 pr-3 py-1 transition-colors"
               >
-                {initials(user.fullName)}
+                <span className="w-7 h-7 rounded-full bg-verified text-white grid place-items-center text-[11px] font-semibold">
+                  {initials(user.fullName)}
+                </span>
+                <span className="hidden lg:block text-left leading-tight">
+                  <span className="block text-[12px] font-medium text-white max-w-28 truncate">
+                    {user.fullName}
+                  </span>
+                  <span className="block text-[10px] text-navy-foreground/65">
+                    {ROLE_LABEL[user.role]}
+                  </span>
+                </span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel>

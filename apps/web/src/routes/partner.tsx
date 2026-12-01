@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { inr } from "@/lib/format";
-import { Btn, Empty, KCard, Loading, Notice, Pill, Row, Stats } from "@/components/app/kit";
+import { Btn, KCard, Notice, Pill, Stats } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useCreatePartnerLead, usePartnerEarnings, usePartnerLeads } from "@/lib/partner-api";
-import { HandCoins, ListChecks, UserPlus, Wallet } from "lucide-react";
+import { CalendarCheck, CheckCircle2, Clock, HandCoins, ListChecks, UserPlus, Users, Wallet } from "lucide-react";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { WalletPanel } from "@/components/app/WalletPanel";
+import { DataTable } from "@/components/app/DataTable";
 
 const PARTNER_TABS = ["refer", "referrals", "commission", "wallet"] as const;
 type PartnerTab = (typeof PARTNER_TABS)[number];
@@ -98,17 +99,31 @@ function Partner() {
 
         <Stats
           items={[
-            { label: "Referrals", value: earnings?.totalLeads ?? leads?.length ?? 0 },
-            { label: "Booked", value: earnings?.convertedBookings ?? 0 },
+            {
+              label: "Referrals",
+              value: earnings?.totalLeads ?? leads?.length ?? 0,
+              icon: Users,
+              iconTone: "bg-navy text-white",
+            },
+            {
+              label: "Booked",
+              value: earnings?.convertedBookings ?? 0,
+              icon: CalendarCheck,
+              iconTone: "bg-saffron/15 text-saffron-deep",
+            },
             {
               label: "Commission earned",
               value: inr(earnings?.earnedCommission ?? 0),
               tone: "verified",
+              icon: CheckCircle2,
+              iconTone: "bg-verified-soft text-verified",
             },
             {
               label: "Commission pending",
               value: inr(earnings?.pendingCommission ?? 0),
               tone: "hold",
+              icon: Clock,
+              iconTone: "bg-hold-soft text-hold",
             },
           ]}
         />
@@ -179,85 +194,144 @@ function Partner() {
         )}
 
         {tab === "referrals" && (
-          <KCard title="Referrals" bodyClass="divide-y divide-line">
-            {leadsLoading ? (
-              <Loading />
-            ) : leads && leads.length > 0 ? (
-              leads.map((l) => (
-                <div
-                  key={l.leadId}
-                  className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-[13px]"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[12px] font-medium">{l.leadId}</span>
-                      <Pill
-                        tone={
-                          l.status === "won"
-                            ? "verified"
-                            : l.status === "quoted"
-                              ? "hold"
-                              : "neutral"
-                        }
-                      >
-                        {l.status}
-                      </Pill>
+          <KCard title="Referrals" bodyClass="p-4">
+            <DataTable
+              data={leads ?? []}
+              loading={leadsLoading}
+              keyExtractor={(l) => l.leadId}
+              emptyTitle="No referrals"
+              searchPlaceholder="Search lead, client, city..."
+              exportable
+              exportFilename="partner-referrals.csv"
+              columns={[
+                {
+                  id: "leadId",
+                  header: "Lead ID",
+                  accessorKey: "leadId",
+                  sortable: true,
+                  className: "font-mono text-[12px] whitespace-nowrap",
+                },
+                {
+                  id: "client",
+                  header: "Client",
+                  accessorFn: (l) => `${l.clientName ?? ""} ${l.city} ${l.requirement}`,
+                  cell: (l) => (
+                    <div>
+                      <div className="font-medium">
+                        {l.clientName || "Client"} · {l.city}
+                      </div>
+                      <div className="text-[12px] text-mute line-clamp-1">{l.requirement}</div>
                     </div>
-                    <div className="font-medium mt-1">
-                      {l.clientName || "Client"} · {l.city}
-                    </div>
-                    <div className="text-[12px] text-mute line-clamp-1">{l.requirement}</div>
-                  </div>
-                  <div className="flex items-center gap-4 text-right">
-                    {l.budget ? <div className="font-semibold">{inr(l.budget)}</div> : null}
-                    {l.booking ? (
-                      <div className="text-right space-y-1">
-                        <div className="text-[11px] font-mono text-mute">{l.booking.bookingId}</div>
+                  ),
+                },
+                {
+                  id: "budget",
+                  header: "Budget",
+                  accessorKey: "budget",
+                  sortable: true,
+                  cell: (l) => (l.budget ? <span className="font-semibold">{inr(l.budget)}</span> : "—"),
+                },
+                {
+                  id: "status",
+                  header: "Status",
+                  accessorKey: "status",
+                  filterable: true,
+                  filterOptions: [
+                    { label: "New", value: "new" },
+                    { label: "Quoted", value: "quoted" },
+                    { label: "Won", value: "won" },
+                    { label: "Lost", value: "lost" },
+                  ],
+                  cell: (l) => (
+                    <Pill
+                      tone={
+                        l.status === "won"
+                          ? "verified"
+                          : l.status === "quoted"
+                            ? "hold"
+                            : "neutral"
+                      }
+                    >
+                      {l.status}
+                    </Pill>
+                  ),
+                },
+                {
+                  id: "booking",
+                  header: "Booking / Quotes",
+                  accessorFn: (l) => l.booking?.bookingId ?? `${l.quotesCount} quotes`,
+                  cell: (l) =>
+                    l.booking ? (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[12px] font-mono text-mute">{l.booking.bookingId}</span>
                         <Pill tone="verified">{l.booking.status}</Pill>
                       </div>
                     ) : (
                       <span className="text-[12px] text-mute">
                         {l.quotesCount} {l.quotesCount === 1 ? "quote" : "quotes"}
                       </span>
-                    )}
-                  </div>
-                </div>
-              ))
-            ) : (
-              <Empty title="No referrals" />
-            )}
+                    ),
+                },
+              ]}
+            />
           </KCard>
         )}
 
         {tab === "commission" && (
-          <KCard title="Commission" bodyClass="px-5 divide-y divide-line">
-            {!earnings ? (
-              <Loading />
-            ) : !earnings.breakdown?.length ? (
-              <Empty title="No commission" />
-            ) : (
-              earnings.breakdown.map((b) => (
-                <Row
-                  key={b.bookingId}
-                  k={
-                    <div>
-                      <div className="font-medium text-ink">{b.clientName}</div>
-                      <div className="text-[12px] font-mono text-mute">
-                        {b.bookingId} · {b.leadId}
-                      </div>
-                    </div>
-                  }
-                  v={
-                    <div className="text-right space-y-1">
-                      <div className="font-semibold text-[14px]">{inr(b.commissionAmount)}</div>
-                      <Pill tone={b.earned ? "verified" : "hold"}>
-                        {b.earned ? "Earned" : "Pending"}
-                      </Pill>
-                    </div>
-                  }
-                />
-              ))
-            )}
+          <KCard title="Commission" bodyClass="p-4">
+            <DataTable
+              data={earnings?.breakdown ?? []}
+              loading={!earnings}
+              keyExtractor={(b) => b.bookingId}
+              emptyTitle="No commission"
+              searchPlaceholder="Search client, booking, lead..."
+              exportable
+              exportFilename="partner-commission.csv"
+              columns={[
+                {
+                  id: "clientName",
+                  header: "Client",
+                  accessorKey: "clientName",
+                  sortable: true,
+                  className: "font-medium",
+                },
+                {
+                  id: "bookingId",
+                  header: "Booking",
+                  accessorKey: "bookingId",
+                  className: "font-mono text-[12px]",
+                },
+                {
+                  id: "leadId",
+                  header: "Lead",
+                  accessorKey: "leadId",
+                  className: "font-mono text-[12px] text-mute",
+                },
+                {
+                  id: "commissionAmount",
+                  header: "Commission",
+                  accessorKey: "commissionAmount",
+                  sortable: true,
+                  className: "font-semibold",
+                  cell: (b) => inr(b.commissionAmount),
+                },
+                {
+                  id: "earned",
+                  header: "Status",
+                  accessorFn: (b) => (b.earned ? "earned" : "pending"),
+                  filterable: true,
+                  filterOptions: [
+                    { label: "Earned", value: "earned" },
+                    { label: "Pending", value: "pending" },
+                  ],
+                  cell: (b) => (
+                    <Pill tone={b.earned ? "verified" : "hold"}>
+                      {b.earned ? "Earned" : "Pending"}
+                    </Pill>
+                  ),
+                },
+              ]}
+            />
           </KCard>
         )}
         {tab === "wallet" && <WalletPanel role="growth_partner" />}

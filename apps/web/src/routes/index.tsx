@@ -160,14 +160,21 @@ function HeroSearch() {
   const nav = useNavigate();
   const [city, setCity] = useState("");
   const [category, setCategory] = useState<CategoryId | "">("");
+  const [from, setFrom] = useState("");
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    const to =
+      from && !Number.isNaN(Date.parse(from))
+        ? new Date(Date.parse(from) + 29 * 86_400_000).toISOString().slice(0, 10)
+        : undefined;
     void nav({
       to: "/marketplace",
       search: {
         ...(city.trim() ? { city: city.trim() } : {}),
         ...(category ? { category } : {}),
+        ...(from ? { from } : {}),
+        ...(to ? { to } : {}),
       },
     });
   }
@@ -176,7 +183,7 @@ function HeroSearch() {
     <form
       onSubmit={submit}
       role="search"
-      className="max-w-4xl mx-auto grid gap-2 rounded-2xl border border-line bg-card p-2.5 text-left shadow-[0_16px_40px_-20px_rgba(15,23,42,0.18)] md:grid-cols-[1fr_1.1fr_auto] items-center"
+      className="max-w-4xl mx-auto grid gap-2 rounded-2xl border border-line bg-card p-2.5 text-left shadow-[0_16px_40px_-20px_rgba(15,23,42,0.18)] md:grid-cols-[1fr_1fr_170px_auto] items-center"
     >
       <label className="px-3 py-1 rounded-xl focus-within:bg-canvas transition-colors">
         <span className="block text-[11px] font-semibold text-mute uppercase tracking-wide">
@@ -223,6 +230,19 @@ function HeroSearch() {
             </option>
           ))}
         </select>
+      </label>
+
+      <label className="px-3 py-1 rounded-xl md:border-l md:border-line focus-within:bg-canvas transition-colors">
+        <span className="block text-[11px] font-semibold text-mute uppercase tracking-wide">
+          Start Date
+        </span>
+        <input
+          type="date"
+          value={from}
+          min={new Date().toISOString().slice(0, 10)}
+          onChange={(e) => setFrom(e.target.value)}
+          className="h-8 w-full border-0 bg-transparent px-0 text-[13px] font-medium outline-none"
+        />
       </label>
 
       <Btn type="submit" className="h-12 px-6 text-[14px] w-full md:w-auto">

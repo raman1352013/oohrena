@@ -1,7 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarCheck, Download, Eye, HandCoins, ListChecks, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  CalendarCheck,
+  Download,
+  Eye,
+  FileText,
+  HandCoins,
+  ListChecks,
+  ReceiptIndianRupee,
+  RotateCcw,
+  ShieldCheck,
+} from "lucide-react";
 import { MAX_DOC_BYTES, PAYMENT_MODES, todayIST, type PaymentStatus } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { useSession } from "@/lib/auth";
@@ -71,13 +82,44 @@ function FinancePage() {
     active: tab === t,
   });
   const kpis = [
-    ["Payments to verify", o?.toVerify],
-    ["Bookings without invoice", o?.uninvoicedBookings],
-    ["Open invoices", o?.invoicesOpen],
-    ["Overdue invoices", o?.overdueInvoices],
-    ["Vendor payables due", o?.payablesDue],
-    ["Cancelled bookings to refund", o?.refundsPending],
-  ] as const;
+    {
+      label: "Payments to verify",
+      value: o?.toVerify ?? "—",
+      icon: ShieldCheck,
+      iconTone: "bg-hold-soft text-hold",
+    },
+    {
+      label: "Bookings without invoice",
+      value: o?.uninvoicedBookings ?? "—",
+      icon: ReceiptIndianRupee,
+      iconTone: "bg-navy text-white",
+    },
+    {
+      label: "Open invoices",
+      value: o?.invoicesOpen ?? "—",
+      icon: FileText,
+      iconTone: "bg-saffron/15 text-saffron-deep",
+    },
+    {
+      label: "Overdue invoices",
+      value: o?.overdueInvoices ?? "—",
+      tone: o?.overdueInvoices ? ("danger" as const) : undefined,
+      icon: AlertCircle,
+      iconTone: "bg-destructive/10 text-destructive",
+    },
+    {
+      label: "Vendor payables due",
+      value: o?.payablesDue ?? "—",
+      icon: HandCoins,
+      iconTone: "bg-verified-soft text-verified",
+    },
+    {
+      label: "Refunds pending",
+      value: o?.refundsPending ?? "—",
+      icon: RotateCcw,
+      iconTone: "bg-muted text-navy",
+    },
+  ];
   return (
     <WorkspaceShell
       label="Finance"
@@ -94,7 +136,7 @@ function FinancePage() {
     >
       <main className="max-w-[1280px] mx-auto p-4 md:p-6 space-y-5">
         <h1 className="text-[22px] font-semibold">Payments</h1>
-        <Stats items={kpis.map(([label, value]) => ({ label, value: value ?? "—" }))} />
+        <Stats items={kpis} />
         {tab === "queue" && <PaymentList status="unverified" />}
         {tab === "bookings" && <Bookings />}
         {tab === "payables" && <Payables />}
@@ -316,125 +358,183 @@ function Bookings() {
   const act = useFinanceActions();
   const [rec, setRec] = useState<Rec>();
   const [view, setView] = useState<string>();
-  return (
-    <KCard title="Bookings" bodyClass="divide-y divide-line">
-      {list.isPending ? (
-        <Loading />
-      ) : !list.data?.length ? (
-        <Empty title="No bookings" />
-      ) : (
-        list.data.map((b) => (
-          <div key={b.bookingId} className="px-5 py-3 space-y-2 text-[13px]">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-[12px] w-36">{b.bookingId}</span>
-              <Pill>{b.status}</Pill>
-              <span className="text-mute">
-                {b.start} → {b.end}
-              </span>
-              <span className="font-semibold">{inr(b.total)}</span>
-              {b.invoiceId ? (
-                <Pill tone={b.invoiceStatus === "paid" ? "verified" : "hold"}>
-                  {b.invoiceId} · {b.invoiceStatus?.replace("_", " ")}
-                </Pill>
-              ) : (
-                <Pill tone="danger">No invoice</Pill>
-              )}
-              {!b.checksOk && <Pill tone="danger">Check reconciliation</Pill>}
-              <span className="ml-auto flex flex-wrap gap-2">
-                {!b.invoiceId && b.status !== "cancelled" && (
-                  <Btn
-                    variant="dark"
-                    className="h-8 px-3 text-[12px]"
-                    disabled={act.invoice.isPending}
-                    onClick={() =>
-                      act.invoice.mutate(
-                        { bookingId: b.bookingId, advancePct: 50 },
-                        {
-                          onSuccess: (i) =>
-                            toast.success(
-                              `Invoice ${i.invoiceId} raised · advance ${inr(i.advanceAmount)}`,
-                            ),
-                          onError: (e) => toast.error(e.message),
-                        },
-                      )
-                    }
-                  >
-                    Raise invoice
-                  </Btn>
-                )}
-                {b.invoiceId && b.client.balanceDue > 0 && b.status !== "cancelled" && (
-                  <Btn
-                    variant="secondary"
-                    className="h-8 px-3 text-[12px]"
-                    onClick={() =>
-                      setRec({
-                        kind: "payments",
-                        booking: b,
-                        suggested:
-                          b.client.received === 0 && b.client.advanceDue > 0
-                            ? b.client.advanceDue
-                            : b.client.balanceDue,
-                      })
-                    }
-                  >
-                    Record client payment
-                  </Btn>
-                )}
-                {b.status === "cancelled" && b.client.received > b.client.refunded && (
-                  <Btn
-                    variant="secondary"
-                    className="h-8 px-3 text-[12px]"
-                    onClick={() => setRec({ kind: "refunds", booking: b })}
-                  >
-                    Record refund
-                  </Btn>
-                )}
-                <Btn
-                  variant="ghost"
-                  className="h-8 px-3 text-[12px]"
-                  onClick={() => setView(b.bookingId)}
-                >
-                  Reconciliation
-                </Btn>
-              </span>
-            </div>
-            <div className="text-[12px] text-mute flex flex-wrap gap-x-4">
-              <span>Billed {inr(b.client.billed)}</span>
-              <span>Received {inr(b.client.received)}</span>
-              <span>Refunded {inr(b.client.refunded)}</span>
-              <span className="text-ink">Balance due {inr(b.client.balanceDue)}</span>
-              {b.client.advanceDue > 0 && (
-                <span>
-                  {b.client.advanceReceived
-                    ? "Advance received"
-                    : `Advance due ${inr(b.client.advanceDue)}`}
-                </span>
-              )}
-              {b.vendors.map((v) => (
-                <span key={v.vendorId}>
-                  {v.vendorId}: payable {inr(v.payable)}, paid {inr(v.paid)} (
-                  {v.status.replace("_", " ")})
-                  {(v.status === "due" || v.status === "partially_paid") && (
-                    <button
-                      className="ml-1 text-saffron-deep font-semibold"
-                      onClick={() =>
-                        setRec({
-                          kind: "vendor-payments",
-                          booking: b,
-                          vendorId: v.vendorId,
-                          suggested: v.balance,
-                        })
-                      }
-                    >
-                      Pay
-                    </button>
-                  )}
-                </span>
-              ))}
-            </div>
+  const rows = list.data ?? [];
+  const columns: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "bookingId",
+      header: "Booking",
+      accessorFn: (b) => `${b.bookingId} ${b.invoiceId ?? ""}`,
+      sortable: true,
+      cell: (b) => (
+        <div>
+          <div className="font-mono text-[12px] font-semibold">{b.bookingId}</div>
+          <div className="text-[11px] text-mute">
+            {b.start} → {b.end}
           </div>
-        ))
-      )}
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      filterable: true,
+      filterOptions: [
+        { label: "Confirmed", value: "confirmed" },
+        { label: "Live", value: "live" },
+        { label: "Completed", value: "completed" },
+        { label: "Cancelled", value: "cancelled" },
+      ],
+      cell: (b) => (
+        <div className="flex flex-col gap-1">
+          <Pill tone={b.status === "cancelled" ? "danger" : b.status === "live" ? "verified" : "neutral"}>
+            {b.status}
+          </Pill>
+          {!b.checksOk && <Pill tone="danger">Check recon</Pill>}
+        </div>
+      ),
+    },
+    {
+      id: "total",
+      header: "Gross Client Revenue",
+      accessorKey: "total",
+      sortable: true,
+      className: "font-semibold whitespace-nowrap",
+      cell: (b) => (
+        <div>
+          <div>{inr(b.total)}</div>
+          <div className="text-[11px] font-normal text-mute">
+            Rec: {inr(b.client.received)} · Due: {inr(b.client.balanceDue)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: "invoice",
+      header: "Invoice",
+      accessorFn: (b) => b.invoiceStatus ?? "none",
+      filterable: true,
+      filterOptions: [
+        { label: "Paid", value: "paid" },
+        { label: "Issued", value: "issued" },
+        { label: "Partially paid", value: "partially_paid" },
+        { label: "None", value: "none" },
+      ],
+      cell: (b) =>
+        b.invoiceId ? (
+          <Pill tone={b.invoiceStatus === "paid" ? "verified" : "hold"}>
+            {b.invoiceId} · {b.invoiceStatus?.replace("_", " ")}
+          </Pill>
+        ) : (
+          <Pill tone="danger">No invoice</Pill>
+        ),
+    },
+    {
+      id: "vendors",
+      header: "Vendor Payables",
+      accessorFn: (b) => b.vendors.map((v) => `${v.vendorId} ${v.status}`).join(", "),
+      cell: (b) => (
+        <div className="space-y-1 text-[12px]">
+          {b.vendors.map((v) => (
+            <div key={v.vendorId} className="flex items-center gap-1.5">
+              <span className="font-mono">{v.vendorId}:</span>
+              <span>{inr(v.payable)}</span>
+              <span className="text-mute">({v.status.replace("_", " ")})</span>
+              {(v.status === "due" || v.status === "partially_paid") && (
+                <button
+                  className="text-saffron-deep font-semibold hover:underline"
+                  onClick={() =>
+                    setRec({
+                      kind: "vendor-payments",
+                      booking: b,
+                      vendorId: v.vendorId,
+                      suggested: v.balance,
+                    })
+                  }
+                >
+                  Pay
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (b) => (
+        <div className="inline-flex flex-wrap justify-end gap-1.5">
+          {!b.invoiceId && b.status !== "cancelled" && (
+            <Btn
+              variant="dark"
+              className="h-8 px-2.5 text-[12px]"
+              disabled={act.invoice.isPending}
+              onClick={() =>
+                act.invoice.mutate(
+                  { bookingId: b.bookingId, advancePct: 50 },
+                  {
+                    onSuccess: (i) =>
+                      toast.success(`Invoice ${i.invoiceId} raised · advance ${inr(i.advanceAmount)}`),
+                    onError: (e) => toast.error(e.message),
+                  },
+                )
+              }
+            >
+              Raise invoice
+            </Btn>
+          )}
+          {b.invoiceId && b.client.balanceDue > 0 && b.status !== "cancelled" && (
+            <Btn
+              variant="secondary"
+              className="h-8 px-2.5 text-[12px]"
+              onClick={() =>
+                setRec({
+                  kind: "payments",
+                  booking: b,
+                  suggested:
+                    b.client.received === 0 && b.client.advanceDue > 0
+                      ? b.client.advanceDue
+                      : b.client.balanceDue,
+                })
+              }
+            >
+              Record payment
+            </Btn>
+          )}
+          {b.status === "cancelled" && b.client.received > b.client.refunded && (
+            <Btn
+              variant="secondary"
+              className="h-8 px-2.5 text-[12px]"
+              onClick={() => setRec({ kind: "refunds", booking: b })}
+            >
+              Record refund
+            </Btn>
+          )}
+          <Btn
+            variant="ghost"
+            className="h-8 px-2.5 text-[12px]"
+            onClick={() => setView(b.bookingId)}
+          >
+            Reconciliation
+          </Btn>
+        </div>
+      ),
+    },
+  ];
+  return (
+    <KCard title="Financial Reconciliation" bodyClass="p-4">
+      <DataTable
+        data={rows}
+        columns={columns}
+        keyExtractor={(b) => b.bookingId}
+        loading={list.isPending}
+        emptyTitle="No bookings"
+        searchPlaceholder="Search booking, invoice, vendor..."
+        exportable
+        exportFilename="financial-reconciliation.csv"
+      />
       <RecordDialog rec={rec} onClose={() => setRec(undefined)} />
       <ReconciliationDialog bookingId={view} onClose={() => setView(undefined)} />
     </KCard>

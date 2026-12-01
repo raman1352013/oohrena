@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
+import { CalendarCheck, CalendarClock, Clock, FileText, Images, Inbox as InboxIcon } from "lucide-react";
 import type { LeadStatus } from "@oohrena/shared";
 import { fmtDate, inr } from "@/lib/format";
 import { useAdminBookings, useDashboard, useInbox } from "@/lib/deals-api";
@@ -63,20 +64,28 @@ function AdminTower() {
     {
       label: "New inquiries",
       value: d?.leads.new ?? (d ? 0 : "—"),
+      icon: InboxIcon,
+      iconTone: "bg-navy text-white",
       alert: d?.exceptions.staleLeads ? `${d.exceptions.staleLeads} older than 24h` : undefined,
     },
     {
       label: "In progress",
       value: d ? (d.leads.under_review ?? 0) + (d.leads.assigned ?? 0) : "—",
+      icon: Clock,
+      iconTone: "bg-hold-soft text-hold",
     },
     {
       label: "Quotes with clients",
       value: d?.quotesAwaitingClient ?? "—",
+      icon: FileText,
+      iconTone: "bg-saffron/15 text-saffron-deep",
       alert: d?.exceptions.expiredQuotes ? `${d.exceptions.expiredQuotes} expired` : undefined,
     },
     {
       label: "Active bookings",
       value: d ? (d.bookings.confirmed ?? 0) + (d.bookings.live ?? 0) : "—",
+      icon: CalendarCheck,
+      iconTone: "bg-verified-soft text-verified",
       alert: d?.approvedQuotesWithoutBooking
         ? `${d.approvedQuotesWithoutBooking} approved, not booked`
         : undefined,
@@ -84,6 +93,8 @@ function AdminTower() {
     {
       label: "Active holds",
       value: d?.activeHolds ?? "—",
+      icon: CalendarClock,
+      iconTone: "bg-muted text-navy",
       alert: d?.pendingVendorConfirmations
         ? `${d.pendingVendorConfirmations} awaiting vendor`
         : d?.exceptions.holdsExpiringSoon
@@ -93,6 +104,8 @@ function AdminTower() {
     {
       label: "Proofs to verify",
       value: d?.proofsToVerify ?? "—",
+      icon: Images,
+      iconTone: "bg-verified-soft text-verified",
       alert: d?.exceptions.overdueProofs
         ? `${d.exceptions.overdueProofs} overdue`
         : d?.openIssues

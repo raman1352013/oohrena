@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { History, Plus, Upload } from "lucide-react";
+import { CalendarRange, History, Plus, Table2, Upload } from "lucide-react";
 import { CATEGORY_DEFS, IMPORT_COLUMNS, PRICING_UNIT_LABEL } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { inr } from "@/lib/format";
@@ -27,6 +27,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
   });
   const [historyFor, setHistoryFor] = useState<string>();
   const [calFor, setCalFor] = useState<Listing>();
+  const [view, setView] = useState<"table" | "timeline">("table");
   const items = inv.data?.items ?? [];
   const counts = {
     live: items.filter((i) => i.status === "approved").length,
@@ -44,6 +45,28 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
             <span className="text-[12px] text-mute">
               {counts.live} live · {counts.review} in review · {counts.draft} draft
             </span>
+            <div className="flex rounded-lg border border-line bg-canvas p-0.5 text-[12px]">
+              <button
+                type="button"
+                onClick={() => setView("table")}
+                className={`h-7 px-2.5 rounded-md flex items-center gap-1 ${
+                  view === "table" ? "bg-navy text-navy-foreground font-semibold" : "text-mute"
+                }`}
+              >
+                <Table2 size={13} />
+                Table
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("timeline")}
+                className={`h-7 px-2.5 rounded-md flex items-center gap-1 ${
+                  view === "timeline" ? "bg-navy text-navy-foreground font-semibold" : "text-mute"
+                }`}
+              >
+                <CalendarRange size={13} />
+                Timeline
+              </button>
+            </div>
             <Btn className="h-8 px-3 text-[12px]" onClick={() => setEditing({ open: true })}>
               <Plus size={14} />
               Add listing
@@ -72,6 +95,69 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                 Add your first site
               </Btn>
             </div>
+          </div>
+        ) : view === "timeline" ? (
+          <div className="p-4 space-y-2.5">
+            {items.map((l) => (
+              <div
+                key={l.inventoryId}
+                className="rounded-xl border border-line bg-card p-3 flex flex-wrap items-center gap-4"
+              >
+                <div className="flex items-center gap-3 min-w-56 flex-1">
+                  <Photo
+                    src={l.photos[0]?.url}
+                    alt={l.title}
+                    className="w-16 h-12 rounded-lg shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[13px] truncate">{l.title}</div>
+                    <div className="text-[12px] text-mute truncate">
+                      {l.locality}, {l.city} · {inr(l.rate)} {PRICING_UNIT_LABEL[l.pricingUnit]}
+                    </div>
+                    <div className="font-mono text-[11px] text-mute">{l.inventoryId}</div>
+                  </div>
+                </div>
+                <div className="flex-1 min-w-60 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-mute">
+                    <span>Next 30 days</span>
+                    <ListingPill status={l.status} />
+                  </div>
+                  <div className="h-6 rounded-md overflow-hidden border border-line bg-canvas flex items-center">
+                    <div
+                      className={`h-full px-2.5 text-[11px] font-medium flex items-center w-full ${
+                        l.status === "approved"
+                          ? "bg-verified-soft text-verified"
+                          : l.status === "pending"
+                            ? "bg-hold-soft text-hold"
+                            : "bg-muted text-mute"
+                      }`}
+                    >
+                      {l.status === "approved"
+                        ? "Open for booking — click Calendar to view/block dates"
+                        : `Status: ${l.status}`}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {l.status === "approved" && (
+                    <Btn
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setCalFor(l)}
+                    >
+                      Calendar
+                    </Btn>
+                  )}
+                  <Btn
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setEditing({ open: true, listing: l })}
+                  >
+                    Edit
+                  </Btn>
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
           <div className="p-4">

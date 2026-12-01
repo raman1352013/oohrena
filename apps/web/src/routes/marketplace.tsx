@@ -49,13 +49,23 @@ const MapView = lazy(() => import("@/components/app/MapView"));
 export const Route = createFileRoute("/marketplace")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { category?: CategoryId | undefined; city?: string | undefined } => {
+  ): {
+    category?: CategoryId | undefined;
+    city?: string | undefined;
+    from?: string | undefined;
+    to?: string | undefined;
+  } => {
     const city = typeof s["city"] === "string" ? s["city"].trim().slice(0, 80) : "";
+    const dateRe = /^\d{4}-\d{2}-\d{2}$/;
+    const from = typeof s["from"] === "string" && dateRe.test(s["from"]) ? s["from"] : "";
+    const to = typeof s["to"] === "string" && dateRe.test(s["to"]) ? s["to"] : "";
     return {
       ...(CATEGORY_IDS.includes(s["category"] as CategoryId)
         ? { category: s["category"] as CategoryId }
         : {}),
       ...(city ? { city } : {}),
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
     };
   },
   head: () => ({
@@ -104,8 +114,8 @@ function Marketplace() {
   const [city, setCity] = useState(initial.city ?? "");
   const [cat, setCat] = useState<string>(initial.category ?? "");
   const [budget, setBudget] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState(initial.from ?? "");
+  const [to, setTo] = useState(initial.to ?? "");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [point, setPoint] = useState<{ lat: number; lng: number }>();
   // Phones show search + a Filters toggle; the other fields would push results off the first screen.

@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { WO_STATUS_LABEL } from "@oohrena/shared";
-import { Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { KCard, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { useCampaignBoard } from "@/lib/execution-api";
 import { cn } from "@/lib/utils";
 
@@ -16,11 +17,113 @@ const STATUS_TONE = {
 export function CampaignBoard() {
   const [view, setView] = useState<"active" | "all">("active");
   const board = useCampaignBoard(view);
+  const rows = board.data ?? [];
+  const columns: ColumnDef<(typeof rows)[number]>[] = [
+    {
+      id: "campaignId",
+      header: "Campaign",
+      accessorFn: (c) => `${c.campaignId} ${c.bookingId}`,
+      sortable: true,
+      cell: (c) => (
+        <div>
+          {c.leadId ? (
+            <Link
+              to="/admin/leads/$leadId"
+              params={{ leadId: c.leadId }}
+              className="font-mono font-medium hover:text-saffron-deep"
+            >
+              {c.campaignId}
+            </Link>
+          ) : (
+            <span className="font-mono font-medium">{c.campaignId}</span>
+          )}
+          <div className="font-mono text-[11px] text-mute">{c.bookingId}</div>
+        </div>
+      ),
+    },
+    {
+      id: "client",
+      header: "Client",
+      accessorFn: (c) => c.client ?? "—",
+      sortable: true,
+    },
+    {
+      id: "dates",
+      header: "Dates",
+      accessorKey: "start",
+      sortable: true,
+      className: "whitespace-nowrap tabular-nums",
+      cell: (c) => `${c.start} → ${c.end}`,
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      filterable: true,
+      filterOptions: [
+        { label: "Scheduled", value: "scheduled" },
+        { label: "Live", value: "live" },
+        { label: "Completed", value: "completed" },
+        { label: "Cancelled", value: "cancelled" },
+      ],
+      cell: (c) => <Pill tone={STATUS_TONE[c.status]}>{c.status}</Pill>,
+    },
+    {
+      id: "workOrders",
+      header: "Work orders",
+      accessorFn: (c) => c.workOrders.map((w) => `${w.vendor} ${w.status}`).join(", "),
+      cell: (c) =>
+        c.workOrders.length ? (
+          <div className="space-y-1">
+            {c.workOrders.map((w) => (
+              <div key={w.workOrderId} className="flex items-center gap-2">
+                <span className="truncate max-w-40">{w.vendor}</span>
+                <Pill tone={w.status === "issue_raised" ? "danger" : "neutral"}>
+                  {WO_STATUS_LABEL[w.status]}
+                </Pill>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <span className="text-mute">—</span>
+        ),
+    },
+    {
+      id: "proof",
+      header: "Proof",
+      className: "whitespace-nowrap tabular-nums",
+      accessorFn: (c) => c.proofs.verified,
+      cell: (c) => (
+        <>
+          <span className="text-verified">{c.proofs.verified} verified</span>
+          {c.proofs.toReview > 0 && (
+            <span className="text-hold"> · {c.proofs.toReview} to review</span>
+          )}
+          {c.proofs.overdue > 0 && (
+            <span className="text-destructive font-semibold"> · {c.proofs.overdue} overdue</span>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "issues",
+      header: "Issues",
+      accessorKey: "openIssues",
+      sortable: true,
+      className: "tabular-nums",
+      cell: (c) =>
+        c.openIssues ? (
+          <span className="text-destructive font-semibold">{c.openIssues}</span>
+        ) : (
+          <span className="text-mute">0</span>
+        ),
+    },
+  ];
 
   return (
     <KCard
       title="Campaigns"
-      bodyClass=""
+      bodyClass="p-4"
       right={
         <div className="flex gap-1 text-[12px]">
           {(["active", "all"] as const).map((v) => (
@@ -40,90 +143,21 @@ export function CampaignBoard() {
         </div>
       }
     >
-      {board.isPending ? (
-        <Loading />
-      ) : board.isError ? (
+      {board.isError ? (
         <div role="alert" className="p-8 text-center text-destructive text-[13px]">
           {board.error.message}
         </div>
-      ) : !board.data.length ? (
-        <Empty title={view === "active" ? "No active campaigns" : "No campaigns"} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px] min-w-[860px]">
-            <thead>
-              <tr className="text-left text-[12px] text-mute border-b border-line">
-                {["Campaign", "Client", "Dates", "Status", "Work orders", "Proof", "Issues"].map(
-                  (h) => (
-                    <th key={h} className="font-normal px-4 py-2.5">
-                      {h}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {board.data.map((c) => (
-                <tr key={c.campaignId} className="border-b border-line last:border-0 align-top">
-                  <td className="px-4 py-3">
-                    {c.leadId ? (
-                      <Link
-                        to="/admin/leads/$leadId"
-                        params={{ leadId: c.leadId }}
-                        className="font-mono font-medium hover:text-saffron-deep"
-                      >
-                        {c.campaignId}
-                      </Link>
-                    ) : (
-                      <span className="font-mono font-medium">{c.campaignId}</span>
-                    )}
-                    <div className="font-mono text-[11px] text-mute">{c.bookingId}</div>
-                  </td>
-                  <td className="px-4 py-3">{c.client ?? "—"}</td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums">
-                    {c.start} → {c.end}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Pill tone={STATUS_TONE[c.status]}>{c.status}</Pill>
-                  </td>
-                  <td className="px-4 py-3 space-y-1">
-                    {c.workOrders.length ? (
-                      c.workOrders.map((w) => (
-                        <div key={w.workOrderId} className="flex items-center gap-2">
-                          <span className="truncate max-w-40">{w.vendor}</span>
-                          <Pill tone={w.status === "issue_raised" ? "danger" : "neutral"}>
-                            {WO_STATUS_LABEL[w.status]}
-                          </Pill>
-                        </div>
-                      ))
-                    ) : (
-                      <span className="text-mute">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap tabular-nums">
-                    <span className="text-verified">{c.proofs.verified} verified</span>
-                    {c.proofs.toReview > 0 && (
-                      <span className="text-hold"> · {c.proofs.toReview} to review</span>
-                    )}
-                    {c.proofs.overdue > 0 && (
-                      <span className="text-destructive font-semibold">
-                        {" "}
-                        · {c.proofs.overdue} overdue
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 tabular-nums">
-                    {c.openIssues ? (
-                      <span className="text-destructive font-semibold">{c.openIssues}</span>
-                    ) : (
-                      <span className="text-mute">0</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          data={rows}
+          columns={columns}
+          keyExtractor={(c) => c.campaignId}
+          loading={board.isPending}
+          emptyTitle={view === "active" ? "No active campaigns" : "No campaigns"}
+          searchPlaceholder="Search campaign, booking, client..."
+          exportable
+          exportFilename="admin-campaigns.csv"
+        />
       )}
     </KCard>
   );

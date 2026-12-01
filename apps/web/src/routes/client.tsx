@@ -1,17 +1,30 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { CalendarCheck, FileText, Inbox, ReceiptIndianRupee, UserRound, Wallet } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import {
+  ArrowRight,
+  CalendarCheck,
+  FileText,
+  Inbox,
+  LayoutDashboard,
+  MapPin,
+  ReceiptIndianRupee,
+  Search,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { ClientHeading, MyInquiries } from "@/components/app/client/MyInquiries";
 import { MyBookings, MyQuotations } from "@/components/app/client/QuotesBookings";
 import { ClientPayments } from "@/components/app/FinanceCards";
 import { ClientProfileCard } from "@/components/app/client/ClientProfileCard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
-import { Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, Stats } from "@/components/app/kit";
+import { QuotePill } from "@/components/app/QuoteBreakdown";
+import { dayRange, inr } from "@/lib/format";
 import { useMyLeads } from "@/lib/marketplace-api";
 import { useMyBookings, useMyQuotes } from "@/lib/deals-api";
 import { useMyPayments } from "@/lib/finance-api";
 
-const CLIENT_TABS = ["inquiries", "quotations", "bookings", "payments", "wallet", "profile"] as const;
+const CLIENT_TABS = ["overview", "inquiries", "quotations", "bookings", "payments", "wallet", "profile"] as const;
 type ClientTab = (typeof CLIENT_TABS)[number];
 
 export const Route = createFileRoute("/client")({
@@ -37,6 +50,7 @@ export const Route = createFileRoute("/client")({
 });
 
 const NAV: { tab: ClientTab; label: string; icon: NavItem["icon"] }[] = [
+  { tab: "overview", label: "Overview", icon: LayoutDashboard },
   { tab: "inquiries", label: "Inquiries", icon: Inbox },
   { tab: "quotations", label: "Quotations", icon: FileText },
   { tab: "bookings", label: "Bookings", icon: CalendarCheck },
@@ -45,13 +59,13 @@ const NAV: { tab: ClientTab; label: string; icon: NavItem["icon"] }[] = [
 
 /** Everything here is the signed-in client's own data from the API. */
 function ClientPortal() {
-  const { tab = "inquiries" } = Route.useSearch();
+  const { tab = "overview" } = Route.useSearch();
   const item = (t: ClientTab, label: string, icon: NavItem["icon"]): NavItem => ({
     id: t,
     label,
     icon,
     to: "/client",
-    search: t === "inquiries" ? {} : { tab: t },
+    search: t === "overview" ? {} : { tab: t },
     active: tab === t,
   });
 
@@ -72,6 +86,7 @@ function ClientPortal() {
       <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-5">
         <ClientHeading />
         {tab !== "profile" && tab !== "wallet" && <ClientSummary />}
+        {tab === "overview" && <ClientOverview />}
         {tab === "inquiries" && <MyInquiries />}
         {tab === "quotations" && <MyQuotations />}
         {tab === "bookings" && <MyBookings />}
@@ -80,6 +95,119 @@ function ClientPortal() {
         {tab === "profile" && <ClientProfileCard />}
       </div>
     </WorkspaceShell>
+  );
+}
+
+function ClientOverview() {
+  const quotes = useMyQuotes();
+  const bookings = useMyBookings();
+  const pendingQuotes = (quotes.data ?? []).filter((q) => q.status === "released").slice(0, 4);
+  const activeBookings = (bookings.data ?? [])
+    .filter((b) => b.status !== "cancelled")
+    .slice(0, 4);
+
+  return (
+    <div className="space-y-5">
+      <div className="grid lg:grid-cols-2 gap-5">
+        <KCard
+          title="Quotes waiting for decision"
+          right={
+            <Link to="/client" search={{ tab: "quotations" }} className="text-[12px] text-saffron-deep font-medium hover:underline">
+              View all
+            </Link>
+          }
+          bodyClass="divide-y divide-line"
+        >
+          {quotes.isPending ? (
+            <Loading rows={2} />
+          ) : !pendingQuotes.length ? (
+            <Empty title="No pending quotes" />
+          ) : (
+            pendingQuotes.map((q) => (
+              <div key={q.quoteId} className="px-5 py-3 flex items-center gap-3 text-[13px]">
+                <div className="min-w-0 flex-1">
+                  <div className="font-mono text-[12px] text-navy font-semibold">{q.quoteId}</div>
+                  <div className="truncate text-ink">{q.items.map((i) => i.title).join(", ")}</div>
+                  <div className="text-[12px] text-mute">Valid until {q.validUntil}</div>
+                </div>
+                <div className="text-right shrink-0 space-y-1">
+                  <div className="font-semibold">{inr(q.total)}</div>
+                  <QuotePill status={q.status} />
+                </div>
+              </div>
+            ))
+          )}
+        </KCard>
+
+        <KCard
+          title="Campaign tracker"
+          right={
+            <Link to="/client" search={{ tab: "bookings" }} className="text-[12px] text-saffron-deep font-medium hover:underline">
+              View all
+            </Link>
+          }
+          bodyClass="divide-y divide-line"
+        >
+          {bookings.isPending ? (
+            <Loading rows={2} />
+          ) : !activeBookings.length ? (
+            <Empty title="No active campaigns" />
+          ) : (
+            activeBookings.map((b) => (
+              <div key={b.bookingId} className="px-5 py-3 flex items-center gap-3 text-[13px]">
+                <div className="min-w-0 flex-1">
+                  <div className="font-mono text-[12px] text-navy font-semibold">{b.bookingId}</div>
+                  <div className="truncate text-ink">{b.items.map((i) => i.title).join(", ")}</div>
+                  <div className="text-[12px] text-mute">{dayRange(b.start, b.end)}</div>
+                </div>
+                <div className="text-right shrink-0 space-y-1">
+                  <div className="font-semibold">{inr(b.total)}</div>
+                  <Pill tone={b.status === "live" || b.status === "confirmed" ? "verified" : "neutral"}>
+                    {b.status}
+                  </Pill>
+                </div>
+              </div>
+            ))
+          )}
+        </KCard>
+      </div>
+
+      <KCard title="Quick actions">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Link
+            to="/marketplace"
+            className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-canvas transition text-[13px] font-medium"
+          >
+            <Search size={20} className="text-saffron-deep" />
+            Explore media
+          </Link>
+          <Link
+            to="/client"
+            search={{ tab: "quotations" }}
+            className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-canvas transition text-[13px] font-medium"
+          >
+            <FileText size={20} className="text-navy" />
+            Review quotes
+          </Link>
+          <Link
+            to="/client"
+            search={{ tab: "bookings" }}
+            className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-canvas transition text-[13px] font-medium"
+          >
+            <MapPin size={20} className="text-verified" />
+            Campaign proofs
+          </Link>
+          <Link
+            to="/client"
+            search={{ tab: "wallet" }}
+            className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-canvas transition text-[13px] font-medium"
+          >
+            <Wallet size={20} className="text-hold" />
+            Referral wallet
+          </Link>
+        </div>
+      </KCard>
+    </div>
   );
 }
 
@@ -100,11 +228,15 @@ function ClientSummary() {
             !!leads.data,
             (leads.data ?? []).filter((l) => !["won", "lost", "closed"].includes(l.status)).length,
           ),
+          icon: Inbox,
+          iconTone: "bg-navy text-white",
         },
         {
           label: "Quotes to review",
           value: n(!!quotes.data, toReview),
           tone: toReview ? "hold" : undefined,
+          icon: FileText,
+          iconTone: "bg-hold-soft text-hold",
         },
         {
           label: "Active bookings",
@@ -113,6 +245,8 @@ function ClientSummary() {
             (bookings.data ?? []).filter((b) => b.status === "confirmed" || b.status === "live")
               .length,
           ),
+          icon: CalendarCheck,
+          iconTone: "bg-verified-soft text-verified",
         },
         {
           label: "Invoices to pay",
@@ -122,6 +256,8 @@ function ClientSummary() {
               (i) => i.status === "issued" || i.status === "partially_paid",
             ).length,
           ),
+          icon: ReceiptIndianRupee,
+          iconTone: "bg-saffron/15 text-saffron-deep",
         },
       ]}
     />

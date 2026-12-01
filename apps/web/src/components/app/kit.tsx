@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ImageOff, Inbox, LoaderCircle } from "lucide-react";
+import { ImageOff, Inbox, LoaderCircle, type LucideIcon } from "lucide-react";
 import { assetUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -158,6 +158,9 @@ export type StatItem = {
   label: string;
   value: ReactNode;
   tone?: "verified" | "hold" | "danger" | undefined;
+  /** Optional icon badge on the KPI card. */
+  icon?: LucideIcon | undefined;
+  iconTone?: string | undefined;
   /** Only for an exception that needs action ("3 overdue"). Never an explanation. */
   alert?: string | undefined;
 };
@@ -175,24 +178,42 @@ export function Stats({ items }: { items: StatItem[] }) {
   return (
     <div
       className={cn(
-        "bg-card border border-line rounded-xl grid grid-cols-2 overflow-hidden",
+        "grid grid-cols-2 gap-3",
         COLS[items.length] ?? "sm:grid-cols-3 lg:grid-cols-6",
       )}
     >
-      {items.map((x) => (
-        <div key={x.label} className="p-4 border-line border-b border-r -mb-px -mr-px">
-          <div className="text-[12px] text-mute">{x.label}</div>
+      {items.map((x) => {
+        const Icon = x.icon;
+        return (
           <div
-            className={cn(
-              "text-2xl font-semibold mt-1 tabular-nums tracking-tight animate-in fade-in duration-300",
-              x.tone && tone[x.tone],
-            )}
+            key={x.label}
+            className="bg-card border border-line rounded-xl p-4 shadow-xs flex items-start gap-3"
           >
-            {x.value}
+            {Icon && (
+              <div
+                className={cn(
+                  "size-9 rounded-lg grid place-items-center shrink-0 mt-0.5",
+                  x.iconTone ?? "bg-muted text-navy",
+                )}
+              >
+                <Icon size={18} />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="text-[12px] text-mute font-medium truncate">{x.label}</div>
+              <div
+                className={cn(
+                  "text-2xl font-bold mt-0.5 tabular-nums tracking-tight animate-in fade-in duration-300",
+                  x.tone && tone[x.tone],
+                )}
+              >
+                {x.value}
+              </div>
+              {x.alert && <div className="text-[11px] text-saffron-deep mt-1">{x.alert}</div>}
+            </div>
           </div>
-          {x.alert && <div className="text-[11px] text-saffron-deep mt-1">{x.alert}</div>}
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

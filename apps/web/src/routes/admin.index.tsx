@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarCheck, CalendarClock, Clock, FileText, Images, Inbox as InboxIcon } from "lucide-react";
 import type { LeadStatus } from "@oohrena/shared";
@@ -11,6 +11,7 @@ import { IssueTracker, ProofQueue } from "@/components/app/admin/ExecutionQueues
 import { ListingReviewQueue, VendorKycQueue } from "@/components/app/admin/ReviewQueues";
 import { UserManagement } from "@/components/app/admin/UserManagement";
 import { SystemOverview } from "@/components/app/admin/SystemOverview";
+import { LocationMasters } from "@/components/app/admin/LocationMasters";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 
@@ -27,10 +28,12 @@ const TITLES = {
   bookings: "Bookings",
   campaigns: "Campaigns",
   inventory: "Inventory",
+  listings: "Listings",
   proofs: "Proofs",
   issues: "Issues",
   vendors: "Vendors",
   users: "Users",
+  locations: "Location Masters",
   system: "System",
 } as const;
 const STATUS_TABS: { id: LeadStatus | undefined; label: string }[] = [
@@ -57,7 +60,8 @@ const age = (d: string) => {
 };
 
 function AdminTower() {
-  const { tab = "overview" } = useSearch({ from: "/admin" });
+  const { tab = "overview", vendor } = useSearch({ from: "/admin" });
+  const nav = useNavigate();
   const dash = useDashboard();
   const d = dash.data;
   const kpis: StatItem[] = [
@@ -129,15 +133,17 @@ function AdminTower() {
       {tab === "bookings" && <Bookings />}
       {tab === "campaigns" && <CampaignBoard />}
       {tab === "inventory" && <InventoryDashboard />}
-      {tab === "vendors" && (
-        <>
-          <VendorKycQueue />
-          <ListingReviewQueue />
-        </>
+      {tab === "listings" && (
+        <ListingReviewQueue
+          vendorId={vendor}
+          onClearVendor={() => void nav({ to: "/admin", search: { tab: "listings" } })}
+        />
       )}
+      {tab === "vendors" && <VendorKycQueue />}
       {tab === "proofs" && <ProofQueue />}
       {tab === "issues" && <IssueTracker />}
       {tab === "users" && <UserManagement />}
+      {tab === "locations" && <LocationMasters />}
       {tab === "system" && <SystemOverview />}
     </main>
   );

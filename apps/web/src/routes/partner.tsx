@@ -3,6 +3,7 @@ import { useState } from "react";
 import { inr } from "@/lib/format";
 import { Btn, KCard, Notice, Pill, Stats } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useCreatePartnerLead, usePartnerEarnings, usePartnerLeads } from "@/lib/partner-api";
@@ -156,13 +157,14 @@ function Partner() {
                   value={form.clientEmail}
                   onChange={set("clientEmail")}
                 />
-                <Field
-                  id="ref-city"
-                  label="City"
-                  required
-                  value={form.city}
-                  onChange={set("city")}
-                />
+                <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <CascadingCityPicker
+                    city={form.city}
+                    onCityChange={(city) => setForm((p) => ({ ...p, city }))}
+                    required
+                    idPrefix="ref"
+                  />
+                </div>
                 <Field
                   id="ref-budget"
                   label="Budget (₹)"

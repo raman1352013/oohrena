@@ -9,8 +9,9 @@ import {
   DECLARATION_ITEMS,
   EXECUTION_SERVICES,
   EXECUTION_SERVICE_LABEL,
-  INDIAN_STATES,
+  findLocationByCity,
   SELECTABLE_VENDOR_CATEGORIES,
+  type StateCode,
   isSelectableVendorCategory,
   VENDOR_CATEGORY_LABEL,
   WIZARD_STEPS,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/vendor-onboarding-api";
 import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { MasterCitySelect, StateDistrictCityFields } from "@/components/app/LocationFields";
 import { BankPanel, KycPanel } from "./KycPanel";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -248,6 +250,7 @@ function BusinessStepForm({
   onSaved: () => void;
 }) {
   const saveMutation = useSaveStep("business");
+  const fallbackGeo = findLocationByCity(cityFallback);
   const [form, setForm] = useState<OnboardingBusinessInput>({
     legalName: defaultValues?.legalName ?? legalNameFallback,
     tradeName: defaultValues?.tradeName ?? "",
@@ -257,9 +260,9 @@ function BusinessStepForm({
     officeAddress: {
       line1: defaultValues?.officeAddress?.line1 ?? "",
       line2: defaultValues?.officeAddress?.line2 ?? "",
-      city: defaultValues?.officeAddress?.city ?? cityFallback,
-      district: defaultValues?.officeAddress?.district ?? cityFallback,
-      stateCode: defaultValues?.officeAddress?.stateCode ?? "MP",
+      city: defaultValues?.officeAddress?.city ?? (fallbackGeo?.city ?? cityFallback),
+      district: defaultValues?.officeAddress?.district ?? (fallbackGeo?.district ?? ""),
+      stateCode: defaultValues?.officeAddress?.stateCode ?? fallbackGeo?.stateCode ?? "MP",
       pin: defaultValues?.officeAddress?.pin ?? "",
     },
     businessType: defaultValues?.businessType ?? "pvt_ltd",
@@ -434,58 +437,29 @@ function BusinessStepForm({
               }
             />
             <div className="grid md:grid-cols-4 gap-3">
-              <Field
-                id="city"
-                label="City"
-                value={form.officeAddress.city}
-                error={fieldErrors["officeAddress.city"]?.[0]}
-                onChange={(e) =>
+              <StateDistrictCityFields
+                stateCode={form.officeAddress.stateCode}
+                district={form.officeAddress.district}
+                city={form.officeAddress.city}
+                stateId="stateCode"
+                districtId="district"
+                cityId="city"
+                required
+                stateError={fieldErrors["officeAddress.stateCode"]?.[0]}
+                districtError={fieldErrors["officeAddress.district"]?.[0]}
+                cityError={fieldErrors["officeAddress.city"]?.[0]}
+                onChange={(next) =>
                   setForm({
                     ...form,
-                    officeAddress: { ...form.officeAddress, city: e.target.value },
+                    officeAddress: {
+                      ...form.officeAddress,
+                      stateCode: (next.stateCode || form.officeAddress.stateCode) as StateCode,
+                      district: next.district,
+                      city: next.city,
+                    },
                   })
                 }
-                required
               />
-              <Field
-                id="district"
-                label="District"
-                value={form.officeAddress.district}
-                error={fieldErrors["officeAddress.district"]?.[0]}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    officeAddress: { ...form.officeAddress, district: e.target.value },
-                  })
-                }
-                required
-              />
-              <div className="space-y-1.5">
-                <Label htmlFor="stateCode" className="text-[13px] text-ink">
-                  State
-                </Label>
-                <select
-                  id="stateCode"
-                  value={form.officeAddress.stateCode}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      officeAddress: {
-                        ...form.officeAddress,
-                        stateCode: e.target
-                          .value as OnboardingBusinessInput["officeAddress"]["stateCode"],
-                      },
-                    })
-                  }
-                  className={selectCls}
-                >
-                  {INDIAN_STATES.map((s) => (
-                    <option key={s.code} value={s.code}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
               <Field
                 id="pin"
                 label="PIN Code"
@@ -689,12 +663,13 @@ function TerritoryStepForm({
   onBack: () => void;
 }) {
   const saveMutation = useSaveStep("territory");
+  const fallbackGeo = findLocationByCity(cityFallback);
   const [form, setForm] = useState<OnboardingTerritoryInput>({
-    primaryCity: defaultValues?.primaryCity ?? cityFallback,
-    primaryDistrict: defaultValues?.primaryDistrict ?? cityFallback,
-    stateCode: defaultValues?.stateCode ?? "MP",
+    primaryCity: defaultValues?.primaryCity ?? (fallbackGeo?.city ?? cityFallback),
+    primaryDistrict: defaultValues?.primaryDistrict ?? (fallbackGeo?.district ?? ""),
+    stateCode: defaultValues?.stateCode ?? fallbackGeo?.stateCode ?? "MP",
     otherCities: defaultValues?.otherCities ?? [],
-    statesServed: defaultValues?.statesServed ?? ["MP"],
+    statesServed: defaultValues?.statesServed ?? [defaultValues?.stateCode ?? fallbackGeo?.stateCode ?? "MP"],
     networkSize: defaultValues?.networkSize ?? 10,
     approxSites: defaultValues?.approxSites ?? 15,
     outsideCity: defaultValues?.outsideCity ?? true,
@@ -734,51 +709,53 @@ function TerritoryStepForm({
         <FormError message={error} />
 
         <div className="grid md:grid-cols-3 gap-4">
-          <Field
-            id="primaryCity"
-            label="Primary City"
-            value={form.primaryCity}
-            onChange={(e) => setForm({ ...form, primaryCity: e.target.value })}
+          <StateDistrictCityFields
+            stateCode={form.stateCode}
+            district={form.primaryDistrict}
+            city={form.primaryCity}
+            stateId="tStateCode"
+            districtId="primaryDistrict"
+            cityId="primaryCity"
+            districtLabel="Primary District"
+            cityLabel="Primary City"
             required
+            onChange={(next) =>
+              setForm({
+                ...form,
+                stateCode: (next.stateCode || form.stateCode) as StateCode,
+                primaryDistrict: next.district,
+                primaryCity: next.city,
+              })
+            }
           />
-          <Field
-            id="primaryDistrict"
-            label="Primary District"
-            value={form.primaryDistrict}
-            onChange={(e) => setForm({ ...form, primaryDistrict: e.target.value })}
-            required
-          />
-          <div className="space-y-1.5">
-            <Label htmlFor="tStateCode" className="text-[13px] text-ink">
-              State
-            </Label>
-            <select
-              id="tStateCode"
-              value={form.stateCode}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  stateCode: e.target.value as OnboardingTerritoryInput["stateCode"],
-                })
-              }
-              className={selectCls}
-            >
-              {INDIAN_STATES.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
-        <Field
-          id="otherCities"
-          label="Other Operational Cities (Comma-separated)"
-          placeholder="e.g. Bhopal, Indore, Jabalpur"
-          value={otherCitiesInput}
-          onChange={(e) => setOtherCitiesInput(e.target.value)}
-        />
+        <div className="grid sm:grid-cols-[1fr_240px] gap-3 items-end">
+          <Field
+            id="otherCities"
+            label="Other Operational Cities (Comma-separated)"
+            placeholder="e.g. Bhopal, Indore, Jabalpur"
+            value={otherCitiesInput}
+            onChange={(e) => setOtherCitiesInput(e.target.value)}
+          />
+          <div className="space-y-1.5">
+            <Label className="text-[13px] text-ink">Quick-add city from master</Label>
+            <MasterCitySelect
+              value=""
+              placeholder="+ Add city"
+              onChange={(picked) => {
+                if (!picked) return;
+                const list = otherCitiesInput
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                if (!list.some((x) => x.toLowerCase() === picked.toLowerCase())) {
+                  setOtherCitiesInput([...list, picked].join(", "));
+                }
+              }}
+            />
+          </div>
+        </div>
 
         <div className="grid md:grid-cols-3 gap-4">
           <Field

@@ -90,7 +90,7 @@ export function DataTable<T>({
   emptyAction,
   defaultPageSize = 10,
   pageSizeOptions = [5, 10, 25, 50],
-  defaultColumnFilters = false,
+  defaultColumnFilters = true,
   exportable = false,
   exportFilename = "export.csv",
   mobileCard,

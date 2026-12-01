@@ -87,20 +87,26 @@ describe("DataTable", () => {
     expect(host.textContent).toContain("Airport LED");
     expect(host.textContent).not.toContain("Bus Shelter A");
 
-    // Reset filters, toggle inline per-column filters, and filter by Name column
+    // Reset filters restores rows; inline per-column filter row is visible by default
     const resetBtn = Array.from(host.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Reset filters"),
     )!;
     act(() => resetBtn.click());
-    const colToggle = Array.from(host.querySelectorAll("button")).find((b) =>
-      b.textContent?.includes("Column filters"),
-    )!;
-    act(() => colToggle.click());
     const nameInput = host.querySelector('input[aria-label="Filter Name"]') as HTMLInputElement;
+    expect(nameInput).toBeTruthy();
     act(() => setNativeValue(nameInput, "hoard"));
     expect(host.textContent).toContain("Central Hoarding");
     expect(host.textContent).toContain("Mall Hoarding");
     expect(host.textContent).not.toContain("Station Unipole");
+
+    // Column filters toggle collapses and restores inline header filter row
+    const colToggle = Array.from(host.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Column filters"),
+    )!;
+    act(() => colToggle.click());
+    expect(host.querySelector('input[aria-label="Filter Name"]')).toBeNull();
+    act(() => colToggle.click());
+    expect(host.querySelector('input[aria-label="Filter Name"]')).toBeTruthy();
   });
 
   it("keeps pagination footer visible even when rows fit on one page", () => {

@@ -1,0 +1,135 @@
+import { Router } from "express";
+import {
+  buildLocationEntries,
+  INDIA_GEO_MASTER,
+  INDIAN_STATES,
+  locationMasterCreateInput,
+  locationMasterToggleInput,
+  type CustomLocationRow,
+  type StateCode,
+} from "@oohrena/shared";
+import { audit } from "../lib/audit.js";
+import { conflict, notFound } from "../lib/errors.js";
+import { nextId } from "../lib/ids.js";
+import { LocationMaster } from "../models/location-master.js";
+import { requirePermission } from "../middleware/auth.js";
+import { validateBody } from "../middleware/validate.js";
+
+async function loadCustomRows(): Promise<CustomLocationRow[]> {
+  const docs = await LocationMaster.find().lean();
+  return docs.map((d) => ({
+    locationId: d.locationId,
+    stateCode: d.stateCode as StateCode,
+    district: d.district,
+    city: d.city,
+    active: d.active,
+  }));
+}
+
+/** Public location master endpoint used by State -> District -> City dropdowns across the portal. */
+export function publicLocationRoutes() {
+  const r = Router();
+
+  r.get("/locations", async (_req, res) => {
+    const custom = await loadCustomRows();
+    const entries = buildLocationEntries(custom).filter((e) => e.active);
+    res.json({ data: { states: INDIAN_STATES, entries } });
+  });
+
+  return r;
+}
+
+/** Admin location master management (view all entries, add districts/cities, toggle active). */
+export function adminLocationRoutes() {
+  const r = Router();
+
+  r.get("/", requirePermission("settings.read"), async (_req, res) => {
+    const custom = await loadCustomRows();
+    res.json({ data: buildLocationEntries(custom) });
+  });
+
+  r.post("/", requirePermission("settings.manage"), validateBody(locationMasterCreateInput), async (req, res) => {
+    const { stateCode, district, city } = req.body;
+    const districtKey = district.trim().toLowerCase();
+    const cityKey = city.trim().toLowerCase();
+
+    // Prevent duplicates against both built-in India Geo master and DB records.
+    const builtinDup = (INDIA_GEO_MASTER[stateCode as StateCode] ?? []).some(
+      (d) =>
+        d.district.trim().toLowerCase() === districtKey &&
+        d.cities.some((c) => c.trim().toLowerCase() === cityKey),
+    );
+    if (builtinDup) {
+      throw conflict("This state, district and city already exist in the built-in master");
+    }
+
+    const existing = await LocationMaster.findOne({ stateCode, districtKey, cityKey }).lean();
+    if (existing) {
+      throw conflict("This location already exists");
+    }
+
+    const locationId = await nextId("LOC");
+    const doc = await LocationMaster.create({
+      _id: locationId,
+      locationId,
+      stateCode,
+      district: district.trim(),
+      city: city.trim(),
+      districtKey,
+      cityKey,
+      active: true,
+      createdBy: req.user!.userId,
+    });
+
+    await audit(req, {
+      action: "location.create",
+      entity: "location_master",
+      entityId: locationId,
+      after: { stateCode, district: doc.district, city: doc.city },
+    });
+
+    res.status(201).json({
+      data: {
+        locationId: doc.locationId,
+        stateCode: doc.stateCode,
+        district: doc.district,
+        city: doc.city,
+        source: "custom",
+        active: doc.active,
+      },
+    });
+  });
+
+  r.patch("/:id", requirePermission("settings.manage"), validateBody(locationMasterToggleInput), async (req, res) => {
+    const id = String(req.params.id);
+    const existing = await LocationMaster.findById(id).lean();
+    if (!existing) throw notFound("Location master entry not found");
+
+    const updated = await LocationMaster.findByIdAndUpdate(
+      id,
+      { $set: { active: req.body.active } },
+      { returnDocument: "after" },
+    ).lean();
+
+    await audit(req, {
+      action: "location.toggle",
+      entity: "location_master",
+      entityId: id,
+      before: { active: existing.active },
+      after: { active: updated!.active },
+    });
+
+    res.json({
+      data: {
+        locationId: updated!.locationId,
+        stateCode: updated!.stateCode,
+        district: updated!.district,
+        city: updated!.city,
+        source: "custom",
+        active: updated!.active,
+      },
+    });
+  });
+
+  return r;
+}

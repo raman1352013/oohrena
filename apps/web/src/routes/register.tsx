@@ -12,6 +12,7 @@ import type { ZodError } from "zod";
 import { ApiError } from "@/lib/api";
 import { ROLE_HOME, useRegisterClient, useRegisterVendor } from "@/lib/auth";
 import { AuthShell, Field, FormError } from "@/components/app/AuthShell";
+import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { Btn, Pill } from "@/components/app/kit";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -228,14 +229,15 @@ function RegisterPage() {
         />
 
         {kind === "vendor" && (
-          <Field
-            id="city"
-            label="City"
-            autoComplete="address-level2"
-            value={f.city}
-            error={errors["city"]}
-            onChange={set("city")}
-          />
+          <div className="sm:col-span-2 grid gap-4 sm:grid-cols-3">
+            <CascadingCityPicker
+              city={f.city}
+              onCityChange={(city) => setF({ ...f, city })}
+              required
+              cityError={errors["city"]}
+              idPrefix="reg"
+            />
+          </div>
         )}
 
         {kind === "client" && (

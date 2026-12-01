@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Btn, KCard, Loading, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { useClientProfile, useUpdateClientProfile, type ClientProfileData } from "@/lib/deals-api";
 
 type Form = Record<
@@ -138,20 +139,16 @@ export function ClientProfileCard() {
               value={form.line2}
               onChange={set("line2")}
             />
-            <Field
-              id="cp-city"
-              label="City"
-              required={!!form.line1}
-              value={form.city}
-              onChange={set("city")}
-            />
-            <Field
-              id="cp-state"
-              label="State"
-              required={!!form.line1}
-              value={form.state}
-              onChange={set("state")}
-            />
+            <div className="sm:col-span-2 grid sm:grid-cols-3 gap-3">
+              <CascadingCityPicker
+                city={form.city}
+                stateValue={form.state}
+                onCityChange={(city) => setForm((p) => (p ? { ...p, city } : p))}
+                onStateChange={(stName) => setForm((p) => (p ? { ...p, state: stName } : p))}
+                required={!!form.line1}
+                idPrefix="cp"
+              />
+            </div>
             <Field
               id="cp-pin"
               label="PIN"

@@ -34,7 +34,7 @@ import { useSearch, type SearchItem } from "@/lib/marketplace-api";
 import { cn } from "@/lib/utils";
 import { Btn, Photo, Pill, Tabs } from "@/components/app/kit";
 import { HeroParticles } from "@/components/app/HeroParticles";
-import { Input } from "@/components/ui/input";
+import { MasterCitySelect } from "@/components/app/LocationFields";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -221,20 +221,13 @@ function HeroSearch() {
         </span>
         <div className="flex items-center gap-2">
           <MapPin size={15} className="shrink-0 text-mute" aria-hidden />
-          <Input
+          <MasterCitySelect
             value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder="Orai, Jhansi, Gwalior…"
-            list="pilot-cities"
-            maxLength={80}
-            autoComplete="address-level2"
-            className="h-8 border-0 bg-transparent px-0 text-[14px] font-medium shadow-none focus-visible:ring-0"
+            onChange={setCity}
+            placeholder="All cities (Orai, Jhansi, Gwalior…)"
+            ariaLabel="City"
+            className="h-8 w-full border-0 bg-transparent px-0 text-[14px] font-medium shadow-none focus:ring-0"
           />
-          <datalist id="pilot-cities">
-            {PILOT_CITIES.map((c) => (
-              <option key={c.name} value={c.name} />
-            ))}
-          </datalist>
         </div>
       </label>
 

@@ -29,6 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Btn, Empty } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { ListingPill } from "@/components/app/status";
 import { selectCls } from "@/lib/format";
 
@@ -382,13 +383,16 @@ export function ListingEditor({
               error={errors["title"]}
               onChange={set("title")}
             />
-            <Field
-              id="city"
-              label="City"
-              value={f.city}
-              error={errors["city"]}
-              onChange={set("city")}
-            />
+            <div className="sm:col-span-2 grid sm:grid-cols-3 gap-3">
+              <CascadingCityPicker
+                city={f.city}
+                onCityChange={(city) => setF({ ...f, city })}
+                disabled={!editable}
+                required
+                cityError={errors["city"]}
+                idPrefix="lst"
+              />
+            </div>
             <Field
               id="locality"
               label="Locality / area"

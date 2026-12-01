@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Textarea } from "@/components/ui/textarea";
 import { Btn } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { selectCls } from "@/lib/format";
 
 const plus = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
@@ -126,7 +127,14 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
             error={errors["contact.email"]}
             onChange={set("email")}
           />
-          <Field id="ccity" label="City" value={f.city} onChange={set("city")} />
+          <div className="sm:col-span-2 grid sm:grid-cols-3 gap-3">
+            <CascadingCityPicker
+              city={f.city}
+              defaultState=""
+              onCityChange={(city) => setF((p) => ({ ...p, city }))}
+              idPrefix="lead"
+            />
+          </div>
           <Field
             id="cinv"
             label="Inventory IDs"

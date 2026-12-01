@@ -137,8 +137,8 @@ export function InventoryDashboard({ hideTiles = false }: { hideTiles?: boolean 
           <Panel title="Quick actions">
             <div className="grid grid-cols-2 gap-3">
               <Action icon={Inbox} label="Inquiries" to="/admin" tab="inbox" />
-              <Action icon={FileSearch} label="Review queue" to="/admin" tab="vendors" />
-              <Action icon={CalendarClock} label="Bookings" to="/admin" tab="bookings" />
+              <Action icon={FileSearch} label="Listings queue" to="/admin" tab="listings" />
+              <Action icon={Store} label="Vendors KYC" to="/admin" tab="vendors" />
               <Action icon={BarChart3} label="Reports" to="/reports" />
             </div>
           </Panel>
@@ -423,7 +423,7 @@ function Action({
   icon: LucideIcon;
   label: string;
   to: "/admin" | "/reports";
-  tab?: "inbox" | "vendors" | "bookings" | undefined;
+  tab?: "inbox" | "listings" | "vendors" | "bookings" | undefined;
 }) {
   return (
     <Link

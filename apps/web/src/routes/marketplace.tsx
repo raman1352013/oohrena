@@ -42,6 +42,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Btn, Empty, Photo, Pill, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { MasterCitySelect } from "@/components/app/LocationFields";
 import { AvailabilityCalendar } from "@/components/app/AvailabilityCalendar";
 
 const MapView = lazy(() => import("@/components/app/MapView"));
@@ -193,12 +194,12 @@ function Marketplace() {
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <Input
-            className={hideOnPhone}
-            aria-label="City"
-            placeholder="City"
+          <MasterCitySelect
+            className={cn(hideOnPhone, "h-10 bg-card")}
+            ariaLabel="City"
+            placeholder="All cities"
             value={city}
-            onChange={(e) => setCity(e.target.value)}
+            onChange={setCity}
           />
           <Input
             className={hideOnPhone}

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, ExternalLink, Eye, FileText, History } from "lucide-react";
 import {
@@ -22,7 +22,7 @@ import {
   type AdminListing,
   type AdminVendorRow,
 } from "@/lib/inventory-api";
-import { Btn, Empty, KCard, Loading, Photo, Pill } from "@/components/app/kit";
+import { Btn, KCard, Loading, Photo, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { KycPill, ListingPill } from "@/components/app/status";
@@ -218,7 +218,16 @@ export function VendorKycQueue() {
       accessorKey: "listingCount",
       sortable: true,
       className: "tabular-nums whitespace-nowrap",
-      cell: (v) => `${v.listingCount} site${v.listingCount === 1 ? "" : "s"}`,
+      cell: (v) => (
+        <Link
+          to="/admin"
+          search={{ tab: "listings", vendor: v.vendorId }}
+          className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[12px] font-medium text-navy hover:bg-navy hover:text-white transition-colors"
+          title={`View ${v.legalName}'s listings`}
+        >
+          {v.listingCount} site{v.listingCount === 1 ? "" : "s"} →
+        </Link>
+      ),
     },
     {
       id: "kycStatus",
@@ -374,6 +383,14 @@ export function VendorKycQueue() {
                   Quick view
                 </Btn>
                 <Link
+                  to="/admin"
+                  search={{ tab: "listings", vendor: v.vendorId }}
+                >
+                  <Btn variant="secondary" size="sm" tabIndex={-1}>
+                    Listings ({v.listingCount})
+                  </Btn>
+                </Link>
+                <Link
                   to="/admin/vendors/$vendorId"
                   params={{ vendorId: v.vendorId }}
                   search={{ tab: "vendors" }}
@@ -486,6 +503,27 @@ function VendorDetailDialog({ id, onClose }: { id: string | undefined; onClose: 
                 <div className="text-mute">No documents uploaded</div>
               )}
             </div>
+            <div className="md:col-span-2 pt-3 border-t border-line flex flex-wrap items-center justify-end gap-2">
+              <Link
+                to="/admin"
+                search={{ tab: "listings", vendor: v.vendorId }}
+                onClick={onClose}
+              >
+                <Btn variant="secondary" size="sm" tabIndex={-1}>
+                  View vendor listings →
+                </Btn>
+              </Link>
+              <Link
+                to="/admin/vendors/$vendorId"
+                params={{ vendorId: v.vendorId }}
+                search={{ tab: "vendors" }}
+                onClick={onClose}
+              >
+                <Btn variant="dark" size="sm" tabIndex={-1}>
+                  Open full KYC review
+                </Btn>
+              </Link>
+            </div>
           </div>
         )}
       </DialogContent>
@@ -501,8 +539,19 @@ const LISTING_FILTERS: { id: ListingStatus | undefined; label: string }[] = [
   { id: "suspended", label: "Suspended" },
 ];
 
-export function ListingReviewQueue() {
+export function ListingReviewQueue({
+  vendorId,
+  onClearVendor,
+}: {
+  vendorId?: string | undefined;
+  onClearVendor?: (() => void) | undefined;
+} = {}) {
   const [filter, setFilter] = useState<ListingStatus | undefined>(undefined);
+  const [selectedVendor, setSelectedVendor] = useState<string>(vendorId ?? "");
+  useEffect(() => {
+    setSelectedVendor(vendorId ?? "");
+  }, [vendorId]);
+  const effectiveVendor = vendorId && !onClearVendor ? vendorId : selectedVendor;
   const list = useAdminInventory(filter);
   const decide = useListingDecision();
   const setType = useSetDataType();
@@ -511,7 +560,18 @@ export function ListingReviewQueue() {
   const [histId, setHistId] = useState<string>();
   const [calItem, setCalItem] = useState<{ inventoryId: string; title: string }>();
 
-  const rows = list.data?.items ?? [];
+  const allRows = list.data?.items ?? [];
+  const vendorChoices = Array.from(
+    new Map(
+      allRows
+        .filter((l) => l.vendor?.vendorId)
+        .map((l) => [l.vendor!.vendorId, l.vendor!.legalName]),
+    ).entries(),
+  ).sort((a, b) => a[1].localeCompare(b[1]));
+
+  const rows = effectiveVendor
+    ? allRows.filter((l) => l.vendor?.vendorId === effectiveVendor)
+    : allRows;
 
   const handleDemo = async (l: AdminListing, dataType: "DEMO" | "VERIFIED") => {
     const r = await ask({
@@ -604,6 +664,14 @@ export function ListingReviewQueue() {
       ),
     },
     {
+      id: "format",
+      header: "Format",
+      accessorFn: (l) => l.categoryName.split(" /")[0] ?? l.categoryName,
+      sortable: true,
+      filterable: true,
+      className: "text-[12px] text-mute whitespace-nowrap",
+    },
+    {
       id: "vendor",
       header: "Vendor",
       accessorFn: (l) => l.vendor?.legalName ?? "—",
@@ -611,7 +679,17 @@ export function ListingReviewQueue() {
       filterable: true,
       cell: (l) => (
         <div className="text-[12px]">
-          <div className="font-medium">{l.vendor?.legalName ?? "—"}</div>
+          {l.vendor ? (
+            <Link
+              to="/admin/vendors/$vendorId"
+              params={{ vendorId: l.vendor.vendorId }}
+              className="font-medium hover:text-saffron-deep hover:underline"
+            >
+              {l.vendor.legalName}
+            </Link>
+          ) : (
+            <div className="font-medium">—</div>
+          )}
           <div className="font-mono text-[11px] text-mute">{l.vendor?.vendorId}</div>
           {l.vendor?.kycStatus !== "approved" && (
             <Pill tone="hold" className="mt-0.5">
@@ -746,27 +824,56 @@ export function ListingReviewQueue() {
     },
   ];
 
+  const activeVendorLabel =
+    vendorChoices.find(([id]) => id === effectiveVendor)?.[1] ?? effectiveVendor;
+  const lockedToVendor = Boolean(vendorId && !onClearVendor);
+
   return (
     <KCard
-      title={`Listings (${list.data?.total ?? rows.length})`}
+      title={
+        effectiveVendor
+          ? `Listings · ${activeVendorLabel} (${rows.length})`
+          : `Listings (${rows.length})`
+      }
       bodyClass="p-4"
       right={
-        <div className="flex flex-wrap gap-1 text-[12px]">
-          {LISTING_FILTERS.map((f) => (
-            <button
-              key={f.label}
-              type="button"
-              onClick={() => setFilter(f.id)}
-              className={cn(
-                "px-2.5 h-7 rounded-md transition-colors",
-                filter === f.id
-                  ? "bg-navy text-navy-foreground font-semibold"
-                  : "text-mute hover:text-ink hover:bg-canvas",
-              )}
+        <div className="flex flex-wrap items-center gap-2 text-[12px]">
+          {!lockedToVendor && vendorChoices.length > 0 && (
+            <select
+              aria-label="Filter by vendor"
+              value={effectiveVendor}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSelectedVendor(v);
+                if (!v && onClearVendor) onClearVendor();
+              }}
+              className="h-7 rounded-md border border-line bg-card px-2 text-[12px] text-ink focus:border-navy focus:outline-none"
             >
-              {f.label}
-            </button>
-          ))}
+              <option value="">All vendors</option>
+              {vendorChoices.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name} ({id})
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="flex flex-wrap gap-1">
+            {LISTING_FILTERS.map((f) => (
+              <button
+                key={f.label}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                className={cn(
+                  "px-2.5 h-7 rounded-md transition-colors",
+                  filter === f.id
+                    ? "bg-navy text-navy-foreground font-semibold"
+                    : "text-mute hover:text-ink hover:bg-canvas",
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
       }
     >

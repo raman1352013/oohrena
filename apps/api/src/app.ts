@@ -31,6 +31,7 @@ import { partnerRoutes } from "./routes/partner.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { referralRoutes, walletRoutes } from "./routes/referrals.js";
+import { adminLocationRoutes, publicLocationRoutes } from "./routes/locations.js";
 
 const limitHandler: Parameters<typeof rateLimit>[0] = {
   standardHeaders: "draft-8",
@@ -107,7 +108,9 @@ export function createApp(cfg: Config) {
   v1.use("/admin", adminLeadRoutes());
   v1.use("/admin", adminTowerRoutes(cfg));
   v1.use("/admin/settings", settingsRoutes());
+  v1.use("/admin/locations", adminLocationRoutes());
   v1.use("/admin/jobs", jobRoutes());
+  v1.use("/geo", publicLocationRoutes());
   v1.use("/", dealRoutes());
   v1.use("/", executionRoutes(cfg));
   v1.use("/finance", financeRoutes(cfg));

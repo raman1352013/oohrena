@@ -22,6 +22,7 @@ import {
 } from "@/lib/inventory-api";
 import { Btn, Empty, KCard, Loading, Row } from "@/components/app/kit";
 import { KycPill } from "@/components/app/status";
+import { ListingReviewQueue } from "@/components/app/admin/ReviewQueues";
 import { ask } from "@/components/app/ask";
 import { FormError } from "@/components/app/AuthShell";
 import { Input } from "@/components/ui/input";
@@ -103,6 +104,8 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
           <ReviewForm v={v} />
         </div>
       </div>
+
+      <ListingReviewQueue vendorId={v.vendorId} />
     </div>
   );
 }

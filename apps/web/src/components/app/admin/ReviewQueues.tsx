@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ChevronDown, ChevronRight, FileText } from "lucide-react";
+import { AlertTriangle, ExternalLink, Eye, FileText } from "lucide-react";
 import {
   KYC_DOC_LABEL,
   PRICING_UNIT_LABEL,
@@ -20,8 +20,10 @@ import {
   useResolveDuplicate,
   useSetDataType,
   type AdminListing,
+  type AdminVendorRow,
 } from "@/lib/inventory-api";
 import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { KycPill, ListingPill } from "@/components/app/status";
 import { fmtDate } from "@/lib/format";
@@ -136,12 +138,12 @@ function DecisionDialog({
 }
 
 const KYC_FILTERS: { id: KycStatus | "submitted" | undefined; label: string }[] = [
+  { id: undefined, label: "All" },
   { id: "submitted", label: "Submitted" },
   { id: "pending", label: "Pending" },
   { id: "approved", label: "Approved" },
   { id: "rejected", label: "Rejected" },
   { id: "suspended", label: "Suspended" },
-  { id: undefined, label: "All" },
 ];
 
 /** "today", "1 day ago", "3 days ago" — how long a vendor has waited for review. */
@@ -151,27 +153,183 @@ function ageText(iso: string): string {
 }
 
 export function VendorKycQueue() {
-  const [filter, setFilter] = useState<KycStatus | "submitted" | undefined>("submitted");
+  const [filter, setFilter] = useState<KycStatus | "submitted" | undefined>(undefined);
   const list = useAdminVendors(filter);
   const decide = useKycDecision();
-  const [open, setOpen] = useState<string>();
+  const [detailId, setDetailId] = useState<string>();
   const [dlg, setDlg] = useState<{ id: string; name: string; decision: Decision }>();
+
+  const rows = list.data?.items ?? [];
+  const cityOptions = Array.from(new Set(rows.map((v) => v.city).filter(Boolean)))
+    .sort()
+    .map((c) => ({ label: c, value: c }));
+
+  const columns: ColumnDef<AdminVendorRow>[] = [
+    {
+      id: "vendor",
+      header: "Vendor",
+      accessorFn: (v) => `${v.legalName} ${v.vendorId} ${v.contactName ?? ""} ${v.pan}`,
+      sortable: true,
+      cell: (v) => (
+        <div className="min-w-48">
+          <div className="font-semibold text-ink">
+            {v.legalName}{" "}
+            <span className="font-mono text-[11px] font-normal text-mute">{v.vendorId}</span>
+          </div>
+          <div className="text-[12px] text-mute">
+            {v.contactName ?? "—"} · PAN <span className="font-mono">{v.pan}</span>
+          </div>
+          {v.missingDocuments.length > 0 && (
+            <div className="text-hold text-[11px] mt-0.5">
+              Missing: {v.missingDocuments.map((t) => KYC_DOC_LABEL[t]).join(", ")}
+            </div>
+          )}
+          {v.submittedAt && v.kycStatus === "pending" && (
+            <div className="text-[11px] text-mute">
+              Submitted {ageText(v.submittedAt)}
+              {v.reviewedAt ? ` · reviewed ${fmtDate(v.reviewedAt)}` : ""}
+            </div>
+          )}
+          {v.kycReason && (
+            <div className="text-[11px] text-destructive">Reason: {v.kycReason}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "city",
+      header: "City",
+      accessorKey: "city",
+      sortable: true,
+      filterable: true,
+      filterOptions: cityOptions,
+    },
+    {
+      id: "docs",
+      header: "Docs",
+      accessorKey: "documentCount",
+      sortable: true,
+      className: "tabular-nums whitespace-nowrap",
+      cell: (v) => `${v.documentCount} doc${v.documentCount === 1 ? "" : "s"}`,
+    },
+    {
+      id: "listings",
+      header: "Sites",
+      accessorKey: "listingCount",
+      sortable: true,
+      className: "tabular-nums whitespace-nowrap",
+      cell: (v) => `${v.listingCount} site${v.listingCount === 1 ? "" : "s"}`,
+    },
+    {
+      id: "kycStatus",
+      header: "KYC Status",
+      accessorKey: "kycStatus",
+      filterable: true,
+      filterOptions: [
+        { label: "Approved", value: "approved" },
+        { label: "Pending", value: "pending" },
+        { label: "Rejected", value: "rejected" },
+        { label: "Suspended", value: "suspended" },
+      ],
+      cell: (v) => <KycPill status={v.kycStatus} />,
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (v) => (
+        <div className="inline-flex flex-wrap justify-end gap-1.5">
+          <Btn
+            variant="ghost"
+            className="h-8 px-2.5 text-[12px]"
+            onClick={() => setDetailId(v.vendorId)}
+          >
+            <Eye size={13} />
+            Quick view
+          </Btn>
+          <Link
+            to="/admin/vendors/$vendorId"
+            params={{ vendorId: v.vendorId }}
+            search={{ tab: "vendors" }}
+          >
+            <Btn variant="secondary" className="h-8 px-2.5 text-[12px]" tabIndex={-1}>
+              Review
+            </Btn>
+          </Link>
+          {v.kycStatus === "approved" && (
+            <Link to="/v/$vendorId" params={{ vendorId: v.vendorId }}>
+              <Btn variant="ghost" className="h-8 px-2 text-[12px]" tabIndex={-1} title="Public profile">
+                <ExternalLink size={13} />
+              </Btn>
+            </Link>
+          )}
+          {v.kycStatus === "pending" && (
+            <>
+              <Btn
+                variant="secondary"
+                className="h-8 px-2.5 text-[12px]"
+                onClick={() =>
+                  setDlg({ id: v.vendorId, name: v.legalName, decision: "reject" })
+                }
+              >
+                Reject
+              </Btn>
+              <Btn
+                variant="dark"
+                className="h-8 px-2.5 text-[12px]"
+                disabled={v.missingDocuments.length > 0}
+                title={v.missingDocuments.length ? "Required documents missing" : undefined}
+                onClick={() =>
+                  setDlg({ id: v.vendorId, name: v.legalName, decision: "approve" })
+                }
+              >
+                Approve KYC
+              </Btn>
+            </>
+          )}
+          {v.kycStatus === "approved" && (
+            <Btn
+              variant="secondary"
+              className="h-8 px-2.5 text-[12px]"
+              onClick={() =>
+                setDlg({ id: v.vendorId, name: v.legalName, decision: "suspend" })
+              }
+            >
+              Suspend
+            </Btn>
+          )}
+          {v.kycStatus === "suspended" && (
+            <Btn
+              variant="secondary"
+              className="h-8 px-2.5 text-[12px]"
+              onClick={() =>
+                setDlg({ id: v.vendorId, name: v.legalName, decision: "reinstate" })
+              }
+            >
+              Reinstate
+            </Btn>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
     <KCard
-      title="KYC"
-      bodyClass=""
+      title={`Vendors (${list.data?.total ?? rows.length})`}
+      bodyClass="p-4"
       right={
-        <div className="flex gap-1 text-[12px]">
+        <div className="flex flex-wrap gap-1 text-[12px]">
           {KYC_FILTERS.map((f) => (
             <button
               key={f.label}
+              type="button"
               onClick={() => setFilter(f.id)}
               className={cn(
-                "px-2.5 h-7 rounded-md",
+                "px-2.5 h-7 rounded-md transition-colors",
                 filter === f.id
                   ? "bg-navy text-navy-foreground font-semibold"
-                  : "text-mute hover:text-ink",
+                  : "text-mute hover:text-ink hover:bg-canvas",
               )}
             >
               {f.label}
@@ -180,119 +338,55 @@ export function VendorKycQueue() {
         </div>
       }
     >
-      {list.isPending ? (
-        <Loading />
-      ) : list.isError ? (
+      {list.isError ? (
         <div className="p-8 text-center text-destructive text-[13px]">{list.error.message}</div>
-      ) : !list.data.items.length ? (
-        <Empty
-          title={
+      ) : (
+        <DataTable
+          data={rows}
+          columns={columns}
+          keyExtractor={(v) => v.vendorId}
+          loading={list.isPending}
+          emptyTitle={
             filter === "pending" || filter === "submitted"
               ? "No vendors waiting for KYC review"
-              : "No vendors in this view"
+              : "No vendors found"
           }
-        />
-      ) : (
-        <div className="divide-y divide-line">
-          {list.data.items.map((v) => (
-            <div key={v.vendorId}>
-              <div className="px-5 py-3 flex flex-wrap items-center gap-4 text-[13px]">
-                <button
-                  aria-label="Show details"
-                  onClick={() => setOpen(open === v.vendorId ? undefined : v.vendorId)}
-                  className="text-mute"
-                >
-                  {open === v.vendorId ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                </button>
-                <div className="flex-1 min-w-48">
-                  <div className="font-semibold">
-                    {v.legalName}{" "}
-                    <span className="font-mono text-[12px] text-mute">{v.vendorId}</span>
+          searchPlaceholder="Search vendor name, ID, PAN, city..."
+          exportable
+          exportFilename="vendors-directory.csv"
+          mobileCard={(v) => (
+            <div className="space-y-2 text-[13px]">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold">{v.legalName}</div>
+                  <div className="font-mono text-[11px] text-mute">
+                    {v.vendorId} · {v.city}
                   </div>
-                  <div className="text-mute text-[12px]">
-                    {v.contactName} · {v.city} · PAN {v.pan} · {v.documentCount} doc
-                    {v.documentCount === 1 ? "" : "s"} · {v.listingCount} listing
-                    {v.listingCount === 1 ? "" : "s"}
-                  </div>
-                  {v.missingDocuments.length > 0 && (
-                    <div className="text-hold text-[12px]">
-                      Missing: {v.missingDocuments.map((t) => KYC_DOC_LABEL[t]).join(", ")}
-                    </div>
-                  )}
-                  {v.submittedAt && v.kycStatus === "pending" && (
-                    <div className="text-[12px] text-mute">
-                      Submitted {ageText(v.submittedAt)}
-                      {v.reviewedAt ? ` · reviewed ${fmtDate(v.reviewedAt)}` : ""}
-                    </div>
-                  )}
-                  {v.kycReason && (
-                    <div className="text-[12px] text-destructive">Reason: {v.kycReason}</div>
-                  )}
                 </div>
                 <KycPill status={v.kycStatus} />
-                <div className="flex gap-2">
-                  <Link
-                    to="/admin/vendors/$vendorId"
-                    params={{ vendorId: v.vendorId }}
-                    search={{ tab: "vendors" }}
-                  >
-                    <Btn variant="secondary" className="h-8 px-3 text-[12px]" tabIndex={-1}>
-                      Review
-                    </Btn>
-                  </Link>
-                  {v.kycStatus === "pending" && (
-                    <>
-                      <Btn
-                        variant="secondary"
-                        className="h-8 px-3 text-[12px]"
-                        onClick={() =>
-                          setDlg({ id: v.vendorId, name: v.legalName, decision: "reject" })
-                        }
-                      >
-                        Reject
-                      </Btn>
-                      <Btn
-                        variant="dark"
-                        className="h-8 px-3 text-[12px]"
-                        disabled={v.missingDocuments.length > 0}
-                        title={v.missingDocuments.length ? "Required documents missing" : undefined}
-                        onClick={() =>
-                          setDlg({ id: v.vendorId, name: v.legalName, decision: "approve" })
-                        }
-                      >
-                        Approve KYC
-                      </Btn>
-                    </>
-                  )}
-                  {v.kycStatus === "approved" && (
-                    <Btn
-                      variant="secondary"
-                      className="h-8 px-3 text-[12px]"
-                      onClick={() =>
-                        setDlg({ id: v.vendorId, name: v.legalName, decision: "suspend" })
-                      }
-                    >
-                      Suspend
-                    </Btn>
-                  )}
-                  {v.kycStatus === "suspended" && (
-                    <Btn
-                      variant="secondary"
-                      className="h-8 px-3 text-[12px]"
-                      onClick={() =>
-                        setDlg({ id: v.vendorId, name: v.legalName, decision: "reinstate" })
-                      }
-                    >
-                      Reinstate
-                    </Btn>
-                  )}
-                </div>
               </div>
-              {open === v.vendorId && <VendorDetail id={v.vendorId} />}
+              <div className="text-[12px] text-mute">
+                {v.contactName ?? "—"} · {v.documentCount} docs · {v.listingCount} sites
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Btn variant="secondary" size="sm" onClick={() => setDetailId(v.vendorId)}>
+                  Quick view
+                </Btn>
+                <Link
+                  to="/admin/vendors/$vendorId"
+                  params={{ vendorId: v.vendorId }}
+                  search={{ tab: "vendors" }}
+                >
+                  <Btn variant="dark" size="sm" tabIndex={-1}>
+                    Review
+                  </Btn>
+                </Link>
+              </div>
             </div>
-          ))}
-        </div>
+          )}
+        />
       )}
+      <VendorDetailDialog id={detailId} onClose={() => setDetailId(undefined)} />
       {dlg && (
         <DecisionDialog
           open
@@ -318,81 +412,96 @@ export function VendorKycQueue() {
   );
 }
 
-function VendorDetail({ id }: { id: string }) {
+function VendorDetailDialog({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   const d = useAdminVendor(id);
-  if (d.isPending) return <div className="px-12 pb-4 text-mute text-[12px]">Loading…</div>;
-  if (d.isError)
-    return <div className="px-12 pb-4 text-destructive text-[12px]">{d.error.message}</div>;
   const v = d.data;
   return (
-    <div className="px-12 pb-4 grid md:grid-cols-2 gap-4 text-[12px]">
-      <div className="space-y-1">
-        <div className="text-mute uppercase tracking-wider font-semibold text-[11px]">Contact</div>
-        <div>
-          {v.contact?.name} · {v.contact?.email} · {v.contact?.mobile}
-        </div>
-        <div>
-          PAN <span className="font-mono">{v.pan}</span>
-          {v.gstin && (
-            <>
-              {" "}
-              · GSTIN <span className="font-mono">{v.gstin}</span>
-            </>
-          )}
-        </div>
-        <div>Registered {fmtDate(v.createdAt)}</div>
-        <div className="text-mute uppercase tracking-wider font-semibold text-[11px] pt-2">
-          Bank (masked)
-        </div>
-        <div>
-          {v.bank ? (
-            <>
-              {v.bank.accountName} · <span className="font-mono">{v.bank.accountNo}</span> ·{" "}
-              {v.bank.ifsc}
-            </>
-          ) : (
-            <span className="text-mute">Not added yet</span>
-          )}
-        </div>
-      </div>
-      <div className="space-y-1">
-        <div className="text-mute uppercase tracking-wider font-semibold text-[11px]">
-          Documents (opening one is logged)
-        </div>
-        {v.documents.length ? (
-          v.documents.map((doc) => (
-            <a
-              key={doc.docId}
-              href={assetUrl(`/api/v1/files/${doc.fileId}`)}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-2 text-saffron-deep hover:underline"
-            >
-              <FileText size={13} />
-              {KYC_DOC_LABEL[doc.type]}
-              <span className="text-mute">
-                · {fmtDate(doc.uploadedAt)} · {doc.status}
-              </span>
-            </a>
-          ))
+    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <span>{v?.legalName ?? "Vendor details"}</span>
+            {id && <span className="font-mono text-[12px] text-mute">{id}</span>}
+          </DialogTitle>
+        </DialogHeader>
+        {d.isPending ? (
+          <Loading rows={3} />
+        ) : d.isError || !v ? (
+          <div className="text-destructive text-[13px]">{d.error?.message ?? "Vendor not found"}</div>
         ) : (
-          <div className="text-mute">No documents uploaded</div>
+          <div className="grid md:grid-cols-2 gap-4 text-[13px]">
+            <div className="space-y-1.5">
+              <div className="text-mute uppercase tracking-wider font-semibold text-[11px]">
+                Contact &amp; Tax
+              </div>
+              <div>
+                {v.contact?.name ?? "—"} · {v.contact?.email ?? "—"} · {v.contact?.mobile ?? "—"}
+              </div>
+              <div>
+                PAN <span className="font-mono">{v.pan}</span>
+                {v.gstin && (
+                  <>
+                    {" "}
+                    · GSTIN <span className="font-mono">{v.gstin}</span>
+                  </>
+                )}
+              </div>
+              <div className="text-mute text-[12px]">Registered {fmtDate(v.createdAt)}</div>
+              <div className="text-mute uppercase tracking-wider font-semibold text-[11px] pt-2">
+                Bank (masked)
+              </div>
+              <div>
+                {v.bank ? (
+                  <>
+                    {v.bank.accountName} · <span className="font-mono">{v.bank.accountNo}</span> ·{" "}
+                    {v.bank.ifsc}
+                  </>
+                ) : (
+                  <span className="text-mute">Not added yet</span>
+                )}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <div className="text-mute uppercase tracking-wider font-semibold text-[11px]">
+                Documents (opening one is logged)
+              </div>
+              {v.documents.length ? (
+                v.documents.map((doc) => (
+                  <a
+                    key={doc.docId}
+                    href={assetUrl(`/api/v1/files/${doc.fileId}`)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 text-saffron-deep hover:underline"
+                  >
+                    <FileText size={13} />
+                    {KYC_DOC_LABEL[doc.type]}
+                    <span className="text-mute">
+                      · {fmtDate(doc.uploadedAt)} · {doc.status}
+                    </span>
+                  </a>
+                ))
+              ) : (
+                <div className="text-mute">No documents uploaded</div>
+              )}
+            </div>
+          </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 const LISTING_FILTERS: { id: ListingStatus | undefined; label: string }[] = [
+  { id: undefined, label: "All" },
   { id: "pending", label: "Pending" },
   { id: "approved", label: "Approved" },
   { id: "rejected", label: "Rejected" },
   { id: "suspended", label: "Suspended" },
-  { id: undefined, label: "All" },
 ];
 
 export function ListingReviewQueue() {
-  const [filter, setFilter] = useState<ListingStatus | undefined>("pending");
+  const [filter, setFilter] = useState<ListingStatus | undefined>(undefined);
   const list = useAdminInventory(filter);
   const decide = useListingDecision();
   const setType = useSetDataType();

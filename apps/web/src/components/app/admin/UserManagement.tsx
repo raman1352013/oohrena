@@ -5,6 +5,7 @@ import { ROLE_LABELS } from "@oohrena/shared";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Btn, Empty, KCard, Loading, Notice, Pill } from "@/components/app/kit";
+import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { fmtDate, selectCls } from "@/lib/format";
@@ -54,6 +55,143 @@ export function UserManagement() {
   const [sessionsFor, setSessionsFor] = useState<AdminUserItem | null>(null);
   const [roleFor, setRoleFor] = useState<AdminUserItem | null>(null);
 
+  const rows = data?.items ?? [];
+  const columns: ColumnDef<AdminUserItem>[] = [
+    {
+      id: "user",
+      header: "User",
+      accessorFn: (u) => `${u.fullName} ${u.userId} ${u.email} ${u.orgId ?? ""}`,
+      sortable: true,
+      cell: (u) => (
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">{u.fullName}</span>
+            {u.twoFactorEnabled && <Pill tone="verified">2FA</Pill>}
+          </div>
+          <div className="text-[12px] text-mute mt-0.5 truncate">
+            <span className="font-mono">{u.userId}</span> · {u.email}
+            {u.orgId && ` · ${u.orgId}`}
+          </div>
+          {u.pendingAction && (
+            <div className="flex flex-wrap items-center gap-2 mt-2 pt-1.5 border-t border-line/50">
+              <Pill tone="hold">
+                Pending {u.pendingAction.type === "role_change" ? `role → ${ROLE_LABELS[u.pendingAction.targetRole!]}` : u.pendingAction.type}
+              </Pill>
+              <span className="text-[11px] text-mute">Reason: {u.pendingAction.reason}</span>
+              <Btn
+                size="sm"
+                variant="primary"
+                className="h-7 px-2 text-[11px]"
+                disabled={approveAction.isPending}
+                onClick={async () => {
+                  const conf = await ask({
+                    title: `Approve ${u.pendingAction!.type} for ${u.fullName}`,
+                    action: "Approve",
+                    body: `Proposed reason: ${u.pendingAction!.reason}`,
+                  });
+                  if (conf) approveAction.mutate({ userId: u.userId, reason: conf.reason || undefined }, { onError: (e) => toast.error(e.message) });
+                }}
+              >
+                Approve
+              </Btn>
+              <Btn
+                size="sm"
+                variant="danger"
+                className="h-7 px-2 text-[11px]"
+                disabled={rejectAction.isPending}
+                onClick={async () => {
+                  const rej = await ask({
+                    title: `Reject ${u.pendingAction!.type} for ${u.fullName}`,
+                    action: "Reject",
+                    danger: true,
+                    body: "Give a reason for rejection.",
+                  });
+                  if (rej) rejectAction.mutate({ userId: u.userId, reason: rej.reason }, { onError: (e) => toast.error(e.message) });
+                }}
+              >
+                Reject
+              </Btn>
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "role",
+      header: "Role",
+      accessorKey: "role",
+      cell: (u) => <Pill tone={roleTone(u.role)}>{ROLE_LABELS[u.role]}</Pill>,
+    },
+    {
+      id: "status",
+      header: "Status",
+      accessorKey: "status",
+      filterable: true,
+      filterOptions: [
+        { label: "Active", value: "active" },
+        { label: "Suspended", value: "suspended" },
+        { label: "Pending", value: "pending" },
+      ],
+      cell: (u) => <Pill tone={statusTone(u.status)}>{u.status}</Pill>,
+    },
+    {
+      id: "lastLoginAt",
+      header: "Last sign-in",
+      accessorKey: "lastLoginAt",
+      sortable: true,
+      className: "text-[12px] text-mute whitespace-nowrap",
+      cell: (u) => (u.lastLoginAt ? fmtDate(u.lastLoginAt) : "Never"),
+    },
+    {
+      id: "actions",
+      header: "",
+      className: "text-right whitespace-nowrap",
+      cell: (u) => (
+        <div className="inline-flex flex-wrap gap-1.5 justify-end">
+          <Btn size="sm" variant="secondary" className="h-8 px-2.5 text-[12px]" onClick={() => setSessionsFor(u)}>
+            Sessions
+          </Btn>
+          <Btn size="sm" variant="secondary" className="h-8 px-2.5 text-[12px]" onClick={() => setRoleFor(u)}>
+            Role
+          </Btn>
+          {u.status === "active" ? (
+            <Btn
+              size="sm"
+              variant="danger"
+              className="h-8 px-2.5 text-[12px]"
+              disabled={suspend.isPending}
+              onClick={async () => {
+                const r = await ask({
+                  title: `Suspend ${u.fullName}`,
+                  action: "Suspend",
+                  danger: true,
+                  body: "They are signed out everywhere.",
+                });
+                if (r)
+                  suspend.mutate(
+                    { userId: u.userId, reason: r.reason },
+                    { onError: (e) => toast.error(e.message) },
+                  );
+              }}
+            >
+              Suspend
+            </Btn>
+          ) : (
+            <Btn
+              size="sm"
+              variant="secondary"
+              className="h-8 px-2.5 text-[12px]"
+              disabled={reactivate.isPending}
+              onClick={() => reactivate.mutate(u.userId)}
+            >
+              Reactivate
+            </Btn>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -62,7 +200,7 @@ export function UserManagement() {
           aria-label="Search users"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search"
+          placeholder="Search API users"
           className={cn(selectCls, "sm:w-64")}
         />
         <select
@@ -83,115 +221,17 @@ export function UserManagement() {
         </Btn>
       </div>
 
-      <KCard title={`Users · ${data?.total ?? 0}`} bodyClass="divide-y divide-line">
-        {isLoading ? (
-          <Loading />
-        ) : !data?.items.length ? (
-          <Empty title="No users" />
-        ) : (
-          data.items.map((u) => (
-            <div
-              key={u.userId}
-              className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-[13px]"
-            >
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{u.fullName}</span>
-                  <Pill tone={roleTone(u.role)}>{ROLE_LABELS[u.role]}</Pill>
-                  <Pill tone={statusTone(u.status)}>{u.status}</Pill>
-                  {u.pendingAction && (
-                    <Pill tone="hold">
-                      Pending {u.pendingAction.type === "role_change" ? `role → ${ROLE_LABELS[u.pendingAction.targetRole!]}` : u.pendingAction.type}
-                    </Pill>
-                  )}
-                  {u.twoFactorEnabled && <Pill tone="verified">2FA</Pill>}
-                </div>
-                <div className="text-[12px] text-mute mt-1 truncate">
-                  <span className="font-mono">{u.userId}</span> · {u.email}
-                  {u.orgId && ` · ${u.orgId}`} ·{" "}
-                  {u.lastLoginAt ? `Last sign-in ${fmtDate(u.lastLoginAt)}` : "Never signed in"}
-                </div>
-                {u.pendingAction && (
-                  <div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-line/50">
-                    <span className="text-[12px] text-amber-600 dark:text-amber-400">
-                      Reason: {u.pendingAction.reason}
-                    </span>
-                    <Btn
-                      size="sm"
-                      variant="primary"
-                      disabled={approveAction.isPending}
-                      onClick={async () => {
-                        const conf = await ask({
-                          title: `Approve ${u.pendingAction!.type} for ${u.fullName}`,
-                          action: "Approve",
-                          body: `Proposed reason: ${u.pendingAction!.reason}`,
-                        });
-                        if (conf) approveAction.mutate({ userId: u.userId, reason: conf.reason || undefined }, { onError: (e) => toast.error(e.message) });
-                      }}
-                    >
-                      Approve
-                    </Btn>
-                    <Btn
-                      size="sm"
-                      variant="danger"
-                      disabled={rejectAction.isPending}
-                      onClick={async () => {
-                        const rej = await ask({
-                          title: `Reject ${u.pendingAction!.type} for ${u.fullName}`,
-                          action: "Reject",
-                          danger: true,
-                          body: "Give a reason for rejection.",
-                        });
-                        if (rej) rejectAction.mutate({ userId: u.userId, reason: rej.reason }, { onError: (e) => toast.error(e.message) });
-                      }}
-                    >
-                      Reject
-                    </Btn>
-                  </div>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Btn size="sm" variant="secondary" onClick={() => setSessionsFor(u)}>
-                  Sessions
-                </Btn>
-                <Btn size="sm" variant="secondary" onClick={() => setRoleFor(u)}>
-                  Role
-                </Btn>
-                {u.status === "active" ? (
-                  <Btn
-                    size="sm"
-                    variant="danger"
-                    disabled={suspend.isPending}
-                    onClick={async () => {
-                      const r = await ask({
-                        title: `Suspend ${u.fullName}`,
-                        action: "Suspend",
-                        danger: true,
-                        body: "They are signed out everywhere.",
-                      });
-                      if (r)
-                        suspend.mutate(
-                          { userId: u.userId, reason: r.reason },
-                          { onError: (e) => toast.error(e.message) },
-                        );
-                    }}
-                  >
-                    Suspend
-                  </Btn>
-                ) : (
-                  <Btn
-                    size="sm"
-                    variant="secondary"
-                    disabled={reactivate.isPending}
-                    onClick={() => reactivate.mutate(u.userId)}
-                  >
-                    Reactivate
-                  </Btn>
-                )}
-              </div>
-            </div>
-          ))
-        )}
+      <KCard title={`Users · ${data?.total ?? 0}`} bodyClass="p-4">
+        <DataTable
+          data={rows}
+          columns={columns}
+          keyExtractor={(u) => u.userId}
+          loading={isLoading}
+          emptyTitle="No users"
+          searchPlaceholder="Filter users..."
+          exportable
+          exportFilename="users.csv"
+        />
       </KCard>
 
       <CreateStaffDialog open={creating} onClose={() => setCreating(false)} />

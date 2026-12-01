@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   CATEGORY_DEFS,
   DataType,
@@ -266,6 +266,7 @@ export const useListingHistory = (id: string | undefined, scope: "vendor" | "adm
 export const useAdminVendors = (kycStatus?: KycStatus | "submitted") =>
   useQuery({
     queryKey: [...K.adminVendors, kycStatus ?? "all"],
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api<Page<AdminVendorRow>>(
         `/admin/vendors?pageSize=100${
@@ -321,6 +322,7 @@ export function useSaveVendorReview(id: string) {
 export const useAdminInventory = (status?: ListingStatus) =>
   useQuery({
     queryKey: [...K.adminInventory, status ?? "all"],
+    placeholderData: keepPreviousData,
     queryFn: () =>
       api<Page<AdminListing>>(`/admin/inventory?pageSize=100${status ? `&status=${status}` : ""}`),
   });

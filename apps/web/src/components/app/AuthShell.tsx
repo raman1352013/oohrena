@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -36,25 +37,43 @@ export function Field({
   label,
   error,
   className,
+  type,
   ...input
 }: React.InputHTMLAttributes<HTMLInputElement> & {
   id: string;
   label: string;
   error?: string | undefined;
 }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === "password";
+  const resolvedType = isPassword ? (showPassword ? "text" : "password") : type;
+
   return (
     <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={id} className="text-[13px] text-ink">
         {label}
       </Label>
-      <Input
-        id={id}
-        name={id}
-        aria-invalid={!!error}
-        aria-describedby={error ? `${id}-err` : undefined}
-        className={cn("h-11 bg-card", error && "border-destructive")}
-        {...input}
-      />
+      <div className="relative">
+        <Input
+          id={id}
+          name={id}
+          type={resolvedType}
+          aria-invalid={!!error}
+          aria-describedby={error ? `${id}-err` : undefined}
+          className={cn("h-11 bg-card", isPassword && "pr-10", error && "border-destructive")}
+          {...input}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-mute hover:text-ink transition-colors"
+          >
+            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        )}
+      </div>
       {error && (
         <p id={`${id}-err`} className="text-[12px] text-destructive">
           {error}

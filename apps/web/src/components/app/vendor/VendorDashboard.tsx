@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
+import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
+  AlertTriangle,
   CalendarClock,
   CheckCircle2,
   CircleAlert,
+  Clock,
   Inbox,
   MapPin,
   Monitor,
@@ -39,7 +41,8 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
   const sites = inv.data.items;
   const live = sites.filter((s) => s.status === "approved");
   const inReview = sites.filter((s) => s.status === "pending").length;
-  const other = sites.length - live.length - inReview;
+  const rejected = sites.filter((s) => s.status === "rejected").length;
+  const other = sites.length - live.length - inReview - rejected;
 
   const t = today();
   const openWos = (wos.data ?? []).filter((w) => OPEN_WO.includes(w.status));
@@ -53,6 +56,25 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
 
   const holds = (reqs.data ?? []).filter((r) => r.status === "pending").length;
   const late = overdue.data?.length ?? 0;
+
+  // Sites by format (for bar chart)
+  const byFormatMap = new Map<string, number>();
+  for (const s of sites) {
+    const fmtName = s.categoryName.split(" /")[0] ?? s.categoryName;
+    byFormatMap.set(fmtName, (byFormatMap.get(fmtName) ?? 0) + 1);
+  }
+  const byFormat = [...byFormatMap.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count);
+
+  const FORMAT_COLORS = [
+    "var(--verified)",
+    "var(--navy)",
+    "var(--saffron)",
+    "var(--hold)",
+    "#0891b2",
+    "#64748b",
+  ];
 
   // Sites by city
   const byCity = new Map<string, { live: number; booked: number }>();
@@ -78,36 +100,56 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
 
   const donut = [
     { name: "Available", value: available, color: "var(--verified)" },
-    { name: "Booked", value: booked, color: "var(--saffron)" },
-    { name: "In review", value: inReview, color: "var(--navy)" },
-    { name: "Draft / other", value: other, color: "var(--line)" },
+    { name: "Booked", value: booked, color: "var(--navy)" },
+    { name: "In review", value: inReview, color: "var(--saffron)" },
+    { name: "Correction / draft", value: rejected + other, color: "var(--line)" },
   ];
 
   return (
     <div className="space-y-5">
-      {/* KPI tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile icon={Monitor} label="Total sites" value={sites.length} className="bg-card border border-line text-ink" iconTone="bg-navy text-white" />
+      {/* KPI tiles (6 cards matching VBCC layout) */}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <Tile
+          icon={Monitor}
+          label="Total assets"
+          value={sites.length}
+          className="bg-card border border-line text-ink"
+          iconTone="bg-navy text-white"
+        />
         <Tile
           icon={CheckCircle2}
-          label="Verified sites"
+          label="Approved"
           value={live.length}
           className="bg-card border border-line text-ink"
           iconTone="bg-verified-soft text-verified"
         />
         <Tile
-          icon={CalendarClock}
-          label="Booked today"
-          value={booked}
+          icon={Clock}
+          label="Pending review"
+          value={inReview}
           className="bg-card border border-line text-ink"
-          iconTone="bg-saffron/15 text-saffron-deep"
+          iconTone="bg-hold-soft text-hold"
+        />
+        <Tile
+          icon={AlertTriangle}
+          label="Needs action"
+          value={rejected}
+          className="bg-card border border-line text-ink"
+          iconTone="bg-destructive/10 text-destructive"
         />
         <Tile
           icon={MapPin}
-          label="Available today"
+          label="Available now"
           value={available}
           className="bg-card border border-line text-ink"
-          iconTone="bg-muted text-ink"
+          iconTone="bg-verified-soft text-verified"
+        />
+        <Tile
+          icon={CalendarClock}
+          label="Booked"
+          value={booked}
+          className="bg-card border border-line text-ink"
+          iconTone="bg-saffron/15 text-saffron-deep"
         />
       </div>
 
@@ -129,14 +171,14 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
         </div>
       )}
 
-      <div className="grid lg:grid-cols-3 gap-5">
-        {/* Inventory overview */}
-        <Panel title="Inventory">
+      {/* Analytics row: Donut + Format Bar Chart */}
+      <div className="grid lg:grid-cols-2 gap-5">
+        <Panel title="Inventory overview">
           {sites.length === 0 ? (
             <Empty title="No sites" />
           ) : (
-            <div className="flex items-center gap-4">
-              <div className="relative w-36 h-36 shrink-0">
+            <div className="flex items-center gap-6">
+              <div className="relative w-40 h-40 shrink-0">
                 <ResponsiveContainer>
                   <PieChart>
                     <Pie
@@ -157,22 +199,51 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
                 <div className="absolute inset-0 grid place-items-center text-center">
                   <div>
                     <div className="text-2xl font-semibold tabular-nums">{sites.length}</div>
-                    <div className="text-[11px] text-mute">Sites</div>
+                    <div className="text-[11px] text-mute">Total</div>
                   </div>
                 </div>
               </div>
-              <ul className="space-y-2 text-[13px] flex-1">
-                {donut.map((d) => (
-                  <li key={d.name} className="flex items-center gap-2">
-                    <span className="size-2.5 rounded-full" style={{ background: d.color }} />
-                    <span className="flex-1">{d.name}</span>
-                    <span className="tabular-nums font-medium">{d.value}</span>
-                  </li>
-                ))}
+              <ul className="space-y-2.5 text-[13px] flex-1">
+                {donut.map((d) => {
+                  const pct = sites.length ? Math.round((d.value / sites.length) * 100) : 0;
+                  return (
+                    <li key={d.name} className="flex items-center gap-2">
+                      <span className="size-2.5 rounded-full shrink-0" style={{ background: d.color }} />
+                      <span className="flex-1">{d.name}</span>
+                      <span className="tabular-nums font-semibold">{d.value}</span>
+                      <span className="tabular-nums text-[12px] text-mute w-10 text-right">{pct}%</span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
         </Panel>
+
+        <Panel title="Inventory by format">
+          {byFormat.length === 0 ? (
+            <Empty title="No sites" />
+          ) : (
+            <div className="h-44">
+              <ResponsiveContainer>
+                <BarChart data={byFormat} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
+                  <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip cursor={{ fill: "var(--muted)" }} />
+                  <Bar dataKey="count" name="Sites" radius={[4, 4, 0, 0]} maxBarSize={42}>
+                    {byFormat.map((f, i) => (
+                      <Cell key={f.name} fill={FORMAT_COLORS[i % FORMAT_COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      {/* City & Campaigns row */}
+      <div className="grid lg:grid-cols-2 gap-5">
 
         {/* Sites by city */}
         <Panel

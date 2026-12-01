@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -33,6 +33,7 @@ import { inr, selectCls } from "@/lib/format";
 import { useSearch, type SearchItem } from "@/lib/marketplace-api";
 import { cn } from "@/lib/utils";
 import { Btn, Photo, Pill, Tabs } from "@/components/app/kit";
+import { HeroParticles } from "@/components/app/HeroParticles";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/")({
@@ -103,10 +104,37 @@ function Landing() {
 }
 
 function Hero({ signedIn, homeHref }: { signedIn: boolean; homeHref: string | undefined }) {
+  const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
+    x: 0,
+    y: 0,
+    active: false,
+  });
+
   return (
-    <section className="relative border-b border-line bg-gradient-to-b from-card via-card to-canvas">
-      <div className={`${wrap} py-14 md:py-20 text-center space-y-8`}>
-        <div className="max-w-3xl mx-auto space-y-3">
+    <section
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        pointerRef.current = { x: e.clientX - r.left, y: e.clientY - r.top, active: true };
+      }}
+      onMouseLeave={() => {
+        pointerRef.current.active = false;
+      }}
+      className="relative overflow-hidden border-b border-line bg-gradient-to-b from-card via-card to-canvas"
+    >
+      {/* Ambient floating gradient orbs */}
+      <div
+        aria-hidden
+        className="animate-orb pointer-events-none absolute -top-28 -left-24 h-80 w-80 rounded-full bg-verified/10 blur-3xl"
+      />
+      <div
+        aria-hidden
+        className="animate-orb pointer-events-none absolute -bottom-24 -right-20 h-96 w-96 rounded-full bg-saffron/10 blur-3xl [animation-delay:-4s]"
+      />
+      {/* Interactive weightless particle constellation */}
+      <HeroParticles pointerRef={pointerRef} />
+
+      <div className={`${wrap} relative py-14 md:py-20 text-center space-y-8`}>
+        <div className="max-w-3xl mx-auto space-y-3 animate-float-up">
           <h1 className="text-[32px] leading-[1.12] md:text-[48px] font-bold tracking-[-0.025em] text-navy text-balance">
             The Business Operating System for Outdoor Advertising
           </h1>
@@ -117,15 +145,17 @@ function Hero({ signedIn, homeHref }: { signedIn: boolean; homeHref: string | un
           </p>
         </div>
 
-        <HeroSearch />
+        <div className="animate-float-up [animation-delay:90ms]">
+          <HeroSearch />
+        </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-1 animate-float-up [animation-delay:160ms]">
           {PILOT_CITIES.map((c) => (
             <Link
               key={c.name}
               to="/marketplace"
               search={{ city: c.name }}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-3.5 py-1.5 text-[12px] font-medium text-ink shadow-xs transition hover:border-saffron hover:text-saffron-deep"
+              className="cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-line bg-card/90 backdrop-blur-xs px-3.5 py-1.5 text-[12px] font-medium text-ink shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron hover:text-saffron-deep hover:shadow-md"
             >
               <MapPin size={12} className="text-saffron-deep" aria-hidden />
               {c.name} ({c.state})
@@ -133,11 +163,11 @@ function Hero({ signedIn, homeHref }: { signedIn: boolean; homeHref: string | un
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-4 text-[13px]">
+        <div className="flex flex-wrap items-center justify-center gap-4 text-[13px] animate-float-up [animation-delay:220ms]">
           {signedIn && homeHref ? (
             <Link
               to={homeHref}
-              className="inline-flex items-center gap-1 font-semibold text-navy hover:text-saffron-deep"
+              className="cursor-pointer inline-flex items-center gap-1 font-semibold text-navy hover:text-saffron-deep transition-colors"
             >
               Open my workspace <ArrowRight size={14} />
             </Link>
@@ -145,7 +175,7 @@ function Hero({ signedIn, homeHref }: { signedIn: boolean; homeHref: string | un
             <Link
               to="/register"
               search={{ as: "vendor" }}
-              className="inline-flex items-center gap-1 font-semibold text-navy hover:text-saffron-deep"
+              className="cursor-pointer inline-flex items-center gap-1 font-semibold text-navy hover:text-saffron-deep transition-colors"
             >
               List your media free <ArrowRight size={14} />
             </Link>
@@ -303,7 +333,7 @@ function LiveCard({ x }: { x: SearchItem }) {
   const dims = w && h ? `${String(w)}×${String(h)} ft` : null;
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-card shadow-xs transition hover:border-saffron/50 hover:shadow-md">
+    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-card shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-saffron/50 hover:shadow-lg">
       <Link to="/marketplace" search={{ category: x.category, city: x.city }}>
         <Photo
           src={x.photos[0]}
@@ -384,9 +414,12 @@ function HowItWorks({ signedIn, homeHref }: { signedIn: boolean; homeHref: strin
 
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s, i) => (
-            <li key={s.title} className="rounded-xl border border-line bg-canvas p-5 space-y-3">
+            <li
+              key={s.title}
+              className="group rounded-xl border border-line bg-canvas p-5 space-y-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-verified/40 hover:shadow-sm"
+            >
               <div className="flex items-center justify-between">
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-verified-soft text-verified">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-verified-soft text-verified transition-transform duration-200 group-hover:scale-110">
                   <s.icon size={18} strokeWidth={1.8} />
                 </span>
                 <span className="font-mono text-[12px] text-mute">0{i + 1}</span>

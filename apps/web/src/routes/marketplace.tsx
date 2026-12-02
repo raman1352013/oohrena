@@ -182,8 +182,11 @@ function Marketplace() {
   return (
     <div>
       <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6">
-        <h1 className="text-2xl font-semibold mb-4">Media</h1>
-        <div className="grid md:grid-cols-[1fr_160px_150px_150px_150px] gap-3 mb-3">
+        <h1 className="text-[22px] md:text-[26px] font-semibold tracking-tight text-navy mb-4">
+          Media
+        </h1>
+        <div className="rounded-2xl border border-line bg-card p-3 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.35)] mb-3">
+        <div className="grid md:grid-cols-[1fr_160px_150px_150px_150px] gap-3">
           <label className="relative">
             <Search size={15} className="absolute left-3 top-3 text-mute" />
             <Input
@@ -195,7 +198,7 @@ function Marketplace() {
             />
           </label>
           <MasterCitySelect
-            className={cn(hideOnPhone, "h-10 bg-card")}
+            className={cn(hideOnPhone, "h-10 bg-canvas")}
             ariaLabel="City"
             placeholder="All cities"
             value={city}
@@ -253,7 +256,7 @@ function Marketplace() {
                 aria-label="Radius"
                 value={radius}
                 onChange={(e) => setRadius(Number(e.target.value))}
-                className="h-9 bg-card border border-line rounded-md px-2"
+                className="h-9 bg-canvas border border-line rounded-md px-2"
               >
                 {[2, 5, 10, 25, 50].map((km) => (
                   <option key={km} value={km}>
@@ -271,7 +274,7 @@ function Marketplace() {
             </>
           )}
           {datesOk && (
-            <label className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-line bg-card cursor-pointer">
+            <label className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-line bg-canvas cursor-pointer">
               <input
                 type="checkbox"
                 checked={onlyAvailable}
@@ -328,6 +331,7 @@ function Marketplace() {
               Map
             </button>
           </div>
+        </div>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2 mb-2 no-scrollbar">
           {PILOT_CITIES.map((c) => {

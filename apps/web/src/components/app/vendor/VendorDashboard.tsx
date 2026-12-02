@@ -72,8 +72,8 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
     "var(--navy)",
     "var(--saffron)",
     "var(--hold)",
-    "#0891b2",
-    "#64748b",
+    "var(--saffron-deep)",
+    "var(--mute)",
   ];
 
   // Sites by city
@@ -132,7 +132,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
           icon={Monitor}
           label="Total assets"
           value={sites.length}
-          className="bg-gradient-to-br from-navy to-[#133863] border border-transparent text-white"
+          className="bg-gradient-to-br from-navy to-ink border border-transparent text-white"
           iconTone="bg-white/15 text-white"
           labelClassName="text-white/80"
         />
@@ -140,7 +140,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
           icon={CheckCircle2}
           label="Approved"
           value={live.length}
-          className="bg-gradient-to-br from-[#0F766E] to-verified border border-transparent text-white"
+          className="bg-gradient-to-br from-verified to-verified/80 border border-transparent text-white"
           iconTone="bg-white/20 text-white"
           labelClassName="text-white/85"
         />
@@ -156,7 +156,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
           icon={MapPin}
           label="Available now"
           value={available}
-          className="bg-[#EBF4FF] border border-[#BFDBFE] text-navy"
+          className="bg-verified-soft border border-verified/20 text-navy"
           iconTone="bg-navy text-white"
           labelClassName="text-navy/75"
         />
@@ -428,7 +428,7 @@ function Action({
     <Link
       to="/vendor"
       search={{ tab }}
-      className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-muted transition text-[13px] font-medium"
+      className="rounded-xl border border-line bg-card p-4 flex flex-col items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron/50 hover:shadow-sm text-[13px] font-medium text-ink"
     >
       <Icon size={22} className="text-navy" />
       {label}

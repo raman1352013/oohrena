@@ -35,7 +35,7 @@ export function ClientHeading() {
   });
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <h1 className="text-[24px] font-semibold">
+      <h1 className="text-[22px] md:text-[26px] font-semibold tracking-tight text-navy">
         {me.data ? (me.data.companyName ?? user?.fullName ?? "") : "…"}
       </h1>
       <Link to="/marketplace" className="ml-auto">

@@ -90,7 +90,9 @@ function VendorHub() {
         {/* Header bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-line">
           <div className="flex items-center gap-3">
-            <h1 className="text-[20px] font-semibold">{v.legalName}</h1>
+            <h1 className="text-[22px] md:text-[26px] font-semibold tracking-tight text-navy">
+              {v.legalName}
+            </h1>
             <Pill
               tone={isOwner ? "navy" : isManager ? "saffron" : isField ? "verified" : "neutral"}
             >
@@ -195,7 +197,7 @@ function FirstSiteCard() {
   if (inv.isPending || inv.isError || (inv.data?.items.length ?? 0) > 0) return null;
   return (
     <KCard className="p-5 flex flex-wrap items-center justify-between gap-3">
-      <div className="font-semibold text-ink text-[15px]">Add your first site</div>
+      <div className="font-semibold text-navy text-[15px]">Add your first site</div>
       <Link to="/vendor" search={{ tab: "inventory" }}>
         <Btn type="button" tabIndex={-1}>
           <Plus size={16} />

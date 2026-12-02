@@ -182,7 +182,7 @@ function ClientOverview() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Link
             to="/marketplace"
-            className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-canvas transition text-[13px] font-medium"
+            className="rounded-xl border border-line bg-card p-4 flex flex-col items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron/50 hover:shadow-sm text-[13px] font-medium text-ink"
           >
             <Search size={20} className="text-saffron-deep" />
             Explore media
@@ -190,7 +190,7 @@ function ClientOverview() {
           <Link
             to="/client"
             search={{ tab: "quotations" }}
-            className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-canvas transition text-[13px] font-medium"
+            className="rounded-xl border border-line bg-card p-4 flex flex-col items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron/50 hover:shadow-sm text-[13px] font-medium text-ink"
           >
             <FileText size={20} className="text-navy" />
             Review quotes
@@ -198,7 +198,7 @@ function ClientOverview() {
           <Link
             to="/client"
             search={{ tab: "bookings" }}
-            className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-canvas transition text-[13px] font-medium"
+            className="rounded-xl border border-line bg-card p-4 flex flex-col items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron/50 hover:shadow-sm text-[13px] font-medium text-ink"
           >
             <MapPin size={20} className="text-verified" />
             Campaign proofs
@@ -206,7 +206,7 @@ function ClientOverview() {
           <Link
             to="/client"
             search={{ tab: "wallet" }}
-            className="rounded-xl border border-line p-4 flex flex-col items-center gap-2 hover:bg-canvas transition text-[13px] font-medium"
+            className="rounded-xl border border-line bg-card p-4 flex flex-col items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron/50 hover:shadow-sm text-[13px] font-medium text-ink"
           >
             <Wallet size={20} className="text-hold" />
             Referral wallet

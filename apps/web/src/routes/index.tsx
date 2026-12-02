@@ -32,7 +32,7 @@ import { ROLE_HOME, useSession } from "@/lib/auth";
 import { inr, selectCls } from "@/lib/format";
 import { useSearch, type SearchItem } from "@/lib/marketplace-api";
 import { cn } from "@/lib/utils";
-import { Btn, Photo, Pill, Tabs } from "@/components/app/kit";
+import { Btn, Photo, Pill, PinLogo, Tabs } from "@/components/app/kit";
 import { HeroParticles } from "@/components/app/HeroParticles";
 import { MasterCitySelect } from "@/components/app/LocationFields";
 
@@ -489,22 +489,50 @@ function Formats() {
 
 function Footer() {
   return (
-    <footer className="border-t border-line bg-card">
-      <nav className={`${wrap} py-6 flex flex-wrap gap-4 text-[12px] text-mute`}>
-        <span className="mr-auto font-medium text-ink">© {new Date().getFullYear()} OOHRENA</span>
-        <Link to="/marketplace" className="hover:text-ink">
-          Marketplace
-        </Link>
-        <Link to="/privacy" className="hover:text-ink">
-          Privacy
-        </Link>
-        <Link to="/terms" className="hover:text-ink">
-          Terms
-        </Link>
-        <Link to="/confidentiality" className="hover:text-ink">
-          Confidentiality
-        </Link>
-      </nav>
+    <footer className="border-t border-line bg-navy text-navy-foreground">
+      <div className={`${wrap} py-10 md:py-12 grid gap-8 md:grid-cols-[1.5fr_1fr_1fr]`}>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <PinLogo size={24} />
+            <span className="font-bold tracking-wide text-[16px]">OOHRENA</span>
+          </div>
+          <p className="text-[13px] leading-relaxed text-navy-foreground/70 max-w-xs">
+            The business operating system for outdoor advertising — discover, book and verify every
+            media site with timestamped proof.
+          </p>
+        </div>
+        <nav aria-label="Product" className="space-y-2.5 text-[13px]">
+          <div className="font-semibold text-[12px] uppercase tracking-wide text-navy-foreground/50">
+            Product
+          </div>
+          <Link to="/marketplace" className="block text-navy-foreground/80 hover:text-white transition-colors">
+            Explore media
+          </Link>
+          <Link to="/register" search={{ as: "vendor" }} className="block text-navy-foreground/80 hover:text-white transition-colors">
+            For vendors
+          </Link>
+          <Link to="/register" className="block text-navy-foreground/80 hover:text-white transition-colors">
+            For brands
+          </Link>
+        </nav>
+        <nav aria-label="Legal" className="space-y-2.5 text-[13px]">
+          <div className="font-semibold text-[12px] uppercase tracking-wide text-navy-foreground/50">
+            Legal
+          </div>
+          <Link to="/privacy" className="block text-navy-foreground/80 hover:text-white transition-colors">
+            Privacy
+          </Link>
+          <Link to="/terms" className="block text-navy-foreground/80 hover:text-white transition-colors">
+            Terms
+          </Link>
+          <Link to="/confidentiality" className="block text-navy-foreground/80 hover:text-white transition-colors">
+            Confidentiality
+          </Link>
+        </nav>
+        <div className="md:col-span-3 pt-6 border-t border-navy-foreground/15 text-[12px] text-navy-foreground/60 flex flex-wrap gap-x-4 gap-y-1">
+          <span>© {new Date().getFullYear()} OOHRENA. All rights reserved.</span>
+        </div>
+      </div>
     </footer>
   );
 }

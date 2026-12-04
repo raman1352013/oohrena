@@ -249,5 +249,35 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
   await call(API, partner, "POST", "/partner/leads", { clientName: "Sharma Sweets Pvt Ltd", clientEmail: "owner@sharmasweets.test", clientMobile: "+919800000022", requirement: "Diwali hoardings near 3 outlets", city: "Indore", budget: 120000 });
   log("  growth partner referral created");
 
+  // P-6/P-7: Vendor A becomes an Active Official Printing + Execution partner (full review flow),
+  // then Admin issues a printing work order on the booking and uploads artwork v1 for the client to approve.
+  const capabilities: Record<"printing" | "execution", Json> = {
+    printing: { category: "printing", facilityAddress: "Plot 12, Industrial Area", facilityCity: "Gwalior", machines: "2 x 10 ft solvent printers", maxPrintWidthFt: 10, materials: ["flex", "vinyl"], dailyCapacitySqft: 5000, turnaroundH: 24, inHouseQc: true, citiesDelivered: ["Gwalior", "Mumbai"] },
+    execution: { category: "execution", work: ["mounting", "dismantling"], teamSize: 6, citiesCovered: ["Gwalior", "Mumbai"], sitesPerDay: 4, maxHeightFt: 60, equipment: "Ladders, harness, crane on hire", safetyGear: true, turnaroundH: 48 },
+  };
+  const docs: Record<"printing" | "execution", string[]> = { printing: ["facility_photo", "equipment_list", "work_sample"], execution: ["team_list", "work_sample"] };
+  for (const category of ["printing", "execution"] as const) {
+    const opa = (await call(API, vendor, "POST", "/official-partners/me/applications", { category })).applicationId as string;
+    await call(API, vendor, "PATCH", `/official-partners/me/applications/${opa}`, { capability: capabilities[category], rateCard: [{ item: category === "printing" ? "Flex print" : "Mounting", unit: "per_sqft", rate: category === "printing" ? 9 : 4, gstPct: 18 }] });
+    for (const type of docs[category]) {
+      const df = new FormData();
+      df.append("type", type);
+      df.append("file", file(PDF, "application/pdf"), `${type}.pdf`);
+      await call(API, vendor, "POST", `/official-partners/me/applications/${opa}/documents`, df);
+    }
+    await call(API, vendor, "POST", `/official-partners/me/applications/${opa}/submit`);
+    await call(API, admin, "POST", `/admin/official-partners/${opa}/decision`, { to: "under_review" });
+    for (const check of ["kyc", "capability", "rateCard"]) await call(API, admin, "POST", `/admin/official-partners/${opa}/checks`, { check, result: "verified" });
+    await call(API, admin, "POST", `/admin/official-partners/${opa}/decision`, { to: "approved" });
+    await call(API, admin, "POST", `/admin/official-partners/${opa}/decision`, { to: "active" });
+    log(`  vendor A is an Active ${category} partner (${opa})`);
+  }
+  const swo = await call(API, admin, "POST", "/admin/service-work-orders", { type: "printing", bookingId, inventoryIds: [inventory[0], inventory[1]], vendorId, instructions: "Star flex, 40x20 ft and 60x20 ft, eyelets every 2 ft" });
+  const af = new FormData();
+  af.append("bookingId", bookingId);
+  af.append("file", file(PDF, "application/pdf"), "artwork-v1.pdf");
+  const crv = await call(API, admin, "POST", "/creatives", af);
+  log(`  printing work order ${swo.serviceWorkOrderId} issued; artwork v${crv.version} waiting for client A's approval`);
+
   log("\nDemo data ready. Sign in at the web app with the seeded accounts.");
 }

@@ -19,6 +19,7 @@ import { OnboardingWizard } from "@/components/app/vendor/OnboardingWizard";
 import { VendorDashboard } from "@/components/app/vendor/VendorDashboard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { GiftBox } from "@/components/app/GiftBox";
+import { ServiceWorkOrdersCard } from "@/components/app/vendor/ServiceWorkOrdersCard";
 
 export const Route = createFileRoute("/vendor")({
   validateSearch: (search: Record<string, unknown>): { tab?: VendorTab | undefined } => {
@@ -161,7 +162,12 @@ function VendorHub() {
 
         {currentTab === "requests" && (isOwner || isManager) && <RequestsCard />}
 
-        {currentTab === "work-orders" && !isAccounts && <WorkOrdersCard />}
+        {currentTab === "work-orders" && !isAccounts && (
+          <div className="space-y-6">
+            <WorkOrdersCard />
+            <ServiceWorkOrdersCard />
+          </div>
+        )}
 
         {currentTab === "finance" && (isOwner || isAccounts) && (
           <div className="space-y-6">

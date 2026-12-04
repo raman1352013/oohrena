@@ -17,7 +17,9 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 - [x] **P-3 Service catalogue** (`SVC-` IDs, Admin/Ops manage, starter list, deactivate with reason) — `partner-network.test.ts`
 - [x] **P-4 Four-level rate cards** (`RTC-` IDs; partner base → negotiated → procurement → client selling; versioned, negotiation history, maker-checker approval by Central Admin, like-for-like comparison, partners never see client selling) — `partner-network.test.ts`
 - [x] P-5 quote lines from rate versions (`test/quote-service-lines.test.ts`)
-- [ ] P-6 typed work orders · P-7 creative → print → QC · P-8…P-10 three-layer verification
+- [x] **P-6 Typed service work orders** (`SWO-` IDs; design / printing / installation / site condition / monitoring / maintenance; issued by Admin/Ops only to a vendor Active in the matching partner category; partner accepts / rejects with reason / starts / completes; another partner's ID → 404; client → 403; every status change audited; vendor `WO-` untouched) — `service-work-orders.test.ts`
+- [x] **P-7 Creative → printing → QC → dispatch** (`CRV-` artwork versions per booking, uploaded by Admin/Ops, approved or rejected with reason by the booking's client or Admin; printing can't start unless the latest version is approved or Admin records an exception with a reason; QC pass/fail with photos after printing; dispatch only after QC passes; installation can't start until printing QC passed for every site) — `service-work-orders.test.ts`
+- [ ] P-8…P-10 three-layer verification · F-1 exceptions + final sign-off · F-2 completion report
 
 ---
 

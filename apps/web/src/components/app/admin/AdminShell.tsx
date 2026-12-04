@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Store,
   Users,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useDashboard } from "@/lib/deals-api";
@@ -38,6 +39,7 @@ export const ADMIN_TABS = [
   "issues",
   "vendors",
   "partners",
+  "work",
   "catalogue",
   "rates",
   "ownership",
@@ -83,6 +85,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
               d && (d.bookings.confirmed ?? 0) + (d.bookings.live ?? 0),
             ),
             to("campaigns", "Campaigns", Megaphone),
+            to("work", "Service Work Orders", Wrench),
             to("inventory", "Inventory", Layers),
             to("listings", "Listings", ListChecks, listings?.total),
             to("proofs", "Proofs", Images, d?.proofsToVerify),

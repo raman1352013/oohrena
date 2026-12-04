@@ -73,6 +73,12 @@ export const PERMISSIONS = {
   "ownership.declare": { vendor: "own" },
   "ownership.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all" },
   "ownership.verify": { admin: "all", verifier: "all" },
+  // P-6/P-7 typed service work orders (SWO-) and creative approval
+  "serviceorders.read": { vendor: "assigned", admin: "all", ops: "all", auditor: "all" },
+  "serviceorders.manage": { admin: "all", ops: "all" },
+  "serviceorders.execute": { vendor: "assigned" },
+  "creatives.read": { client: "own", admin: "all", ops: "all", auditor: "all" },
+  "creatives.decide": { client: "own", admin: "all" },
   // Module 1 — client portal
   "client.profile": { client: "own" },
   "leads.create": { client: "own", growth_partner: "own", admin: "all" },

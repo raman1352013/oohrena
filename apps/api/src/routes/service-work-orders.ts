@@ -1,0 +1,390 @@
+import { Router, type Request } from "express";
+import multer from "multer";
+import { z } from "zod";
+import {
+  CREATIVE_MIME,
+  MAX_CREATIVE_BYTES,
+  MAX_PROOF_BYTES,
+  PROOF_MIME,
+  SWO_CATEGORY,
+  SWO_STATUSES,
+  SWO_TYPES,
+  canSwoTransition,
+  creativeDecisionInput,
+  dispatchInput,
+  qcInput,
+  swoCreateInput,
+  swoNoteInput,
+  swoReasonInput,
+  type CreativeDecisionInput,
+  type CreativeItem,
+  type DispatchInput,
+  type SwoCreateInput,
+  type SwoItem,
+  type SwoStatus,
+  type SwoType,
+} from "@oohrena/shared";
+import type { Config } from "../config.js";
+import { audit } from "../lib/audit.js";
+import { AppError, badRequest, conflict, notFound } from "../lib/errors.js";
+import { nextId } from "../lib/ids.js";
+import { signFileUrl } from "../lib/signed-url.js";
+import { saveUpload } from "../lib/storage.js";
+import { requirePermission, requireVendorRole } from "../middleware/auth.js";
+import { currentVendor } from "../middleware/upload.js";
+import { validateBody } from "../middleware/validate.js";
+import { Booking } from "../models/booking.js";
+import { Vendor } from "../models/foundation.js";
+import { OfficialPartnerApplication } from "../models/official-partner.js";
+import { Creative, ServiceWorkOrder } from "../models/service-work-order.js";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Doc = any;
+
+const iso = (d: Date | null | undefined) => (d ? new Date(d).toISOString() : null);
+const creativeUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 } });
+const qcUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 10, fields: 5 } });
+
+function shape(cfg: Config, d: Doc, vendorName?: string): SwoItem {
+  return {
+    serviceWorkOrderId: d._id,
+    type: d.type,
+    status: d.status,
+    bookingId: d.bookingId,
+    inventoryIds: d.inventoryIds ?? [],
+    vendorId: d.vendorId,
+    ...(vendorName ? { vendorName } : {}),
+    partnerApplicationId: d.partnerApplicationId,
+    instructions: d.instructions ?? null,
+    dueDate: d.dueDate ? iso(d.dueDate)!.slice(0, 10) : null,
+    creativeException: d.creativeException ? { reason: d.creativeException.reason, by: d.creativeException.by, at: iso(d.creativeException.at)! } : null,
+    qc: {
+      result: d.qc?.result ?? "pending",
+      note: d.qc?.note ?? null,
+      by: d.qc?.by ?? null,
+      at: iso(d.qc?.at),
+      photos: (d.qc?.photos ?? []).map((id: string) => signFileUrl(cfg, id)),
+    },
+    dispatch: d.dispatch
+      ? { carrier: d.dispatch.carrier, reference: d.dispatch.reference ?? null, note: d.dispatch.note ?? null, by: d.dispatch.by, at: iso(d.dispatch.at)! }
+      : null,
+    history: (d.history ?? []).map((h: Doc) => ({ from: h.from ?? null, to: h.to, by: h.by, at: iso(h.at)!, reason: h.reason ?? null })),
+    createdAt: iso(d.createdAt)!,
+  };
+}
+
+function shapeCreative(cfg: Config, c: Doc): CreativeItem {
+  return {
+    creativeId: c._id,
+    bookingId: c.bookingId,
+    version: c.version,
+    name: c.name,
+    mime: c.mime,
+    status: c.status,
+    url: signFileUrl(cfg, c.fileId),
+    uploadedAt: iso(c.createdAt)!,
+    decidedBy: c.decidedBy ?? null,
+    decidedByRole: c.decidedByRole ?? null,
+    decidedAt: iso(c.decidedAt),
+    reason: c.reason ?? null,
+  };
+}
+
+async function withVendorNames(cfg: Config, rows: Doc[]) {
+  const ids = [...new Set(rows.map((d) => d.vendorId))];
+  const vendors = await Vendor.find({ _id: { $in: ids } }, { legalName: 1 }).lean();
+  const by = new Map(vendors.map((v) => [v._id, v.legalName]));
+  return rows.map((d) => shape(cfg, d, by.get(d.vendorId) ?? d.vendorId));
+}
+
+/** Compare-and-set status change with history + audit. 409 on an invalid jump or a concurrent change. */
+async function moveStatus(req: Request, w: Doc, to: SwoStatus, reason: string | null, set: Record<string, unknown> = {}) {
+  const from = w.status as SwoStatus;
+  if (!canSwoTransition(from, to)) throw new AppError(409, "INVALID_TRANSITION", `Can't move a work order from ${from} to ${to}`);
+  const updated = await ServiceWorkOrder.findOneAndUpdate(
+    { _id: w._id, status: from as never },
+    { $set: { status: to, ...set }, $push: { history: { from, to, by: req.user!.userId, at: new Date(), reason } } },
+    { returnDocument: "after" },
+  ).lean();
+  if (!updated) throw conflict("The work order changed. Refresh and try again.");
+  await audit(req, {
+    action: `service_work_order.${to}`,
+    entity: "service_work_order",
+    entityId: w._id,
+    before: { status: from },
+    after: { status: to, type: w.type, vendorId: w.vendorId, bookingId: w.bookingId },
+    ...(reason ? { reason } : {}),
+  });
+  return updated;
+}
+
+/** Latest artwork version for the booking must be approved. */
+async function hasApprovedCreative(bookingId: string) {
+  const latest = await Creative.findOne({ bookingId }).sort({ version: -1 }).lean();
+  return latest?.status === "approved";
+}
+
+/** Every site of an installation must be covered by a printing work order whose QC passed. */
+async function qcPassedFor(bookingId: string, inventoryIds: string[]) {
+  const printed = await ServiceWorkOrder.find({ bookingId, type: "printing" as never, "qc.result": "passed" as never }, { inventoryIds: 1 }).lean();
+  const covered = new Set(printed.flatMap((p) => p.inventoryIds));
+  return inventoryIds.filter((id) => !covered.has(id));
+}
+
+const listQuery = z.object({
+  status: z.enum(SWO_STATUSES).optional(),
+  type: z.enum(SWO_TYPES).optional(),
+  bookingId: z.string().trim().max(60).optional(),
+  vendorId: z.string().trim().max(60).optional(),
+});
+
+/** Admin / Ops: /api/v1/admin/service-work-orders */
+export function serviceWorkOrderAdminRoutes(cfg: Config) {
+  const r = Router();
+
+  async function load(id: string) {
+    const w = await ServiceWorkOrder.findById(id).lean();
+    if (!w) throw notFound("Work order not found");
+    return w;
+  }
+
+  r.get("/", requirePermission("serviceorders.read"), async (req, res) => {
+    if (req.user!.role === "vendor") throw notFound();
+    const q = listQuery.safeParse(req.query);
+    if (!q.success) throw badRequest("Invalid filter", q.error.flatten());
+    const rows = await ServiceWorkOrder.find(q.data as never).sort({ createdAt: -1 }).limit(500).lean();
+    res.json({ data: await withVendorNames(cfg, rows) });
+  });
+
+  /** Active Official Partners who can receive this type of work. */
+  r.get("/partners", requirePermission("serviceorders.manage"), async (req, res) => {
+    const type = z.enum(SWO_TYPES).safeParse(req.query.type);
+    if (!type.success) throw badRequest("Choose a work order type");
+    const apps = await OfficialPartnerApplication.find({ category: SWO_CATEGORY[type.data] as never, status: "active" as never }, { vendorId: 1 }).lean();
+    const vendors = await Vendor.find({ _id: { $in: apps.map((a) => a.vendorId) } }, { legalName: 1 }).lean();
+    const by = new Map(vendors.map((v) => [v._id, v.legalName]));
+    res.json({ data: apps.map((a) => ({ vendorId: a.vendorId, vendorName: by.get(a.vendorId) ?? a.vendorId, applicationId: a._id })) });
+  });
+
+  r.get("/:id", requirePermission("serviceorders.read"), async (req, res) => {
+    if (req.user!.role === "vendor") throw notFound();
+    res.json({ data: (await withVendorNames(cfg, [await load(String(req.params.id))]))[0] });
+  });
+
+  /** Issue a typed work order to an Active Official Partner in the matching category. */
+  r.post("/", requirePermission("serviceorders.manage"), validateBody(swoCreateInput), async (req, res) => {
+    const input = req.body as SwoCreateInput;
+    const booking = await Booking.findById(input.bookingId, { status: 1, items: 1 }).lean();
+    if (!booking) throw notFound("Booking not found");
+    if (!["confirmed", "live"].includes(booking.status as string)) throw new AppError(409, "BOOKING_NOT_ACTIVE", "Work can only be issued on a confirmed or live booking");
+    const sites = new Set((booking.items ?? []).map((i) => i.inventoryId));
+    const outside = input.inventoryIds.filter((id) => !sites.has(id));
+    if (outside.length) throw badRequest("These sites are not in the booking", { fieldErrors: { inventoryIds: outside } });
+    const category = SWO_CATEGORY[input.type];
+    const partnerApp = await OfficialPartnerApplication.findOne({ vendorId: input.vendorId, category: category as never, status: "active" as never }, { _id: 1 }).lean();
+    if (!partnerApp) throw new AppError(409, "NOT_ACTIVE_PARTNER", `This vendor is not an Active ${category} partner`);
+
+    const id = await nextId("SWO");
+    const doc = await ServiceWorkOrder.create({
+      _id: id,
+      type: input.type,
+      status: "issued",
+      bookingId: input.bookingId,
+      inventoryIds: [...new Set(input.inventoryIds)],
+      vendorId: input.vendorId,
+      partnerApplicationId: partnerApp._id,
+      instructions: input.instructions ?? null,
+      dueDate: input.dueDate ? new Date(`${input.dueDate}T00:00:00.000Z`) : null,
+      createdBy: req.user!.userId,
+      history: [{ from: null, to: "issued", by: req.user!.userId, at: new Date(), reason: null }],
+    });
+    await audit(req, {
+      action: "service_work_order.issued",
+      entity: "service_work_order",
+      entityId: id,
+      after: { type: input.type, bookingId: input.bookingId, vendorId: input.vendorId, partnerApplicationId: partnerApp._id, inventoryIds: input.inventoryIds },
+    });
+    res.status(201).json({ data: (await withVendorNames(cfg, [doc.toObject()]))[0] });
+  });
+
+  r.post("/:id/cancel", requirePermission("serviceorders.manage"), validateBody(swoReasonInput), async (req, res) => {
+    const w = await load(String(req.params.id));
+    const updated = await moveStatus(req, w, "cancelled", (req.body as { reason: string }).reason);
+    res.json({ data: (await withVendorNames(cfg, [updated]))[0] });
+  });
+
+  /** P-7: allow printing to start without approved artwork. Admin only, reason required, audited. */
+  r.post("/:id/creative-exception", requirePermission("serviceorders.manage"), validateBody(swoReasonInput), async (req, res) => {
+    const w = await load(String(req.params.id));
+    if (w.type !== "printing") throw badRequest("Exceptions apply to printing work orders only");
+    if (!["issued", "accepted"].includes(w.status)) throw new AppError(409, "INVALID_TRANSITION", "Printing has already started or ended");
+    const reason = (req.body as { reason: string }).reason;
+    const value = { reason, by: req.user!.userId, at: new Date() };
+    const updated = await ServiceWorkOrder.findOneAndUpdate({ _id: w._id, status: w.status as never }, { $set: { creativeException: value } }, { returnDocument: "after" }).lean();
+    if (!updated) throw conflict("The work order changed. Refresh and try again.");
+    await audit(req, { action: "service_work_order.creative_exception", entity: "service_work_order", entityId: w._id, before: { creativeException: w.creativeException ?? null }, after: { creativeException: value }, reason });
+    res.json({ data: (await withVendorNames(cfg, [updated]))[0] });
+  });
+
+  /** P-7: QC of a completed printing job, with photos. A failed QC can be re-checked after a reprint. */
+  r.post("/:id/qc", requirePermission("serviceorders.manage"), qcUpload.array("photos", 10), async (req, res) => {
+    const w = await load(String(req.params.id));
+    if (w.type !== "printing") throw badRequest("QC applies to printing work orders only");
+    if (w.status !== "completed") throw new AppError(409, "INVALID_TRANSITION", "QC is recorded after printing is completed");
+    if (w.qc?.result === "passed" || w.dispatch) throw new AppError(409, "INVALID_TRANSITION", "QC has already passed");
+    const parsed = qcInput.safeParse(req.body ?? {});
+    if (!parsed.success) throw badRequest("Check the QC details", parsed.error.flatten());
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    if (!files.length) throw badRequest("Attach at least one QC photo", { fieldErrors: { photos: ["Attach at least one photo"] } });
+    const photos: string[] = [];
+    for (const f of files) {
+      const stored = await saveUpload(cfg, f.buffer, { kind: "proof", allowed: PROOF_MIME, maxBytes: MAX_PROOF_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, vendorId: w.vendorId, originalName: f.originalname });
+      photos.push(String(stored._id));
+    }
+    const result = parsed.data.result === "pass" ? "passed" : "failed";
+    const qc = { result, note: parsed.data.note ?? null, by: req.user!.userId, at: new Date(), photos };
+    const updated = await ServiceWorkOrder.findOneAndUpdate({ _id: w._id, "qc.result": (w.qc?.result ?? "pending") as never, dispatch: null }, { $set: { qc } }, { returnDocument: "after" }).lean();
+    if (!updated) throw conflict("The work order changed. Refresh and try again.");
+    await audit(req, { action: `service_work_order.qc_${result}`, entity: "service_work_order", entityId: w._id, before: { qc: w.qc?.result ?? "pending" }, after: { qc: result, photos: photos.length }, ...(qc.note ? { reason: qc.note } : {}) });
+    res.json({ data: (await withVendorNames(cfg, [updated]))[0] });
+  });
+
+  r.post("/:id/dispatch", requirePermission("serviceorders.manage"), validateBody(dispatchInput), async (req, res) => {
+    const w = await load(String(req.params.id));
+    if (w.type !== "printing") throw badRequest("Dispatch applies to printing work orders only");
+    if (w.qc?.result !== "passed") throw new AppError(409, "QC_NOT_PASSED", "QC must pass before dispatch");
+    if (w.dispatch) throw new AppError(409, "INVALID_TRANSITION", "Already dispatched");
+    const input = req.body as DispatchInput;
+    const value = { carrier: input.carrier, reference: input.reference ?? null, note: input.note ?? null, by: req.user!.userId, at: new Date() };
+    const updated = await ServiceWorkOrder.findOneAndUpdate({ _id: w._id, dispatch: null }, { $set: { dispatch: value } }, { returnDocument: "after" }).lean();
+    if (!updated) throw conflict("The work order changed. Refresh and try again.");
+    await audit(req, { action: "service_work_order.dispatched", entity: "service_work_order", entityId: w._id, after: value });
+    res.json({ data: (await withVendorNames(cfg, [updated]))[0] });
+  });
+
+  return r;
+}
+
+/** Partner side, mounted inside routes/vendors.ts at /vendors/me/service-work-orders. Another vendor's ID → 404. */
+export function vendorServiceWorkOrderRoutes(cfg: Config) {
+  const r = Router();
+
+  async function own(req: Request) {
+    const v = await currentVendor(req);
+    const w = await ServiceWorkOrder.findOne({ _id: String(req.params.id), vendorId: v._id }).lean();
+    if (!w) throw notFound("Work order not found");
+    return w;
+  }
+
+  r.get("/", requirePermission("serviceorders.read"), async (req, res) => {
+    const v = await currentVendor(req);
+    const rows = await ServiceWorkOrder.find({ vendorId: v._id }).sort({ createdAt: -1 }).limit(500).lean();
+    res.json({ data: rows.map((d) => shape(cfg, d)) });
+  });
+
+  /** Detail; printing/design partners also get the approved artwork. */
+  r.get("/:id", requirePermission("serviceorders.read"), async (req, res) => {
+    const w = await own(req);
+    const creatives = ["printing", "design"].includes(w.type)
+      ? (await Creative.find({ bookingId: w.bookingId, status: "approved" as never }).sort({ version: -1 }).lean()).map((c) => shapeCreative(cfg, c))
+      : [];
+    res.json({ data: { ...shape(cfg, w), creatives } });
+  });
+
+  r.post("/:id/accept", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager"), async (req, res) => {
+    const w = await own(req);
+    res.json({ data: shape(cfg, await moveStatus(req, w, "accepted", null)) });
+  });
+
+  r.post("/:id/reject", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager"), validateBody(swoReasonInput), async (req, res) => {
+    const w = await own(req);
+    res.json({ data: shape(cfg, await moveStatus(req, w, "rejected", (req.body as { reason: string }).reason)) });
+  });
+
+  r.post("/:id/start", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager", "field"), async (req, res) => {
+    const w = await own(req);
+    if (w.status !== "accepted") throw new AppError(409, "INVALID_TRANSITION", `Can't start a work order that is ${w.status}`);
+    const type = w.type as SwoType;
+    if (type === "printing" && !w.creativeException && !(await hasApprovedCreative(w.bookingId))) {
+      throw new AppError(409, "CREATIVE_NOT_APPROVED", "Artwork is not approved yet");
+    }
+    if (type === "installation") {
+      const missing = await qcPassedFor(w.bookingId, w.inventoryIds);
+      if (missing.length) throw new AppError(409, "QC_NOT_PASSED", "Printing QC has not passed for every site", { missing });
+    }
+    const reason = type === "printing" && w.creativeException && !(await hasApprovedCreative(w.bookingId)) ? `Started under artwork exception: ${w.creativeException.reason}` : null;
+    res.json({ data: shape(cfg, await moveStatus(req, w, "in_progress", reason)) });
+  });
+
+  r.post("/:id/complete", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager", "field"), validateBody(swoNoteInput), async (req, res) => {
+    const w = await own(req);
+    res.json({ data: shape(cfg, await moveStatus(req, w, "completed", (req.body as { note?: string }).note ?? null)) });
+  });
+
+  return r;
+}
+
+/** P-7 artwork versions: /api/v1/creatives. Admin uploads; the booking's client or Admin approves/rejects. */
+export function creativeRoutes(cfg: Config) {
+  const r = Router();
+
+  /** Admin/Ops see any booking; a client sees only their own (others → 404). */
+  async function visibleBooking(req: Request, bookingId: string) {
+    const b = await Booking.findById(bookingId, { clientId: 1, status: 1 }).lean();
+    const u = req.user!;
+    if (!b || (u.role === "client" && b.clientId !== u.orgId)) throw notFound("Booking not found");
+    return b;
+  }
+
+  r.get("/", requirePermission("creatives.read"), async (req, res) => {
+    const bookingId = z.string().trim().min(1).max(60).safeParse(req.query.bookingId);
+    if (!bookingId.success) throw badRequest("bookingId is required");
+    await visibleBooking(req, bookingId.data);
+    const rows = await Creative.find({ bookingId: bookingId.data }).sort({ version: -1 }).lean();
+    res.json({ data: rows.map((c) => shapeCreative(cfg, c)) });
+  });
+
+  /** multipart/form-data: bookingId, file. Each upload is a new version (pending). */
+  r.post("/", requirePermission("serviceorders.manage"), creativeUpload.single("file"), async (req, res) => {
+    const bookingId = z.string().trim().min(1).max(60).safeParse(req.body?.bookingId);
+    if (!bookingId.success) throw badRequest("bookingId is required", { fieldErrors: { bookingId: ["Required"] } });
+    const b = await visibleBooking(req, bookingId.data);
+    if (["cancelled", "closed"].includes(b.status as string)) throw new AppError(409, "BOOKING_NOT_ACTIVE", "This booking is closed");
+    if (!req.file) throw badRequest("Attach a file", { fieldErrors: { file: ["Attach a file"] } });
+    const name = (req.file.originalname || "artwork").slice(0, 200);
+    const stored = await saveUpload(cfg, req.file.buffer, { kind: "creative", allowed: CREATIVE_MIME, maxBytes: MAX_CREATIVE_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, originalName: name });
+    const last = await Creative.findOne({ bookingId: b._id }).sort({ version: -1 }).lean();
+    const version = (last?.version ?? 0) + 1;
+    const id = await nextId("CRV");
+    let doc;
+    try {
+      doc = await Creative.create({ _id: id, bookingId: b._id, version, fileId: String(stored._id), name, mime: stored.mime, status: "pending", uploadedBy: req.user!.userId });
+    } catch (e) {
+      if ((e as { code?: number }).code === 11000) throw conflict("Another version was just uploaded. Refresh and try again.");
+      throw e;
+    }
+    await audit(req, { action: "creative.upload", entity: "creative", entityId: id, after: { bookingId: b._id, version, fileId: String(stored._id), mime: stored.mime } });
+    res.status(201).json({ data: shapeCreative(cfg, doc.toObject()) });
+  });
+
+  r.post("/:id/decision", requirePermission("creatives.decide"), validateBody(creativeDecisionInput), async (req, res) => {
+    const c = await Creative.findById(String(req.params.id)).lean();
+    if (!c) throw notFound("Artwork not found");
+    await visibleBooking(req, c.bookingId);
+    if (c.status !== "pending") throw new AppError(409, "INVALID_TRANSITION", `This version is already ${c.status}`);
+    const latest = await Creative.findOne({ bookingId: c.bookingId }).sort({ version: -1 }).lean();
+    if (latest?._id !== c._id) throw new AppError(409, "INVALID_TRANSITION", "A newer version exists");
+    const input = req.body as CreativeDecisionInput;
+    const status = input.decision === "approve" ? "approved" : "rejected";
+    const updated = await Creative.findOneAndUpdate(
+      { _id: c._id, status: "pending" as never },
+      { $set: { status, decidedBy: req.user!.userId, decidedByRole: req.user!.role, decidedAt: new Date(), reason: input.reason ?? null } },
+      { returnDocument: "after" },
+    ).lean();
+    if (!updated) throw conflict("This version changed. Refresh and try again.");
+    await audit(req, { action: `creative.${status}`, entity: "creative", entityId: c._id, before: { status: "pending" }, after: { status, bookingId: c.bookingId, version: c.version }, ...(input.reason ? { reason: input.reason } : {}) });
+    res.json({ data: shapeCreative(cfg, updated) });
+  });
+
+  return r;
+}

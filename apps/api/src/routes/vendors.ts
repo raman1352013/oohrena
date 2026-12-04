@@ -19,6 +19,7 @@ import { hashPassword, revokeAllSessions, startSession, toSessionUser } from "..
 import { consentDocs } from "./auth.js";
 import { vendorInventoryRoutes } from "./vendor-inventory.js";
 import { vendorWorkOrderRoutes } from "./deals.js";
+import { vendorServiceWorkOrderRoutes } from "./service-work-orders.js";
 import { slotView } from "./execution.js";
 import { ownPayables } from "./finance.js";
 import { overdueSlots } from "../services/execution.js";
@@ -284,6 +285,7 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
 
   r.use("/me/inventory", vendorInventoryRoutes(cfg));
   r.use("/me/work-orders", vendorWorkOrderRoutes());
+  r.use("/me/service-work-orders", vendorServiceWorkOrderRoutes(cfg));
   r.get("/me/payables", requireVendorRole("owner", "accounts"), async (req, res) => {
     const v = await currentVendor(req);
     res.json({ data: await ownPayables(v._id) });

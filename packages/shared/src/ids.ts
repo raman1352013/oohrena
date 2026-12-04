@@ -29,6 +29,8 @@ export const ID_FORMATS = {
   OPA: { yearly: true, pad: 6 }, // OPA-2026-000001 (official partner application)
   SVC: { yearly: false, pad: 6 }, // SVC-000001 (service catalogue item)
   RTC: { yearly: true, pad: 6 }, // RTC-2026-000001 (partner rate card)
+  SWO: { yearly: true, pad: 6 }, // SWO-2026-000001 (service work order, P-6)
+  CRV: { yearly: true, pad: 6 }, // CRV-2026-000001 (creative version, P-7)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

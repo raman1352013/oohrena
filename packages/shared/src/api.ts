@@ -22,6 +22,10 @@ export type ErrorCode =
   | "TWO_FACTOR_REQUIRED"
   | "TWO_FACTOR_ALREADY_ENABLED"
   | "SMS_NOT_CONFIGURED"
+  | "NOT_ACTIVE_PARTNER"
+  | "BOOKING_NOT_ACTIVE"
+  | "CREATIVE_NOT_APPROVED"
+  | "QC_NOT_PASSED"
   | "INTERNAL_ERROR";
 
 export type SessionUser = {

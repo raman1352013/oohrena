@@ -522,7 +522,8 @@ export async function buildRevenueReport(from?: string, to?: string) {
     bookingValue += bTotal;
     serviceFee += bServiceFee;
     gstOutput += bGst;
-    const vendorCost = b.items.reduce((sum, it) => sum + (it.vendorCost || 0), 0);
+    const vendorCost = b.items.reduce((sum, it) => sum + (it.vendorCost || 0), 0)
+      + ((b as { services?: { cost: number }[] }).services ?? []).reduce((sum, l) => sum + (l.cost || 0), 0);
     const comm = Math.max(0, bSubtotal - vendorCost);
     commission += comm;
 

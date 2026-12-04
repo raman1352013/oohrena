@@ -16,7 +16,8 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 - [x] **P-2 Asset owner vs listing vendor** (declared beside the listing, verified by Admin/Verifier, decides who gives the All Clear) — `partner-network.test.ts`
 - [x] **P-3 Service catalogue** (`SVC-` IDs, Admin/Ops manage, starter list, deactivate with reason) — `partner-network.test.ts`
 - [x] **P-4 Four-level rate cards** (`RTC-` IDs; partner base → negotiated → procurement → client selling; versioned, negotiation history, maker-checker approval by Central Admin, like-for-like comparison, partners never see client selling) — `partner-network.test.ts`
-- [ ] P-5 quote lines from rate versions · P-6 typed work orders · P-7 creative → print → QC · P-8…P-10 three-layer verification
+- [x] P-5 quote lines from rate versions (`test/quote-service-lines.test.ts`)
+- [ ] P-6 typed work orders · P-7 creative → print → QC · P-8…P-10 three-layer verification
 
 ---
 

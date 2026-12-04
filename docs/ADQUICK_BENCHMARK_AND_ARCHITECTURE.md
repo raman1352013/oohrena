@@ -97,7 +97,7 @@ branch. "Proposed" means not started.
 | Inquiry and quotation management | Existing |
 | Booking and transaction control | Existing |
 | Vendor assignment | Existing (approved vendors only) |
-| Service partner management | **In development** — P-1 Official Partner applications, P-2 site owner vs vendor, P-3 service catalogue and P-4 four-level rate cards **built**; P-5…P-10 proposed |
+| Service partner management | **In development** — P-1 Official Partner applications, P-2 site owner vs vendor, P-3 service catalogue, P-4 four-level rate cards and P-5 quote lines from approved rate versions **built**; P-6…P-10 proposed |
 | Payment, commission, settlement | Payments Existing · commission slabs + `STL-` settlements **Proposed** |
 | Audit trail | Existing (append-only) |
 | Dispute management | Partial (issues) · **Proposed:** dispute record with resolution and refund link |

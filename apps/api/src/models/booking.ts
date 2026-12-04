@@ -40,6 +40,34 @@ const quoteItemSchema = new Schema(
   { _id: false },
 );
 
+/**
+ * P-5: a partner service line priced from an approved rate-card version. The version is stored so a later rate
+ * change never alters this quote. procurement / partner fields are private to OOHRENA staff.
+ */
+const quoteServiceSchema = new Schema(
+  {
+    lineId: { type: String, required: true },
+    category: { type: String, required: true }, // printing | execution | monitoring
+    itemId: { type: String, required: true },
+    itemName: { type: String, required: true },
+    unit: { type: String, required: true },
+    spec: { type: String, required: true },
+    rateCardId: { type: String, required: true },
+    rateVersion: { type: Number, required: true },
+    applicationId: { type: String, required: true },
+    partnerVendorId: { type: String, required: true },
+    inventoryId: { type: String, default: null },
+    qty: { type: Number, required: true },
+    unitPrice: { type: Number, required: true }, // client selling at that version
+    procurement: { type: Number, required: true }, // private
+    gstPct: { type: Number, required: true },
+    amount: { type: Number, required: true },
+    cost: { type: Number, required: true }, // private: procurement × qty
+    description: { type: String, default: null },
+  },
+  { _id: false },
+);
+
 /** One document per version: _id = QT-2026-000001-V2, quoteNo = QT-2026-000001. Approved versions are immutable. */
 const quoteSchema = new Schema(
   {
@@ -51,7 +79,8 @@ const quoteSchema = new Schema(
     status: { type: String, enum: QUOTE_STATUSES, default: "draft", index: true },
     validUntil: { type: Date, required: true },
     items: { type: [quoteItemSchema], default: [] },
-    mediaTotal: Number, productionTotal: Number, installationTotal: Number, subtotal: Number,
+    services: { type: [quoteServiceSchema], default: [] },
+    mediaTotal: Number, productionTotal: Number, installationTotal: Number, servicesTotal: { type: Number, default: 0 }, subtotal: Number,
     serviceFeePct: Number, serviceFee: Number, taxable: Number, cgst: Number, sgst: Number, gst: Number, total: Number,
     currency: { type: String, default: "INR" },
     terms: { type: String, default: null },
@@ -76,6 +105,7 @@ const bookingSchema = new Schema(
     clientId: { type: String, default: null, index: true },
     status: { type: String, enum: BOOKING_STATUSES, default: "confirmed", index: true },
     items: { type: [quoteItemSchema], default: [] },
+    services: { type: [quoteServiceSchema], default: [] },
     start: { type: Date, required: true },
     end: { type: Date, required: true },
     subtotal: Number, serviceFee: Number, gst: Number, total: Number,

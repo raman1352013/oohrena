@@ -29,6 +29,27 @@ export type QuoteItem = {
   vendorId?: string;
   vendorCost?: number;
 };
+/** A partner service line (P-5). Priced by the server from an approved partner rate version. */
+export type QuoteServiceLine = {
+  lineId: string;
+  type: string;
+  itemName: string;
+  unit: string;
+  spec: string;
+  inventoryId: string | null;
+  qty: number;
+  unitPrice: number;
+  amount: number;
+  description: string | null;
+  /** Staff only. */
+  category?: string;
+  rateCardId?: string;
+  rateVersion?: number;
+  partnerVendorId?: string;
+  procurement?: number;
+  cost?: number;
+};
+export type QuoteServiceInput = { rateCardId: string; qty: number; inventoryId?: string };
 export type QuoteView = {
   quoteId: string;
   quoteNo: string;
@@ -38,9 +59,11 @@ export type QuoteView = {
   validUntil: string;
   terms: string | null;
   items: QuoteItem[];
+  services?: QuoteServiceLine[];
   mediaTotal: number;
   productionTotal: number;
   installationTotal: number;
+  servicesTotal?: number;
   subtotal: number;
   serviceFeePct: number;
   serviceFee: number;
@@ -54,6 +77,7 @@ export type QuoteView = {
   decidedAt: string | null;
   createdAt: string;
   vendorCostTotal?: number;
+  servicesCostTotal?: number;
   margin?: number;
   holdIds?: string[];
   versions?: { quoteId: string; version: number; status: QuoteStatus; total: number }[];
@@ -239,6 +263,7 @@ export function useLeadActions(leadId: string) {
     createQuote: useAction(
       (v: {
         items: QuoteItemInput[];
+        services?: QuoteServiceInput[];
         validUntil?: string;
         serviceFeePct?: number;
         terms?: string;
@@ -251,6 +276,7 @@ export function useLeadActions(leadId: string) {
       }: {
         id: string;
         items?: QuoteItemInput[];
+        services?: QuoteServiceInput[];
         validUntil?: string;
         serviceFeePct?: number;
         terms?: string;

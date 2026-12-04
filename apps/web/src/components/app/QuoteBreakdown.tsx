@@ -1,5 +1,11 @@
-import { GST_PCT, PRICING_UNIT_LABEL, type QuoteStatus } from "@oohrena/shared";
-import { inr } from "@/lib/format";
+import {
+  GST_PCT,
+  PRICING_UNIT_LABEL,
+  RATE_UNIT_LABEL,
+  type QuoteStatus,
+  type RateUnit,
+} from "@oohrena/shared";
+import { inr, inrRate } from "@/lib/format";
 import type { QuoteView } from "@/lib/deals-api";
 import { Pill } from "@/components/app/kit";
 
@@ -79,10 +85,64 @@ export function QuoteBreakdown({ q, showCost }: { q: QuoteView; showCost?: boole
           </tbody>
         </table>
       </div>
+      {!!q.services?.length && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[620px]">
+            <thead>
+              <tr className="text-left text-[12px] text-mute border-b border-line">
+                {[
+                  "Service",
+                  "Site",
+                  "Rate × qty",
+                  "Amount",
+                  ...(showCost ? ["Partner · rate", "Cost"] : []),
+                ].map((h) => (
+                  <th key={h} className="font-normal py-2 pr-3">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {q.services.map((s) => (
+                <tr key={s.lineId} className="border-b border-line align-top">
+                  <td className="py-2 pr-3">
+                    <div className="font-medium">{s.itemName}</div>
+                    <div className="text-[11px] text-mute">
+                      {s.type} · {s.spec}
+                    </div>
+                  </td>
+                  <td className="py-2 pr-3 font-mono text-[12px]">
+                    {s.inventoryId ?? "All sites"}
+                  </td>
+                  <td className="py-2 pr-3 whitespace-nowrap">
+                    {inrRate(s.unitPrice)} {RATE_UNIT_LABEL[s.unit as RateUnit] ?? s.unit} × {s.qty}
+                  </td>
+                  <td className="py-2 pr-3 font-semibold">{inr(s.amount)}</td>
+                  {showCost && (
+                    <>
+                      <td className="py-2 pr-3 font-mono text-[12px] text-mute whitespace-nowrap">
+                        {s.partnerVendorId} · {s.rateCardId} v{s.rateVersion}
+                      </td>
+                      <td className="py-2 pr-3 text-mute">
+                        {s.cost !== undefined ? inr(s.cost) : "—"}
+                      </td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="ml-auto max-w-sm space-y-1">
         {(
           [
-            ["Subtotal (media + production + installation)", q.subtotal],
+            ...(q.servicesTotal ? ([["Production & services", q.servicesTotal]] as const) : []),
+            [
+              q.servicesTotal ? "Subtotal" : "Subtotal (media + production + installation)",
+              q.subtotal,
+            ],
             [`Platform / service fee (${q.serviceFeePct}%)`, q.serviceFee],
             [`CGST ${GST_PCT / 2}%`, q.cgst],
             [`SGST ${GST_PCT / 2}%`, q.sgst],
@@ -99,7 +159,11 @@ export function QuoteBreakdown({ q, showCost }: { q: QuoteView; showCost?: boole
         </div>
         {showCost && q.margin !== undefined && (
           <div className="flex justify-between gap-4 text-[12px] text-mute">
-            <span>Vendor cost {inr(q.vendorCostTotal ?? 0)} · margin before fee</span>
+            <span>
+              Vendor cost {inr(q.vendorCostTotal ?? 0)}
+              {q.servicesCostTotal ? ` · partner cost ${inr(q.servicesCostTotal)}` : ""} · margin
+              before fee
+            </span>
             <span>{inr(q.margin)}</span>
           </div>
         )}

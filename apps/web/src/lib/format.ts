@@ -1,4 +1,6 @@
 export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+/** Unit rates keep paise (₹13.5 per sq ft); totals use `inr`. */
+export const inrRate = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 export const lakh = (n: number) => "₹" + (n / 100000).toFixed(1) + "L";
 export function left(ms: number) {
   if (ms <= 0) return "Overdue";
@@ -34,7 +36,12 @@ export const fmtDate = (d: string | null | undefined) =>
 /** A calendar day (YYYY-MM-DD, no time) as "31 Dec 2027". */
 export const fmtDay = (d: string | null | undefined) =>
   d
-    ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
+    ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      })
     : "—";
 
 export const selectCls =

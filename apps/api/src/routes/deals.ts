@@ -13,12 +13,12 @@ import { CreditNote, Invoice } from "../models/finance.js";
 import { Client, VendorUser } from "../models/foundation.js";
 import { nextId } from "../lib/ids.js";
 import { releaseBookingBlocks } from "../services/availability.js";
-import { clientDecision, quoteView, renderQuotePdf, type QuoteDoc } from "../services/quotes.js";
+import { clientDecision, quoteView, renderQuotePdf, serviceLineView, type QuoteDoc } from "../services/quotes.js";
 import { syncPayables } from "../services/finance.js";
 
 type Item = QuoteDoc["items"][number];
 export type BookingDoc = {
-  _id: string; quoteId: string; leadId: string; clientId?: string | null; status: string; items: Item[]; start: Date; end: Date;
+  _id: string; quoteId: string; leadId: string; clientId?: string | null; status: string; items: Item[]; services?: QuoteDoc["services"]; start: Date; end: Date;
   subtotal: number; serviceFee: number; gst: number; total: number; blockIds: string[]; cancellation?: Record<string, unknown> | null; createdAt: Date; updatedAt: Date;
 };
 type WorkOrderDoc = { _id: string; bookingId: string; vendorId: string; items: Item[]; instructions: string; creativeNote?: string | null; creatives?: { fileId: string; name: string; mime: string; size: number; uploadedAt: Date }[]; status: string; issuedAt: Date; acknowledgedAt?: Date | null; assignedUserId?: string | null };
@@ -32,7 +32,7 @@ const itemView = (i: Item, audience: "admin" | "client" | "vendor" | "field") =>
 export function bookingView(b: BookingDoc, audience: "admin" | "client") {
   return {
     bookingId: b._id, quoteId: b.quoteId, leadId: b.leadId, status: b.status, start: fromDay(b.start.getTime()), end: fromDay(b.end.getTime()),
-    items: b.items.map((i) => itemView(i, audience)), subtotal: b.subtotal, serviceFee: b.serviceFee, gst: b.gst, total: b.total,
+    items: b.items.map((i) => itemView(i, audience)), services: (b.services ?? []).map((l) => serviceLineView(l, audience)), subtotal: b.subtotal, serviceFee: b.serviceFee, gst: b.gst, total: b.total,
     cancellation: b.cancellation ?? null, createdAt: b.createdAt, updatedAt: b.updatedAt,
     ...(audience === "admin" ? { clientId: b.clientId ?? null } : {}),
   };

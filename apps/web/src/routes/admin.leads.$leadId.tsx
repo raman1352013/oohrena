@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import type { RateCardItem } from "@oohrena/shared";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import {
@@ -9,19 +10,23 @@ import {
   cancellationFor,
   computeQuoteTotals,
   defaultBillableUnits,
+  serviceLineAmount,
+  RATE_UNIT_LABEL,
   todayIST,
   type PricingUnit,
   type WorkOrderStatus,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
-import { fmtDate, inr } from "@/lib/format";
+import { fmtDate, inr, inrRate } from "@/lib/format";
 import {
   useLeadActions,
   useLeadDetail,
   type LeadDetail,
   type QuoteItemInput,
+  type QuoteServiceInput,
   type QuoteView,
 } from "@/lib/deals-api";
+import { useRateCards } from "@/lib/partner-network-api";
 import { Btn, Empty, KCard, Loading, Pill, Row } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { QuoteBreakdown, QuotePill } from "@/components/app/QuoteBreakdown";
@@ -529,21 +534,34 @@ function QuoteEditor({
   const [fee, setFee] = useState(String(draft?.serviceFeePct ?? DEFAULT_SERVICE_FEE_PCT));
   const [validUntil, setValidUntil] = useState(draft?.validUntil ?? "");
   const [terms, setTerms] = useState(draft?.terms ?? "");
+  const [services, setServices] = useState<SvcLine[]>(() =>
+    (draft?.services ?? []).map((s) => ({
+      rateCardId: s.rateCardId ?? "",
+      qty: String(s.qty),
+      inventoryId: s.inventoryId ?? "",
+    })),
+  );
+  const rates = useRateCards("approved");
   const [err, setErr] = useState<string>();
   const n = (s: string) => Number(s) || 0;
-  const preview = useMemo(
-    () =>
-      computeQuoteTotals(
-        lines.map((x) => ({
-          rate: n(x.rate),
-          qty: n(x.qty),
-          billableUnits: n(x.billableUnits),
-          production: n(x.production),
-          installation: n(x.installation),
-        })),
-        n(fee),
-      ),
-    [lines, fee],
+  /** Selling price of each chosen rate card, for the preview only; the server prices the saved draft. */
+  const sellingOf = (id: string) => {
+    const c = rates.data?.find((r) => r.rateCardId === id);
+    return c?.versions.find((v) => v.version === c.approvedVersion)?.clientSelling ?? 0;
+  };
+  const svcPreview = services.map((s) => ({
+    amount: serviceLineAmount(sellingOf(s.rateCardId), n(s.qty)),
+  }));
+  const preview = computeQuoteTotals(
+    lines.map((x) => ({
+      rate: n(x.rate),
+      qty: n(x.qty),
+      billableUnits: n(x.billableUnits),
+      production: n(x.production),
+      installation: n(x.installation),
+    })),
+    n(fee),
+    svcPreview,
   );
   const set = (i: number, k: keyof Line, v: string) =>
     setLines(
@@ -568,8 +586,16 @@ function QuoteEditor({
     installation: n(x.installation),
     ...(x.vendorCost ? { vendorCost: n(x.vendorCost) } : {}),
   }));
+  const serviceInputs: QuoteServiceInput[] = services
+    .filter((s) => s.rateCardId)
+    .map((s) => ({
+      rateCardId: s.rateCardId,
+      qty: n(s.qty),
+      ...(s.inventoryId ? { inventoryId: s.inventoryId } : {}),
+    }));
   const body = {
     items,
+    services: serviceInputs,
     serviceFeePct: n(fee),
     ...(validUntil ? { validUntil } : {}),
     ...(terms.trim() ? { terms: terms.trim() } : {}),
@@ -662,6 +688,15 @@ function QuoteEditor({
             </tbody>
           </table>
         </div>
+        <ServiceLinesEditor
+          lines={services}
+          onChange={setServices}
+          sites={lines.map((x) => ({ id: x.inventoryId, title: x.title }))}
+          rates={rates.data}
+          loading={rates.isLoading}
+          amounts={svcPreview.map((s) => s.amount)}
+          cell={cell}
+        />
         <div className="grid sm:grid-cols-3 gap-3">
           <Field
             id="fee"
@@ -679,6 +714,12 @@ function QuoteEditor({
             onChange={(e) => setValidUntil(e.target.value)}
           />
           <div className="rounded-lg bg-muted p-3 space-y-0.5">
+            {preview.servicesTotal > 0 && (
+              <div className="flex justify-between">
+                <span className="text-mute">Production & services</span>
+                <span>{inr(preview.servicesTotal)}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-mute">Subtotal</span>
               <span>{inr(preview.subtotal)}</span>
@@ -711,6 +752,101 @@ function QuoteEditor({
         </div>
       </div>
     </KCard>
+  );
+}
+
+type SvcLine = { rateCardId: string; qty: string; inventoryId: string };
+
+/** Partner services (P-5): each line picks an approved partner rate; the server stores that rate version. */
+function ServiceLinesEditor({
+  lines,
+  onChange,
+  sites,
+  rates,
+  loading,
+  amounts,
+  cell,
+}: {
+  lines: SvcLine[];
+  onChange: (l: SvcLine[]) => void;
+  sites: { id: string; title: string }[];
+  rates: RateCardItem[] | undefined;
+  loading: boolean;
+  amounts: number[];
+  cell: string;
+}) {
+  const set = (i: number, k: keyof SvcLine, v: string) =>
+    onChange(lines.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  const approved = (rates ?? []).filter((r) => r.approvedVersion != null);
+  const label = (r: RateCardItem) => {
+    const v = r.versions.find((x) => x.version === r.approvedVersion);
+    return `${r.itemName} · ${r.vendorName ?? r.vendorId} · ${inrRate(v?.clientSelling ?? 0)} ${RATE_UNIT_LABEL[r.unit]} (v${r.approvedVersion})`;
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="font-medium">Partner services</span>
+        <Btn
+          variant="secondary"
+          size="sm"
+          disabled={!approved.length}
+          onClick={() => onChange([...lines, { rateCardId: "", qty: "1", inventoryId: "" }])}
+        >
+          Add service
+        </Btn>
+      </div>
+      {loading ? (
+        <Loading />
+      ) : !approved.length ? (
+        <p className="text-[12px] text-mute">No approved partner rates</p>
+      ) : (
+        lines.map((s, i) => (
+          <div key={i} className="grid gap-2 sm:grid-cols-[1fr_180px_90px_100px_auto] items-center">
+            <select
+              aria-label="Partner rate"
+              className={cell}
+              value={s.rateCardId}
+              onChange={(e) => set(i, "rateCardId", e.target.value)}
+            >
+              <option value="">Choose a partner rate</option>
+              {approved.map((r) => (
+                <option key={r.rateCardId} value={r.rateCardId}>
+                  {label(r)}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Site"
+              className={cell}
+              value={s.inventoryId}
+              onChange={(e) => set(i, "inventoryId", e.target.value)}
+            >
+              <option value="">All sites</option>
+              {sites.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.title}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Quantity"
+              inputMode="decimal"
+              className={cell}
+              value={s.qty}
+              onChange={(e) => set(i, "qty", e.target.value)}
+            />
+            <span className="font-semibold whitespace-nowrap">{inr(amounts[i] ?? 0)}</span>
+            <Btn
+              variant="ghost"
+              size="sm"
+              onClick={() => onChange(lines.filter((_, j) => j !== i))}
+            >
+              Remove
+            </Btn>
+          </div>
+        ))
+      )}
+    </div>
   );
 }
 

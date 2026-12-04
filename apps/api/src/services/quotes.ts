@@ -1,17 +1,20 @@
 import type { Request } from "express";
 import type { z } from "zod";
 import {
-  DEFAULT_QUOTE_VALIDITY_DAYS, computeQuoteTotals, defaultBillableUnits, fromDay, quoteCreateInput, quoteItemInput, toDay, todayIST,
-  type PricingUnit,
+  DEFAULT_QUOTE_VALIDITY_DAYS, QUOTE_SERVICE_TYPE_LABEL, computeQuoteTotals, defaultBillableUnits, fromDay, quoteCreateInput, quoteItemInput,
+  serviceLineAmount, toDay, todayIST,
+  type PricingUnit, type QuoteServiceInput,
 } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
-import { renderPdf, pdfMoney, type PdfBlock } from "../lib/pdf.js";
+import { renderPdf, pdfMoney, pdfRate, type PdfBlock } from "../lib/pdf.js";
 import { LeadAssignment, Quote } from "../models/booking.js";
 import { User, Vendor } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
+import { OfficialPartnerApplication } from "../models/official-partner.js";
+import { RateCard, ServiceItem } from "../models/partner-network.js";
 import { placeHold, releaseHoldIds } from "./availability.js";
 import { notify } from "./notifications.js";
 import { getSetting } from "./settings.js";
@@ -20,16 +23,37 @@ type ItemIn = z.infer<typeof quoteItemInput>;
 export type QuoteDoc = {
   _id: string; quoteNo: string; version: number; leadId: string; clientId?: string | null; status: string; validUntil: Date;
   items: { inventoryId: string; vendorId: string; title: string; category: string; city: string; pricingUnit: string; from: Date; to: Date; qty: number; rate: number; billableUnits: number; production: number; installation: number; media: number; lineTotal: number; vendorCost: number; description?: string | null }[];
-  mediaTotal: number; productionTotal: number; installationTotal: number; subtotal: number; serviceFeePct: number; serviceFee: number; taxable: number; cgst: number; sgst: number; gst: number; total: number;
+  services?: QuoteServiceLine[];
+  mediaTotal: number; productionTotal: number; installationTotal: number; servicesTotal?: number; subtotal: number; serviceFeePct: number; serviceFee: number; taxable: number; cgst: number; sgst: number; gst: number; total: number;
   currency: string; terms?: string | null; holdIds: string[]; releasedAt?: Date | null; decision?: string | null; decisionComment?: string | null; decidedAt?: Date | null; createdAt: Date; updatedAt: Date;
 };
+
+export type QuoteServiceLine = {
+  lineId: string; category: string; itemId: string; itemName: string; unit: string; spec: string; rateCardId: string; rateVersion: number;
+  applicationId: string; partnerVendorId: string; inventoryId?: string | null; qty: number; unitPrice: number; procurement: number; gstPct: number;
+  amount: number; cost: number; description?: string | null;
+};
+
+/** Service lines back to their input form (re-priced from the partner's current approved rate). */
+export const serviceInputsOf = (q: Pick<QuoteDoc, "services">): QuoteServiceInput[] =>
+  (q.services ?? []).map((l) => ({ rateCardId: l.rateCardId, qty: l.qty, ...(l.inventoryId ? { inventoryId: l.inventoryId } : {}), ...(l.description ? { description: l.description } : {}) }));
 
 /** Released quotes past their validity date read as Expired, even before any job updates them. */
 export const effectiveStatus = (q: Pick<QuoteDoc, "status" | "validUntil">) =>
   q.status === "released" && toDay(fromDay(q.validUntil.getTime())) < toDay(todayIST()) ? "expired" : q.status;
 
+/** Client sees what the service is and its price; staff also see the partner, rate version and procurement cost. */
+export const serviceLineView = (l: QuoteServiceLine, audience: "admin" | "client") => ({
+  lineId: l.lineId, type: QUOTE_SERVICE_TYPE_LABEL[l.category as keyof typeof QUOTE_SERVICE_TYPE_LABEL] ?? l.category, itemName: l.itemName,
+  unit: l.unit, spec: l.spec, inventoryId: l.inventoryId ?? null, qty: l.qty, unitPrice: l.unitPrice, amount: l.amount, description: l.description ?? null,
+  ...(audience === "admin"
+    ? { category: l.category, itemId: l.itemId, rateCardId: l.rateCardId, rateVersion: l.rateVersion, applicationId: l.applicationId, partnerVendorId: l.partnerVendorId, procurement: l.procurement, cost: l.cost, gstPct: l.gstPct }
+    : {}),
+});
+
 export function quoteView(q: QuoteDoc, audience: "admin" | "client") {
   const vendorCost = q.items.reduce((a, i) => a + i.vendorCost, 0);
+  const servicesCost = (q.services ?? []).reduce((a, l) => a + l.cost, 0);
   return {
     quoteId: q._id, quoteNo: q.quoteNo, version: q.version, leadId: q.leadId, status: effectiveStatus(q),
     validUntil: fromDay(q.validUntil.getTime()), currency: q.currency, terms: q.terms ?? null,
@@ -39,11 +63,12 @@ export function quoteView(q: QuoteDoc, audience: "admin" | "client") {
       media: i.media, production: i.production, installation: i.installation, lineTotal: i.lineTotal, description: i.description ?? null,
       ...(audience === "admin" ? { vendorId: i.vendorId, vendorCost: i.vendorCost } : {}),
     })),
-    mediaTotal: q.mediaTotal, productionTotal: q.productionTotal, installationTotal: q.installationTotal, subtotal: q.subtotal,
+    services: (q.services ?? []).map((l) => serviceLineView(l, audience)),
+    mediaTotal: q.mediaTotal, productionTotal: q.productionTotal, installationTotal: q.installationTotal, servicesTotal: q.servicesTotal ?? 0, subtotal: q.subtotal,
     serviceFeePct: q.serviceFeePct, serviceFee: q.serviceFee, cgst: q.cgst, sgst: q.sgst, gst: q.gst, total: q.total,
     releasedAt: q.releasedAt ?? null, decision: q.decision ?? null, decisionComment: q.decisionComment ?? null, decidedAt: q.decidedAt ?? null,
     createdAt: q.createdAt, updatedAt: q.updatedAt,
-    ...(audience === "admin" ? { holdIds: q.holdIds, vendorCostTotal: vendorCost, margin: q.subtotal - vendorCost } : {}),
+    ...(audience === "admin" ? { holdIds: q.holdIds, vendorCostTotal: vendorCost, servicesCostTotal: servicesCost, margin: q.subtotal - vendorCost - servicesCost } : {}),
   };
 }
 
@@ -51,7 +76,49 @@ export function quoteView(q: QuoteDoc, audience: "admin" | "client") {
  * Prices each line server-side from the listing (client-sent totals are never used):
  * the item must be approved + VERIFIED, its vendor KYC-approved and assigned to this lead.
  */
-async function priceItems(leadId: string, items: ItemIn[], serviceFeePct: number) {
+/**
+ * P-5: prices service lines from each partner's CURRENT approved rate version (never from the request).
+ * The partner application must still be approved/active and the service still in the catalogue.
+ */
+async function priceServices(services: QuoteServiceInput[], siteIds: Set<string>) {
+  if (!services.length) return { lines: [] as QuoteServiceLine[], problems: [] as string[] };
+  const cards = await RateCard.find({ _id: { $in: services.map((x) => x.rateCardId) } }).lean();
+  const apps = await OfficialPartnerApplication.find({ _id: { $in: cards.map((c) => c.applicationId) } }, { status: 1, vendorId: 1 }).lean();
+  const items = await ServiceItem.find({ _id: { $in: cards.map((c) => c.itemId) } }).lean();
+  const problems: string[] = [];
+  const lines: QuoteServiceLine[] = [];
+  services.forEach((sv, i) => {
+    const n = `Service ${i + 1}`;
+    const card = cards.find((c) => c._id === sv.rateCardId);
+    if (!card) { problems.push(`${n}: rate card ${sv.rateCardId} not found`); return; }
+    const v = card.versions.find((x) => x.version === card.approvedVersion);
+    if (!v || v.procurement == null || v.clientSelling == null) { problems.push(`${n}: ${card._id} has no approved rate`); return; }
+    const app = apps.find((a) => a._id === card.applicationId);
+    if (!app || !["approved", "active"].includes(app.status)) { problems.push(`${n}: partner ${card.vendorId} is not an approved Official Partner`); return; }
+    const item = items.find((x) => x._id === card.itemId);
+    if (!item || !item.active) { problems.push(`${n}: the service is no longer in the catalogue`); return; }
+    if (sv.inventoryId && !siteIds.has(sv.inventoryId)) { problems.push(`${n}: ${sv.inventoryId} is not a site on this quote`); return; }
+    lines.push({
+      lineId: `S${i + 1}`, category: card.category, itemId: item._id, itemName: item.name, unit: item.unit, spec: item.spec,
+      rateCardId: card._id, rateVersion: v.version, applicationId: card.applicationId, partnerVendorId: card.vendorId,
+      inventoryId: sv.inventoryId ?? null, qty: sv.qty, unitPrice: v.clientSelling, procurement: v.procurement, gstPct: v.gstPct,
+      amount: serviceLineAmount(v.clientSelling, sv.qty), cost: serviceLineAmount(v.procurement, sv.qty), description: sv.description ?? null,
+    });
+  });
+  return { lines, problems };
+}
+
+/** Service lines whose stored rate version is no longer the partner's approved version. */
+async function staleServiceLines(q: Pick<QuoteDoc, "services">) {
+  const lines = q.services ?? [];
+  if (!lines.length) return [];
+  const cards = await RateCard.find({ _id: { $in: lines.map((l) => l.rateCardId) } }, { approvedVersion: 1 }).lean();
+  return lines
+    .filter((l) => cards.find((c) => c._id === l.rateCardId)?.approvedVersion !== l.rateVersion)
+    .map((l) => `${l.itemName}: rate v${l.rateVersion} is no longer the approved version`);
+}
+
+async function priceItems(leadId: string, items: ItemIn[], serviceFeePct: number, services: QuoteServiceInput[] = []) {
   const inv = await Inventory.find({ _id: { $in: items.map((i) => i.inventoryId) } }).lean<InventoryDoc[]>();
   const assigned = new Set((await LeadAssignment.find({ leadId, status: "active" }).lean()).map((a) => a.vendorId));
   const vendors = await Vendor.find({ _id: { $in: inv.map((i) => i.vendorId) } }).select("_id kycStatus").lean();
@@ -73,12 +140,14 @@ async function priceItems(leadId: string, items: ItemIn[], serviceFeePct: number
       vendorCost: it.vendorCost ?? Math.round(l.rate * it.qty * billableUnits), description: it.description ?? null,
     };
   });
+  const svc = await priceServices(services, new Set(items.map((i) => i.inventoryId)));
+  problems.push(...svc.problems);
   if (problems.length) throw new AppError(409, "CONFLICT", "This quote can't be priced yet", { problems });
   const ok = lines.filter((x): x is NonNullable<typeof x> => !!x);
-  const totals = computeQuoteTotals(ok, serviceFeePct);
+  const totals = computeQuoteTotals(ok, serviceFeePct, svc.lines);
   const priced = ok.map((l, i) => ({ ...l, media: totals.items[i]!.media, lineTotal: totals.items[i]!.lineTotal }));
   const { items: _ignore, ...sums } = totals;
-  return { items: priced, ...sums };
+  return { items: priced, services: svc.lines, ...sums };
 }
 
 const defaultValidity = async () => {
@@ -98,28 +167,28 @@ export async function createQuote(req: Request, input: z.infer<typeof quoteCreat
   }
   const validUntil = input.validUntil ?? (await defaultValidity());
   checkValidity(validUntil);
-  const priced = await priceItems(lead._id, input.items, input.serviceFeePct);
+  const priced = await priceItems(lead._id, input.items, input.serviceFeePct, input.services);
   const quoteNo = await nextId("QT");
   const q = await Quote.create({
     _id: `${quoteNo}-V1`, quoteNo, version: 1, leadId: lead._id, clientId: lead.clientId ?? null, status: "draft",
     validUntil: new Date(toDay(validUntil)), terms: input.terms ?? null, createdBy: req.user!.userId, ...priced,
   });
-  await audit(req, { action: "quote.create", entity: "quote", entityId: q._id, after: { leadId: lead._id, total: q.total, version: 1 } });
+  await audit(req, { action: "quote.create", entity: "quote", entityId: q._id, after: { leadId: lead._id, total: q.total, version: 1, services: priced.services.map((l) => `${l.rateCardId}@v${l.rateVersion}x${l.qty}`) } });
   return q.toObject() as unknown as QuoteDoc;
 }
 
-export async function updateDraft(req: Request, id: string, patch: { validUntil?: string | undefined; serviceFeePct?: number | undefined; items?: ItemIn[] | undefined; terms?: string | undefined }) {
+export async function updateDraft(req: Request, id: string, patch: { validUntil?: string | undefined; serviceFeePct?: number | undefined; items?: ItemIn[] | undefined; services?: QuoteServiceInput[] | undefined; terms?: string | undefined }) {
   const q = await Quote.findById(id).lean<QuoteDoc>();
   if (!q) throw notFound("Quote not found");
   if (q.status !== "draft") throw new AppError(409, "CONFLICT", `Only drafts can be edited — this version is ${effectiveStatus(q)}. Create a revision instead.`);
   if (patch.validUntil) checkValidity(patch.validUntil);
   const items: ItemIn[] = patch.items ?? q.items.map((i) => ({ inventoryId: i.inventoryId, from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty, rate: i.rate, billableUnits: i.billableUnits, production: i.production, installation: i.installation, vendorCost: i.vendorCost, ...(i.description ? { description: i.description } : {}) }));
-  const priced = await priceItems(q.leadId, items, patch.serviceFeePct ?? q.serviceFeePct);
+  const priced = await priceItems(q.leadId, items, patch.serviceFeePct ?? q.serviceFeePct, patch.services ?? serviceInputsOf(q));
   const set: Record<string, unknown> = { ...priced };
   if (patch.validUntil) set.validUntil = new Date(toDay(patch.validUntil));
   if (patch.terms !== undefined) set.terms = patch.terms;
   const after = await Quote.findOneAndUpdate({ _id: id, status: "draft" }, { $set: set }, { returnDocument: "after" }).lean<QuoteDoc>();
-  await audit(req, { action: "quote.update", entity: "quote", entityId: id, before: { total: q.total, validUntil: q.validUntil }, after: { total: after!.total, validUntil: after!.validUntil } });
+  await audit(req, { action: "quote.update", entity: "quote", entityId: id, before: { total: q.total, validUntil: q.validUntil, services: (q.services ?? []).map((l) => `${l.rateCardId}@v${l.rateVersion}x${l.qty}`) }, after: { total: after!.total, validUntil: after!.validUntil, services: (after!.services ?? []).map((l) => `${l.rateCardId}@v${l.rateVersion}x${l.qty}`) } });
   return after!;
 }
 
@@ -130,7 +199,10 @@ export async function releaseQuote(req: Request, cfg: Parameters<typeof placeHol
   if (q.status !== "draft") throw new AppError(409, "INVALID_TRANSITION", `Only a draft can be released (this one is ${effectiveStatus(q)})`);
   if (toDay(fromDay(q.validUntil.getTime())) < toDay(todayIST())) throw new AppError(409, "CONFLICT", "Validity date has passed — update it before releasing");
   // Re-price at release so nothing stale (listing withdrawn, vendor suspended, assignment removed) reaches the client.
-  await priceItems(q.leadId, q.items.map((i) => ({ inventoryId: i.inventoryId, from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty, rate: i.rate, billableUnits: i.billableUnits, production: i.production, installation: i.installation, vendorCost: i.vendorCost })), q.serviceFeePct);
+  await priceItems(q.leadId, q.items.map((i) => ({ inventoryId: i.inventoryId, from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty, rate: i.rate, billableUnits: i.billableUnits, production: i.production, installation: i.installation, vendorCost: i.vendorCost })), q.serviceFeePct, serviceInputsOf(q));
+  // The client gets exactly the rate versions stored on the draft; if a partner rate changed since, the draft is saved again first.
+  const stale = await staleServiceLines(q);
+  if (stale.length) throw new AppError(409, "CONFLICT", "A partner rate changed since this draft was priced. Save the draft again to use the new rate.", { problems: stale });
   // Older versions' holds give way to this version's holds.
   const older = await Quote.find({ quoteNo: q.quoteNo, version: { $lt: q.version } }).select("holdIds").lean();
   await releaseHoldIds(req, older.flatMap((o) => o.holdIds), `Superseded by ${q._id}`);
@@ -231,12 +303,32 @@ export async function renderQuotePdf(q: QuoteDoc, client?: { companyName?: strin
         pdfMoney(i.lineTotal),
       ]),
     },
+    ...((q.services ?? []).length
+      ? ([
+          { kind: "heading", text: "Production & Services" },
+          {
+            kind: "table",
+            head: ["Service", "Type", "Site", "Qty", "Unit", "Rate", "Amount"],
+            widths: [130, 80, 75, 40, 55, 55, 64],
+            rows: (q.services ?? []).map((l) => [
+              l.itemName,
+              QUOTE_SERVICE_TYPE_LABEL[l.category as keyof typeof QUOTE_SERVICE_TYPE_LABEL] ?? l.category,
+              l.inventoryId ?? "All sites",
+              l.qty,
+              l.unit.replace(/_/g, " "),
+              pdfRate(l.unitPrice),
+              pdfMoney(l.amount),
+            ]),
+          },
+        ] as PdfBlock[])
+      : []),
     { kind: "heading", text: "Commercial Summary" },
     {
       kind: "kv",
       rows: [
         ["Media Subtotal", pdfMoney(q.mediaTotal)],
         ["Production & Installation", pdfMoney(q.productionTotal + q.installationTotal)],
+        ...((q.servicesTotal ?? 0) > 0 ? [["Production & Services", pdfMoney(q.servicesTotal ?? 0)] as [string, string]] : []),
         ["Subtotal", pdfMoney(q.subtotal)],
         ...(q.serviceFee > 0 ? [["Platform Service Fee", pdfMoney(q.serviceFee)] as [string, string]] : []),
         ["CGST (9%)", pdfMoney(q.cgst)],

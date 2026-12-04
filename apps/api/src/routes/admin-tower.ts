@@ -182,7 +182,7 @@ export function adminTowerRoutes(cfg: Config) {
       const start = new Date(Math.min(...q.items.map((i) => i.from.getTime())));
       const end = new Date(Math.max(...q.items.map((i) => i.to.getTime())));
       const [b] = await Booking.create([{
-        _id: bookingId, quoteId, leadId: q.leadId, clientId: q.clientId ?? null, status: "confirmed", items: q.items, start, end,
+        _id: bookingId, quoteId, leadId: q.leadId, clientId: q.clientId ?? null, status: "confirmed", items: q.items, services: q.services ?? [], start, end,
         subtotal: q.subtotal, serviceFee: q.serviceFee, gst: q.gst, total: q.total, blockIds, createdBy: req.user!.userId,
       }], { session });
       await BookingHistory.create([{ bookingId, fromStatus: null, toStatus: "confirmed", changedBy: req.user!.userId, reason: `From approved quote ${quoteId}` }], { session });

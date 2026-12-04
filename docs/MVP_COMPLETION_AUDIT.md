@@ -72,7 +72,7 @@ In build order. Each line is one feature branch.
 
 | Step | What | Completion § | Blocked on |
 |---|---|---|---|
-| P-1 | **Partner applications**: one application per category (Media Owner, Media Vendor, Printing, Execution/Installation, Monitoring) linked to the existing Vendor ID; statuses Draft → Submitted → KYC Pending → Under Review → Documents Required → Approved / Rejected → Active → Suspended / Deactivated; VBCC registration never grants a category. | 4 | Q-05 (which admin role approves) |
+| P-1 | ✅ **Built** — Official Partner applications for Printing, Execution and Monitoring/Verification (`OPA-` IDs) on top of the existing Vendor ID. Draft → Submitted → Under review ⇄ Documents required → Approved / Rejected → Active ⇄ Suspended → Deactivated. Separate KYC, capability and rate-card checks; approval needs all three verified and vendor KYC approved; activation is a separate Admin step. Media Owner / Media Vendor stay in VBCC (not a partner category). | 4 | Q-05 still open: built as review = Admin/Ops/Verifier, approve/activate = Central Admin |
 | P-2 | **Media Owner vs Media Vendor** on each asset: store owner ID and vendor ID when different, and who is responsible for All Clear. | 5 | — |
 | P-3 | **Service catalogue** editable by Admin without code: printing materials (Flex, Vinyl, Sunboard …), finishing, design, installation services, monitoring services, units. | 6, 8, 9 | — |
 | P-4 | **Rate cards with 4 levels** (partner base, negotiated, approved procurement, client selling), versioned, never auto-approved, negotiation history; admin comparison only between like specifications; clients never see the first three. | 7, 10 | Q-05 |
@@ -147,3 +147,18 @@ Deliverables the agenda asks for after the meeting, and where they stand:
 | 11 | Module-wise roadmap | `docs/OOHRENA_Continuation_Sections_17-29` §26, §4 of this file |
 | 12 | Responsible person & milestone timeline | Needs names from the Director |
 | 13 | Testing & acceptance criteria | Continuation §25, Master Part 9 |
+
+## 8. Director's directives (Dec 2026) — binding
+
+1. **Do not modify VBCC — build on it.** VBCC (vendor account, onboarding, KYC, inventory, availability) is the foundation.
+   New modules link to existing Vendor and Inventory records by ID. P-1 follows this: no vendor or inventory field changed.
+2. **Official Partner = Verified Service Provider.** Vendor registration or a media list in VBCC never makes anyone an
+   Official Printing / Execution / Monitoring-Verification Partner. Each category: own application, capability verification,
+   KYC, rate card, Admin approval, activation. A vendor may apply for several; each is approved separately. → Built (P-1).
+3. **MVP Ready = one real campaign completed end-to-end** in the actual system (inquiry → quote → booking → creative →
+   printing → QC/dispatch → installation proof L1 → All Clear L2 → independent monitoring L3 → exceptions → Admin final
+   verification → downloadable Client Campaign Completion & Digital Proof Report). Screens, partial modules, demo data or
+   isolated tests don't count. The gap to that run is P-2 … P-10 plus the final report; see
+   `ADQUICK_BENCHMARK_AND_ARCHITECTURE.md` §7 for the acceptance run (MVP-E2E-01).
+4. **AdQuick benchmark direction** — study workflows, don't copy the interface; adapt to India; Orai first, then replicate.
+   Deliverables 1–7 are in `docs/ADQUICK_BENCHMARK_AND_ARCHITECTURE.md`.

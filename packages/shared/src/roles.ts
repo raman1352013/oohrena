@@ -58,6 +58,11 @@ export const PERMISSIONS = {
   // Master MVP Blueprint A09 — city rollout (Founder / Operations Admin)
   "cities.read": { admin: "all", ops: "all", verifier: "all", auditor: "all" },
   "cities.manage": { admin: "all", ops: "all" },
+  // Official Partner programme (Printing / Execution / Monitoring). Approval and activation: Central Admin only (Q-05 pending).
+  "partners.apply": { vendor: "own" },
+  "partners.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all" },
+  "partners.review": { admin: "all", ops: "all", verifier: "all" },
+  "partners.approve": { admin: "all" },
   // Module 1 — client portal
   "client.profile": { client: "own" },
   "leads.create": { client: "own", growth_partner: "own", admin: "all" },

@@ -5,6 +5,7 @@ import {
   FileCheck,
   Inbox,
   Layers,
+  ShieldCheck,
   Store,
   Users,
   Wallet,
@@ -22,6 +23,7 @@ export const VENDOR_TABS = [
   "wallet",
   "kyc",
   "team",
+  "partner",
 ] as const;
 export type VendorTab = (typeof VENDOR_TABS)[number];
 
@@ -84,7 +86,11 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
               : []),
             to("wallet", "Wallet", Wallet),
             ...(can("owner", "manager")
-              ? [to("kyc", "KYC & Profile", FileCheck), to("team", "Team", Users)]
+              ? [
+                  to("kyc", "KYC & Profile", FileCheck),
+                  to("team", "Team", Users),
+                  to("partner", "Official Partner", ShieldCheck),
+                ]
               : []),
           ],
         },

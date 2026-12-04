@@ -9,6 +9,7 @@ import { CsvImportCard, InventoryPanel } from "@/components/app/vendor/Inventory
 import { RequestsCard } from "@/components/app/vendor/RequestsCard";
 import { WorkOrdersCard } from "@/components/app/vendor/WorkOrdersCard";
 import { TeamPanel } from "@/components/app/vendor/TeamPanel";
+import { PartnerApplications } from "@/components/app/vendor/PartnerApplications";
 import { VendorShell, VENDOR_TABS, type VendorTab } from "@/components/app/vendor/VendorShell";
 import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
 import { VendorPayables } from "@/components/app/FinanceCards";
@@ -178,6 +179,10 @@ function VendorHub() {
         )}
 
         {currentTab === "team" && (isOwner || isManager) && <TeamPanel isOwner={isOwner} />}
+
+        {currentTab === "partner" && (isOwner || isManager) && (
+          <PartnerApplications kycApproved={v.kycStatus === "approved"} />
+        )}
       </div>
       <GiftBox
         reward={reward}

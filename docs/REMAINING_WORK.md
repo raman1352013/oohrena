@@ -12,7 +12,8 @@ Status on branch `feat/mvp-api-monorepo` (commit 19e1583): Modules 1–8 and 10 
 Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4 and §5.
 
 - [x] **A09 City rollout status** (Inactive / Internal / Pilot / Public, gated search, reason + audit, maker-checker gate) — `city-rollout.test.ts` (TC39)
-- [ ] P-1 Partner applications per category · P-2 owner vs vendor · P-3 service catalogue · P-4 four-level rate cards
+- [x] **P-1 Official Partner applications** (Printing / Execution / Monitoring; own capability, KYC, rate card, Admin approval, activation; VBCC untouched) — `official-partners.test.ts`
+- [ ] P-2 owner vs vendor · P-3 service catalogue · P-4 four-level rate cards
 - [ ] P-5 quote lines from rate versions · P-6 typed work orders · P-7 creative → print → QC · P-8…P-10 three-layer verification
 
 ---

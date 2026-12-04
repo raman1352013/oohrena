@@ -13,6 +13,7 @@ import { UserManagement } from "@/components/app/admin/UserManagement";
 import { SystemOverview } from "@/components/app/admin/SystemOverview";
 import { LocationMasters } from "@/components/app/admin/LocationMasters";
 import { CityRollout } from "@/components/app/admin/CityRollout";
+import { PartnerReview } from "@/components/app/admin/PartnerReview";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 
@@ -33,6 +34,7 @@ const TITLES = {
   proofs: "Proofs",
   issues: "Issues",
   vendors: "Vendors",
+  partners: "Official Partners",
   users: "Users",
   locations: "Location Masters",
   cities: "Cities",
@@ -147,6 +149,7 @@ function AdminTower() {
       {tab === "users" && <UserManagement />}
       {tab === "locations" && <LocationMasters />}
       {tab === "cities" && <CityRollout />}
+      {tab === "partners" && <PartnerReview />}
       {tab === "system" && <SystemOverview />}
     </main>
   );

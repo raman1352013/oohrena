@@ -14,6 +14,7 @@ import {
   Megaphone,
   Plus,
   Server,
+  ShieldCheck,
   Store,
   Users,
   type LucideIcon,
@@ -33,6 +34,7 @@ export const ADMIN_TABS = [
   "proofs",
   "issues",
   "vendors",
+  "partners",
   "users",
   "locations",
   "cities",
@@ -80,6 +82,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
             to("proofs", "Proofs", Images, d?.proofsToVerify),
             to("issues", "Issues", CircleAlert, d?.openIssues),
             to("vendors", "Vendors", Store, kyc?.total),
+            to("partners", "Official Partners", ShieldCheck),
           ],
         },
         {

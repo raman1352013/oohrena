@@ -13,7 +13,9 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 
 - [x] **A09 City rollout status** (Inactive / Internal / Pilot / Public, gated search, reason + audit, maker-checker gate) — `city-rollout.test.ts` (TC39)
 - [x] **P-1 Official Partner applications** (Printing / Execution / Monitoring; own capability, KYC, rate card, Admin approval, activation; VBCC untouched) — `official-partners.test.ts`
-- [ ] P-2 owner vs vendor · P-3 service catalogue · P-4 four-level rate cards
+- [x] **P-2 Asset owner vs listing vendor** (declared beside the listing, verified by Admin/Verifier, decides who gives the All Clear) — `partner-network.test.ts`
+- [x] **P-3 Service catalogue** (`SVC-` IDs, Admin/Ops manage, starter list, deactivate with reason) — `partner-network.test.ts`
+- [x] **P-4 Four-level rate cards** (`RTC-` IDs; partner base → negotiated → procurement → client selling; versioned, negotiation history, maker-checker approval by Central Admin, like-for-like comparison, partners never see client selling) — `partner-network.test.ts`
 - [ ] P-5 quote lines from rate versions · P-6 typed work orders · P-7 creative → print → QC · P-8…P-10 three-layer verification
 
 ---

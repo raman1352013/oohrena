@@ -63,6 +63,16 @@ export const PERMISSIONS = {
   "partners.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all" },
   "partners.review": { admin: "all", ops: "all", verifier: "all" },
   "partners.approve": { admin: "all" },
+  // Partner network Phase A: service catalogue (P-3), four-level rate cards (P-4), asset owner vs vendor (P-2)
+  "catalogue.read": { vendor: "all", admin: "all", ops: "all", verifier: "all", finance: "all", auditor: "all" },
+  "catalogue.manage": { admin: "all", ops: "all" },
+  "rates.read": { vendor: "own", admin: "all", ops: "all", finance: "all", auditor: "all" },
+  "rates.propose": { vendor: "own" },
+  "rates.negotiate": { admin: "all", ops: "all" },
+  "rates.approve": { admin: "all" },
+  "ownership.declare": { vendor: "own" },
+  "ownership.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all" },
+  "ownership.verify": { admin: "all", verifier: "all" },
   // Module 1 — client portal
   "client.profile": { client: "own" },
   "leads.create": { client: "own", growth_partner: "own", admin: "all" },

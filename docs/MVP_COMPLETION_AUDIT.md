@@ -73,9 +73,9 @@ In build order. Each line is one feature branch.
 | Step | What | Completion § | Blocked on |
 |---|---|---|---|
 | P-1 | ✅ **Built** — Official Partner applications for Printing, Execution and Monitoring/Verification (`OPA-` IDs) on top of the existing Vendor ID. Draft → Submitted → Under review ⇄ Documents required → Approved / Rejected → Active ⇄ Suspended → Deactivated. Separate KYC, capability and rate-card checks; approval needs all three verified and vendor KYC approved; activation is a separate Admin step. Media Owner / Media Vendor stay in VBCC (not a partner category). | 4 | Q-05 still open: built as review = Admin/Ops/Verifier, approve/activate = Central Admin |
-| P-2 | **Media Owner vs Media Vendor** on each asset: store owner ID and vendor ID when different, and who is responsible for All Clear. | 5 | — |
-| P-3 | **Service catalogue** editable by Admin without code: printing materials (Flex, Vinyl, Sunboard …), finishing, design, installation services, monitoring services, units. | 6, 8, 9 | — |
-| P-4 | **Rate cards with 4 levels** (partner base, negotiated, approved procurement, client selling), versioned, never auto-approved, negotiation history; admin comparison only between like specifications; clients never see the first three. | 7, 10 | Q-05 |
+| P-2 | ✅ **Built** — `AssetOwnership` keyed by Inventory ID (listing unchanged): self / third-party owner, owner Vendor ID when registered, authorisation ref + expiry, who gives the All Clear; Admin/Verifier verify; `allClearVendorFor()` for P-9. | 5 | — |
+| P-3 | ✅ **Built** — service catalogue per partner category (`SVC-`), Admin/Ops manage, starter list, deactivate with reason. | 6, 8, 9 | — |
+| P-4 | ✅ **Built** — rate cards (`RTC-`) per partner application × service: partner base, negotiated, procurement, client selling; versioned; negotiation history; procurement ≤ negotiated, client selling ≥ procurement; priced by Admin/Ops, approved only by another Central Admin; comparison only within one service; partners never see client selling, clients see none. `approvedRate()` for P-5. | 7, 10 | Q-05 (built: approve = Central Admin) |
 | P-5 | **Quote lines from approved rate versions**: media rental, printing material, finishing, design, packaging, transport, installation, monitoring, other, taxes; each line stores its rate version. | 12, 13 | — |
 | P-6 | **Separate work orders by type** issued only to partners active in that category; partners see only their own. | 14 | — |
 | P-7 | **Creative approval → printing → QC → dispatch**: no printing on unapproved artwork without a recorded exception; no installation before QC passes. | 15 | — |
@@ -158,7 +158,7 @@ Deliverables the agenda asks for after the meeting, and where they stand:
 3. **MVP Ready = one real campaign completed end-to-end** in the actual system (inquiry → quote → booking → creative →
    printing → QC/dispatch → installation proof L1 → All Clear L2 → independent monitoring L3 → exceptions → Admin final
    verification → downloadable Client Campaign Completion & Digital Proof Report). Screens, partial modules, demo data or
-   isolated tests don't count. The gap to that run is P-2 … P-10 plus the final report; see
+   isolated tests don't count. The gap to that run is P-5 … P-10 plus the final report; see
    `ADQUICK_BENCHMARK_AND_ARCHITECTURE.md` §7 for the acceptance run (MVP-E2E-01).
 4. **AdQuick benchmark direction** — study workflows, don't copy the interface; adapt to India; Orai first, then replicate.
    Deliverables 1–7 are in `docs/ADQUICK_BENCHMARK_AND_ARCHITECTURE.md`.

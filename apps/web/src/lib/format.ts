@@ -31,6 +31,12 @@ export const fmtDate = (d: string | null | undefined) =>
       })
     : "—";
 
+/** A calendar day (YYYY-MM-DD, no time) as "31 Dec 2027". */
+export const fmtDay = (d: string | null | undefined) =>
+  d
+    ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" })
+    : "—";
+
 export const selectCls =
   "h-11 w-full rounded-md border border-input bg-card px-3 text-[13px] focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60";
 

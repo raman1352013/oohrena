@@ -3,6 +3,9 @@ import { useState, type ReactNode } from "react";
 import {
   BarChart3,
   Building2,
+  BookOpen,
+  IndianRupee,
+  MapPinned,
   CalendarCheck,
   CircleAlert,
   Images,
@@ -35,6 +38,9 @@ export const ADMIN_TABS = [
   "issues",
   "vendors",
   "partners",
+  "catalogue",
+  "rates",
+  "ownership",
   "users",
   "locations",
   "cities",
@@ -83,6 +89,8 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
             to("issues", "Issues", CircleAlert, d?.openIssues),
             to("vendors", "Vendors", Store, kyc?.total),
             to("partners", "Official Partners", ShieldCheck),
+            to("rates", "Rate Cards", IndianRupee),
+            to("ownership", "Site Ownership", MapPinned),
           ],
         },
         {
@@ -90,6 +98,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
           items: [
             to("users", "Users", Users),
             to("cities", "Cities", Building2),
+            to("catalogue", "Service Catalogue", BookOpen),
             to("locations", "Location Masters", MapPin),
             to("system", "System", Server),
             { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: onReports },

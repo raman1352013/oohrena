@@ -29,6 +29,7 @@ import { reportRoutes } from "./routes/reports.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { partnerRoutes } from "./routes/partner.js";
 import { officialPartnerAdminRoutes, officialPartnerVendorRoutes } from "./routes/official-partners.js";
+import { assetOwnershipRoutes, rateCardRoutes, serviceCatalogueRoutes } from "./routes/partner-network.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { referralRoutes, walletRoutes } from "./routes/referrals.js";
@@ -107,6 +108,9 @@ export function createApp(cfg: Config) {
   v1.use("/admin/cities", adminCityRoutes());
   v1.use("/admin/official-partners", officialPartnerAdminRoutes());
   v1.use("/official-partners", officialPartnerVendorRoutes(cfg));
+  v1.use("/service-catalogue", serviceCatalogueRoutes());
+  v1.use("/rate-cards", rateCardRoutes());
+  v1.use("/asset-ownership", assetOwnershipRoutes());
   v1.use("/admin", adminUserRoutes(cfg));
   v1.use("/admin", adminSystemRoutes());
   v1.use("/admin", adminInventoryRoutes(cfg));

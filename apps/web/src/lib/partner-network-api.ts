@@ -1,0 +1,122 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  AssetOwnershipInput,
+  AssetOwnershipItem,
+  OwnershipVerifyInput,
+  PartnerCategory,
+  RateCardItem,
+  RateDecisionInput,
+  RateOfferInput,
+  RateProposalInput,
+  RateSetLevelsInput,
+  RateVersion,
+  RateVersionStatus,
+  ServiceItem,
+  ServiceItemCreateInput,
+  ServiceItemUpdateInput,
+} from "@oohrena/shared";
+import { api } from "./api";
+
+/* ---------- service catalogue ---------- */
+const CAT = ["service-catalogue"] as const;
+
+export const useServiceCatalogue = (o: { category?: PartnerCategory | undefined; all?: boolean | undefined } = {}) =>
+  useQuery({
+    queryKey: [...CAT, o.category ?? "any", o.all ? "all" : "active"],
+    queryFn: () => {
+      const p = new URLSearchParams();
+      if (o.category) p.set("category", o.category);
+      if (o.all) p.set("all", "1");
+      const qs = p.toString();
+      return api<ServiceItem[]>(`/service-catalogue${qs ? `?${qs}` : ""}`);
+    },
+  });
+
+export function useAddServiceItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ServiceItemCreateInput) => api<ServiceItem>("/service-catalogue", { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: CAT }),
+  });
+}
+
+export function useAddStarterItems() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<ServiceItem[]>("/service-catalogue/starter", { method: "POST" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: CAT }),
+  });
+}
+
+export function useUpdateServiceItem() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, ...body }: ServiceItemUpdateInput & { itemId: string }) =>
+      api<ServiceItem>(`/service-catalogue/${itemId}`, { method: "PATCH", body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: CAT }),
+  });
+}
+
+/* ---------- rate cards ---------- */
+const RATES = ["rate-cards"] as const;
+
+export const useRateCards = (status?: RateVersionStatus | undefined) =>
+  useQuery({
+    queryKey: [...RATES, status ?? "all"],
+    queryFn: () => api<RateCardItem[]>(`/rate-cards${status ? `?status=${status}` : ""}`),
+  });
+
+export type RateComparison = {
+  item: ServiceItem;
+  rates: (Omit<RateCardItem, "versions"> & { current: RateVersion })[];
+};
+export const useRateComparison = (itemId: string | undefined) =>
+  useQuery({
+    queryKey: [...RATES, "compare", itemId],
+    enabled: !!itemId,
+    queryFn: () => api<RateComparison>(`/rate-cards/compare?itemId=${itemId}`),
+  });
+
+function useRateMutation<T>(fn: (v: T) => Promise<RateCardItem>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: RATES }) });
+}
+
+export const useProposeRate = () => useRateMutation((body: RateProposalInput) => api<RateCardItem>("/rate-cards", { body }));
+export const useRateOffer = () =>
+  useRateMutation(({ id, ...body }: RateOfferInput & { id: string }) => api<RateCardItem>(`/rate-cards/${id}/offers`, { body }));
+export const useSetRateLevels = () =>
+  useRateMutation(({ id, ...body }: RateSetLevelsInput & { id: string }) => api<RateCardItem>(`/rate-cards/${id}/levels`, { body }));
+export const useRateDecision = () =>
+  useRateMutation(({ id, ...body }: RateDecisionInput & { id: string }) => api<RateCardItem>(`/rate-cards/${id}/decision`, { body }));
+
+/* ---------- asset ownership ---------- */
+const OWN = ["asset-ownership"] as const;
+
+export type MyAssetRow = { inventoryId: string; title: string; city: string; ownership: AssetOwnershipItem | null };
+export const useMyAssetOwnership = () =>
+  useQuery({ queryKey: [...OWN, "me"], queryFn: () => api<MyAssetRow[]>("/asset-ownership/me") });
+
+export function useDeclareOwnership() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ inventoryId, body }: { inventoryId: string; body: AssetOwnershipInput }) =>
+      api<AssetOwnershipItem>(`/asset-ownership/me/${inventoryId}`, { method: "PUT", body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: OWN }),
+  });
+}
+
+export const useOwnershipQueue = (status?: "declared" | "verified" | "rejected" | undefined) =>
+  useQuery({
+    queryKey: [...OWN, "queue", status ?? "all"],
+    queryFn: () => api<AssetOwnershipItem[]>(`/asset-ownership${status ? `?status=${status}` : ""}`),
+  });
+
+export function useVerifyOwnership() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ inventoryId, ...body }: OwnershipVerifyInput & { inventoryId: string }) =>
+      api<AssetOwnershipItem>(`/asset-ownership/${inventoryId}/verify`, { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: OWN }),
+  });
+}

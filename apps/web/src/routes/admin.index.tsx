@@ -14,6 +14,7 @@ import { SystemOverview } from "@/components/app/admin/SystemOverview";
 import { LocationMasters } from "@/components/app/admin/LocationMasters";
 import { CityRollout } from "@/components/app/admin/CityRollout";
 import { PartnerReview } from "@/components/app/admin/PartnerReview";
+import { OwnershipAdmin, RateCardsAdmin, ServiceCatalogueAdmin } from "@/components/app/admin/PartnerNetworkAdmin";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 
@@ -35,6 +36,9 @@ const TITLES = {
   issues: "Issues",
   vendors: "Vendors",
   partners: "Official Partners",
+  catalogue: "Service Catalogue",
+  rates: "Rate Cards",
+  ownership: "Site Ownership",
   users: "Users",
   locations: "Location Masters",
   cities: "Cities",
@@ -150,6 +154,9 @@ function AdminTower() {
       {tab === "locations" && <LocationMasters />}
       {tab === "cities" && <CityRollout />}
       {tab === "partners" && <PartnerReview />}
+      {tab === "catalogue" && <ServiceCatalogueAdmin />}
+      {tab === "rates" && <RateCardsAdmin />}
+      {tab === "ownership" && <OwnershipAdmin />}
       {tab === "system" && <SystemOverview />}
     </main>
   );

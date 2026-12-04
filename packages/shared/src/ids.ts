@@ -27,6 +27,8 @@ export const ID_FORMATS = {
   LOC: { yearly: false, pad: 6 }, // LOC-000001 (location master entry)
   CTY: { yearly: false, pad: 6 }, // CTY-000001 (city rollout record)
   OPA: { yearly: true, pad: 6 }, // OPA-2026-000001 (official partner application)
+  SVC: { yearly: false, pad: 6 }, // SVC-000001 (service catalogue item)
+  RTC: { yearly: true, pad: 6 }, // RTC-2026-000001 (partner rate card)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

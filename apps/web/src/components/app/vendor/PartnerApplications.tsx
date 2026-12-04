@@ -40,6 +40,7 @@ import {
   useUploadPartnerDoc,
 } from "@/lib/partners-api";
 import { cn } from "@/lib/utils";
+import { PartnerRates } from "@/components/app/vendor/PartnerNetworkVendor";
 
 export const PARTNER_TONE: Record<PartnerAppStatus, "neutral" | "hold" | "saffron" | "verified" | "danger" | "navy"> = {
   draft: "neutral",
@@ -124,6 +125,8 @@ function Application({ a }: { a: PartnerApplicationItem }) {
           ))}
         </div>
       )}
+
+      {(a.status === "approved" || a.status === "active") && <PartnerRates a={a} />}
 
       <CapabilityForm a={a} editable={editable} />
       <RateCardForm a={a} editable={editable} />

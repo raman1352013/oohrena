@@ -97,7 +97,7 @@ branch. "Proposed" means not started.
 | Inquiry and quotation management | Existing |
 | Booking and transaction control | Existing |
 | Vendor assignment | Existing (approved vendors only) |
-| Service partner management | **In development** — P-1 Official Partner applications **built**; P-3 service catalogue, P-4 rate cards, P-6 typed work orders proposed |
+| Service partner management | **In development** — P-1 Official Partner applications, P-2 site owner vs vendor, P-3 service catalogue and P-4 four-level rate cards **built**; P-5…P-10 proposed |
 | Payment, commission, settlement | Payments Existing · commission slabs + `STL-` settlements **Proposed** |
 | Audit trail | Existing (append-only) |
 | Dispute management | Partial (issues) · **Proposed:** dispute record with resolution and refund link |
@@ -189,8 +189,9 @@ One Express API (`/api/v1`), one MongoDB replica set, shared zod contracts (`pac
 | AuditLog | — | All | append-only |
 | CityRollout | `CTY-` | Admin | city status history |
 | **OfficialPartnerApplication** | `OPA-YYYY-` | **Partner network (built)** | vendorId, category, capability, rateCard vN, checks |
-| ServiceCatalogueItem | `SVC-` (proposed) | Partner network P-3 | category, unit |
-| RateCard (4 levels, versioned) | `RTC-` (proposed) | P-4 | applicationId, item, level, version |
+| ServiceItem | `SVC-` | Partner network P-3 (built) | category, unit, spec |
+| RateCard (4 levels, versioned) | `RTC-` | P-4 (built) | applicationId, itemId, versions[] with offers |
+| AssetOwnership | = inventoryId | P-2 (built) | listing vendor, owner, All Clear party |
 | TypedWorkOrder (print / install / monitor) | `WO-` + type (proposed) | P-6 | bookingId, partner applicationId |
 | AllClearReport | `ACR-` (proposed) | P-9 | inventoryId, campaign, owner |
 | MonitoringReport | `MON-` (proposed) | P-10 | monitoring WO, outcome (10 outcomes incl. "Unable to Verify") |
@@ -213,7 +214,7 @@ One Express API (`/api/v1`), one MongoDB replica set, shared zod contracts (`pac
 | `/admin/*` | control tower, vendors, listings, cities, users, settings, jobs | Existing |
 | **`/official-partners/me/applications`** | partner apply, edit, documents, submit | **Built** |
 | **`/admin/official-partners`** | partner queue, checks, decisions | **Built** |
-| `/admin/service-catalogue`, `/admin/rate-cards` | P-3 / P-4 | Proposed |
+| `/service-catalogue`, `/rate-cards`, `/asset-ownership` | P-3 / P-4 / P-2 | **Built** |
 | `/partner-work-orders/*` | P-6 typed work orders for active partners | Proposed |
 | `/all-clear/*`, `/monitoring/*` | P-9 / P-10 | Proposed |
 | `/finance/settlements`, `/admin/commission` | `STL-`, slabs | Proposed |
@@ -318,7 +319,7 @@ start from the current codebase.
 
 | Phase | Scope | Effort (person-weeks) | Calendar | Indicative cost |
 |---|---|---|---|---|
-| A. Partner network core | P-2 owner vs vendor, P-3 service catalogue, P-4 four-level rate cards | 6–8 | 3–4 weeks | ₹2.1–4.8 L |
+| A. Partner network core ✅ built | P-2 owner vs vendor, P-3 service catalogue, P-4 four-level rate cards | 6–8 | 3–4 weeks | ₹2.1–4.8 L |
 | B. Production flow | P-5 quote lines from rate versions, P-6 typed work orders, P-7 creative → print → QC → dispatch | 8–10 | 4–5 weeks | ₹2.8–6.0 L |
 | C. Three-layer verification | P-8 L1 before/after + flags, P-9 All Clear, P-10 monitoring, exceptions, Admin final verification | 8–10 | 4–5 weeks | ₹2.8–6.0 L |
 | D. Final report + finance | Client Campaign Completion & Digital Proof Report, commission slabs, `STL-` settlements | 5–6 | 3 weeks | ₹1.8–3.6 L |

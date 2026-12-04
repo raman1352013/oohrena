@@ -1,0 +1,59 @@
+# OOHRENA — remaining tasks (handoff for any coding agent)
+
+Status on 2026-12-04: P-1 … P-5 are built and tested (API 234/234, web 12/12, shared 49/49, typecheck clean, web build OK).
+Branch with the latest work is `feat/p5-quote-service-lines`. Merge it into `main` first, then cut one branch per task from `main`.
+
+## Rules for every task (from AGENTS.md — read it in full first)
+
+- Follow AGENTS.md §5: shared zod contract → model → service → route → tests → web hooks/UI → docs.
+- Every route: `requirePermission(...)` plus an object-level check. Someone else's record returns **404**.
+- Validate every input with zod. Money is computed on the server only. Use `nextId("PREFIX")` for IDs.
+- `audit(req, {...})` on every status change, approval, override and money action. Reasons are required for reject/cancel/override.
+- Invalid status jumps return `409 INVALID_TRANSITION` (transition table in `packages/shared`).
+- **Do not modify VBCC** (Vendor, Inventory, KYC, availability, vendor work orders). Reference those records by ID only.
+- Partner work goes only to vendors with an **Active** application in that category (`isActivePartner`).
+- New `/vendors/me/*` endpoints go **inside `routes/vendors.ts`** (catch-all pitfall).
+- UI: only `kit.tsx` components; loading, empty and error states; works at phone width; no helper paragraphs (§5a).
+- Done = `npm test`, `npm run typecheck` and `npm run build -w @oohrena/web` all green, plus README status table and `docs/REMAINING_WORK.md` updated.
+- Never commit `.env`, uploads or credentials.
+
+## A. Campaign execution chain (needed for "MVP Ready" = one real campaign end-to-end)
+
+Do these in order. Spec: `docs/MVP_COMPLETION_AUDIT.md` §4, Completion Blueprint §14–17.
+
+| # | Task | What to build | Acceptance (write as tests) |
+|---|------|---------------|-----------------------------|
+| P-6 | Typed work orders | New `ServiceWorkOrder` (new ID prefix, e.g. `SWO-`) with type: design / printing / installation / site_condition / monitoring / maintenance. Linked to booking + inventory IDs + partner application (`OPA-`). Admin/Ops issue it; the partner accepts or rejects (with a reason) and starts/completes it. Do not change the existing `WO-` model. | Issue to a partner who is not Active in that category → 409. Partner sees only their own (another partner's ID → 404). Client role → 403. Every status change audited. |
+| P-7 | Creative → printing → QC → dispatch | Creative upload + client/admin approval (versions). The printing work order cannot start on unapproved artwork unless an exception with a reason is recorded. QC step (pass/fail with photos), then dispatch. | Start printing without approved creative → 409; with an exception and reason → OK and audited. Installation work order cannot start before QC passes → 409. |
+| P-8 | Installation proof (Layer 1) | Extend proof: separate before/after photo sets, installer identity, GPS-mismatch flag (distance from the inventory lat/lng above a configured limit), duplicate-image flag (hash already used). | Flags are set automatically and shown to Admin; proof without "after" photos is rejected (400). |
+| P-9 | All Clear (Layer 2) | Site-condition report by the owner/vendor from `allClearVendorFor()` within a 7–15 day window. Never auto-generated. Missing → Overdue → Escalated (scheduled job). **Blocked on Q-04** (window + reminder schedule): build it with a config value, default 7 days. | Wrong vendor → 404. Report after Overdue still allowed but stays flagged. The job moves due → overdue → escalated. |
+| P-10 | Independent monitoring (Layer 3) | Monitoring work order (type `monitoring`) to an Active monitoring partner; findings + photos; the installer cannot be the only verifier. **Blocked on Q-03**: ask the owner for the outcome texts. | Assigning monitoring to the same partner who installed it (as the only verifier) → 409. |
+| F-1 | Exceptions + Admin final verification | Exceptions/corrective action list per campaign; Admin final sign-off only after Layers 1–3 are complete or the exception is closed. | Sign-off with open exceptions → 409. |
+| F-2 | Campaign Completion & Digital Proof Report | Downloadable PDF (`lib/pdf.ts` `renderPdf`) for the client: sites, timestamps, GPS, photos (signed URLs or thumbnails), the three layers, exceptions, Admin verification. | Only the campaign's client + admin can download; other client → 404. Download audited. |
+| C-02 | Campaign brief before quote | Campaign brief with its own Campaign ID before the quote (today the inquiry `LD-` acts as the brief). Ask the owner first whether `LD-` is enough. | — |
+
+## B. Inventory + KYC (Vendor Blueprint, `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md`, AT-… tests)
+
+Note: these touch VBCC. Only **add** fields, statuses and screens; never rename or remove existing ones.
+
+**Sprint 1 (release gate):** V1.7 asset code · V1.8 full asset status list + status history (search/booking only for verified) · V1.9 location fields + GPS accuracy · V1.11 evidence photos (EXIF, distance flag, watermark) · V1.12 asset documents (permit/NOC/lease) + expiry auto-suspend · V1.13 verifier console · V1.14 KYC gate on verification · V1.17 re-verification reminders · V1.22 vendor inventory screens (table + map, wizard, detail).
+
+**Sprint 2:** V1.10 size/specs · V1.15 critical-edit re-review · V1.16 duplicate asset within 15 m · V1.18 versioned media rate card · V1.19 availability reasons · V1.20 Excel import (500 rows) · V1.21 audit denied cross-vendor access · KYC V1.1–V1.6 (business profile, document types, new KYC states, agreement version, duplicate vendor flag, bank change with 48 h payout hold).
+
+## C. Platform modules (`docs/REMAINING_WORK.md`)
+
+- Module 9: reporting, notifications (email/SMS), audit-log viewer/export.
+- Module 10: security items left there (session controls, rate limits review).
+- Hardening (section D) and Deployment (section E, runbook in `docs/LAUNCH_GUIDE.md`).
+- Handover deliverables (section F).
+- SMS OTP provider (MSG91 / Gupshup / Twilio, DLT sender). Needs the owner's account; until then the OTP route returns 503.
+- Lint debt: `npm run lint -w @oohrena/web` shows 473 issues, mostly Prettier. Run `eslint . --fix` on a separate branch.
+
+## D. Later phases (do not start before A and B)
+
+P2 search on verified assets, vendor enquiry inbox, negotiation chat · P3 field PWA, check-in/out, dispute pack · P4 ledger, gapless invoices, settlements · P5 vendor score, impersonation (read-only) · Hindi UI, resumable upload, WCAG 2.1 AA.
+**Out of scope (Phase 2, AGENTS.md rule 13):** AI recommendations, dynamic pricing, payment-gateway escrow, native apps, social ads.
+
+## Waiting on the owner (do not decide these yourself)
+
+- Q-03 monitoring outcome texts (P-10) · Q-04 All Clear window + reminders (P-9) · Q-05 who approves partners/rate cards (built as Central Admin) · D1–D3 in `docs/NEXT_TASKS.md` · SMS provider account · written ownership confirmation.

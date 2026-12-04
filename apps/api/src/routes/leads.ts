@@ -11,6 +11,7 @@ import { Client, User } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, type InventoryDoc } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { toPublic } from "../services/inventory.js";
+import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 import { notify } from "../services/notifications.js";
 
 type LeadDoc = { _id: string; source: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; category?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; status: string; contact?: { name?: string; email?: string; mobile?: string; company?: string } | null; createdAt: Date; updatedAt: Date };
@@ -32,7 +33,7 @@ export function leadRoutes() {
     if (!client) throw notFound("Client profile not found");
     const ids = [...new Set(input.inventoryIds)];
     if (ids.length) {
-      const items = await Inventory.find({ _id: { $in: ids }, status: "approved" }).select("_id dataType title").lean();
+      const items = await Inventory.find(withCityFilter({ _id: { $in: ids }, status: "approved" }, await cityVisibilityFilter(req.user!.role))).select("_id dataType title").lean();
       const missing = ids.filter((id) => !items.some((i) => i._id === id));
       if (missing.length) throw new AppError(409, "CONFLICT", `These items are not available on the marketplace: ${missing.join(", ")}`);
       const demo = items.filter((i) => i.dataType !== "VERIFIED");
@@ -119,7 +120,7 @@ export function shortlistRoutes() {
   r.get("/", async (req, res) => res.json({ data: await load(req.user!.orgId!) }));
   r.post("/", validateBody(z.object({ inventoryId: z.string().trim().min(1).max(30) })), async (req, res) => {
     const { inventoryId } = req.body as { inventoryId: string };
-    if (!(await Inventory.exists({ _id: inventoryId, status: "approved" }))) throw notFound("Listing not found");
+    if (!(await Inventory.exists(withCityFilter({ _id: inventoryId, status: "approved" }, await cityVisibilityFilter(req.user!.role))))) throw notFound("Listing not found");
     const s = await Shortlist.findOne({ clientId: req.user!.orgId }).lean();
     if ((s?.items.length ?? 0) >= 50) throw new AppError(409, "CONFLICT", "Your shortlist can hold up to 50 items");
     await Shortlist.updateOne(

@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OOHRENA — Master Developer Prompt — Continuation: Section 17 to Final Operating Formula</title>
+<style>
+  @page {
+    size: A4;
+    margin: 18mm 16mm 18mm 16mm;
+    @top-left { content: "OOHRENA"; font: 700 8pt "Segoe UI", Arial, sans-serif; letter-spacing: 2pt; color: #0B2545; }
+    @top-right { content: "Master Developer Prompt · Continuation §17–29 · v1.0 Draft"; font: 8pt "Segoe UI", Arial, sans-serif; color: #5b6b7f; }
+    @bottom-left { content: "CONFIDENTIAL · OOHRENA Technology Private Limited · Requirements, not claims of existing features"; font: 7.5pt "Segoe UI", Arial, sans-serif; color: #5b6b7f; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 700 8pt "Segoe UI", Arial, sans-serif; color: #0B2545; }
+  }
+  @page cover { margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+  :root { --navy: #0B2545; --teal: #0E8A82; --orange: #E8812A; --ink: #1d2733; --mute: #5b6b7f; --line: #d9e0e8; --soft: #f3f5f8; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font: 9.6pt/1.45 "Segoe UI", "Nirmala UI", Arial, sans-serif; color: var(--ink); margin: 0; }
+  .hi { font-family: "Nirmala UI", "Mangal", "Segoe UI", sans-serif; }
+  .cover { page: cover; height: 297mm; width: 210mm; background: var(--navy); color: #fff; position: relative; padding: 30mm 22mm 0 30mm; border-left: 9mm solid var(--teal); page-break-after: always; }
+  .cover .brand { font-size: 26pt; font-weight: 800; letter-spacing: 6pt; }
+  .cover .rule { width: 30mm; height: 2.2mm; background: var(--orange); margin: 4mm 0 6mm; }
+  .cover .kicker { font-size: 8.5pt; letter-spacing: 1.6pt; color: #9fb3c8; text-transform: uppercase; }
+  .cover h1 { font-size: 30pt; line-height: 1.12; margin: 34mm 0 6mm; font-weight: 800; }
+  .cover .sub { font-size: 12.5pt; color: #c9d6e3; max-width: 150mm; }
+  .cover .tag { color: var(--orange); font-style: italic; font-weight: 700; font-size: 14pt; margin-top: 10mm; }
+  .cover .tag2 { font-size: 13pt; margin-top: 2mm; }
+  .cover .meta { position: absolute; left: 30mm; right: 22mm; bottom: 44mm; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8mm; border-top: 1px solid #2a4566; padding-top: 6mm; font-size: 9pt; }
+  .cover .meta b { display: block; color: #6fd3c9; font-size: 7.5pt; letter-spacing: 1.4pt; margin-bottom: 2mm; }
+  .cover .foot { position: absolute; left: -9mm; right: 0; bottom: 0; height: 30mm; background: var(--teal); padding: 9mm 22mm 0 39mm; font-weight: 700; letter-spacing: 1.2pt; font-size: 10pt; }
+  .cover .foot small { display: block; font-weight: 400; letter-spacing: 0; font-size: 8pt; margin-top: 2mm; }
+  h2 { font-size: 19pt; color: var(--navy); margin: 0 0 1.5mm; line-height: 1.15; page-break-after: avoid; }
+  h2 + .bar { width: 26mm; height: 1.4mm; background: var(--orange); border-radius: 1mm; margin-bottom: 5mm; }
+  h3 { font-size: 12pt; color: var(--teal); margin: 6mm 0 2mm; page-break-after: avoid; }
+  h4 { font-size: 10.2pt; color: var(--navy); margin: 4mm 0 1.5mm; page-break-after: avoid; }
+  section.s { page-break-before: always; }
+  p { margin: 0 0 2.4mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+  li { margin-bottom: 0.9mm; }
+  table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 4mm; font-size: 8.7pt; page-break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { page-break-inside: avoid; }
+  th { background: var(--navy); color: #fff; text-align: left; padding: 1.8mm 2.2mm; font-weight: 600; vertical-align: top; }
+  td { padding: 1.6mm 2.2mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tbody tr:nth-child(even) td { background: var(--soft); }
+  table.tests td:first-child { white-space: nowrap; }
+  td.k { font-weight: 600; color: var(--navy); width: 26%; }
+  .box { border-left: 1.4mm solid var(--orange); background: var(--soft); padding: 3mm 4mm; margin: 3mm 0 4mm; page-break-inside: avoid; }
+  .box.teal { border-color: var(--teal); }
+  .box.navy { border-color: var(--navy); }
+  .box b.t { display: block; color: #b45a12; margin-bottom: 1mm; }
+  .box.teal b.t { color: var(--teal); }
+  .box.navy b.t { color: var(--navy); }
+  .code { border: 1px dashed var(--teal); border-radius: 1.5mm; padding: 2.6mm 3.6mm; margin: 2mm 0 4mm; background: #f2fbfa; page-break-inside: avoid; font-size: 8.7pt; }
+  .code b { color: var(--teal); }
+  .flow { display: flex; flex-wrap: wrap; gap: 1.6mm; align-items: center; margin: 2mm 0 4mm; page-break-inside: avoid; }
+  .flow span { background: var(--navy); color: #fff; border-radius: 1.4mm; padding: 1.6mm 2.6mm; font-size: 8pt; font-weight: 600; }
+  .flow span.t { background: var(--teal); }
+  .flow span.o { background: var(--orange); }
+  .flow span.g { background: #4d6680; }
+  .flow i { color: var(--mute); font-style: normal; font-size: 9pt; }
+  .toc { width: 100%; font-size: 10pt; }
+  .toc td { border: none; padding: 1.4mm 0; background: none !important; }
+  .toc td:last-child { text-align: right; color: var(--mute); }
+  .toc a { color: var(--ink); text-decoration: none; }
+  .pill { display: inline-block; border-radius: 3mm; padding: 0.3mm 2mm; font-size: 7.5pt; font-weight: 700; }
+  .ex { background: #dff3ef; color: #0a6b64; } .md { background: #fdebd8; color: #a3520e; } .nw { background: #e3e9f2; color: var(--navy); }
+  .formula { background: var(--navy); color: #fff; border-radius: 2mm; padding: 6mm 7mm; margin: 4mm 0; page-break-inside: avoid; }
+  .formula .big { font-size: 13pt; font-weight: 800; color: #fff; line-height: 1.5; }
+  .formula .big em { color: var(--orange); font-style: normal; }
+  .closing { text-align: center; margin-top: 10mm; }
+  .closing .a { color: var(--navy); font-size: 16pt; font-weight: 800; }
+  .closing .b { color: var(--teal); font-size: 14pt; margin-top: 2mm; }
+  .sig td { height: 11mm; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="brand">OOHRENA</div>
+  <div class="rule"></div>
+  <div class="kicker">OOHRENA Technology Private Limited &nbsp;|&nbsp; Master Developer Prompt &nbsp;|&nbsp; Continuation</div>
+  <h1>Section 17 to Final<br>Operating Formula</h1>
+  <div class="sub">Three-Layer Verification, Exception Management, Admin Control Tower, Client &amp; Partner Dashboards, Campaign Completion Report, Finance &amp; Settlements, Architecture &amp; Security, Acceptance Testing, Roadmap, Handover, Orai Pilot and Go-Live Approval</div>
+  <div class="tag">Every Media. One Marketplace.</div>
+  <div class="tag2 hi">हर शहर… एक नया MEDIA है।</div>
+  <div class="meta">
+    <div><b>CONTINUES</b>MVP Completion &amp; Integration Blueprint v1.0, from the cut-off in Section 17, Layer 3</div>
+    <div><b>INITIAL PILOT</b>Orai, Uttar Pradesh, India</div>
+    <div><b>FOR</b>OOHRENA Developer Team<br>Version 1.0 Draft · 4 December 2026</div>
+  </div>
+  <div class="foot">PRESERVE VBCC. &nbsp; VERIFY PARTNERS. &nbsp; VERIFY IN THREE LAYERS. &nbsp; REPORT FROM REAL RECORDS.
+    <small>Confidential. Not for external distribution.</small></div>
+</div>
+
+<!-- CONTROL -->
+<section>
+  <h2>Document Control and Reading Guide</h2><div class="bar"></div>
+  <table>
+    <thead><tr><th style="width:26%">Item</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Document</td><td>OOHRENA TECHNOLOGY PRIVATE LIMITED — MASTER DEVELOPER PROMPT — CONTINUATION: SECTION 17 TO FINAL OPERATING FORMULA.</td></tr>
+      <tr><td class="k">Continues</td><td>MVP Completion &amp; Integration Blueprint v1.0 Draft, which stopped inside Section 17, Layer 3 monitoring outcomes, at the words “Unable t…”. This document starts at that point. Sections 1–16 and Section 17 Layers 1–2 are unchanged and are not repeated.</td></tr>
+      <tr><td class="k">Replaces</td><td>Section 18 “Sections Not Received” of the earlier draft. Those topics are now specified in Sections 17–29 below. Its open questions Q-01 (missing sections) and Q-03 (last Layer 3 outcome = <b>Unable to Verify</b>) are answered by this document.</td></tr>
+      <tr><td class="k">Version and status</td><td>1.0 Draft for Founder, Director and Developer Team review. Not approved until approved in writing.</td></tr>
+      <tr><td class="k">Nature</td><td>Product and engineering requirements. Not a claim that any feature already exists. Every new feature is Proposed until the Developer Team confirms it in code and tests.</td></tr>
+      <tr><td class="k">Related documents</td><td>Master MVP Development &amp; Launch Blueprint v1.0; MVP Completion &amp; Integration Blueprint v1.0 (Sections 1–17); Technology Vision &amp; Development Blueprint; Founder &amp; Director meeting agenda of 28 November 2026; repository file <i>docs/MVP_COMPLETION_AUDIT.md</i> (codebase audit of 4 December 2026).</td></tr>
+    </tbody>
+  </table>
+
+  <h3>How to read the codebase notes</h3>
+  <p>Each section ends with a short <b>Codebase status</b> note from the audit of the existing OOHRENA application (TypeScript monorepo: Express API, React web app, MongoDB replica set). It tells the team what to reuse and what to add, so nothing is rebuilt or duplicated.</p>
+  <table>
+    <thead><tr><th style="width:22%">Label</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><span class="pill ex">EXISTING</span></td><td>Built and covered by automated API tests today. Reuse it; do not rebuild it.</td></tr>
+      <tr><td><span class="pill md">MODIFY</span></td><td>Exists in part. Extend the existing records and screens; do not create a parallel module.</td></tr>
+      <tr><td><span class="pill nw">NEW</span></td><td>Does not exist. Build it inside the same platform, connected to existing IDs.</td></tr>
+      <tr><td><b>Developer clarification</b></td><td>Information that is genuinely not available. It is listed as a question for the Founder instead of being invented. All are collected in Appendix A.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Words used</h3>
+  <table>
+    <thead><tr><th style="width:22%">Word</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><b>Must / must not</b></td><td>Mandatory instruction.</td></tr>
+      <tr><td><b>Configurable</b></td><td>A value Admin changes in versioned platform settings (with audit, and maker-checker where sensitive). Never hard-coded.</td></tr>
+      <tr><td><b>Site</b></td><td>One media asset booked inside one campaign (one Asset ID within one Campaign ID).</td></tr>
+      <tr><td><b>Evidence</b></td><td>An original uploaded file (photo or video) with its server-received timestamp, uploader identity and GPS where captured. Evidence is never edited or deleted; corrections are new versions.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- TOC -->
+<section class="s">
+  <h2>Contents</h2><div class="bar"></div>
+  <table class="toc"><tbody>
+    <tr><td><a href="#s17">17. Complete Three-Layer Verification System</a></td><td>4</td></tr>
+    <tr><td><a href="#s18">18. Exception Management &amp; Corrective Action Workflow</a></td><td>8</td></tr>
+    <tr><td><a href="#s19">19. Admin Control Tower</a></td><td>10</td></tr>
+    <tr><td><a href="#s20">20. Client Dashboard &amp; Digital Campaign Tracking</a></td><td>12</td></tr>
+    <tr><td><a href="#s21">21. Partner Dashboards &amp; Operational Responsibilities</a></td><td>14</td></tr>
+    <tr><td><a href="#s22">22. Mandatory Client Campaign Completion &amp; Digital Proof Delivery</a></td><td>15</td></tr>
+    <tr><td><a href="#s23">23. Finance, Procurement, Collections &amp; Settlements</a></td><td>18</td></tr>
+    <tr><td><a href="#s24">24. Technical Architecture, Database Integration &amp; Security</a></td><td>20</td></tr>
+    <tr><td><a href="#s25">25. MVP Acceptance Testing</a></td><td>23</td></tr>
+    <tr><td><a href="#s26">26. Phase-Wise Implementation Roadmap</a></td><td>26</td></tr>
+    <tr><td><a href="#s27">27. Developer Handover &amp; Documentation</a></td><td>27</td></tr>
+    <tr><td><a href="#s28">28. Pilot Launch Readiness — Orai</a></td><td>28</td></tr>
+    <tr><td><a href="#s29">29. Final MVP Completion &amp; Go-Live Approval</a></td><td>29</td></tr>
+    <tr><td><a href="#formula">Final OOHRENA Operating Formula</a></td><td>31</td></tr>
+    <tr><td><a href="#appA">Appendix A. Developer Clarifications</a></td><td>32</td></tr>
+    <tr><td><a href="#appB">Appendix B. Completeness Check</a></td><td>33</td></tr>
+  </tbody></table>
+</section>
+
+<!-- 17 -->
+<section class="s" id="s17">
+  <h2>17. Complete Three-Layer Verification System</h2><div class="bar"></div>
+  <p>Layers 1 and 2 are specified in the earlier part of Section 17 and stay unchanged. This continuation completes Layer 3 and then defines how the three layers combine, escalate and feed exceptions.</p>
+
+  <h3>Layer 3: Independent Monitoring / Verification Partner (continued)</h3>
+  <p>When monitoring is included in the approved campaign scope, or required by an OOHRENA policy (for example a high-value campaign, a disputed site or a high-risk site), Admin assigns an approved and active Official Monitoring / Verification Partner through a Monitoring Work Order.</p>
+
+  <h4>17.1 Independent partner assignment</h4>
+  <ul>
+    <li>Only partners whose <b>Monitoring</b> category is Approved and Active may receive a Monitoring Work Order.</li>
+    <li>The system blocks assignment to the organisation that holds the Installation Work Order for the same site, unless Admin assigns a separate, named, authorised inspector from that organisation <b>and</b> records a reason; such a report always goes to Admin review and is never the sole basis for final verification of that site.</li>
+    <li>Disputed or high-risk sites must be assigned to a monitoring partner that has no other work order on that site in the same campaign.</li>
+    <li>The Monitoring Work Order carries: Monitoring Work Order ID, Campaign ID, Asset ID, site address, approved GPS location, approved creative version, media format and dimensions, inspection type (per-site, per-visit, weekly, 7–15 day, 15-day, monthly, campaign-end, emergency, reinspection), due date, SLA, approved rate version and required evidence.</li>
+  </ul>
+
+  <h4>17.2 Physical inspection and fresh evidence</h4>
+  <table>
+    <thead><tr><th style="width:30%">Requirement</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Actual physical inspection</td><td>The inspector must be at the site. The report is accepted only with fresh evidence captured for this inspection.</td></tr>
+      <tr><td class="k">Fresh photographs</td><td>At least one wide-angle photograph showing the structure and surroundings and one close-up showing the creative. Minimum counts are configurable. In-app camera capture is preferred; gallery uploads are allowed only if the setting permits and are flagged.</td></tr>
+      <tr><td class="k">GPS and server timestamp</td><td>GPS coordinates and accuracy are stored as captured, with the distance from the approved site location. The server-received timestamp is always stored; device capture time is stored when available. If GPS is missing the report says “GPS not available” — never “GPS verified”.</td></tr>
+      <tr><td class="k">Identifiers</td><td>Campaign ID, Asset ID, Monitoring Work Order ID and Inspector ID (the user who submitted) on every report and every evidence file.</td></tr>
+      <tr><td class="k">Inspection record</td><td>Inspection date, observations per check, remarks and the outcome.</td></tr>
+    </tbody>
+  </table>
+
+  <h4>17.3 Checks the inspector records</h4>
+  <table>
+    <thead><tr><th style="width:30%">Check</th><th>What is recorded</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Correct advertisement</td><td>Creative displayed matches the approved creative version (Yes / No / Cannot tell).</td></tr>
+      <tr><td class="k">Correct location</td><td>Site matches the booked Asset ID; GPS distance from the approved location shown.</td></tr>
+      <tr><td class="k">Visibility</td><td>Clearly visible / partly visible / not visible from the main approach.</td></tr>
+      <tr><td class="k">Physical condition</td><td>Good / damaged / partially damaged; illumination working where applicable.</td></tr>
+      <tr><td class="k">Obstruction</td><td>None / partial / major, with a photo.</td></tr>
+      <tr><td class="k">Missing, removed or replaced</td><td>Advertisement missing; removed without authorisation; replaced by another creative without authorisation.</td></tr>
+      <tr><td class="k">Permission / access</td><td>Any visible notice, seizure or access problem.</td></tr>
+      <tr><td class="k">Maintenance / replacement</td><td>Maintenance required; replacement required; with reason.</td></tr>
+    </tbody>
+  </table>
+
+  <h4>17.4 Mandatory monitoring outcomes</h4>
+  <table>
+    <thead><tr><th style="width:28%">Outcome</th><th>Meaning</th><th style="width:28%">Effect</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Active &amp; Verified</td><td>Correct creative at the correct site, visible, in acceptable condition, supported by fresh evidence.</td><td>Layer 3 may be approved by Admin.</td></tr>
+      <tr><td class="k">Damaged</td><td>Creative or structure damaged so the advertisement is materially affected.</td><td>Exception (high).</td></tr>
+      <tr><td class="k">Partially Damaged</td><td>Part of the creative is torn, faded or loose; message still readable.</td><td>Exception (medium).</td></tr>
+      <tr><td class="k">Obstructed</td><td>Visibility blocked by trees, banners, construction or other objects.</td><td>Exception (medium or high).</td></tr>
+      <tr><td class="k">Missing</td><td>No advertisement found at the site.</td><td>Exception (critical).</td></tr>
+      <tr><td class="k">Removed</td><td>Advertisement removed without authorisation.</td><td>Exception (critical).</td></tr>
+      <tr><td class="k">Permission Issue</td><td>Authority notice, seizure, dispute or access denied.</td><td>Exception (critical).</td></tr>
+      <tr><td class="k">Maintenance Required</td><td>Lighting, fixing or cleaning needed; creative intact.</td><td>Exception (low or medium) with maintenance work order.</td></tr>
+      <tr><td class="k">Replacement Required</td><td>Creative must be reprinted or remounted.</td><td>Exception (high) with replacement work order.</td></tr>
+      <tr><td class="k">Unable to Verify</td><td>Inspection was attempted but could not be completed (no access, unsafe, site not found, weather). Reason and attempt evidence are mandatory.</td><td>Not a pass. Reinspection is scheduled; repeated result becomes an exception.</td></tr>
+    </tbody>
+  </table>
+
+  <h4>17.5 Reinspection workflow</h4>
+  <div class="flow"><span class="o">Exception or Unable to Verify</span><i>→</i><span>Admin decides reinspection</span><i>→</i><span class="g">Reinspection Monitoring WO</span><i>→</i><span class="t">Fresh inspection + evidence</span><i>→</i><span>Admin review</span><i>→</i><span class="t">Outcome recorded</span></div>
+  <p>A reinspection is a new Monitoring Work Order linked to the original one and to the exception. It never overwrites the earlier report. The number of reinspection attempts before escalation is configurable.</p>
+
+  <h4>17.6 Layer 3 rules</h4>
+  <ol>
+    <li>Monitoring is marked complete only after an actual inspection with fresh evidence and Admin review.</li>
+    <li>Installation photographs (Layer 1) and All Clear photographs (Layer 2) cannot be used as monitoring evidence. The system rejects a file whose checksum matches an earlier submission.</li>
+    <li>Monitoring is mandatory only where included in the approved scope or required by policy. Where not included, the site shows “Not Included” — never “Verified”.</li>
+    <li>The execution partner can never be the sole independent verifier of its own installation.</li>
+    <li>Conflicting reports between layers automatically create an Exception Ticket (Section 18).</li>
+    <li>Original evidence and every later submission are preserved with version history.</li>
+    <li>An affected site cannot receive final verification until every mandatory discrepancy on it is resolved.</li>
+  </ol>
+
+  <h3>17.7 Three-layer status and exception integration</h3>
+  <p>Each site in a campaign carries three separate layer statuses and one derived site verification status. A layer never borrows another layer’s evidence or status.</p>
+  <table>
+    <thead><tr><th style="width:18%">Layer</th><th>Statuses</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Layer 1 Installation</td><td>Not Started · Scheduled · Proof Submitted · Under Admin Review · Correction Required · Approved</td></tr>
+      <tr><td class="k">Layer 2 All Clear</td><td>Scheduled · Due Soon · Pending Submission · Submitted · Under Admin Review · All Clear Approved · Issue Reported · Rejected · Overdue · Escalated (as in Section 17, Layer 2)</td></tr>
+      <tr><td class="k">Layer 3 Monitoring</td><td>Not Included · Scheduled · Assigned · Report Submitted · Under Admin Review · Approved (with outcome) · Reinspection Required · Overdue · Escalated</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Derived site verification status</h4>
+  <table>
+    <thead><tr><th style="width:26%">Site status</th><th>Condition (evaluated by the server, never set by hand)</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Verification Pending</td><td>Any required layer is not yet Approved and no layer is in exception.</td></tr>
+      <tr><td class="k">Issue Open</td><td>At least one open Exception Ticket on the site.</td></tr>
+      <tr><td class="k">Overdue</td><td>Any required layer is Overdue or Escalated.</td></tr>
+      <tr><td class="k">Ready for Final Verification</td><td>Layer 1 Approved; Layer 2 All Clear Approved; Layer 3 Approved with outcome Active &amp; Verified or Not Included; no open mandatory exception.</td></tr>
+      <tr><td class="k">Finally Verified</td><td>Admin final verification recorded on a site that was Ready for Final Verification (reason and actor stored).</td></tr>
+    </tbody>
+  </table>
+
+  <h4>Reminders, overdue handling and escalation</h4>
+  <ul>
+    <li>A scheduled job evaluates due dates. Reminder offsets (for example before due, on due, after due) and the escalation chain (partner → Admin owner → manager role) are configurable.</li>
+    <li>A missing All Clear or monitoring report becomes <b>Overdue</b>, then <b>Escalated</b>, and creates an exception of type <i>Missing All Clear</i> or <i>Failed monitoring</i>. <b>Silence is never All Clear.</b></li>
+    <li>Every reminder, escalation and status change is written to the notification log and the audit log.</li>
+  </ul>
+
+  <h4>Conflict rules (automatic exceptions)</h4>
+  <table>
+    <thead><tr><th style="width:44%">Conflict</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Layer 1 Approved, Layer 2 reports Issue</td><td>Exception <i>Evidence mismatch</i> or the reported category; site → Issue Open.</td></tr>
+      <tr><td>Layer 2 All Clear, Layer 3 outcome other than Active &amp; Verified</td><td>Exception with the Layer 3 outcome as category; All Clear is not withdrawn, but the site cannot be finally verified.</td></tr>
+      <tr><td>GPS of a later layer differs from the approved site by more than the configured distance</td><td>Flag on the evidence; exception <i>Evidence mismatch</i> if Admin confirms.</td></tr>
+      <tr><td>Same file submitted for two layers or two sites</td><td>Submission rejected and logged.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="code"><b>Codebase status.</b> <span class="pill ex">EXISTING</span> proof upload with server timestamp, device time, honest GPS label and distance from site; admin verify / reject-with-reason; overdue proof reminders; issue tracker. <span class="pill md">MODIFY</span> proof becomes Layer 1 with before/after photo sets and duplicate-file checks. <span class="pill nw">NEW</span> All Clear tasks and reports (Layer 2), monitoring work orders and reports (Layer 3), derived site verification status, conflict rules.</div>
+</section>
+
+<!-- 18 -->
+<section class="s" id="s18">
+  <h2>18. Exception Management &amp; Corrective Action Workflow</h2><div class="bar"></div>
+  <p>One Exception Management System handles every deviation found anywhere in the campaign lifecycle. It extends the existing issue tracker; it is not a second ticket system.</p>
+
+  <h3>18.1 Exception categories</h3>
+  <table>
+    <thead><tr><th style="width:30%">Category</th><th>Typical source</th><th style="width:16%">Default severity</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Wrong installation</td><td>Admin review of Layer 1, Layer 2 or Layer 3</td><td>High</td></tr>
+      <tr><td class="k">Wrong creative</td><td>Layer 1/2/3 check “correct advertisement” = No</td><td>Critical</td></tr>
+      <tr><td class="k">Wrong material or dimensions</td><td>Printing QC, Layer 1 metadata</td><td>High</td></tr>
+      <tr><td class="k">Damaged media</td><td>Layer 2 Issue, Layer 3 Damaged</td><td>High</td></tr>
+      <tr><td class="k">Partially damaged media</td><td>Layer 2 Issue, Layer 3 Partially Damaged</td><td>Medium</td></tr>
+      <tr><td class="k">Missing advertisement</td><td>Layer 2 Issue, Layer 3 Missing</td><td>Critical</td></tr>
+      <tr><td class="k">Obstruction</td><td>Layer 2 Issue, Layer 3 Obstructed</td><td>Medium</td></tr>
+      <tr><td class="k">Unauthorised removal or replacement</td><td>Layer 3 Removed, Layer 2 Issue</td><td>Critical</td></tr>
+      <tr><td class="k">Permission / access issue</td><td>Any layer, Media Owner, Execution Partner</td><td>Critical</td></tr>
+      <tr><td class="k">Missing All Clear</td><td>Layer 2 Overdue / Escalated (system)</td><td>High</td></tr>
+      <tr><td class="k">Failed monitoring</td><td>Layer 3 Overdue, repeated Unable to Verify (system)</td><td>High</td></tr>
+      <tr><td class="k">Quantity mismatch</td><td>Material reconciliation (Section 22C)</td><td>Medium</td></tr>
+      <tr><td class="k">Printing or QC defect</td><td>Printing QC rejection</td><td>High</td></tr>
+      <tr><td class="k">Evidence mismatch</td><td>GPS distance, duplicate file, conflicting layers (system)</td><td>High</td></tr>
+    </tbody>
+  </table>
+  <p>Severity levels: Critical, High, Medium, Low. Default severity per category and the response and resolution SLA per severity are configurable. Admin may raise severity; lowering it needs a reason.</p>
+
+  <h3>18.2 Exception Ticket fields</h3>
+  <table>
+    <thead><tr><th style="width:30%">Field</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Exception ID</td><td>Permanent, server-generated, never reused (format proposed <i>EXC-2026-000001</i>).</td></tr>
+      <tr><td class="k">Campaign ID, Asset ID</td><td>Mandatory.</td></tr>
+      <tr><td class="k">Related Work Order ID</td><td>The work order where the issue arose (printing, installation, All Clear task or monitoring).</td></tr>
+      <tr><td class="k">Reporter identity</td><td>User ID and role, or “System” for automatic exceptions.</td></tr>
+      <tr><td class="k">Evidence references</td><td>IDs of the original evidence files; never copies.</td></tr>
+      <tr><td class="k">GPS and timestamp</td><td>From the evidence where applicable; server-received time always.</td></tr>
+      <tr><td class="k">Category and severity</td><td>From 18.1.</td></tr>
+      <tr><td class="k">Responsible partner</td><td>Assigned by Admin (Execution, Printing, Media Owner, Media Vendor, Monitoring or OOHRENA internal).</td></tr>
+      <tr><td class="k">Admin owner</td><td>The staff user accountable for closure.</td></tr>
+      <tr><td class="k">Due date</td><td>From severity SLA; changes need a reason.</td></tr>
+      <tr><td class="k">Status</td><td>Reported · Under Admin Review · Responsibility Assigned · Corrective WO Issued · Corrective Action Submitted · Reinspection Required · Pending Admin Approval · Closed · Rejected (not an exception, with reason) · Escalated.</td></tr>
+      <tr><td class="k">Corrective action history</td><td>Append-only list of every action, evidence and decision with actor, time and reason.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>18.3 Workflow</h3>
+  <div class="flow"><span class="o">Exception Reported</span><i>→</i><span>Admin Review</span><i>→</i><span>Responsibility Assignment</span><i>→</i><span class="g">Corrective Work Order</span><i>→</i><span class="t">Corrective Action</span><i>→</i><span class="t">Fresh Evidence</span><i>→</i><span class="g">Reinspection, if required</span><i>→</i><span>Admin Approval</span><i>→</i><span>Exception Closure</span></div>
+  <ul>
+    <li><b>Admin Review:</b> confirm or reject (rejection needs a reason and keeps the ticket). Confirm category and severity.</li>
+    <li><b>Responsibility Assignment:</b> one responsible partner; cost responsibility (partner, OOHRENA, client-requested) is recorded for finance (Section 23).</li>
+    <li><b>Corrective Work Order:</b> a new work order of type Maintenance / Replacement / Reprint / Reinstallation linked to the exception, issued only to a partner active in that category.</li>
+    <li><b>Fresh Evidence:</b> new photographs with GPS and server timestamp; evidence from before the correction is never accepted as proof of correction.</li>
+    <li><b>Reinspection:</b> required for Critical and High exceptions (configurable) through a Layer 3 reinspection or an Admin-assigned inspector.</li>
+    <li><b>Closure:</b> only Admin closes, with a resolution summary. Closed tickets can be reopened with a reason; history stays.</li>
+  </ul>
+  <div class="box"><b class="t">Preservation rule</b>The original report and every correction stay in the audit history. Nothing in an exception is edited in place; each change is a new history entry.</div>
+  <div class="code"><b>Codebase status.</b> <span class="pill ex">EXISTING</span> issue tracker (<i>ISS-</i> IDs, owner, due date, resolution) and Issue Raised state on work orders. <span class="pill md">MODIFY</span> extend <i>ISS-</i> into the Exception Ticket (categories, severity, responsible partner, history, corrective work order link) — keep the existing IDs; do not add a second ticket collection. <span class="pill nw">NEW</span> corrective work order types, automatic exceptions from conflict rules and reconciliation.</div>
+</section>
+
+<!-- 19 -->
+<section class="s" id="s19">
+  <h2>19. Admin Control Tower</h2><div class="bar"></div>
+  <p>The Admin Control Tower is the single operational console. Every list is a work queue ordered by priority and age, filterable by city, with the global city filter from the Master Blueprint. Every decision captures a reason where required and writes an audit entry.</p>
+
+  <h3>19.1 Control areas</h3>
+  <table>
+    <thead><tr><th style="width:30%">Area</th><th>What Admin sees and does</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Vendors and VBCC</td><td>Vendor accounts, onboarding, status, suspension with reason; VBCC data stays the source of vendor and inventory records.</td></tr>
+      <tr><td class="k">Official Partner applications</td><td>Applications per category; documents; capability check; approve, reject, request documents, activate, suspend, deactivate.</td></tr>
+      <tr><td class="k">Owner / Vendor relationships</td><td>Per asset: Media Owner ID, Media Vendor ID, authorisation evidence and validity, who is responsible for All Clear.</td></tr>
+      <tr><td class="k">KYC and documents</td><td>KYC review queue, document verification, encrypted file access (logged).</td></tr>
+      <tr><td class="k">Asset approval and permission expiry</td><td>Asset verification queue; permit / NOC / lease expiry alerts; automatic suspension on expiry.</td></tr>
+      <tr><td class="k">Rate cards</td><td>Partner submissions, negotiation, procurement approval, client selling rate approval, version history; like-for-like comparison only.</td></tr>
+      <tr><td class="k">Campaigns, quotations, bookings</td><td>Briefs, quotation versions, client decisions, holds, booking confirmation.</td></tr>
+      <tr><td class="k">Printing, QC and dispatch</td><td>Printing work orders, production status, QC decisions, dispatch and delivery confirmation.</td></tr>
+      <tr><td class="k">Installation work orders and proof</td><td>Installation schedule, Layer 1 proof review.</td></tr>
+      <tr><td class="k">All Clear due / overdue</td><td>Layer 2 tasks by due date; overdue and escalated lists.</td></tr>
+      <tr><td class="k">Monitoring</td><td>Monitoring assignments, reports, outcomes, reinspections.</td></tr>
+      <tr><td class="k">Exceptions and corrective work orders</td><td>Open exceptions by severity and age; corrective work orders; SLA breaches.</td></tr>
+      <tr><td class="k">Client reports and objections</td><td>Completion report versions, issue, client objections and responses.</td></tr>
+      <tr><td class="k">Collections, payables, settlements</td><td>Receipts, outstanding receivables, partner payables, settlement batches (Finance only acts).</td></tr>
+      <tr><td class="k">Audit logs and alerts</td><td>Search and export audit log (export logged); operational alerts.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>19.2 Roles and least-privilege permissions</h3>
+  <p>Roles are named permission sets enforced on the server. A user may hold one role. City scoping applies to every role except Super Admin and Finance Manager where configured.</p>
+  <table>
+    <thead><tr><th style="width:20%">Role</th><th>May</th><th style="width:30%">Must not</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Super Admin</td><td>Platform settings, role management, emergency overrides (two-person rule).</td><td>Routine approvals; edit or delete audit logs.</td></tr>
+      <tr><td class="k">Partner Manager</td><td>Partner applications, capability checks, activation, suspension.</td><td>Approve rates; approve own recommendations on sensitive cases.</td></tr>
+      <tr><td class="k">Media Manager</td><td>Vendor KYC, asset verification, owner/vendor relationships, listing publication.</td><td>Finance actions.</td></tr>
+      <tr><td class="k">Procurement Manager</td><td>Rate negotiation, recommend procurement and selling rates.</td><td>Final approval of rates they negotiated (second approver required).</td></tr>
+      <tr><td class="k">Campaign Manager</td><td>Briefs, quotations, bookings, creative approval coordination, client communication, report preparation.</td><td>Approve settlements; override evidence.</td></tr>
+      <tr><td class="k">Printing / QC Manager</td><td>Printing work orders, QC decisions, dispatch.</td><td>Rate approval; campaign closure.</td></tr>
+      <tr><td class="k">Execution Manager</td><td>Installation work orders, Layer 1 review, corrective work orders.</td><td>Final verification of sites where they reviewed Layer 1 alone.</td></tr>
+      <tr><td class="k">Monitoring Manager</td><td>Monitoring assignments, Layer 2 and Layer 3 review, reinspections.</td><td>Assign monitoring to the installing organisation without a recorded reason.</td></tr>
+      <tr><td class="k">Finance Manager</td><td>Verify payments, payables, settlements, refunds (maker-checker).</td><td>Verify a payment they recorded; approve assets or KYC.</td></tr>
+      <tr><td class="k">Support Staff</td><td>Tickets, client objections intake, read campaign status.</td><td>Change financial, verification or evidence records.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>19.3 Sensitive actions</h3>
+  <table>
+    <thead><tr><th style="width:30%">Action</th><th>Control</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Rate approval</td><td>Procurement Manager proposes, a different authorised approver approves; version created; reason stored.</td></tr>
+      <tr><td class="k">Evidence override</td><td>Not allowed to change evidence. Admin may accept a layer with a disclosed exception only where policy allows; reason and second approver required; the report shows it.</td></tr>
+      <tr><td class="k">Campaign closure</td><td>Only when every site is Finally Verified or disclosed as excluded under policy; reason stored.</td></tr>
+      <tr><td class="k">Settlement</td><td>Finance maker-checker; never the recorder; payout reference required.</td></tr>
+      <tr><td class="k">Suspensions, role changes, sensitive exports</td><td>Reason mandatory; second approver above configured limits; all logged.</td></tr>
+    </tbody>
+  </table>
+  <div class="code"><b>Codebase status.</b> <span class="pill ex">EXISTING</span> admin console with sidebar, inbox, bookings, campaigns, inventory, listings, proofs, issues, vendors, users, cities, locations, system, reports; roles admin, ops, verifier, finance, auditor; 2FA; maker-checker settings; hash-chained append-only audit log; city rollout status. <span class="pill md">MODIFY</span> map the ten proposed roles onto permission sets in the shared role matrix (see Appendix A, C-05). <span class="pill nw">NEW</span> partner, rate card, printing, All Clear, monitoring and exception queues.</div>
+</section>
+
+<!-- 20 -->
+<section class="s" id="s20">
+  <h2>20. Client Dashboard &amp; Digital Campaign Tracking</h2><div class="bar"></div>
+  <p>The client sees one campaign at a time, through fourteen views built from live system records. Status always shows the latest recorded status with its timestamp; it is never described as real-time tracking.</p>
+
+  <h3>20.1 Views</h3>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:28%">View</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class="k">Campaign Overview</td><td>Campaign ID, objective, dates, cities, number of sites, overall status, open actions for the client.</td></tr>
+      <tr><td>2</td><td class="k">Approved Media Sites</td><td>Sites in the approved quotation with Asset ID, address, format, dimensions.</td></tr>
+      <tr><td>3</td><td class="k">Quotation and Booking</td><td>Quotation versions with itemised client prices and taxes; approval record; Booking ID.</td></tr>
+      <tr><td>4</td><td class="k">Creative Approval</td><td>Creative versions, previews, approve / request change; locked approved version.</td></tr>
+      <tr><td>5</td><td class="k">Printing and Production</td><td>Production status per site (scheduled, started, completed). No partner rates.</td></tr>
+      <tr><td>6</td><td class="k">QC and Dispatch</td><td>QC result, dispatch and delivery confirmation.</td></tr>
+      <tr><td>7</td><td class="k">Installation Status</td><td>Scheduled date, installed date, Layer 1 status.</td></tr>
+      <tr><td>8</td><td class="k">Before/After Proof</td><td>Approved before and after photographs with GPS and timestamps.</td></tr>
+      <tr><td>9</td><td class="k">Media Owner / Vendor All Clear</td><td>Layer 2 status and approved site-condition photos.</td></tr>
+      <tr><td>10</td><td class="k">Independent Monitoring</td><td>Layer 3 status and outcome where included; “Not Included” otherwise.</td></tr>
+      <tr><td>11</td><td class="k">Damage and Corrective Actions</td><td>Exceptions on the client’s sites, actions taken, fresh evidence, closure.</td></tr>
+      <tr><td>12</td><td class="k">Campaign Timeline</td><td>Chronological events from records (Section 22D).</td></tr>
+      <tr><td>13</td><td class="k">Digital Completion Report</td><td>Report versions with status; download PDF.</td></tr>
+      <tr><td>14</td><td class="k">Client Acceptance</td><td>Accept deliverables or raise objection.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>20.2 Per-site card</h3>
+  <p>Asset ID · site address · media format and dimensions · installation date · before/after evidence · GPS and timestamps · All Clear status · monitoring status where applicable · exception history · final verification status.</p>
+
+  <h3>20.3 Client actions</h3>
+  <table>
+    <thead><tr><th style="width:28%">Action</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="k">View report</td><td>Only reports of the client’s own campaigns; server checks ownership; other IDs return Not Found.</td></tr>
+      <tr><td class="k">Download PDF</td><td>Generated from a stored report version; download logged.</td></tr>
+      <tr><td class="k">View authorised evidence</td><td>Only Admin-approved evidence, through short-lived signed links.</td></tr>
+      <tr><td class="k">Raise objection</td><td>Per site or per report, with text and optional files; creates an exception of the right category and moves the report to Objection Raised.</td></tr>
+      <tr><td class="k">Accept deliverables</td><td>Records acceptance with user, time and report version (Section 22E).</td></tr>
+    </tbody>
+  </table>
+  <div class="box"><b class="t">Never exposed to clients</b>Partner base, negotiated and procurement rates; OOHRENA margins; private KYC, bank or identity documents of vendors or partners; personal contact details at inquiry stage (Founder direction, 28 Nov 2026); any other client’s data.</div>
+  <div class="code"><b>Codebase status.</b> <span class="pill ex">EXISTING</span> client portal with inquiries, quote review and decision, bookings with a 5-stage campaign stepper, payments, verified proof gallery with signed links, campaign report JSON/CSV/PDF. <span class="pill md">MODIFY</span> extend the stepper into the 14 views; add per-site cards. <span class="pill nw">NEW</span> creative approval, printing/QC/dispatch views, All Clear and monitoring views, objection and acceptance.</div>
+</section>
+
+<!-- 21 -->
+<section class="s" id="s21">
+  <h2>21. Partner Dashboards &amp; Operational Responsibilities</h2><div class="bar"></div>
+  <p>A business that holds several approved categories sees one workspace with a section per approved category. A section appears only after that category is Approved and Active. Every list shows only work assigned to that partner and only the fields needed to do it.</p>
+  <table>
+    <thead><tr><th style="width:18%">Partner</th><th>Sees and does</th><th style="width:26%">Never sees</th></tr></thead>
+    <tbody>
+      <tr><td class="k">A. Media Owner</td><td>Owned or authorised assets; asset approval status and permission expiry; bookings on own assets; site-condition (All Clear) tasks assigned to the owner; payables and settlements for own assets.</td><td>Client identity before booking; other owners’ assets; OOHRENA margins.</td></tr>
+      <tr><td class="k">B. Media Vendor</td><td>Managed or supplied assets with declared owner relationship and authorisation evidence; bookings; All Clear tasks only where formally authorised for that asset; payables and settlements.</td><td>All Clear tasks for assets without authorisation; client selling rates.</td></tr>
+      <tr><td class="k">C. Printing Partner</td><td>Assigned Printing Work Orders; approved artwork version and specifications (material, grade, GSM/thickness, dimensions, quantity); production deadlines; QC feedback; dispatch and delivery; own payable and payment status.</td><td>Site addresses beyond the delivery address; client selling rates; other partners’ work.</td></tr>
+      <tr><td class="k">D. Execution Partner</td><td>Installation Work Orders; site address and approved GPS; schedule; safety instructions; approved creative; before/after proof upload; rework / corrective work orders; own payable and payment status.</td><td>Client commercial data; monitoring reports on own installations before Admin review.</td></tr>
+      <tr><td class="k">E. Monitoring Partner</td><td>Inspection assignments; schedule; site and approved creative reference; report submission with fresh evidence; reinspections; own payable and payment status.</td><td>Installer’s rates; client commercial data.</td></tr>
+    </tbody>
+  </table>
+  <h3>Operational responsibilities</h3>
+  <ul>
+    <li>Accept or decline a work order within the configured time; decline needs a reason.</li>
+    <li>Keep schedule dates current; a missed date is recorded and visible to Admin.</li>
+    <li>Upload evidence from the site, through the platform, at the time of work.</li>
+    <li>Raise an issue immediately for access, permission or safety problems.</li>
+    <li>Complete corrective work orders within the SLA of the exception.</li>
+  </ul>
+  <div class="code"><b>Codebase status.</b> <span class="pill ex">EXISTING</span> vendor workspace (VBCC) with team roles owner / manager / field / accounts, assigned work orders, proof uploads, payables. <span class="pill md">MODIFY</span> reuse the vendor workspace and vendor team roles for partner sections — same Vendor ID. <span class="pill nw">NEW</span> category sections for Printing, Execution and Monitoring; owner/vendor split on assets.</div>
+</section>
+
+<!-- 22 -->
+<section class="s" id="s22">
+  <h2>22. Mandatory Client Campaign Completion &amp; Digital Proof Delivery</h2><div class="bar"></div>
+  <p>Every campaign ends with a Client Completion Report generated from system records. It is the client’s evidence of what was bought, what was delivered, what went wrong and how it was fixed.</p>
+
+  <h3>A. Client deliverables</h3>
+  <table>
+    <thead><tr><th style="width:30%">Deliverable</th><th>Source record</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Campaign summary</td><td>Campaign, brief, booking</td></tr>
+      <tr><td class="k">Approved scope</td><td>Approved quotation version (sites, services, monitoring included or not)</td></tr>
+      <tr><td class="k">Site-wise details</td><td>Assets in the booking</td></tr>
+      <tr><td class="k">Approved creative</td><td>Locked creative version</td></tr>
+      <tr><td class="k">Printing specifications</td><td>Printing Work Order</td></tr>
+      <tr><td class="k">QC</td><td>QC record (accepted / rejected / reprint quantities)</td></tr>
+      <tr><td class="k">Dispatch</td><td>Dispatch and delivery confirmation</td></tr>
+      <tr><td class="k">Installation proof</td><td>Layer 1 approved evidence</td></tr>
+      <tr><td class="k">All Clear</td><td>Layer 2 approved report</td></tr>
+      <tr><td class="k">Monitoring, where included</td><td>Layer 3 approved report and outcome</td></tr>
+      <tr><td class="k">Exceptions and corrections</td><td>Exception tickets, corrective work orders, fresh evidence</td></tr>
+      <tr><td class="k">Final verification</td><td>Site and campaign final verification records</td></tr>
+    </tbody>
+  </table>
+
+  <h3>B. Searchable site-wise proof index</h3>
+  <p>One row per site, searchable and filterable by city, status and exception: Campaign ID · Asset ID · address · format · dimensions · Work Order IDs · before/after evidence links · GPS · timestamps · All Clear status · monitoring status · current condition · exceptions · final status.</p>
+
+  <h3>C. Material &amp; quantity reconciliation</h3>
+  <table>
+    <thead><tr><th style="width:30%">Quantity</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Approved material and quantity</td><td>Approved quotation / Printing Work Order specification</td></tr>
+      <tr><td class="k">Printing Work Order quantity</td><td>Printing Work Order</td></tr>
+      <tr><td class="k">Actual production</td><td>Printing partner production record</td></tr>
+      <tr><td class="k">QC accepted / rejected / reprinted</td><td>QC record</td></tr>
+      <tr><td class="k">Dispatched</td><td>Dispatch record</td></tr>
+      <tr><td class="k">Installed</td><td>Layer 1 metadata (quantity installed)</td></tr>
+      <tr><td class="k">Returned / wasted</td><td>Where recorded by the partner</td></tr>
+    </tbody>
+  </table>
+  <p>The server compares each step with the previous one. Any difference beyond the configured tolerance is flagged and creates a <i>Quantity mismatch</i> exception. The report never states that material was installed without Layer 1 evidence for it; unrecorded values show as “Not recorded”.</p>
+
+  <h3>D. Campaign timeline</h3>
+  <div class="flow"><span class="o">Brief approval</span><i>→</i><span>Quotation</span><i>→</i><span>Booking</span><i>→</i><span class="o">Creative approval</span><i>→</i><span class="g">Production</span><i>→</i><span>QC</span><i>→</i><span class="g">Dispatch</span><i>→</i><span class="t">Installation</span><i>→</i><span class="t">All Clear</span><i>→</i><span class="t">Monitoring</span><i>→</i><span class="g">Corrective actions</span><i>→</i><span>Final verification</span><i>→</i><span class="o">Client handover</span></div>
+  <p>Each event shows the record ID, actor role and server timestamp. Events come from status history and the audit log, never typed in.</p>
+
+  <h3>E. Client acceptance</h3>
+  <table>
+    <thead><tr><th style="width:30%">Status</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Report Available</td><td>An issued report version exists.</td></tr>
+      <tr><td class="k">Viewed</td><td>The client opened or downloaded it (first view recorded).</td></tr>
+      <tr><td class="k">Accepted</td><td>Client accepted this version.</td></tr>
+      <tr><td class="k">Objection Raised</td><td>Client objected; exception(s) created.</td></tr>
+      <tr><td class="k">Under Review</td><td>Admin is reviewing the objection.</td></tr>
+      <tr><td class="k">Corrective Action Complete</td><td>Objection exceptions closed; a new report version is issued.</td></tr>
+      <tr><td class="k">Final Acceptance</td><td>Client accepted the final version; campaign can be closed.</td></tr>
+    </tbody>
+  </table>
+  <div class="box"><b class="t">Rule</b>Client acceptance cannot override OOHRENA verification or unresolved mandatory exceptions. A site with an open mandatory exception stays unverified even if the client accepts.</div>
+
+  <h3>F. Downloadable branded PDF</h3>
+  <p>OOHRENA-branded PDF (Navy, Teal, Orange) with: cover with Report ID, Campaign ID, version and generation time; campaign summary; site-wise proof index; actual before/after photographs; GPS and timestamps; All Clear; monitoring; exceptions and corrections; final verification; disclosure of every Pending, Overdue, Issue Reported and Not Included item; page numbers. The PDF is generated from the stored report snapshot, so the same version always produces the same content.</p>
+
+  <h3>G. Privacy &amp; report integrity</h3>
+  <ul>
+    <li>Client-specific access checked on the server for view, download and evidence links.</li>
+    <li>Partner privacy: no partner rates, KYC, bank details or personal contacts in the report.</li>
+    <li>Original evidence is referenced, never altered; images in the PDF are the approved originals (resized copies only for layout).</li>
+    <li>Accurate status disclosure: Pending, Overdue, Issue Reported and Not Included are shown in words.</li>
+    <li>All Clear and monitoring are never fabricated or inferred.</li>
+  </ul>
+
+  <h3>H. Mandatory data integrity &amp; report generation rules</h3>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Generate every campaign completion report dynamically from actual Campaign, Booking, Work Order, Printing, QC, Installation Proof, All Clear, Monitoring, Exception and Finance records wherever relevant.</td></tr>
+      <tr><td>2</td><td>Do not use hardcoded, manually invented, fabricated or assumed campaign information.</td></tr>
+      <tr><td>3</td><td>Every report field must be traceable to its original system record, including relevant record ID and timestamp.</td></tr>
+      <tr><td>4</td><td>Preserve original uploaded evidence files. Any replacement, correction or revised submission must retain previous version and audit history.</td></tr>
+      <tr><td>5</td><td>Apply server-side authorization before generating, viewing or downloading a report.</td></tr>
+      <tr><td>6</td><td>Distinguish Draft, Pending Verification, Verified, Issued, Objection Raised and Final Acceptance.</td></tr>
+      <tr><td>7</td><td>Do not mark entire campaign Verified/Completed if material exceptions or mandatory verification tasks remain unresolved.</td></tr>
+      <tr><td>8</td><td>Authorized Admin may issue report with disclosed pending/excluded items only if allowed by scope/policy; never falsely represent as verified.</td></tr>
+      <tr><td>9</td><td>Generate snapshot with unique Report ID, Campaign ID, report version, generation timestamp and generating user's identity.</td></tr>
+      <tr><td>10</td><td>Regeneration creates new version preserving previously issued reports/history.</td></tr>
+      <tr><td>11</td><td>Client acceptance cannot override unresolved mandatory verification, contractual obligations or OOHRENA's independent responsibility.</td></tr>
+      <tr><td>12</td><td>Integrate with existing Campaign, Booking, Work Order, Printing, QC, Proof, Monitoring and Client Dashboard; no duplicate campaign/proof/monitoring/reporting database.</td></tr>
+    </tbody>
+  </table>
+  <div class="code"><b>Codebase status.</b> <span class="pill ex">EXISTING</span> client campaign report (JSON / CSV / PDF with verified proofs and spend), export log, server-side PDF library. <span class="pill md">MODIFY</span> turn the report into stored, versioned snapshots (Report ID, version, generator) on the existing report-export records. <span class="pill nw">NEW</span> proof index, quantity reconciliation, timeline from audit/status history, acceptance states, objection flow.</div>
+</section>
+
+<!-- 23 -->
+<section class="s" id="s23">
+  <h2>23. Finance, Procurement, Collections &amp; Settlements</h2><div class="bar"></div>
+  <p>Money is tracked per campaign and per site. Phase 1 uses manual payment recording and reconciliation (Founder direction, 28 Nov 2026); a payment gateway is a later phase. All amounts are computed on the server from approved quotation and rate versions.</p>
+
+  <h3>23.1 Client side</h3>
+  <table>
+    <thead><tr><th style="width:28%">Item</th><th>Rule</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Quotation</td><td>Client selling rates and taxes from the approved version; locked on approval.</td></tr>
+      <tr><td class="k">Invoice</td><td>Tax invoice generated from the booking; numbering under CA advice.</td></tr>
+      <tr><td class="k">Advance</td><td>Recorded as a receipt against the booking; held as a liability until earned.</td></tr>
+      <tr><td class="k">Balance</td><td>Invoice total less verified receipts, credit notes and refunds.</td></tr>
+      <tr><td class="k">Taxes</td><td>CGST+SGST or IGST by place of supply.</td></tr>
+      <tr><td class="k">Refunds</td><td>Separate records with approval and reason; never by editing receipts.</td></tr>
+      <tr><td class="k">Payment references</td><td>UTR / UPI / cheque reference and proof file; status starts Unverified.</td></tr>
+      <tr><td class="k">Outstanding receivables</td><td>Ageing by client and campaign.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>23.2 Partner side</h3>
+  <table>
+    <thead><tr><th style="width:28%">Payable</th><th>Created from</th><th style="width:32%">Becomes due when</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Media Owner payable</td><td>Media booking work order at approved procurement rate</td><td>Per agreed milestones (Appendix A, C-09)</td></tr>
+      <tr><td class="k">Media Vendor payable</td><td>Same, where the vendor supplies the asset</td><td>Per agreed milestones</td></tr>
+      <tr><td class="k">Printing Partner payable</td><td>Printing work order at approved procurement rate × QC accepted quantity</td><td>QC approved and delivery confirmed</td></tr>
+      <tr><td class="k">Execution Partner payable</td><td>Installation work order at approved procurement rate</td><td>Layer 1 approved</td></tr>
+      <tr><td class="k">Monitoring Partner payable</td><td>Monitoring work order at approved procurement rate</td><td>Monitoring report approved</td></tr>
+      <tr><td class="k">Other approved expenses</td><td>Admin-approved expense with reason and proof</td><td>On approval</td></tr>
+    </tbody>
+  </table>
+  <p>Deductions for partner-responsible exceptions are separate adjustment entries with reason and approval. Settlements group due payables per partner, follow maker-checker, and carry a payout reference.</p>
+
+  <h3>23.3 OOHRENA internal</h3>
+  <table>
+    <thead><tr><th style="width:28%">Measure</th><th>Definition</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Revenue</td><td>Only OOHRENA’s recognised commission, service fees and subscription income, as advised by the CA. Commission planning assumption: 20 % below ₹1 lakh and 15 % at ₹1 lakh and above, stored as configurable rates with effective dates — not hard-coded.</td></tr>
+      <tr><td class="k">Procurement cost</td><td>Sum of partner payables at approved procurement rates.</td></tr>
+      <tr><td class="k">Operational expenses</td><td>Other approved expenses.</td></tr>
+      <tr><td class="k">Gross contribution</td><td>Client billing (excluding taxes) less procurement cost less directly attributable expenses.</td></tr>
+      <tr><td class="k">Taxes</td><td>Output and input tax tracked separately; not revenue.</td></tr>
+      <tr><td class="k">Refunds</td><td>Reduce collections.</td></tr>
+      <tr><td class="k">Receivables</td><td>Client outstanding.</td></tr>
+      <tr><td class="k">Liabilities</td><td>Unearned advances and unpaid partner payables.</td></tr>
+    </tbody>
+  </table>
+  <div class="box"><b class="t">Rule</b>An advance payment is never automatically treated as earned profit. GMV and gross collections are not revenue. Ledger entries are append-only; errors are corrected with adjusting entries. Payment, tax and principal-versus-agent treatment must be reviewed by a qualified CA before launch.</div>
+  <div class="code"><b>Codebase status.</b> <span class="pill ex">EXISTING</span> tax invoices, receipts / payouts / refunds as <i>PAY-</i> records with proof and maker-checker, vendor payables (pending → due → paid), credit notes, reconciliation report with platform commission and margin, Finance-only bank details. <span class="pill md">MODIFY</span> payables per partner category and work order; commission slabs as versioned settings. <span class="pill nw">NEW</span> settlement batches, exception deductions, separate revenue and payable ledgers.</div>
+</section>
+
+<!-- 24 -->
+<section class="s" id="s24">
+  <h2>24. Technical Architecture, Database Integration &amp; Security</h2><div class="bar"></div>
+  <h3>24.1 Audit first</h3>
+  <p>The existing application was audited on 4 December 2026 (repository file <i>docs/MVP_COMPLETION_AUDIT.md</i>). Findings that govern this section:</p>
+  <table>
+    <thead><tr><th style="width:24%">Area</th><th>Existing</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Application</td><td>One TypeScript monorepo: REST API (Express, all routes under /api/v1), one responsive web app with role areas, one shared package for roles, IDs, validation schemas, statuses and money maths. A modular monolith.</td></tr>
+      <tr><td class="k">Database</td><td>MongoDB replica set with multi-document transactions and revision checks for availability. Moving to a relational database is decided only after a technical comparison (Founder direction, 28 Nov 2026).</td></tr>
+      <tr><td class="k">Hosting</td><td>Web on Vercel, API on Render, database on MongoDB Atlas; file storage S3 / Mongo / disk selected by configuration.</td></tr>
+      <tr><td class="k">Jobs</td><td>Background job runner with locks and run history.</td></tr>
+    </tbody>
+  </table>
+  <div class="box teal"><b class="t">Integration rule</b>New entities attach to existing Vendor, Inventory (Asset), Lead/Campaign, Quote, Booking, Work Order, Proof, Issue, Payment and Report records by their existing IDs. No second database or parallel collection for any of them.</div>
+
+  <h3>24.2 Logical entities and relationships</h3>
+  <table>
+    <thead><tr><th style="width:26%">Entity</th><th>Key relationships</th><th style="width:14%">Status</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Users, Roles, Permissions</td><td>User has one role; permissions from the shared matrix</td><td><span class="pill ex">EXISTING</span></td></tr>
+      <tr><td class="k">Vendor Profiles</td><td>Vendor (VND-) owns users, assets, KYC</td><td><span class="pill ex">EXISTING</span></td></tr>
+      <tr><td class="k">Partner Categories</td><td>Partner application per Vendor × category, own status history</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">KYC, Documents</td><td>Belong to Vendor; category-specific capability documents belong to application</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Assets</td><td>Inventory (INV-) belongs to Vendor; city</td><td><span class="pill ex">EXISTING</span></td></tr>
+      <tr><td class="k">Ownership / Authorisation</td><td>Asset → Media Owner Vendor ID, Media Vendor Vendor ID, authorisation document, All Clear responsibility</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">Site permissions</td><td>Asset documents (permit / NOC / lease) with expiry</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Availability</td><td>Holds and bookings per asset, transactional</td><td><span class="pill ex">EXISTING</span></td></tr>
+      <tr><td class="k">Materials / Services catalogue</td><td>Admin-managed items with specification fields and units</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">Rate Cards / Versions</td><td>Partner × catalogue item × specification; four rate levels; versions</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">Negotiations</td><td>Append-only history per rate card version</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">Clients, Campaigns, Briefs</td><td>Client (CLT-); inquiry (LD-) as brief; campaign (CMP-)</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Quotations / Versions</td><td>QT-…-Vn; lines reference rate versions</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Bookings</td><td>BK- from approved quote</td><td><span class="pill ex">EXISTING</span></td></tr>
+      <tr><td class="k">Creative Versions</td><td>Campaign → creative versions; approved version locked</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Work Orders</td><td>WO- with type (media, design, printing, installation, site condition, monitoring, maintenance, corrective) and assigned partner</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Printing, QC, Dispatch</td><td>Records on printing work orders</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">Installation Proof</td><td>PRF- on installation work order (Layer 1)</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">All Clear</td><td>Site-condition task and report per site (Layer 2)</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">Monitoring Assignments / Reports</td><td>Monitoring work order and report (Layer 3)</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">Exceptions, Corrective WOs</td><td>Extend ISS-; link to corrective WO</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Completion Reports / Versions</td><td>Snapshot per version on report-export records</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Client Acceptance</td><td>Per report version</td><td><span class="pill nw">NEW</span></td></tr>
+      <tr><td class="k">Invoices, Collections</td><td>TXI-, PAY- receipts, CRN-</td><td><span class="pill ex">EXISTING</span></td></tr>
+      <tr><td class="k">Payables, Settlements</td><td>Payables per work order; settlement batches</td><td><span class="pill md">MODIFY</span></td></tr>
+      <tr><td class="k">Notifications</td><td>Templates, dispatch log</td><td><span class="pill ex">EXISTING</span></td></tr>
+      <tr><td class="k">Audit Logs</td><td>Append-only, hash-chained; actor, action, entity, before/after, time, reason</td><td><span class="pill ex">EXISTING</span></td></tr>
+    </tbody>
+  </table>
+
+  <h3>24.3 Security requirements</h3>
+  <table>
+    <thead><tr><th style="width:30%">Requirement</th><th>Implementation rule</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Secure authentication</td><td>Strong passwords, lockout, OTP where enabled, MFA for staff and finance, session revocation on suspension.</td></tr>
+      <tr><td class="k">Server-side RBAC</td><td>Every endpoint checks permission and record ownership/assignment; other parties’ IDs return Not Found.</td></tr>
+      <tr><td class="k">Client / partner isolation</td><td>Queries always scoped by the caller’s organisation, assignment or city scope.</td></tr>
+      <tr><td class="k">Secure uploads</td><td>Type checked by file signature, size limits, encrypted at rest for KYC/payment files, checksums for duplicate detection.</td></tr>
+      <tr><td class="k">Controlled evidence access</td><td>Short-lived signed links; access to sensitive files logged.</td></tr>
+      <tr><td class="k">Validation</td><td>Every input validated with the shared schema; unknown fields rejected where needed.</td></tr>
+      <tr><td class="k">Audit logs</td><td>Actor, action, entity, previous/new values, timestamp, reason; no update or delete path.</td></tr>
+      <tr><td class="k">Backup and recovery</td><td>Encrypted automated backups and a tested restore drill.</td></tr>
+      <tr><td class="k">Secrets</td><td>Only in the hosting provider’s secret store; SMS and other provider accounts owned by OOHRENA.</td></tr>
+      <tr><td class="k">Upload and API protection</td><td>Rate limits, request-size limits, CSRF protection for browser sessions, IP allow-list option for privileged roles.</td></tr>
+    </tbody>
+  </table>
+  <div class="code"><b>Codebase status.</b> <span class="pill ex">EXISTING</span> all security controls in 24.3 except the restore drill, which is an operations task. <span class="pill nw">NEW</span> entities marked NEW in 24.2.</div>
+</section>
+
+<!-- 25 -->
+<section class="s" id="s25">
+  <h2>25. MVP Acceptance Testing</h2><div class="bar"></div>
+  <p>Each test is executed on the staging environment with real system records and recorded in the test register. <b>Actual result, evidence and Pass/Fail are filled only when the test is run.</b> A test is never marked Passed because a screen exists. As of this document no test in this section has been executed for the new scope; the column shows “Not run”.</p>
+  <table class="tests">
+    <thead><tr><th style="width:7%">ID</th><th style="width:17%">Test</th><th style="width:18%">Preconditions</th><th style="width:27%">Steps</th><th style="width:22%">Expected result</th><th style="width:9%">Result</th></tr></thead>
+    <tbody>
+      <tr><td>AT-01</td><td>VBCC regression</td><td>Existing vendor with inventory</td><td>Register new vendor; onboard; add, edit, submit asset; manage availability.</td><td>All existing flows work; existing IDs unchanged; existing tests green.</td><td>Not run</td></tr>
+      <tr><td>AT-02</td><td>Separate category applications</td><td>Approved VBCC vendor</td><td>Apply for Printing, Execution and Monitoring separately.</td><td>Three applications, each with own ID and status.</td><td>Not run</td></tr>
+      <tr><td>AT-03</td><td>No automatic partner approval</td><td>New vendor</td><td>Complete VBCC registration and KYC approval.</td><td>No partner category is Approved or Active; partner work orders refused.</td><td>Not run</td></tr>
+      <tr><td>AT-04</td><td>Owner vs vendor authority</td><td>Asset with different owner and vendor</td><td>Vendor without authorisation tries to submit All Clear.</td><td>Refused; owner can submit; both IDs stored.</td><td>Not run</td></tr>
+      <tr><td>AT-05</td><td>Printing partner onboarding and rates</td><td>Printing application</td><td>Submit capability, documents and base rates for materials.</td><td>Rates stored per material and specification; status Submitted.</td><td>Not run</td></tr>
+      <tr><td>AT-06</td><td>Execution partner onboarding and rates</td><td>Execution application</td><td>Submit capability and service rates by unit.</td><td>As AT-05 for services.</td><td>Not run</td></tr>
+      <tr><td>AT-07</td><td>Monitoring partner onboarding and rates</td><td>Monitoring application</td><td>Submit inspector details and inspection rates.</td><td>As AT-05 for inspections.</td><td>Not run</td></tr>
+      <tr><td>AT-08</td><td>Negotiation and approval versions</td><td>Submitted rates</td><td>Negotiate, approve procurement, approve selling rate; revise once.</td><td>Two versions; old version kept; never auto-approved; approver ≠ negotiator.</td><td>Not run</td></tr>
+      <tr><td>AT-09</td><td>Client inquiry and brief</td><td>Client account</td><td>Create inquiry/brief with required fields.</td><td>Permanent ID; validation errors on invalid input.</td><td>Not run</td></tr>
+      <tr><td>AT-10</td><td>Shortlist and quotation</td><td>Approved listings, active rates</td><td>Shortlist; Admin builds quotation from approved rate versions.</td><td>Itemised lines with rate version references; no procurement rates visible to client.</td><td>Not run</td></tr>
+      <tr><td>AT-11</td><td>Approval creates booking</td><td>Issued quotation</td><td>Client approves; Admin confirms.</td><td>Booking created once, atomically; expired quote refused.</td><td>Not run</td></tr>
+      <tr><td>AT-12</td><td>Separate work orders</td><td>Booking with printing, installation, monitoring</td><td>Confirm booking.</td><td>Separate work orders per service, each to an active partner of that category.</td><td>Not run</td></tr>
+      <tr><td>AT-13</td><td>Creative before printing</td><td>Printing work order</td><td>Start production without approved creative.</td><td>Refused unless an authorised exception is recorded.</td><td>Not run</td></tr>
+      <tr><td>AT-14</td><td>Printing, QC, dispatch evidence</td><td>Approved creative</td><td>Run production, QC, dispatch, delivery.</td><td>Quantities and photos stored; installation blocked until QC passes.</td><td>Not run</td></tr>
+      <tr><td>AT-15</td><td>Installation proof metadata</td><td>QC passed</td><td>Upload before/after proof with and without GPS.</td><td>Server time, installer, IDs stored; missing GPS shown as not available; duplicate file refused.</td><td>Not run</td></tr>
+      <tr><td>AT-16</td><td>All Clear within window</td><td>Layer 1 approved</td><td>Owner submits fresh All Clear inside configured 7–15 days.</td><td>Report accepted; installation photos rejected as All Clear evidence.</td><td>Not run</td></tr>
+      <tr><td>AT-17</td><td>Missing All Clear overdue</td><td>All Clear task past due</td><td>Run scheduled job.</td><td>Overdue → reminders → Escalated → exception; never All Clear.</td><td>Not run</td></tr>
+      <tr><td>AT-18</td><td>Monitoring only in scope</td><td>Two campaigns, with and without monitoring</td><td>Check work orders and report.</td><td>Monitoring WO only where included; other shows Not Included.</td><td>Not run</td></tr>
+      <tr><td>AT-19</td><td>Conflicts create exceptions</td><td>All Clear approved</td><td>Monitoring reports Damaged.</td><td>Exception created automatically; site Issue Open.</td><td>Not run</td></tr>
+      <tr><td>AT-20</td><td>Corrective WO and reinspection</td><td>Open exception</td><td>Assign, issue corrective WO, upload fresh evidence, reinspect, approve.</td><td>History complete; closure only by Admin.</td><td>Not run</td></tr>
+      <tr><td>AT-21</td><td>Exceptions block final verification</td><td>Open critical exception</td><td>Attempt final verification and campaign closure.</td><td>Refused with clear message.</td><td>Not run</td></tr>
+      <tr><td>AT-22</td><td>Report from actual records</td><td>Completed campaign</td><td>Generate report; compare each field with source records.</td><td>Every field traces to a record ID and timestamp.</td><td>Not run</td></tr>
+      <tr><td>AT-23</td><td>Site-wise proof index</td><td>Report generated</td><td>Search and filter by city, status, exception.</td><td>Correct rows and links.</td><td>Not run</td></tr>
+      <tr><td>AT-24</td><td>Quantity reconciliation</td><td>QC rejected some pieces</td><td>Generate report.</td><td>Mismatch flagged; exception created; no unsupported installed claim.</td><td>Not run</td></tr>
+      <tr><td>AT-25</td><td>Client dashboard privacy</td><td>Two clients</td><td>Client A requests client B’s campaign, report, evidence.</td><td>Not Found for all; no procurement data in any response.</td><td>Not run</td></tr>
+      <tr><td>AT-26</td><td>PDF generation and download</td><td>Issued report</td><td>Download as client.</td><td>Branded PDF with photos, GPS, timestamps, disclosures; download logged.</td><td>Not run</td></tr>
+      <tr><td>AT-27</td><td>Report versions preserved</td><td>Issued v1</td><td>Regenerate after a correction.</td><td>v2 created; v1 still downloadable.</td><td>Not run</td></tr>
+      <tr><td>AT-28</td><td>Audit logs and permissions</td><td>Each role</td><td>Try every restricted action per role.</td><td>Refused (403) and logged; allowed actions audited with reason.</td><td>Not run</td></tr>
+      <tr><td>AT-29</td><td>Finance traceability</td><td>Completed campaign</td><td>Record receipts, payables, settlement; reconcile.</td><td>Every amount traces to quotation/rate version and work order; ledgers agree.</td><td>Not run</td></tr>
+      <tr><td>AT-30</td><td>One real campaign end-to-end</td><td>Orai pilot set-up (Section 28)</td><td>Run a real campaign from inquiry to client acceptance.</td><td>All steps recorded; final report accepted; settlements done.</td><td>Not run</td></tr>
+    </tbody>
+  </table>
+  <h3>Test register columns</h3>
+  <p>For every test the register records: Test ID · Preconditions · Test steps · Expected result · <b>Actual result</b> · <b>Evidence / screenshot / reference</b> · <b>Pass / Fail</b> · <b>Defect and resolution</b>. Automated API tests (positive and negative: wrong role 403, other party’s ID 404, missing reason 400, invalid transition 409) are written for each test that can be automated; AT-30 is manual by nature.</p>
+</section>
+
+<!-- 26 -->
+<section class="s" id="s26">
+  <h2>26. Phase-Wise Implementation Roadmap</h2><div class="bar"></div>
+  <p>Dependency-based order. A phase is complete only when its acceptance tests pass. Durations and responsible persons are to be filled by the Director with the team (Appendix A, C-08).</p>
+  <table>
+    <thead><tr><th style="width:8%">Phase</th><th style="width:30%">Scope</th><th style="width:22%">Depends on</th><th style="width:16%">Acceptance tests</th><th>Status (4 Dec 2026)</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>Existing MVP technical audit and gap matrix</td><td>—</td><td>Audit approved</td><td>Audit written (<i>docs/MVP_COMPLETION_AUDIT.md</i>); awaiting approval.</td></tr>
+      <tr><td>1</td><td>VBCC preservation, existing record integration, partner registration, separate Official Partner verification, owner/vendor relationship</td><td>Phase 0; decision C-05</td><td>AT-01 – AT-04</td><td>VBCC exists; partner registration not started.</td></tr>
+      <tr><td>2</td><td>Materials/services catalogue; printing, execution, monitoring and media rate cards; negotiation and approval</td><td>Phase 1</td><td>AT-05 – AT-08</td><td>Not started.</td></tr>
+      <tr><td>3</td><td>Client brief, shortlist, quotation from rate versions, booking, creative approval, typed work orders</td><td>Phase 2</td><td>AT-09 – AT-13</td><td>Inquiry, shortlist, quotation, booking exist; rate-version lines, creative approval and typed work orders not started.</td></tr>
+      <tr><td>4</td><td>Printing, production, QC, dispatch, installation and execution proof</td><td>Phase 3</td><td>AT-14, AT-15</td><td>Installation proof exists in part.</td></tr>
+      <tr><td>5</td><td>Three-layer verification, All Clear, monitoring, reminders, exceptions, corrective actions</td><td>Phase 4; decision C-02</td><td>AT-16 – AT-21</td><td>Issue tracker and reminder job exist; layers 2–3 not started.</td></tr>
+      <tr><td>6</td><td>Completion report, proof index, quantity reconciliation, timeline, PDF, client acceptance</td><td>Phase 5</td><td>AT-22 – AT-27</td><td>Basic campaign report exists.</td></tr>
+      <tr><td>7</td><td>Finance and settlements, security, RBAC, audit, backup, end-to-end testing, Orai pilot</td><td>Phases 1–6; CA review</td><td>AT-28 – AT-30, Master S01–S10</td><td>Finance core, RBAC, audit and city rollout exist; settlements and restore drill pending.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 27 -->
+<section class="s" id="s27">
+  <h2>27. Developer Handover &amp; Documentation</h2><div class="bar"></div>
+  <p>Each deliverable states which functionality is <b>Existing</b>, <b>Modified</b> or <b>New</b>. Documents live in the company-controlled repository.</p>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:40%">Deliverable</th><th>Current location / state</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Existing MVP Technical Audit Report</td><td><i>docs/MVP_COMPLETION_AUDIT.md</i> — written</td></tr>
+      <tr><td>2</td><td>VBCC Preservation and Integration Report</td><td>To write with Phase 1</td></tr>
+      <tr><td>3</td><td>Partner Category and Verification Workflows</td><td>To write with Phase 1</td></tr>
+      <tr><td>4</td><td>Role and Permission Matrix</td><td><i>docs/ROLE_PERMISSIONS.md</i>, <i>packages/shared/src/roles.ts</i> — to extend</td></tr>
+      <tr><td>5</td><td>Media Owner / Vendor Relationship Workflow</td><td>To write with Phase 1</td></tr>
+      <tr><td>6</td><td>Printing, Execution and Monitoring Modules</td><td>To write with Phases 2–5</td></tr>
+      <tr><td>7</td><td>Rate Card and Negotiation Workflow</td><td>To write with Phase 2</td></tr>
+      <tr><td>8</td><td>Campaign, Quotation and Booking Workflow</td><td><i>docs/IDS_AND_STATUSES.md</i> — to extend</td></tr>
+      <tr><td>9</td><td>Work Order Architecture</td><td>To write with Phase 3</td></tr>
+      <tr><td>10</td><td>Printing, QC and Dispatch Workflow</td><td>To write with Phase 4</td></tr>
+      <tr><td>11</td><td>Installation Proof Workflow</td><td>Partly in README module 7 — to extend</td></tr>
+      <tr><td>12</td><td>Three-Layer Verification Workflow</td><td>This document §17 — to turn into a technical spec</td></tr>
+      <tr><td>13</td><td>Exception and Corrective Action Workflow</td><td>This document §18</td></tr>
+      <tr><td>14</td><td>Client Completion Report Architecture</td><td>This document §22</td></tr>
+      <tr><td>15</td><td>PDF Generation and Versioning</td><td>To write with Phase 6</td></tr>
+      <tr><td>16</td><td>Finance and Settlement Workflow</td><td>README module 8 — to extend</td></tr>
+      <tr><td>17</td><td>Database / ER Diagram</td><td><i>docs/SCHEMA.md</i> — ER diagram to draw</td></tr>
+      <tr><td>18</td><td>API Documentation</td><td><i>docs/openapi.yaml</i> — to extend</td></tr>
+      <tr><td>19</td><td>Audit and Security Documentation</td><td><i>AGENTS.md</i> §4, <i>docs/LAUNCH_GUIDE.md</i> — separate write-up to do</td></tr>
+      <tr><td>20</td><td>Test Cases and Actual Test Results</td><td>Automated tests in <i>apps/api/test</i>; manual register for Section 25 to create</td></tr>
+      <tr><td>21</td><td>Deployment and Rollback Instructions</td><td><i>docs/LAUNCH_GUIDE.md</i>, <i>docs/DEPLOY_VERCEL_RENDER.md</i></td></tr>
+      <tr><td>22</td><td>Admin and Partner User Guides</td><td><i>docs/DEMO_GUIDE_HINGLISH.md</i> (admin/vendor demo) — partner guides to write</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 28 -->
+<section class="s" id="s28">
+  <h2>28. Pilot Launch Readiness — Orai</h2><div class="bar"></div>
+  <p>The initial operational pilot is <b>Orai, Uttar Pradesh</b>. Orai is set to Internal and then Pilot through the city rollout control (Master Blueprint Part 3) with a recorded reason and approval. Each item below needs evidence (record ID, test ID or document) before sign-off.</p>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th style="width:42%">Readiness item</th><th>Evidence required</th><th style="width:12%">Confirmed</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Existing VBCC works</td><td>AT-01 passed on staging</td><td>☐</td></tr>
+      <tr><td>2</td><td>Official Partners separately verified and approved</td><td>Partner application IDs per category, Approved + Active</td><td>☐</td></tr>
+      <tr><td>3</td><td>At least one approved media asset available in Orai</td><td>Asset ID, verified, listed, city Orai in Pilot</td><td>☐</td></tr>
+      <tr><td>4</td><td>Printing and Execution Partners assigned</td><td>Active partner IDs covering Orai</td><td>☐</td></tr>
+      <tr><td>5</td><td>Monitoring available if included in scope</td><td>Active monitoring partner or “Not included” recorded</td><td>☐</td></tr>
+      <tr><td>6</td><td>Admin workflows operational</td><td>Staff trained; AT-28 passed</td><td>☐</td></tr>
+      <tr><td>7</td><td>Client dashboard and report delivery work</td><td>AT-25 – AT-27 passed</td><td>☐</td></tr>
+      <tr><td>8</td><td>Financial records traceable</td><td>AT-29 passed; CA guidance recorded</td><td>☐</td></tr>
+      <tr><td>9</td><td>Exceptions and corrective actions work</td><td>AT-19 – AT-21 passed</td><td>☐</td></tr>
+      <tr><td>10</td><td>Actual campaign completion demonstrated</td><td>AT-30 Campaign ID</td><td>☐</td></tr>
+      <tr><td>11</td><td>Downloadable final report tested</td><td>Report ID and version downloaded by the client</td><td>☐</td></tr>
+    </tbody>
+  </table>
+  <div class="box"><b class="t">Rule</b>The system is not declared ready on the basis of a demo, mock data, sample (DEMO) inventory or an incomplete workflow.</div>
+</section>
+
+<!-- 29 -->
+<section class="s" id="s29">
+  <h2>29. Final MVP Completion &amp; Go-Live Approval</h2><div class="bar"></div>
+  <h3>29.1 Go-live checklist</h3>
+  <p>The MVP can be declared <b>Ready</b> only when every item is confirmed with evidence:</p>
+  <table>
+    <thead><tr><th style="width:5%">#</th><th>Condition</th><th style="width:22%">Evidence</th><th style="width:10%">Met</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>VBCC continues working without regression.</td><td>AT-01</td><td>☐</td></tr>
+      <tr><td>2</td><td>Existing Vendor and Inventory records are integrated correctly.</td><td>Migration report; AT-01</td><td>☐</td></tr>
+      <tr><td>3</td><td>Official Partner categories operate through separate verification and approval.</td><td>AT-02, AT-03</td><td>☐</td></tr>
+      <tr><td>4</td><td>Campaign lifecycle works end-to-end.</td><td>AT-09 – AT-12, AT-30</td><td>☐</td></tr>
+      <tr><td>5</td><td>Printing, QC, dispatch and installation workflows work.</td><td>AT-13 – AT-15</td><td>☐</td></tr>
+      <tr><td>6</td><td>All three verification layers work according to scope.</td><td>AT-16 – AT-18</td><td>☐</td></tr>
+      <tr><td>7</td><td>Exception management and corrective actions work.</td><td>AT-19 – AT-21</td><td>☐</td></tr>
+      <tr><td>8</td><td>Client Completion Report is generated from actual records.</td><td>AT-22 – AT-24</td><td>☐</td></tr>
+      <tr><td>9</td><td>Downloadable PDF is accurate and accessible to the authorised client.</td><td>AT-26, AT-27</td><td>☐</td></tr>
+      <tr><td>10</td><td>Privacy, permissions and audit controls pass testing.</td><td>AT-25, AT-28, Master S01–S10</td><td>☐</td></tr>
+      <tr><td>11</td><td>Finance and partner settlements are traceable.</td><td>AT-29</td><td>☐</td></tr>
+      <tr><td>12</td><td>At least one actual campaign has completed successfully.</td><td>AT-30 Campaign ID</td><td>☐</td></tr>
+    </tbody>
+  </table>
+
+  <h3>29.2 Go-Live Approval Record</h3>
+  <table class="sig">
+    <thead><tr><th style="width:34%">Field</th><th>Entry</th></tr></thead>
+    <tbody>
+      <tr><td class="k">Release / version</td><td></td></tr>
+      <tr><td class="k">Testing date</td><td></td></tr>
+      <tr><td class="k">Campaign ID used for validation</td><td></td></tr>
+      <tr><td class="k">Test results (passed / failed / not run)</td><td></td></tr>
+      <tr><td class="k">Open defects (ID, severity, workaround)</td><td></td></tr>
+      <tr><td class="k">Known limitations</td><td></td></tr>
+      <tr><td class="k">Admin approval (name, role, date)</td><td></td></tr>
+      <tr><td class="k">Developer sign-off (name, date)</td><td></td></tr>
+      <tr><td class="k">Final readiness decision (Ready / Not Ready, reason)</td><td></td></tr>
+    </tbody>
+  </table>
+  <div class="box"><b class="t">Rule</b>Unresolved critical defects are listed, never hidden. A Ready decision with an open critical defect is not valid.</div>
+</section>
+
+<!-- FORMULA -->
+<section class="s" id="formula">
+  <h2>Final OOHRENA Operating Formula</h2><div class="bar"></div>
+  <p>OOHRENA is not merely a media-listing website or a vendor directory. It is an integrated <b>Business Operating System for Outdoor Advertising</b>.</p>
+  <table>
+    <tbody>
+      <tr><td class="k">ONE PLATFORM</td><td>VBCC + Verified Official Partner Network + Client Dashboard + Admin Control Tower.</td></tr>
+      <tr><td class="k">ONE CONNECTED CAMPAIGN LIFECYCLE</td><td>Inquiry → Planning → Quotation → Approval → Booking → Creative → Printing → QC → Dispatch → Installation → Verification → Reporting → Client Acceptance.</td></tr>
+      <tr><td class="k">THREE-LAYER TRUST SYSTEM</td><td>1. Execution Partner Installation Proof.<br>2. Media Owner / Authorized Vendor All Clear.<br>3. Independent Monitoring / Verification, wherever included in scope.</td></tr>
+      <tr><td class="k">FOUR COMMERCIAL CONTROL LEVELS</td><td>1. Partner Base Rate.<br>2. OOHRENA Negotiated Rate.<br>3. Admin Approved Procurement Rate.<br>4. Client Selling Rate.</td></tr>
+      <tr><td class="k">ONE SOURCE OF OPERATIONAL TRUTH</td><td>Existing connected system records, actual Work Orders, original evidence, traceable timestamps and auditable approvals.</td></tr>
+      <tr><td class="k">ONE CLIENT PROMISE</td><td>Every Media. One Marketplace. Transparent Execution. Verified Delivery.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="formula">
+    <div style="font-size:8pt;letter-spacing:1.6pt;color:#6fd3c9;margin-bottom:2mm">OOHRENA OPERATING FORMULA</div>
+    <div class="big">Discover <em>→</em> Verify <em>→</em> Connect <em>→</em> Quote <em>→</em> Book <em>→</em> Produce <em>→</em> Execute <em>→</em> Verify <em>→</em> Resolve <em>→</em> Report <em>→</em> Reconcile <em>→</em> Grow</div>
+  </div>
+
+  <ul>
+    <li>Every media opportunity should be manageable through one connected platform.</li>
+    <li>Every Official Partner must be verified for the service it performs.</li>
+    <li>Every campaign must have accountable Work Orders.</li>
+    <li>Every installation must have traceable proof.</li>
+    <li>Every required All Clear must be independently submitted by the authorized person.</li>
+    <li>Every contracted monitoring inspection must be supported by actual evidence.</li>
+    <li>Every exception must have a documented resolution.</li>
+    <li>Every client report must be generated from genuine system records.</li>
+    <li>Every financial transaction must be traceable.</li>
+    <li>Every operational decision must be auditable.</li>
+  </ul>
+  <div class="closing">
+    <div class="a">OOHRENA — Every Media. One Marketplace.</div>
+    <div class="b hi">हर शहर… एक नया MEDIA है।</div>
+  </div>
+</section>
+
+<!-- APPENDIX A -->
+<section class="s" id="appA">
+  <h2>Appendix A. Developer Clarifications</h2><div class="bar"></div>
+  <p>Information that is not available in the brief. These are questions, not decisions. Configurable values have a working default in platform settings until answered.</p>
+  <table>
+    <thead><tr><th style="width:8%">ID</th><th>Question</th><th style="width:22%">Owner</th></tr></thead>
+    <tbody>
+      <tr><td>C-01</td><td>All Clear window within 7–15 days, reminder offsets and escalation chain (earlier Q-04).</td><td>Admin leadership</td></tr>
+      <tr><td>C-02</td><td>Which campaigns require monitoring by policy (value threshold, campaign type, high-risk sites) when the client has not bought it.</td><td>Founder</td></tr>
+      <tr><td>C-03</td><td>Severity SLAs (response and resolution time) per exception severity.</td><td>Operations</td></tr>
+      <tr><td>C-04</td><td>Quantity tolerance before a reconciliation mismatch becomes an exception.</td><td>Operations</td></tr>
+      <tr><td>C-05</td><td>Final list of admin roles and who approves partners, rates, quotations and exceptions (earlier Q-05). Proposed roles are in Section 19.2.</td><td>Founder</td></tr>
+      <tr><td>C-06</td><td>Whether the report may be issued with disclosed pending or excluded items, and for which items (Section 22H rule 8).</td><td>Founder</td></tr>
+      <tr><td>C-07</td><td>Database: remain on MongoDB or migrate to relational after the technical comparison (Founder direction, 28 Nov 2026).</td><td>Founder with Developer Team</td></tr>
+      <tr><td>C-08</td><td>Responsible person, duration and target date for each phase in Section 26.</td><td>Director</td></tr>
+      <tr><td>C-09</td><td>Media owner / vendor payable milestones (on booking, on installation, on completion).</td><td>Founder with CA</td></tr>
+      <tr><td>C-10</td><td>Safety and legal requirements for height, electrical and structural work; tax treatment of partner payments (earlier Q-06).</td><td>Founder with advisers</td></tr>
+      <tr><td>C-11</td><td>Whether the earlier report-integrity rules (Section H of the earlier prompt) apply unchanged — this document adopts the 12 rules in Section 22H as given (earlier Q-02).</td><td>Founder (confirm)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- APPENDIX B -->
+<section class="s" id="appB">
+  <h2>Appendix B. Completeness Check</h2><div class="bar"></div>
+  <table>
+    <thead><tr><th>Check</th><th style="width:18%">Result</th></tr></thead>
+    <tbody>
+      <tr><td>Continues from the exact cut-off in Section 17, Layer 3 (“Unable t…” → <b>Unable to Verify</b>).</td><td>Yes</td></tr>
+      <tr><td>Section 17 Layer 3 completed, with all ten mandatory outcomes and seven rules.</td><td>Yes</td></tr>
+      <tr><td>Three-layer status and exception integration defined; silence never All Clear.</td><td>Yes</td></tr>
+      <tr><td>Sections 17 to 29 present in numerical order.</td><td>Yes</td></tr>
+      <tr><td>Section 22 contains subsections A to H.</td><td>Yes</td></tr>
+      <tr><td>Section 22H contains all 12 mandatory rules, wording unchanged.</td><td>Yes</td></tr>
+      <tr><td>Section 25 contains all 30 mandatory tests.</td><td>Yes</td></tr>
+      <tr><td>Section 26 contains Phases 0 to 7.</td><td>Yes</td></tr>
+      <tr><td>Section 27 contains all 22 handover deliverables.</td><td>Yes</td></tr>
+      <tr><td>Section 29 checklist and Go-Live Approval Record present.</td><td>Yes</td></tr>
+      <tr><td>Final OOHRENA Operating Formula present with closing lines.</td><td>Yes</td></tr>
+      <tr><td>No placeholders used in place of required content; genuinely unavailable information listed in Appendix A.</td><td>Yes</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</body>
+</html>

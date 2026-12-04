@@ -32,6 +32,7 @@ import { settingsRoutes } from "./routes/settings.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { referralRoutes, walletRoutes } from "./routes/referrals.js";
 import { adminLocationRoutes, publicLocationRoutes } from "./routes/locations.js";
+import { adminCityRoutes } from "./routes/cities.js";
 
 const limitHandler: Parameters<typeof rateLimit>[0] = {
   standardHeaders: "draft-8",
@@ -102,6 +103,7 @@ export function createApp(cfg: Config) {
   v1.use("/shortlists", shortlistRoutes());
   v1.use("/files", fileRoutes(cfg));
   v1.use("/admin/vendors", adminVendorRoutes());
+  v1.use("/admin/cities", adminCityRoutes());
   v1.use("/admin", adminUserRoutes(cfg));
   v1.use("/admin", adminSystemRoutes());
   v1.use("/admin", adminInventoryRoutes(cfg));

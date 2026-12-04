@@ -12,6 +12,7 @@ import { ListingReviewQueue, VendorKycQueue } from "@/components/app/admin/Revie
 import { UserManagement } from "@/components/app/admin/UserManagement";
 import { SystemOverview } from "@/components/app/admin/SystemOverview";
 import { LocationMasters } from "@/components/app/admin/LocationMasters";
+import { CityRollout } from "@/components/app/admin/CityRollout";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 
@@ -34,6 +35,7 @@ const TITLES = {
   vendors: "Vendors",
   users: "Users",
   locations: "Location Masters",
+  cities: "Cities",
   system: "System",
 } as const;
 const STATUS_TABS: { id: LeadStatus | undefined; label: string }[] = [
@@ -144,6 +146,7 @@ function AdminTower() {
       {tab === "issues" && <IssueTracker />}
       {tab === "users" && <UserManagement />}
       {tab === "locations" && <LocationMasters />}
+      {tab === "cities" && <CityRollout />}
       {tab === "system" && <SystemOverview />}
     </main>
   );

@@ -47,6 +47,9 @@ export const DEFAULT_SYSTEM_SETTINGS = {
     compliance: 5,
   } as Record<string, number>,
 
+  // City rollout (Master MVP Blueprint Part 3). Off until Admin has entered the live cities.
+  "marketplace.city_gating": false as boolean,
+
   // Referral coins (docs/VENDOR_ONBOARDING_ARCHITECTURE.md §3.5). Coins have no rupee value.
   "referral.enabled": true as boolean,
   "referral.coins.b2b": 100,
@@ -68,6 +71,7 @@ export const SENSITIVE_SETTING_KEYS: SystemSettingKey[] = [
   "bank.payout_hold_h",
   "rate.change_guard_pct",
   "score.weights",
+  "marketplace.city_gating",
 ];
 
 /** Every referral.* key changes what people earn, so all of them need a second admin. */

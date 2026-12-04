@@ -25,6 +25,7 @@ export const ID_FORMATS = {
   RFL: { yearly: true, pad: 6 }, // RFL-2026-000001 (referral)
   CNL: { yearly: true, pad: 6 }, // CNL-2026-000001 (coin ledger row)
   LOC: { yearly: false, pad: 6 }, // LOC-000001 (location master entry)
+  CTY: { yearly: false, pad: 6 }, // CTY-000001 (city rollout record)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

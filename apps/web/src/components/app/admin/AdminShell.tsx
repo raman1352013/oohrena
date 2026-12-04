@@ -2,6 +2,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
   BarChart3,
+  Building2,
   CalendarCheck,
   CircleAlert,
   Images,
@@ -34,6 +35,7 @@ export const ADMIN_TABS = [
   "vendors",
   "users",
   "locations",
+  "cities",
   "system",
 ] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
@@ -84,6 +86,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
           label: "Manage",
           items: [
             to("users", "Users", Users),
+            to("cities", "Cities", Building2),
             to("locations", "Location Masters", MapPin),
             to("system", "System", Server),
             { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: onReports },

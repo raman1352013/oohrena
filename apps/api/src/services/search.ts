@@ -1,7 +1,8 @@
 import type { z } from "zod";
-import { searchQuery, type AvailabilitySummary, type PublicListing } from "@oohrena/shared";
+import { searchQuery, type AvailabilitySummary, type PublicListing, type Role } from "@oohrena/shared";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { summariesFor } from "./availability.js";
+import { cityVisibilityFilter } from "./cities.js";
 import { toPublic } from "./inventory.js";
 
 type Q = z.infer<typeof searchQuery>;
@@ -21,7 +22,7 @@ export type SearchResult = PublicListing & { distanceKm?: number; availability?:
  * Location: city/locality/landmark/PIN text, radius around a GPS point, or a map bounding box.
  * Dates: attaches an availability summary per item; onlyAvailable drops items without free capacity.
  */
-export async function searchInventory(q: Q) {
+export async function searchInventory(q: Q, role?: Role) {
   const filter: Record<string, unknown> = { status: "approved", dataType: q.includeDemo === "true" ? { $in: ["VERIFIED", "DEMO"] } : "VERIFIED" };
   const and: Record<string, unknown>[] = [];
   if (q.city) filter.city = new RegExp(`^${esc(q.city)}$`, "i");
@@ -42,6 +43,8 @@ export async function searchInventory(q: Q) {
     const [minLng, minLat, maxLng, maxLat] = q.bbox.split(",").map(Number) as [number, number, number, number];
     filter.location = { $geoWithin: { $box: [[minLng, minLat], [maxLng, maxLat]] } };
   }
+  const cityGate = await cityVisibilityFilter(role);
+  if (cityGate) and.push(cityGate);
   if (and.length) filter.$and = and;
 
   // Date filtering needs availability per item, so cap the candidate set and page in memory.

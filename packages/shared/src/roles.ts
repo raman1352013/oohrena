@@ -55,6 +55,9 @@ export const PERMISSIONS = {
   "settings.manage": { admin: "all" },
   "jobs.read": { admin: "all", auditor: "all" },
   "jobs.manage": { admin: "all" },
+  // Master MVP Blueprint A09 — city rollout (Founder / Operations Admin)
+  "cities.read": { admin: "all", ops: "all", verifier: "all", auditor: "all" },
+  "cities.manage": { admin: "all", ops: "all" },
   // Module 1 — client portal
   "client.profile": { client: "own" },
   "leads.create": { client: "own", growth_partner: "own", admin: "all" },

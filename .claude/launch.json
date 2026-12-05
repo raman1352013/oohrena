@@ -9,6 +9,13 @@
       "port": 4000
     },
     {
+      "name": "api",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:api"],
+      "env": { "CORS_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080" },
+      "port": 4000
+    },
+    {
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev:web"],

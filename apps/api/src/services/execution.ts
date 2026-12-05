@@ -16,10 +16,11 @@ import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
 import { syncPayables } from "./finance.js";
 import { notify } from "./notifications.js";
+import { assertFreshEvidence, gpsFor } from "./installation-proof.js";
 
 type WO = { _id: string; bookingId: string; vendorId: string; status: string; previousStatus?: string | null; campaignId?: string | null; assignedUserId?: string | null; items: { inventoryId: string; from: Date; to: Date }[] };
 
-function haversineM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+export function haversineM(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const r = (d: number) => (d * Math.PI) / 180;
   const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
   return Math.round(2 * 6371000 * Math.asin(Math.sqrt(h)));
@@ -116,12 +117,16 @@ export async function uploadProof(cfg: Config, req: Request, woId: string, file:
     : await ProofSchedule.findOne({ ...slotFilter, status: { $in: ["due", "rejected"] } }).sort({ dueDate: 1 }).lean();
   if (meta.scheduleId && !slot) throw notFound("Proof slot not found");
   if (slot && slot.status === "verified") throw new AppError(409, "CONFLICT", "This proof slot is already verified");
+  // Layer 1 (P-8): installation proof is a before/after set with the installer's identity, never a single file.
+  if (slot?.type === "before") {
+    throw badRequest("Installation proof needs before and after photos; use Installation proof for this site", { fieldErrors: { file: ["Use installation proof (before and after photos)"] } });
+  }
 
+  const [sha256] = await assertFreshEvidence(req, [file.buffer], { workOrderId: woId, inventoryId: meta.inventoryId, scheduleId: slot ? String(slot._id) : null });
   const stored = await saveUpload(cfg, file.buffer, { kind: "proof", allowed: PROOF_MIME, maxBytes: MAX_PROOF_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, vendorId: w.vendorId, originalName: file.originalname });
-  const inv = await Inventory.findById(meta.inventoryId).select("location").lean();
-  const hasGps = meta.lat !== undefined && meta.lng !== undefined;
-  const [lng, lat] = (inv?.location?.coordinates ?? []) as number[];
-  const distanceM = hasGps && lat !== undefined && lng !== undefined ? haversineM({ lat: meta.lat!, lng: meta.lng! }, { lat, lng }) : null;
+  const gps = await gpsFor(meta.inventoryId, meta);
+  const hasGps = gps.gpsSource === "device";
+  const distanceM = gps.distanceM;
   const capturedAt = meta.capturedAt ? new Date(meta.capturedAt) : null;
   const id = await nextId("PRF");
   const replaces = slot?.status === "rejected" ? slot.latestProofId : null;
@@ -130,6 +135,7 @@ export async function uploadProof(cfg: Config, req: Request, woId: string, file:
     scheduleId: slot ? String(slot._id) : null, type: slot?.type ?? "periodic", fileId: stored._id, mime: stored.mime,
     capturedAt, lat: hasGps ? meta.lat : null, lng: hasGps ? meta.lng : null, accuracyM: hasGps ? (meta.accuracyM ?? null) : null,
     gpsSource: hasGps ? "device" : "none", distanceM, uploadedBy: req.user!.userId, note: meta.note ?? null, replacesProofId: replaces,
+    sha256, flags: gps.flags,
   });
   if (slot) await ProofSchedule.updateOne({ _id: slot._id }, { $set: { latestProofId: id, status: "uploaded" } });
   await audit(req, { action: replaces ? "proof.reupload" : "proof.upload", entity: "proof", entityId: id, after: { workOrderId: woId, bookingId: w.bookingId, campaignId: w.campaignId, type: p.type, gpsSource: p.gpsSource, distanceM, replaces } });
@@ -140,6 +146,7 @@ export async function decideProof(req: Request, id: string, decision: "verify" |
   const p = await Proof.findById(id).lean();
   if (!p) throw notFound("Proof not found");
   if (p.status !== "uploaded") throw new AppError(409, "INVALID_TRANSITION", `This proof is already ${p.status}`);
+  if (p.submissionId) throw new AppError(409, "CONFLICT", `This photo is part of installation proof ${p.submissionId}; decide the whole set`);
   const status = decision === "verify" ? "verified" : "rejected";
   await Proof.updateOne({ _id: id, status: "uploaded" }, { $set: { status, verifiedBy: req.user!.userId, decidedAt: new Date(), rejectReason: decision === "reject" ? reason : null } });
   if (p.scheduleId) {
@@ -179,7 +186,10 @@ export function proofView(cfg: Config, p: ProofDoc, audience: "admin" | "vendor"
     url: signFileUrl(cfg, p.fileId), mime: p.mime, uploadedAt: p.uploadedAt, capturedAt: p.capturedAt ?? null,
     gpsSource: p.gpsSource, gpsLabel: gpsLabel({ gpsSource: p.gpsSource as "device" | "none", distanceM: p.distanceM, accuracyM: p.accuracyM }),
     status: p.status, decidedAt: p.decidedAt ?? null,
-    ...(audience !== "client" ? { lat: p.lat ?? null, lng: p.lng ?? null, distanceM: p.distanceM ?? null, rejectReason: p.rejectReason ?? null, note: p.note ?? null, vendorId: p.vendorId, scheduleId: p.scheduleId ?? null } : {}),
+    submissionId: p.submissionId ?? null, phase: p.phase ?? null,
+    ...(audience !== "client" ? {
+      installerName: p.installerName ?? null, installerMobile: p.installerMobile ?? null, quantityInstalled: p.quantityInstalled ?? null,
+      flags: (p.flags ?? []).map((f) => ({ code: f.code, detail: f.detail ?? null, refProofId: f.refProofId ?? null })), lat: p.lat ?? null, lng: p.lng ?? null, distanceM: p.distanceM ?? null, rejectReason: p.rejectReason ?? null, note: p.note ?? null, vendorId: p.vendorId, scheduleId: p.scheduleId ?? null } : {}),
   };
 }
 

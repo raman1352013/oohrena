@@ -33,6 +33,11 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "availability.unconfirmed_days": 30,
   "proof.max_upload_delay_h": 2,
   "proof.inspection_every_days": 7,
+  // Layer 1 installation proof (Completion Blueprint §17): minimum photo counts and the GPS distance that flags evidence.
+  "proof.layer1.min_before_photos": 1,
+  "proof.layer1.min_after_photos": 1,
+  "proof.gps_mismatch_m": 100,
+  "proof.near_duplicate_max_distance": 4,
   "dispute.window_days": 5,
 
   // Finance & Scoring

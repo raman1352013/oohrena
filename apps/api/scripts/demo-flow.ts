@@ -192,23 +192,25 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
   // admin verifies the Gwalior one (client gallery shows it), Mumbai stays in the admin queue.
   const woId = wos[0]!.workOrderId as string;
   await call(API, vendor, "POST", `/work-orders/${woId}/acknowledge`);
-  const exec = await call(API, vendor, "GET", `/work-orders/${woId}/execution`);
-  const proofIds: string[] = [];
+  // Layer 1 (P-8): one before/after set per site with the installer's identity.
+  const sets: string[] = [];
   for (const [i, invId] of [inventory[0]!, inventory[1]!].entries()) {
-    const slot = (exec.schedule as Json[]).find((s) => s.inventoryId === invId && s.type === "before");
     const pf2 = new FormData();
     pf2.append("inventoryId", invId);
-    if (slot) pf2.append("scheduleId", slot.scheduleId);
+    pf2.append("installerName", i === 0 ? "Ramesh Kumar" : "Suresh Patil");
+    pf2.append("installerMobile", i === 0 ? "+919800000001" : "+919800000002");
+    pf2.append("quantityInstalled", "1");
     pf2.append("capturedAt", new Date().toISOString());
     pf2.append("lat", String(LISTINGS[i]!.lat + 0.0003));
     pf2.append("lng", String(LISTINGS[i]!.lng + 0.0002));
     pf2.append("accuracyM", "12");
     const [sky, face, accent] = PALETTES[i]!;
-    pf2.append("file", file(sitePhoto(sky, face, accent), "image/png"), "installed.png");
-    proofIds.push((await call(API, vendor, "POST", `/work-orders/${woId}/proofs`, pf2)).proofId as string);
+    pf2.append("before", file(sitePhoto(sky, [214, 216, 220], [190, 192, 196]), "image/png"), "before.png"); // blank board
+    pf2.append("after", file(sitePhoto(sky, face, accent), "image/png"), "installed.png");
+    sets.push((await call(API, vendor, "POST", `/work-orders/${woId}/installation-proof`, pf2)).submissionId as string);
   }
-  await call(API, admin, "POST", `/admin/proofs/${proofIds[0]}/decision`, { decision: "verify" });
-  log(`  ${woId} acknowledged; installation proof ${proofIds[0]} verified, ${proofIds[1]} waiting in the admin queue`);
+  await call(API, admin, "POST", `/admin/installation-proofs/${sets[0]}/decision`, { decision: "approve" });
+  log(`  ${woId} acknowledged; installation proof ${sets[0]} approved, ${sets[1]} waiting in the admin queue`);
 
   // Client A billing profile (company details card) and Vendor A payout bank account (shown masked).
   await call(API, client, "PUT", "/clients/me", {

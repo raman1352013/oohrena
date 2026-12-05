@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { approvedVendor, bookedWorkOrder, PDF, png } from "./fixtures.js";
+import { approveInstallation, installationProof } from "./fixtures.js";
 import { bearer, createStaff, mobileFor, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { ReportExport } from "../src/models/report-export.js";
 import { Notification } from "../src/models/notification.js";
@@ -35,20 +36,11 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     const chain = await bookedWorkOrder(app, adminToken, vendor);
 
     // 2. Upload proof and have admin verify it
-    const uploadRes = await request(app)
-      .post(`/api/v1/work-orders/${chain.woId}/proofs`)
-      .set(bearer(vendor.token))
-      .field("inventoryId", chain.inv)
-      .field("lat", 26.205)
-      .field("lng", 78.175)
-      .attach("file", png(1), { filename: "installation.png", contentType: "image/png" });
+    const uploadRes = await installationProof(app, vendor.token, chain.woId, chain.inv, { lat: 26.205, lng: 78.175 });
     expect(uploadRes.status).toBe(201);
-    const proofId = uploadRes.body.data.proofId as string;
+    const [beforeId, afterId] = uploadRes.body.data.proofIds as string[];
 
-    const verifyProofRes = await request(app)
-      .post(`/api/v1/admin/proofs/${proofId}/decision`)
-      .set(A)
-      .send({ decision: "verify" });
+    const verifyProofRes = await approveInstallation(app, adminToken, uploadRes.body.data.submissionId);
     expect(verifyProofRes.status).toBe(200);
 
     // 3. Issue tax invoice and record + verify payment
@@ -96,8 +88,7 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     expect(rep.spend.invoiced).toBe(invoiceTotal);
     expect(rep.spend.received).toBe(invoiceTotal);
     expect(rep.spend.balance).toBe(0);
-    expect(rep.proofs.length).toBe(1);
-    expect(rep.proofs[0].proofId).toBe(proofId);
+    expect(rep.proofs.map((p: { proofId: string }) => p.proofId).sort()).toEqual([beforeId, afterId].sort());
     expect(rep.proofs[0].url).toContain("/api/v1/files/signed/");
     expect(rep.proofs[0].gpsLabel).toBeDefined();
 

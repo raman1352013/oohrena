@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   availabilityModeInput, availabilityQuery, blockInput,
   CATEGORY_IDS, CRITICAL_FIELDS, IMPORT_COLUMNS, LISTING_STATUSES, MAX_PHOTO_BYTES, MAX_PHOTOS_PER_LISTING, PHOTO_MIME,
-  categoryDef, inventoryCreateInput, inventoryImportInput, inventoryUpdateInput, normaliseAttributes,
+  categoryDef, inventoryCreateInput, toDay, todayIST, inventoryImportInput, inventoryUpdateInput, normaliseAttributes,
   type InventoryCreateInput, type InventoryUpdateInput,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -17,7 +17,8 @@ import { currentVendor, upload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { requireVendorRole } from "../middleware/auth.js";
 import { Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
-import { addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
+import { activeFilter, addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
+import { AvailabilityBlock } from "../models/availability.js";
 import { detectDuplicates, diff, flatten, nextInventoryId, submitProblems, toOwnerView, writeHistory } from "../services/inventory.js";
 
 const listQuery = z.object({
@@ -127,6 +128,29 @@ export function vendorInventoryRoutes(cfg: Config) {
     });
     await audit(req, { action: "inventory.import", entity: "vendor", entityId: v._id, after: { created: created.length, ids: created } });
     return res.status(201).json({ data: { created, validRows: valid.length, dryRun: false } });
+  });
+
+  /**
+   * VBCC Basic dashboard: what each own site is today — booked (OOHRENA or external), maintenance or not available.
+   * Declared before /:id so "status-today" is never read as a listing ID.
+   */
+  r.get("/status-today", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {
+    const v = await currentVendor(req);
+    const t = todayIST();
+    const blocks = await AvailabilityBlock.find({ vendorId: v._id, from: { $lte: new Date(toDay(t)) }, to: { $gte: new Date(toDay(t)) }, ...activeFilter() })
+      .select("inventoryId kind status blockType externalBookingId").lean();
+    const RANK = { booked: 3, maintenance: 2, not_available: 1 } as const;
+    const out = new Map<string, keyof typeof RANK>();
+    for (const b of blocks) {
+      const state: keyof typeof RANK | null =
+        b.kind === "booking" || (b.kind === "block" && b.externalBookingId) ? "booked"
+          : b.kind === "block" ? (b.blockType === "maintenance" ? "maintenance" : "not_available")
+            : null;
+      if (!state) continue;
+      const prev = out.get(b.inventoryId);
+      if (!prev || RANK[state] > RANK[prev]) out.set(b.inventoryId, state);
+    }
+    res.json({ data: { date: t, items: [...out.entries()].map(([inventoryId, state]) => ({ inventoryId, state })) } });
   });
 
   r.get("/:id", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {

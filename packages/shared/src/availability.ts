@@ -60,6 +60,8 @@ export const blockInput = z.object({
   from: isoDate, to: isoDate,
   qty: z.coerce.number().int().min(1).max(10000).optional(),
   reason: z.string().trim().min(3, "Give a reason").max(500),
+  /** Stage 8 availability status for the blocked days. Older blocks without a type read as "not_available". */
+  type: z.enum(["maintenance", "not_available"]).optional(),
 }).superRefine((v, ctx) => { const r = range.safeParse(v); if (!r.success) for (const i of r.error.issues) ctx.addIssue(i as never); });
 
 export const vendorResponseInput = z.object({ response: z.enum(["confirm", "decline"]), note: z.string().trim().max(500).optional() });

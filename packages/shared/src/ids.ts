@@ -31,6 +31,7 @@ export const ID_FORMATS = {
   RTC: { yearly: true, pad: 6 }, // RTC-2026-000001 (partner rate card)
   SWO: { yearly: true, pad: 6 }, // SWO-2026-000001 (service work order, P-6)
   CRV: { yearly: true, pad: 6 }, // CRV-2026-000001 (creative version, P-7)
+  XBK: { yearly: true, pad: 6 }, // XBK-2026-000001 (vendor's own external booking, VBCC Basic)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

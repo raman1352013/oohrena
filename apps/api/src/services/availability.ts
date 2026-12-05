@@ -74,7 +74,7 @@ function checkRange(from: string, to: string, category: string) {
  * Locks the listing for this transaction: concurrent hold/booking transactions on the same listing
  * both write availabilityRev, so MongoDB aborts all but one (write conflict → driver retries → re-check fails cleanly).
  */
-async function lockListing(inventoryId: string, session: ClientSession) {
+export async function lockListing(inventoryId: string, session: ClientSession) {
   const inv = await Inventory.findOneAndUpdate(
     { _id: inventoryId },
     { $inc: { availabilityRev: 1 }, $set: { availabilityUpdatedAt: new Date() } },
@@ -84,7 +84,7 @@ async function lockListing(inventoryId: string, session: ClientSession) {
   return inv;
 }
 
-async function assertCapacity(inv: InventoryDoc, from: string, to: string, qty: number, session: ClientSession) {
+export async function assertCapacity(inv: InventoryDoc, from: string, to: string, qty: number, session: ClientSession) {
   const days = computeDays(inv, await blocksFor([inv._id], from, to, session), from, to);
   const short = days.filter((d) => d.free < qty);
   if (short.length) {
@@ -125,12 +125,14 @@ export async function placeHold(cfg: Config, req: Request, input: { inventoryId:
   });
 }
 
-export function toHoldView(h: { _id: unknown; inventoryId: string; vendorId: string; kind: string; from: Date; to: Date; qty: number; status: string; expiresAt?: Date | null; leadId?: string | null; reason?: string | null; createdAt?: Date }) {
+export function toHoldView(h: { _id: unknown; inventoryId: string; vendorId: string; kind: string; from: Date; to: Date; qty: number; status: string; expiresAt?: Date | null; leadId?: string | null; reason?: string | null; blockType?: string | null; externalBookingId?: string | null; createdAt?: Date }) {
   const expired = !!h.expiresAt && h.expiresAt.getTime() <= Date.now() && (h.status === "held" || h.status === "pending_vendor");
   return {
     holdId: String(h._id), inventoryId: h.inventoryId, vendorId: h.vendorId, kind: h.kind,
     from: fromDay(h.from.getTime()), to: fromDay(h.to.getTime()), qty: h.qty,
-    status: expired ? "expired" : h.status, expiresAt: h.expiresAt ?? null, leadId: h.leadId ?? null, reason: h.reason ?? null, createdAt: h.createdAt ?? null,
+    status: expired ? "expired" : h.status, expiresAt: h.expiresAt ?? null, leadId: h.leadId ?? null, reason: h.reason ?? null,
+    blockType: h.kind === "block" ? (h.externalBookingId ? "external_booking" : (h.blockType ?? "not_available")) : null,
+    externalBookingId: h.externalBookingId ?? null, createdAt: h.createdAt ?? null,
   };
 }
 
@@ -180,7 +182,7 @@ export async function vendorRespond(req: Request, vendorId: string, requestId: s
 }
 
 /** Admin or owning vendor blocks dates (maintenance, offline, sold elsewhere). Uses the same capacity guard. */
-export async function addBlock(req: Request, inventoryId: string, input: { from: string; to: string; qty?: number | undefined; reason: string }, source: "admin" | "vendor") {
+export async function addBlock(req: Request, inventoryId: string, input: { from: string; to: string; qty?: number | undefined; reason: string; type?: "maintenance" | "not_available" | undefined }, source: "admin" | "vendor") {
   return withTransaction(async (session) => {
     const inv = await lockListing(inventoryId, session);
     const { capacity } = capacityFor(inv.category, inv.quantity, inv.attributes as Record<string, unknown>);
@@ -189,16 +191,16 @@ export async function addBlock(req: Request, inventoryId: string, input: { from:
     await assertCapacity(inv, input.from, input.to, qty, session);
     const [b] = await AvailabilityBlock.create([{
       inventoryId: inv._id, vendorId: inv.vendorId, kind: "block", from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), qty,
-      status: "blocked", reason: input.reason, source, createdBy: req.user!.userId,
+      status: "blocked", reason: input.reason, blockType: input.type ?? "not_available", source, createdBy: req.user!.userId,
     }], { session });
-    await audit(req, { action: "availability.block", entity: "inventory", entityId: inv._id, after: { blockId: String(b!._id), from: input.from, to: input.to, qty }, reason: input.reason }, session);
+    await audit(req, { action: "availability.block", entity: "inventory", entityId: inv._id, after: { blockId: String(b!._id), from: input.from, to: input.to, qty, type: input.type ?? "not_available" }, reason: input.reason }, session);
     return toHoldView(b!.toObject());
   });
 }
 
 export async function removeBlock(req: Request, inventoryId: string, blockId: string, vendorId?: string) {
   const b = await AvailabilityBlock.findOneAndUpdate(
-    { _id: blockId, inventoryId, kind: "block", status: "blocked", ...(vendorId ? { vendorId, source: "vendor" } : {}) },
+    { _id: blockId, inventoryId, kind: "block", status: "blocked", externalBookingId: null, ...(vendorId ? { vendorId, source: "vendor" } : {}) },
     { $set: { status: "released", endedAt: new Date(), endedBy: req.user!.userId } },
     { returnDocument: "after" },
   ).lean().catch(() => null);

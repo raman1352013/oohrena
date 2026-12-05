@@ -94,6 +94,7 @@ In build order. Each line is one feature branch.
 | A06 | Settlement records (`STL-`) | P0 | Payables + payouts exist; no settlement entity linking them. |
 | T02 | Separate commission / platform-revenue ledgers | P0 | Reconciliation report computes them; no append-only ledgers. Build plan P4, blocked on D2. |
 | T05 | Backup + restore drill | P0 | Ops task on Atlas, not code. |
+| V10 | External booking records | P1 | ✅ Built (Dec 2026): `XBK-` records under Vendor → My bookings; block marketplace dates in the same transaction as holds/bookings (VBCC T27); maintenance / not-available block status; CSV export. |
 | V16/A12 | Plans and entitlements tables (Basic only) | P1 | Not started. |
 | V15/A14 | Support tickets | P1 | Not started. |
 | T06 | Hindi UI | P1 | Text is not externalised yet. |

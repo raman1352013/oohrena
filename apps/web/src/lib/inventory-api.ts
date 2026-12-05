@@ -210,6 +210,16 @@ export const useMyInventory = () =>
     queryFn: () => api<Page<Listing>>("/vendors/me/inventory?pageSize=100"),
   });
 
+/** What each own site is today (booked incl. external bookings, maintenance, not available). Free sites are absent. */
+export const useSiteStatusToday = () =>
+  useQuery({
+    queryKey: ["owner-calendar", "status-today"],
+    queryFn: () =>
+      api<{ date: string; items: { inventoryId: string; state: "booked" | "maintenance" | "not_available" }[] }>(
+        "/vendors/me/inventory/status-today",
+      ),
+  });
+
 function useInventoryMutation<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({

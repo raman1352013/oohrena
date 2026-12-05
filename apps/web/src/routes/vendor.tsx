@@ -20,6 +20,7 @@ import { VendorDashboard } from "@/components/app/vendor/VendorDashboard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { GiftBox } from "@/components/app/GiftBox";
 import { ServiceWorkOrdersCard } from "@/components/app/vendor/ServiceWorkOrdersCard";
+import { ExternalBookingsPanel } from "@/components/app/vendor/ExternalBookingsPanel";
 
 export const Route = createFileRoute("/vendor")({
   validateSearch: (search: Record<string, unknown>): { tab?: VendorTab | undefined } => {
@@ -161,6 +162,10 @@ function VendorHub() {
         )}
 
         {currentTab === "requests" && (isOwner || isManager) && <RequestsCard />}
+
+        {currentTab === "bookings" && (isOwner || isManager || isAccounts) && (
+          <ExternalBookingsPanel canWrite={isOwner || isManager} />
+        )}
 
         {currentTab === "work-orders" && !isAccounts && (
           <div className="space-y-6">

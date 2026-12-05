@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { AVAILABILITY_STATE_LABEL, type AvailabilityState } from "@oohrena/shared";
+import { AVAILABILITY_STATE_LABEL, BLOCK_TYPE_LABEL, type AvailabilityState } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useAvailabilityActions, useOwnerCalendar, type Entry } from "@/lib/marketplace-api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Btn, Pill } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { Field } from "@/components/app/AuthShell";
+import { Label } from "@/components/ui/label";
+import { selectCls } from "@/lib/format";
 import { AvailabilityCalendar } from "@/components/app/AvailabilityCalendar";
 
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -44,6 +46,7 @@ export function OwnerAvailabilityDialog({
     to: iso(Date.now() + 36 * 86_400_000),
     qty: "1",
     reason: "",
+    type: "not_available" as "maintenance" | "not_available",
   });
   const [err, setErr] = useState<string>();
   if (!listing) return null;
@@ -64,6 +67,7 @@ export function OwnerAvailabilityDialog({
         to: form.to,
         ...(cap > 1 ? { qty: Number(form.qty) } : {}),
         reason: form.reason.trim(),
+        type: form.type,
       }),
       "Dates blocked",
     );
@@ -192,14 +196,27 @@ export function OwnerAvailabilityDialog({
               ) : (
                 <div />
               )}
-              <div />
+              <div className="space-y-1.5">
+                <Label htmlFor="atype">Status</Label>
+                <select
+                  id="atype"
+                  className={selectCls}
+                  value={form.type}
+                  onChange={(e) =>
+                    setForm({ ...form, type: e.target.value as "maintenance" | "not_available" })
+                  }
+                >
+                  <option value="not_available">{BLOCK_TYPE_LABEL.not_available}</option>
+                  <option value="maintenance">{BLOCK_TYPE_LABEL.maintenance}</option>
+                </select>
+              </div>
               <Field
                 id="ar"
                 className="sm:col-span-4"
                 label={
                   scope === "admin"
                     ? "Reason / note (reason required to block)"
-                    : "Reason (e.g. maintenance, sold offline)"
+                    : "Reason"
                 }
                 value={form.reason}
                 onChange={(e) => setForm({ ...form, reason: e.target.value })}
@@ -239,16 +256,30 @@ function EntryRow({
 }) {
   const label =
     e.kind === "block"
-      ? "Blocked"
+      ? BLOCK_TYPE_LABEL[e.blockType ?? "not_available"]
       : e.kind === "booking"
         ? "Booked"
         : (AVAILABILITY_STATE_LABEL[
             (e.status === "held" ? "hold" : e.status) as AvailabilityState
           ] ?? e.status);
-  const canEnd = (e.kind === "hold" && scope === "admin") || e.kind === "block";
+  // An external booking's block is changed or cancelled from its own record (My bookings), never here.
+  const canEnd =
+    (e.kind === "hold" && scope === "admin") || (e.kind === "block" && !e.externalBookingId);
   return (
     <div className="px-3 py-2 flex flex-wrap items-center gap-3">
-      <Pill tone={e.kind === "block" ? "neutral" : e.kind === "booking" ? "navy" : "hold"}>
+      <Pill
+        tone={
+          e.blockType === "external_booking"
+            ? "navy"
+            : e.blockType === "maintenance"
+              ? "hold"
+              : e.kind === "block"
+                ? "neutral"
+                : e.kind === "booking"
+                  ? "navy"
+                  : "hold"
+        }
+      >
         {label}
       </Pill>
       <span className="font-mono text-[12px]">

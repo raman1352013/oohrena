@@ -26,6 +26,7 @@ All business entities use human-readable, sequentially generated IDs produced by
 | `TXI` | Tax Invoice | `TXI-YYYY-000001` | `TXI-2026-000001` | Official GST billing document |
 | `CRN` | Credit Note | `CRN-YYYY-000001` | `CRN-2026-000001` | Refund / cancellation credit |
 | `PAY` | Payment Transaction | `PAY-YYYY-000001` | `PAY-2026-000001` | Client receipt or vendor payout |
+| `XBK` | Vendor's external booking | `XBK-YYYY-000001` | `XBK-2026-000001` | VBCC Basic: the vendor's own sale outside OOHRENA. Status `active` → `cancelled` (reason required); shown stage Booked / Campaign running / Completed is derived from the dates. Blocks the same days on the marketplace. |
 
 ---
 

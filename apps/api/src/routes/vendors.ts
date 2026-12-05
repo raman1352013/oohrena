@@ -21,6 +21,7 @@ import { vendorInventoryRoutes } from "./vendor-inventory.js";
 import { vendorWorkOrderRoutes } from "./deals.js";
 import { vendorServiceWorkOrderRoutes } from "./service-work-orders.js";
 import { slotView } from "./execution.js";
+import { vendorExternalBookingRoutes } from "./external-bookings.js";
 import { ownPayables } from "./finance.js";
 import { overdueSlots } from "../services/execution.js";
 import { getOnboardingState, saveOnboardingStep, submitOnboarding } from "../services/onboarding.js";
@@ -286,6 +287,7 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
   r.use("/me/inventory", vendorInventoryRoutes(cfg));
   r.use("/me/work-orders", vendorWorkOrderRoutes());
   r.use("/me/service-work-orders", vendorServiceWorkOrderRoutes(cfg));
+  r.use("/me/external-bookings", vendorExternalBookingRoutes());
   r.get("/me/payables", requireVendorRole("owner", "accounts"), async (req, res) => {
     const v = await currentVendor(req);
     res.json({ data: await ownPayables(v._id) });

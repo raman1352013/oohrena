@@ -8,6 +8,7 @@ export * from "./vendor-onboarding";
 export * from "./geo";
 export * from "./referral";
 export * from "./availability";
+export * from "./external-bookings";
 export * from "./quote";
 export * from "./execution";
 export * from "./finance";

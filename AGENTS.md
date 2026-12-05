@@ -48,7 +48,7 @@ docs/             requirements PDF + these instruction documents
 
 ```sh
 npm install                 # .npmrc sets legacy-peer-deps (needed for a vitest peer-dep bug in npm 10)
-npm run dev:api:memory      # API on :4000 with an in-memory MongoDB + seeded test accounts (data resets on restart)
+npm run dev:api:memory      # API on :4000 with an in-memory MongoDB + test accounts + demo data (resets on restart; DEMO_DATA=0 = empty)
 npm run dev:api             # API against MONGODB_URI from apps/api/.env (must be a replica set)
 npm run dev:web             # web on :8080, proxies /api to :4000
 npm test                    # all workspaces (api tests start their own in-memory replica set)

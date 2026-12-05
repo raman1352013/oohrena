@@ -311,7 +311,14 @@ export function adminTowerRoutes(cfg: Config) {
       AvailabilityBlock.countDocuments({ kind: "hold", status: { $in: ["held", "pending_vendor"] }, expiresAt: { $gt: now, $lt: new Date(now.getTime() + 12 * 3600_000) } }),
       Quote.countDocuments({ status: "released", validUntil: { $lt: today } }),
     ]);
-    const [proofsToVerify, overdueProofs, openIssues] = await Promise.all([Proof.countDocuments({ status: "uploaded" }), overdueSlots().then((x) => x.length), Issue.countDocuments({ status: { $ne: "resolved" } })]);
+    // A Layer 1 before/after set is one item to review, however many photos it has.
+    const [singleProofs, installationSets, overdueProofs, openIssues] = await Promise.all([
+      Proof.countDocuments({ status: "uploaded", submissionId: null }),
+      Proof.distinct("submissionId", { status: "uploaded", submissionId: { $ne: null } }).then((x) => x.length),
+      overdueSlots().then((x) => x.length),
+      Issue.countDocuments({ status: { $ne: "resolved" } }),
+    ]);
+    const proofsToVerify = singleProofs + installationSets;
     const by = (rows: { _id: string; n: number }[]) => Object.fromEntries(rows.map((x) => [x._id, x.n]));
     res.json({
       data: {

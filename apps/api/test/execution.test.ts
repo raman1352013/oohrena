@@ -7,7 +7,7 @@ import { AuditLog } from "../src/models/audit-log.js";
 import { WorkOrder } from "../src/models/booking.js";
 import { ProofSchedule } from "../src/models/execution.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
-import { approvedVendor, bookedWorkOrder, png } from "./fixtures.js";
+import { approvedVendor, approveInstallation, bookedWorkOrder, installationProof, png } from "./fixtures.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-ex-"));
 const { app, cfg } = testApp({ UPLOAD_DIR: uploadDir });
@@ -54,7 +54,7 @@ describe("T-10 Proof upload and verification", () => {
     const noProof = await setStatus(x.woId, "installed");
     expect(noProof.status).toBe(409);
     expect(noProof.body.error.message).toMatch(/installation proof/);
-    expect((await upload(x.woId, x.inv, { lat: 26.21, lng: 78.17 })).status).toBe(201);
+    expect((await installationProof(app, vendor.token, x.woId, x.inv, { lat: 26.21, lng: 78.17 })).status).toBe(201);
     expect((await setStatus(x.woId, "installed")).body.data.status).toBe("installed");
     expect((await setStatus(x.woId, "installed")).status).toBe(409);
     // Booking and campaign follow: first site live → booking Live, with history.
@@ -66,6 +66,7 @@ describe("T-10 Proof upload and verification", () => {
 
   it("proof carries the server timestamp, links to Booking/WO/Campaign, and labels GPS exactly", async () => {
     const x = await bookedWorkOrder(app, admin.token, vendor);
+    expect((await installationProof(app, vendor.token, x.woId, x.inv)).status).toBe(201);
     const before = Date.now();
     const deviceTime = "2020-01-01T10:00:00+05:30"; // a wrong phone clock must not become the proof time
     const withGps = await upload(x.woId, x.inv, { lat: 26.2124, lng: 78.1772, accuracyM: 8, capturedAt: deviceTime });
@@ -73,32 +74,35 @@ describe("T-10 Proof upload and verification", () => {
     expect(d.proofId).toMatch(/^PRF-\d{4}-\d{6}$/);
     expect(new Date(d.uploadedAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
     expect(new Date(d.capturedAt).toISOString()).toBe(new Date(deviceTime).toISOString());
-    expect(d).toMatchObject({ bookingId: x.bookingId, workOrderId: x.woId, type: "before", gpsSource: "device" });
+    expect(d).toMatchObject({ bookingId: x.bookingId, workOrderId: x.woId, type: "periodic", gpsSource: "device" });
     expect(d.campaignId).toMatch(/^CMP-/);
     expect(d.gpsLabel).toMatch(/^Location captured by device \(±8 m\) · \d+ m from site$/);
     const noGps = await upload(x.woId, x.inv);
     expect(noGps.body.data).toMatchObject({ gpsSource: "none", gpsLabel: "Location not captured" });
     expect(JSON.stringify([d, noGps.body.data])).not.toMatch(/verified/i);
+    expect(noGps.body.data.flags).toEqual([{ code: "gps_missing", detail: null, refProofId: null }]);
   });
 
   it("rejection needs a reason, returns to the vendor, and re-upload replaces it", async () => {
     const x = await bookedWorkOrder(app, admin.token, vendor);
+    expect((await installationProof(app, vendor.token, x.woId, x.inv)).status).toBe(201);
     const p = (await upload(x.woId, x.inv)).body.data;
     expect((await request(app).post(`/api/v1/admin/proofs/${p.proofId}/decision`).set(A()).send({ decision: "reject" })).status).toBe(400);
     const rej = await request(app).post(`/api/v1/admin/proofs/${p.proofId}/decision`).set(A()).send({ decision: "reject", reason: "Creative not visible — photo too dark" });
     expect(rej.body.data.status).toBe("rejected");
     const e = (await exec(x.woId)).body.data;
-    expect(e.proofs[0]).toMatchObject({ status: "rejected", rejectReason: "Creative not visible — photo too dark" });
-    expect(e.schedule[0].status).toBe("rejected");
+    expect(e.proofs.find((q: { proofId: string }) => q.proofId === p.proofId)).toMatchObject({ status: "rejected", rejectReason: "Creative not visible — photo too dark" });
+    expect(e.schedule[1].status).toBe("rejected");
     const again = (await upload(x.woId, x.inv)).body.data;
-    expect(again.type).toBe("before");
-    expect((await exec(x.woId)).body.data.schedule[0]).toMatchObject({ status: "uploaded", latestProofId: again.proofId });
+    expect(again.type).toBe("periodic");
+    expect((await exec(x.woId)).body.data.schedule[1]).toMatchObject({ status: "uploaded", latestProofId: again.proofId });
     expect((await request(app).post(`/api/v1/admin/proofs/${p.proofId}/decision`).set(A()).send({ decision: "verify" })).status).toBe(409);
     expect(await AuditLog.countDocuments({ action: "proof.reupload", entityId: again.proofId })).toBe(1);
   });
 
   it("client gallery shows only verified proof for their own booking, via expiring signed links", async () => {
     const x = await bookedWorkOrder(app, admin.token, vendor);
+    expect((await installationProof(app, vendor.token, x.woId, x.inv)).status).toBe(201);
     const a = (await upload(x.woId, x.inv)).body.data;
     await upload(x.woId, x.inv); // second, left unverified
     await request(app).post(`/api/v1/admin/proofs/${a.proofId}/decision`).set(A()).send({ decision: "verify" });
@@ -140,7 +144,7 @@ describe("T-10 Proof upload and verification", () => {
 describe("Issue Raised workflow → admin issue tracker", () => {
   it("raising an issue pauses the work order; resolving it (with notes) restores the previous state", async () => {
     const x = await bookedWorkOrder(app, admin.token, vendor);
-    await upload(x.woId, x.inv);
+    await installationProof(app, vendor.token, x.woId, x.inv);
     await setStatus(x.woId, "installed");
     const campaignId = (await exec(x.woId)).body.data.campaignId;
     const iss = await request(app).post(`/api/v1/campaigns/${campaignId}/issues`).set(V()).send({ workOrderId: x.woId, category: "damage", description: "Flex torn by storm on day 3" });
@@ -170,7 +174,7 @@ describe("Issue Raised workflow → admin issue tracker", () => {
 describe("Completion", () => {
   it("can't complete before the end date; completing every site completes the booking", async () => {
     const x = await bookedWorkOrder(app, admin.token, vendor);
-    await upload(x.woId, x.inv);
+    await installationProof(app, vendor.token, x.woId, x.inv);
     await setStatus(x.woId, "installed");
     await setStatus(x.woId, "inspection_due");
     expect((await setStatus(x.woId, "completed")).status).toBe(409);
@@ -193,7 +197,7 @@ describe("Campaign monitoring board (Module 3)", () => {
     expect(row.proofs).toEqual({ verified: 0, toReview: 0, overdue: 0 });
     expect(row.openIssues).toBe(0);
 
-    expect((await upload(x.woId, x.inv)).status).toBe(201);
+    expect((await installationProof(app, vendor.token, x.woId, x.inv)).status).toBe(201);
     const after = (await request(app).get("/api/v1/admin/campaigns").set(A())).body.data.find(
       (c: { bookingId: string }) => c.bookingId === x.bookingId,
     );

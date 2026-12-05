@@ -7,6 +7,7 @@ import { AuditLog } from "../src/models/audit-log.js";
 import { Booking } from "../src/models/booking.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { PDF, approvedVendor, bookedWorkOrder, png } from "./fixtures.js";
+import { approveInstallation, installationProof } from "./fixtures.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-fin-"));
 const { app, cfg } = testApp({ UPLOAD_DIR: uploadDir });
@@ -96,8 +97,8 @@ describe("Vendor payable, commission and reconciliation", () => {
     expect((await pay("vendor-payments", fin1.token, { bookingId: x.bookingId, vendorId: vendor.vendorId, amount: 100 })).status).toBe(409); // not due yet
 
     // Execution evidence: proof uploaded and verified → payable due.
-    const proof = await request(app).post(`/api/v1/work-orders/${x.woId}/proofs`).set(bearer(vendor.token)).field("inventoryId", x.inv).attach("file", png(1), { filename: "p.png", contentType: "image/png" });
-    await request(app).post(`/api/v1/admin/proofs/${proof.body.data.proofId}/decision`).set(bearer(admin.token)).send({ decision: "verify" });
+    const proof = await installationProof(app, vendor.token, x.woId, x.inv);
+    expect((await approveInstallation(app, admin.token, proof.body.data.submissionId)).status).toBe(200);
     pv = (await request(app).get("/api/v1/vendors/me/payables").set(bearer(vendor.token))).body.data.payables.find((p: { bookingId: string }) => p.bookingId === x.bookingId);
     expect(pv.status).toBe("due");
 

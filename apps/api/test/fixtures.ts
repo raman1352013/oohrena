@@ -62,3 +62,16 @@ export async function bookedWorkOrder(app: Express, adminToken: string, vendor: 
   expect(wo.status, JSON.stringify(wo.body)).toBe(201);
   return { inv, client, leadId, quoteId, bookingId, woId: wo.body.data[0].workOrderId as string, from, to };
 }
+
+/** P-8 Layer 1: one before and one after photo (fresh bytes) with the installer's name. Returns the response. */
+export function installationProof(app: Express, token: string, woId: string, inv: string, fields: Record<string, string | number> = {}, o: { before?: number; after?: number } = {}) {
+  let r = request(app).post(`/api/v1/work-orders/${woId}/installation-proof`).set(bearer(token)).field("inventoryId", inv).field("installerName", "Ramesh Kumar");
+  for (const [k, v] of Object.entries(fields)) r = r.field(k, String(v));
+  for (let i = 0; i < (o.before ?? 1); i++) r = r.attach("before", png(Math.random()), { filename: `before-${i}.png`, contentType: "image/png" });
+  for (let i = 0; i < (o.after ?? 1); i++) r = r.attach("after", png(Math.random()), { filename: `after-${i}.png`, contentType: "image/png" });
+  return r;
+}
+
+/** Admin approves a Layer 1 set (a reason is given so flagged sets pass too). */
+export const approveInstallation = (app: Express, adminToken: string, submissionId: string) =>
+  request(app).post(`/api/v1/admin/installation-proofs/${submissionId}/decision`).set(bearer(adminToken)).send({ decision: "approve", reason: "Checked on review" });

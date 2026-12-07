@@ -44,3 +44,7 @@ docs/DOC-*.pdf
 
 # Vercel build output
 .vercel
+
+# local backup archives (may contain .env and uploads)
+*.7z
+*.zip

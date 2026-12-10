@@ -11,13 +11,12 @@ import { Client, User } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, type InventoryDoc } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { toPublic } from "../services/inventory.js";
-import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 import { notify } from "../services/notifications.js";
 
-type LeadDoc = { _id: string; source: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; category?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; status: string; contact?: { name?: string; email?: string; mobile?: string; company?: string } | null; createdAt: Date; updatedAt: Date };
+type LeadDoc = { _id: string; source: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; category?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; brief?: Record<string, unknown> | null; status: string; contact?: { name?: string; email?: string; mobile?: string; company?: string } | null; createdAt: Date; updatedAt: Date };
 const view = (l: LeadDoc, admin = false) => ({
   leadId: l._id, source: l.source, status: l.status, inventoryIds: l.inventoryIds, city: l.city ?? null, category: l.category ?? null,
-  from: fromDay(l.from.getTime()), to: fromDay(l.to.getTime()), qty: l.qty, budget: l.budget ?? null, requirement: l.requirement,
+  from: fromDay(l.from.getTime()), to: fromDay(l.to.getTime()), qty: l.qty, budget: l.budget ?? null, requirement: l.requirement, brief: l.brief ?? null,
   createdAt: l.createdAt, updatedAt: l.updatedAt,
   ...(admin ? { clientId: l.clientId ?? null, contact: l.contact ?? null } : {}),
 });
@@ -33,7 +32,7 @@ export function leadRoutes() {
     if (!client) throw notFound("Client profile not found");
     const ids = [...new Set(input.inventoryIds)];
     if (ids.length) {
-      const items = await Inventory.find(withCityFilter({ _id: { $in: ids }, status: "approved" }, await cityVisibilityFilter(req.user!.role))).select("_id dataType title").lean();
+      const items = await Inventory.find({ _id: { $in: ids }, status: "approved" }).select("_id dataType title").lean();
       const missing = ids.filter((id) => !items.some((i) => i._id === id));
       if (missing.length) throw new AppError(409, "CONFLICT", `These items are not available on the marketplace: ${missing.join(", ")}`);
       const demo = items.filter((i) => i.dataType !== "VERIFIED");
@@ -43,7 +42,7 @@ export function leadRoutes() {
     const leadId = await nextId("LD");
     const lead = await Lead.create({
       _id: leadId, source: "web", clientId: client._id, createdBy: req.user!.userId, inventoryIds: ids, city: input.city ?? null, category: input.category ?? null,
-      from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), qty: input.qty, budget: input.budget ?? null, requirement: input.requirement, status: "new",
+      from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), qty: input.qty, budget: input.budget ?? null, requirement: input.requirement, brief: input.brief ?? null, status: "new",
       contact: { name: user?.fullName, email: user?.email, mobile: user?.mobile, company: client.companyName },
     });
     // Duplicate inquiry check: same client, overlapping dates, any shared item, still open → flag for Admin (not blocked).
@@ -120,7 +119,7 @@ export function shortlistRoutes() {
   r.get("/", async (req, res) => res.json({ data: await load(req.user!.orgId!) }));
   r.post("/", validateBody(z.object({ inventoryId: z.string().trim().min(1).max(30) })), async (req, res) => {
     const { inventoryId } = req.body as { inventoryId: string };
-    if (!(await Inventory.exists(withCityFilter({ _id: inventoryId, status: "approved" }, await cityVisibilityFilter(req.user!.role))))) throw notFound("Listing not found");
+    if (!(await Inventory.exists({ _id: inventoryId, status: "approved" }))) throw notFound("Listing not found");
     const s = await Shortlist.findOne({ clientId: req.user!.orgId }).lean();
     if ((s?.items.length ?? 0) >= 50) throw new AppError(409, "CONFLICT", "Your shortlist can hold up to 50 items");
     await Shortlist.updateOne(

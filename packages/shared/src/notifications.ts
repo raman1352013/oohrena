@@ -21,6 +21,7 @@ export const NOTIFICATION_EVENTS = [
   "vendor.kyc.decision",
   "vendor.onboarding.submitted",
   "inventory.decision",
+  "inventory.permit.expiry",
   "proof.overdue",
   "user.invited",
   "user.password_reset",

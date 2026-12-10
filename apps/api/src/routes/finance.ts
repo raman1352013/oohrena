@@ -9,6 +9,7 @@ import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { decryptString } from "../lib/crypto.js";
 import { badRequest, notFound } from "../lib/errors.js";
+import { withIdempotency } from "../lib/idempotency.js";
 import { renderPdf, pdfMoney } from "../lib/pdf.js";
 import { readUpload } from "../lib/storage.js";
 import { requireAuth, requirePermission, requireRecentAuth } from "../middleware/auth.js";
@@ -114,10 +115,12 @@ export function financeRoutes(cfg: Config) {
 
   /* ---------- Payments: record (maker) → verify (checker) ---------- */
   const recorder = (direction: PaymentDirection, schema: z.ZodTypeAny) => async (req: import("express").Request, res: import("express").Response) => {
-    const meta = schema.safeParse(req.body ?? {});
-    if (!meta.success) throw badRequest("Please check the payment details", meta.error.flatten());
-    const p = await recordPayment(cfg, req, direction, meta.data as never, req.file);
-    res.status(201).json({ data: paymentView(p as never, "finance") });
+    await withIdempotency(req, res, 201, async () => {
+      const meta = schema.safeParse(req.body ?? {});
+      if (!meta.success) throw badRequest("Please check the payment details", meta.error.flatten());
+      const p = await recordPayment(cfg, req, direction, meta.data as never, req.file);
+      return paymentView(p as never, "finance");
+    });
   };
   r.post("/payments", requirePermission("finance.record"), upload.single("file"), recorder("client_receipt", paymentMetaInput));
   r.post("/vendor-payments", requirePermission("finance.record"), upload.single("file"), recorder("vendor_payout", vendorPayoutMetaInput));

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { KYC_STATUSES, KYC_TRANSITIONS, REQUIRED_KYC_DOCS, kycDecisionInput, vendorReviewInput, type KycStatus, type VendorReview, type VendorReviewInput } from "@oohrena/shared";
+import { KYC_STATUSES, KYC_TRANSITIONS, PARTNER_CATEGORIES, REQUIRED_KYC_DOCS, kycDecisionInput, partnerCategoryDecisionInput, vendorReviewInput, type KycStatus, type PartnerCategory, type VendorReview, type VendorReviewInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -12,6 +12,7 @@ import { VendorDocument } from "../models/vendor-kyc.js";
 import { kycDocsFor, maskPan, maskedBank } from "./vendors.js";
 import { notify } from "../services/notifications.js";
 import { onVendorRejected, tryQualify } from "../services/referrals.js";
+import { decidePartnerCategory } from "../services/governance.js";
 
 const listQuery = z.object({
   kycStatus: z.enum(KYC_STATUSES).optional(),
@@ -51,7 +52,9 @@ export function adminVendorRoutes() {
           const d = docCounts.find((x) => x._id === v._id);
           const u = users.find((x) => x._id === v.userId);
           return {
-            vendorId: v._id, legalName: v.legalName, city: v.city, pan: maskPan(v.pan), gstin: v.gstin, categories: v.categories, kycStatus: v.kycStatus, kycReason: v.kycReason,
+            vendorId: v._id, legalName: v.legalName, city: v.city, pan: maskPan(v.pan), gstin: v.gstin, categories: v.categories,
+            categoryApprovals: v.categoryApprovals ?? [],
+            kycStatus: v.kycStatus, kycReason: v.kycReason,
             contactName: u?.fullName ?? null, documentCount: d?.n ?? 0,
             missingDocuments: REQUIRED_KYC_DOCS.filter((t) => !d?.types.includes(t)),
             listingCount: invCounts.find((x) => x._id === v._id)?.n ?? 0, createdAt: v.createdAt, approvedAt: v.approvedAt,
@@ -70,7 +73,9 @@ export function adminVendorRoutes() {
     await audit(req, { action: "vendor.kyc.view", entity: "vendor", entityId: v._id });
     res.json({
       data: {
-        vendorId: v._id, legalName: v.legalName, city: v.city, pan: v.pan, gstin: v.gstin, categories: v.categories, kycStatus: v.kycStatus, kycReason: v.kycReason,
+        vendorId: v._id, legalName: v.legalName, city: v.city, pan: v.pan, gstin: v.gstin, categories: v.categories,
+        categoryApprovals: v.categoryApprovals ?? [],
+        kycStatus: v.kycStatus, kycReason: v.kycReason,
         approvedBy: v.approvedBy, approvedAt: v.approvedAt, createdAt: v.createdAt,
         contact: u ? { name: u.fullName, email: u.email, mobile: u.mobile } : null,
         documents: await kycDocsFor(v._id),
@@ -145,6 +150,21 @@ export function adminVendorRoutes() {
     });
     res.json({ data: out });
   });
+
+  /** Independent per-category partner approval (Media Owner / Media Vendor / Printing / Execution / Monitoring). */
+  r.post(
+    "/:id/categories/:category/decision",
+    requirePermission("partner.categories.decide"),
+    validateBody(partnerCategoryDecisionInput),
+    async (req, res) => {
+      const cat = String(req.params.category);
+      if (!(PARTNER_CATEGORIES as readonly string[]).includes(cat)) {
+        throw badRequest(`Invalid partner category: ${cat}`);
+      }
+      const out = await decidePartnerCategory(req, String(req.params.id), cat as PartnerCategory, req.body);
+      res.json({ data: out });
+    },
+  );
 
   return r;
 }

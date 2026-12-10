@@ -1,7 +1,5 @@
 # OOHRENA — next tasks (handoff for the next developer)
 
-> **Older plan.** Current status and the next task (P-9 All Clear) are in `docs/HANDOFF_REMAINING_TASKS.md` — start there. Use this file for the vendor-blueprint Sprint 1/2 list and decisions D1–D7.
-
 Updated: 24 Nov 2026. This is the **starting point** for whoever picks up the work (a developer or an AI coding agent such as Claude).
 Details and acceptance tests for every task live in `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md`; this file says what is done, what is blocked, and what to do next, in order.
 

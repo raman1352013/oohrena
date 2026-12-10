@@ -5,7 +5,6 @@ import type { Config } from "../config.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { blocksFor, computeDays, summarise } from "../services/availability.js";
 import { searchInventory } from "../services/search.js";
-import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 import { readUpload } from "../lib/storage.js";
 import { parseQuery } from "../middleware/validate.js";
 import { StoredFile } from "../models/files.js";
@@ -50,36 +49,35 @@ export function inventoryRoutes(cfg: Config) {
       const re = new RegExp(escapeRe(q.q), "i");
       filter.$or = [{ title: re }, { city: re }, { locality: re }, { landmark: re }, { pin: q.q }, { _id: q.q.toUpperCase() }];
     }
-    const scoped = withCityFilter(filter, await cityVisibilityFilter(req.user?.role));
     const [items, total] = await Promise.all([
-      Inventory.find(scoped).sort({ updatedAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean<InventoryDoc[]>(),
-      Inventory.countDocuments(scoped),
+      Inventory.find(filter).sort({ updatedAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean<InventoryDoc[]>(),
+      Inventory.countDocuments(filter),
     ]);
     res.json({ data: { items: items.map(toPublic), total, page: q.page, pageSize: q.pageSize } });
   });
 
   /** Module 1/5: search by text, city, locality, landmark, PIN, GPS radius, budget, category and dates. */
   r.get("/search", async (req, res) => {
-    res.json({ data: await searchInventory(parseQuery(searchQuery, req), req.user?.role) });
+    res.json({ data: await searchInventory(parseQuery(searchQuery, req)) });
   });
 
   /** Map view: same filters, constrained to a bounding box (bbox=minLng,minLat,maxLng,maxLat) or radius. */
   r.get("/search/geo", async (req, res) => {
     const q = parseQuery(searchQuery, req);
     if (!q.bbox && q.lat === undefined) throw badRequest("Give a map bounding box (bbox) or a point (lat, lng)");
-    res.json({ data: await searchInventory({ ...q, pageSize: 100 }, req.user?.role) });
+    res.json({ data: await searchInventory({ ...q, pageSize: 100 }) });
   });
 
   /** Side-by-side compare of up to 4 approved listings. */
   r.get("/compare", async (req, res) => {
     const { ids } = parseQuery(z.object({ ids: z.string().trim().min(1) }), req);
     const list = [...new Set(ids.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 4);
-    const items = await Inventory.find(withCityFilter({ _id: { $in: list }, status: "approved" }, await cityVisibilityFilter(req.user?.role))).lean<InventoryDoc[]>();
+    const items = await Inventory.find({ _id: { $in: list }, status: "approved" }).lean<InventoryDoc[]>();
     res.json({ data: list.map((id) => items.find((i) => i._id === id)).filter(Boolean).map((i) => toPublic(i!)) });
   });
 
   r.get("/:id", async (req, res) => {
-    const i = await Inventory.findOne(withCityFilter({ _id: String(req.params.id), status: "approved" }, await cityVisibilityFilter(req.user?.role))).lean<InventoryDoc>();
+    const i = await Inventory.findOne({ _id: String(req.params.id), status: "approved" }).lean<InventoryDoc>();
     if (!i) throw notFound("Listing not found");
     res.json({ data: toPublic(i) });
   });
@@ -87,7 +85,7 @@ export function inventoryRoutes(cfg: Config) {
   /** Day-by-day calendar for an approved listing. Never reveals who holds a date. */
   r.get("/:id/availability", async (req, res) => {
     const q = parseQuery(availabilityQuery, req);
-    const i = await Inventory.findOne(withCityFilter({ _id: String(req.params.id), status: "approved" }, await cityVisibilityFilter(req.user?.role))).lean<InventoryDoc>();
+    const i = await Inventory.findOne({ _id: String(req.params.id), status: "approved" }).lean<InventoryDoc>();
     if (!i) throw notFound("Listing not found");
     const days = computeDays(i, await blocksFor([i._id], q.from, q.to), q.from, q.to);
     const cap = capacityFor(i.category, i.quantity, i.attributes as Record<string, unknown>);

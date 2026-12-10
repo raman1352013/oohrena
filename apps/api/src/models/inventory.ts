@@ -1,5 +1,5 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
-import { CATEGORY_IDS, DATA_TYPES, LISTING_STATUSES, PRICING_UNITS } from "@oohrena/shared";
+import { ASSET_AVAILABILITY_STATUSES, CATEGORY_IDS, DATA_TYPES, LISTING_STATUSES, PERMIT_STATUSES, PRICING_UNITS } from "@oohrena/shared";
 
 const photoSchema = new Schema(
   {
@@ -14,6 +14,18 @@ const photoSchema = new Schema(
   { _id: false },
 );
 
+const permitSchema = new Schema(
+  {
+    authorityName: { type: String, default: null },
+    permitNumber: { type: String, default: null },
+    validFrom: { type: Date, default: null },
+    validTo: { type: Date, default: null },
+    status: { type: String, enum: PERMIT_STATUSES, default: "not_required" },
+    documentFileId: { type: String, default: null },
+  },
+  { _id: false },
+);
+
 const inventorySchema = new Schema(
   {
     _id: { type: String, required: true }, // INV-HRD-000001
@@ -22,6 +34,8 @@ const inventorySchema = new Schema(
     title: { type: String, required: true },
     description: { type: String, default: null },
     city: { type: String, required: true },
+    zone: { type: String, default: null },
+    area: { type: String, default: null },
     locality: { type: String, required: true },
     landmark: { type: String, default: null },
     address: { type: String, required: true },
@@ -43,6 +57,8 @@ const inventorySchema = new Schema(
     leadTimeDays: { type: Number, default: null },
     nextFreeDate: { type: String, default: null },
     ownership: { type: String, enum: ["owned", "agreement", "authorised", "other", null], default: null },
+    ownerAuthorizationId: { type: String, default: null, index: true },
+    permit: { type: permitSchema, default: null },
     rateIncludes: { type: Schema.Types.Mixed, default: null },
     printingRate: { type: Number, default: null },
     mountingRate: { type: Number, default: null },
@@ -55,6 +71,8 @@ const inventorySchema = new Schema(
     photos: { type: [photoSchema], default: [] },
     status: { type: String, enum: LISTING_STATUSES, default: "draft", index: true },
     statusReason: { type: String, default: null },
+    /** Operational availability status — strictly independent from approval status (Blueprint Rule #2). */
+    availabilityStatus: { type: String, enum: ASSET_AVAILABILITY_STATUSES, default: "available", index: true },
     /** DEMO records are badged and never bookable; VERIFIED is set by Admin only. */
     dataType: { type: String, enum: [...DATA_TYPES, null], default: null },
     version: { type: Number, default: 1 },
@@ -66,12 +84,14 @@ const inventorySchema = new Schema(
     submittedAt: { type: Date, default: null },
     approvedBy: { type: String, default: null },
     approvedAt: { type: Date, default: null },
+    reverifyAt: { type: Date, default: null, index: true },
     createdBy: { type: String, required: true },
   },
   { timestamps: true, versionKey: false },
 );
 inventorySchema.index({ location: "2dsphere" });
 inventorySchema.index({ status: 1, dataType: 1, city: 1, category: 1 });
+inventorySchema.index({ "permit.validTo": 1 });
 export const Inventory = mongoose.model("Inventory", inventorySchema, "inventory");
 export type InventoryDoc = InferSchemaType<typeof inventorySchema> & { _id: string; createdAt: Date; updatedAt: Date };
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PRICING_UNITS, type PricingUnit } from "./inventory";
-import { daysInclusive, isoDate, toDay } from "./availability";
+import { campaignBriefInput, daysInclusive, isoDate, toDay } from "./availability";
 
 /** Module 6 — quotation & booking rules. Totals are always computed with these functions on the server. */
 export const GST_PCT = 18; // shown as CGST 9% + SGST 9%
@@ -28,14 +28,8 @@ export type QuoteLineInput = { rate: number; qty: number; billableUnits: number;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const rupee = (n: number) => Math.round(n);
 
-/** P-5: one service line priced from an approved partner rate (client selling × quantity). */
-export const serviceLineAmount = (clientSelling: number, qty: number) => Math.round(clientSelling * qty);
-
-/**
- * Itemised totals: media (rate × qty × billable units) + production + installation + partner service lines
- * (printing / installation / monitoring from approved rate cards), platform fee as its own line, then GST.
- */
-export function computeQuoteTotals(lines: QuoteLineInput[], serviceFeePct = DEFAULT_SERVICE_FEE_PCT, services: { amount: number }[] = []) {
+/** Itemised totals: media (rate × qty × billable units) + production + installation, platform fee as its own line, then GST. */
+export function computeQuoteTotals(lines: QuoteLineInput[], serviceFeePct = DEFAULT_SERVICE_FEE_PCT) {
   const items = lines.map((l) => {
     const media = rupee(l.rate * l.qty * l.billableUnits);
     const production = rupee(l.production);
@@ -45,13 +39,12 @@ export function computeQuoteTotals(lines: QuoteLineInput[], serviceFeePct = DEFA
   const mediaTotal = items.reduce((a, i) => a + i.media, 0);
   const productionTotal = items.reduce((a, i) => a + i.production, 0);
   const installationTotal = items.reduce((a, i) => a + i.installation, 0);
-  const servicesTotal = services.reduce((a, x) => a + rupee(x.amount), 0);
-  const subtotal = mediaTotal + productionTotal + installationTotal + servicesTotal;
+  const subtotal = mediaTotal + productionTotal + installationTotal;
   const serviceFee = rupee((subtotal * serviceFeePct) / 100);
   const taxable = subtotal + serviceFee;
   const cgst = rupee((taxable * GST_PCT) / 200);
   const sgst = rupee((taxable * GST_PCT) / 200);
-  return { items, mediaTotal, productionTotal, installationTotal, servicesTotal, subtotal, serviceFeePct: r2(serviceFeePct), serviceFee, taxable, cgst, sgst, gst: cgst + sgst, total: taxable + cgst + sgst, currency: "INR" as const };
+  return { items, mediaTotal, productionTotal, installationTotal, subtotal, serviceFeePct: r2(serviceFeePct), serviceFee, taxable, cgst, sgst, gst: cgst + sgst, total: taxable + cgst + sgst, currency: "INR" as const };
 }
 export type QuoteTotals = ReturnType<typeof computeQuoteTotals>;
 
@@ -104,41 +97,14 @@ export const quoteItemInput = z.object({
   description: z.string().trim().max(300).optional(),
 }).refine((v) => toDay(v.to) >= toDay(v.from), { path: ["to"], message: "End date must be on or after the start date" });
 
-/**
- * P-5: a partner service on the quote (printing, installation, monitoring…). The server takes the price from the
- * partner's current APPROVED rate version and stores that version on the line; clients never send prices here.
- */
-export const quoteServiceInput = z.object({
-  rateCardId: z.string().trim().min(1, "Choose a partner rate").max(40),
-  qty: z.coerce.number({ error: "Enter a quantity" }).positive("Quantity must be more than 0").max(1_000_000),
-  /** Site this service is for (must be one of the quote's media items), if any. */
-  inventoryId: z.string().trim().min(1).max(40).optional(),
-  description: z.string().trim().max(300).optional(),
-}).strict();
-export type QuoteServiceInput = z.infer<typeof quoteServiceInput>;
-
-export const QUOTE_SERVICE_TYPE_LABEL = {
-  printing: "Printing",
-  execution: "Installation & execution",
-  monitoring: "Monitoring",
-} as const;
-
 export const quoteCreateInput = z.object({
   leadId: z.string().trim().min(1),
   validUntil: isoDate.optional(),
   serviceFeePct: z.coerce.number().min(0).max(50).default(DEFAULT_SERVICE_FEE_PCT),
   items: z.array(quoteItemInput).min(1, "Add at least one media item").max(20),
-  services: z.array(quoteServiceInput).max(50).default([]),
   terms: z.string().trim().max(3000).optional(),
 });
-/** Draft edit: only the fields sent change. No defaults here, so an edit never resets the fee or drops lines. */
-export const quoteUpdateInput = z.object({
-  validUntil: isoDate.optional(),
-  serviceFeePct: z.coerce.number().min(0).max(50).optional(),
-  items: z.array(quoteItemInput).min(1, "Add at least one media item").max(20).optional(),
-  services: z.array(quoteServiceInput).max(50).optional(),
-  terms: z.string().trim().max(3000).optional(),
-});
+export const quoteUpdateInput = quoteCreateInput.omit({ leadId: true }).partial();
 export const quoteDecisionInput = z.object({
   decision: z.enum(["approve", "reject", "revise"]),
   comment: z.string().trim().max(2000).optional(),
@@ -156,6 +122,7 @@ export const adminLeadCreateInput = z.object({
   from: isoDate, to: isoDate,
   budget: z.coerce.number().positive().optional(),
   requirement: z.string().trim().min(10, "Describe the requirement (at least 10 characters)").max(3000),
+  brief: campaignBriefInput.optional(),
 });
 export const bookingCreateInput = z.object({ quoteId: z.string().trim().min(1) });
 export const workOrderInput = z.object({ instructions: z.string().trim().min(5, "Add campaign instructions").max(5000), creativeNote: z.string().trim().max(2000).optional() });

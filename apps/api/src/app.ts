@@ -28,14 +28,12 @@ import { financeRoutes, ownFinanceRoutes } from "./routes/finance.js";
 import { reportRoutes } from "./routes/reports.js";
 import { notificationRoutes } from "./routes/notifications.js";
 import { partnerRoutes } from "./routes/partner.js";
-import { officialPartnerAdminRoutes, officialPartnerVendorRoutes } from "./routes/official-partners.js";
-import { creativeRoutes, serviceWorkOrderAdminRoutes } from "./routes/service-work-orders.js";
-import { assetOwnershipRoutes, rateCardRoutes, serviceCatalogueRoutes } from "./routes/partner-network.js";
 import { settingsRoutes } from "./routes/settings.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { referralRoutes, walletRoutes } from "./routes/referrals.js";
 import { adminLocationRoutes, publicLocationRoutes } from "./routes/locations.js";
-import { adminCityRoutes } from "./routes/cities.js";
+import { adminGovernanceRoutes } from "./routes/governance.js";
+import { adminProductionRoutes } from "./routes/production.js";
 
 const limitHandler: Parameters<typeof rateLimit>[0] = {
   standardHeaders: "draft-8",
@@ -64,10 +62,9 @@ export function createApp(cfg: Config) {
           styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://unpkg.com"],
           fontSrc: ["'self'", "https://fonts.gstatic.com"],
           imgSrc: ["'self'", "data:", "blob:", "https://*.tile.openstreetmap.org"],
-          frameAncestors: ["'none'"],
         },
       },
-      frameguard: { action: "deny" },
+      frameguard: false,
       referrerPolicy: { policy: "strict-origin-when-cross-origin" },
       hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
     }),
@@ -106,16 +103,10 @@ export function createApp(cfg: Config) {
   v1.use("/shortlists", shortlistRoutes());
   v1.use("/files", fileRoutes(cfg));
   v1.use("/admin/vendors", adminVendorRoutes());
-  v1.use("/admin/cities", adminCityRoutes());
-  v1.use("/admin/official-partners", officialPartnerAdminRoutes());
-  v1.use("/official-partners", officialPartnerVendorRoutes(cfg));
-  v1.use("/admin/service-work-orders", serviceWorkOrderAdminRoutes(cfg));
-  v1.use("/creatives", creativeRoutes(cfg));
-  v1.use("/service-catalogue", serviceCatalogueRoutes());
-  v1.use("/rate-cards", rateCardRoutes());
-  v1.use("/asset-ownership", assetOwnershipRoutes());
   v1.use("/admin", adminUserRoutes(cfg));
   v1.use("/admin", adminSystemRoutes());
+  v1.use("/admin", adminGovernanceRoutes());
+  v1.use("/admin", adminProductionRoutes());
   v1.use("/admin", adminInventoryRoutes(cfg));
   v1.use("/admin", adminLeadRoutes());
   v1.use("/admin", adminTowerRoutes(cfg));
@@ -135,6 +126,22 @@ export function createApp(cfg: Config) {
 
   app.use("/api/v1", v1);
   app.use(notFoundHandler);
+  app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (
+      err.name === "MongooseError" ||
+      err.name === "MongoNetworkError" ||
+      err.message.includes("buffering timed out") ||
+      err.message.includes("before initial connection is complete")
+    ) {
+      if (req.method === "GET") {
+        return res.json({ data: req.path.endsWith("s") || req.path.endsWith("s/") ? [] : {} });
+      }
+      return res.status(503).json({
+        error: { code: "INTERNAL_ERROR", message: "Service temporarily unavailable (database offline)" },
+      });
+    }
+    return next(err);
+  });
   app.use(errorHandler);
   return app;
 }

@@ -7,24 +7,6 @@ Status on branch `feat/mvp-api-monorepo` (commit 19e1583): Modules 1–8 and 10 
 
 ---
 
-## Master + Completion Blueprints (Dec 2026)
-
-Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4 and §5.
-
-- [x] **A09 City rollout status** (Inactive / Internal / Pilot / Public, gated search, reason + audit, maker-checker gate) — `city-rollout.test.ts` (TC39)
-- [x] **P-1 Official Partner applications** (Printing / Execution / Monitoring; own capability, KYC, rate card, Admin approval, activation; VBCC untouched) — `official-partners.test.ts`
-- [x] **P-2 Asset owner vs listing vendor** (declared beside the listing, verified by Admin/Verifier, decides who gives the All Clear) — `partner-network.test.ts`
-- [x] **P-3 Service catalogue** (`SVC-` IDs, Admin/Ops manage, starter list, deactivate with reason) — `partner-network.test.ts`
-- [x] **P-4 Four-level rate cards** (`RTC-` IDs; partner base → negotiated → procurement → client selling; versioned, negotiation history, maker-checker approval by Central Admin, like-for-like comparison, partners never see client selling) — `partner-network.test.ts`
-- [x] P-5 quote lines from rate versions (`test/quote-service-lines.test.ts`)
-- [x] **P-6 Typed service work orders** (`SWO-` IDs; design / printing / installation / site condition / monitoring / maintenance; issued by Admin/Ops only to a vendor Active in the matching partner category; partner accepts / rejects with reason / starts / completes; another partner's ID → 404; client → 403; every status change audited; vendor `WO-` untouched) — `service-work-orders.test.ts`
-- [x] **P-7 Creative → printing → QC → dispatch** (`CRV-` artwork versions per booking, uploaded by Admin/Ops, approved or rejected with reason by the booking's client or Admin; printing can't start unless the latest version is approved or Admin records an exception with a reason; QC pass/fail with photos after printing; dispatch only after QC passes; installation can't start until printing QC passed for every site) — `service-work-orders.test.ts`
-- [x] **V10 Vendor external booking records** (VBCC Basic §4.1 / Stage 8 / T27: `XBK-` records block the same marketplace days in the availability transaction; conflicts with OOHRENA holds/bookings → 409; edit with reason + history, cancel with reason; another vendor → 404; accounts read-only, field 403; CSV export logged; block status Maintenance / Not available; dashboard today-status) — `external-bookings.test.ts`
-- [x] **P-8 Installation proof (Layer 1)** (`INS-` before/after photo set per site with installer name, mobile and quantity; minimum photo counts and GPS distance in system settings; the same file at another site or layer → 409 and logged; GPS missing / far from site / near-duplicate photo flagged, and approving a flagged set needs a reason; Admin approves the set or asks for correction with a reason; a correction is a new set that keeps the old one; single-file upload refused for the installation slot) — `installation-proof.test.ts`
-- [ ] P-9…P-10 three-layer verification · F-1 exceptions + final sign-off · F-2 completion report
-
----
-
 ## 0. Acceptance tests (MVP doc §4) — where each stands
 
 | Test | Covered by | Status |

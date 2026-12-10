@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type {
-  LoginInput,
-  RegisterClientInput,
-  RegisterVendorInput,
-  Role,
-  SessionUser,
+import {
+  ROLE_LABELS,
+  ROLES,
+  STAFF_ROLES,
+  type LoginInput,
+  type RegisterClientInput,
+  type RegisterVendorInput,
+  type Role,
+  type SessionUser,
 } from "@oohrena/shared";
 import { api, ApiError } from "./api";
 
@@ -20,21 +23,31 @@ export const ROLE_HOME: Record<Role, "/admin" | "/client" | "/vendor" | "/financ
   verifier: "/admin",
   ops: "/admin",
   auditor: "/admin",
+  partner_manager: "/admin",
+  media_manager: "/admin",
+  procurement_manager: "/admin",
+  campaign_manager: "/admin",
+  printing_manager: "/admin",
+  execution_manager: "/admin",
+  monitoring_manager: "/admin",
+  support_staff: "/admin",
 };
+
+const ADMIN_WORKSPACE_ROLES = STAFF_ROLES.filter((r) => r !== "finance") as readonly Role[];
 
 /**
  * Which signed-in roles may open each workspace. The API enforces access on every endpoint;
  * this only decides what the browser shows.
  */
 export const ROUTE_ROLES: { prefix: string; roles: readonly Role[] }[] = [
-  { prefix: "/admin", roles: ["admin", "verifier", "ops", "auditor"] },
+  { prefix: "/admin", roles: ADMIN_WORKSPACE_ROLES },
   { prefix: "/client", roles: ["client"] },
   { prefix: "/vendor", roles: ["vendor"] },
   { prefix: "/finance", roles: ["finance"] },
   { prefix: "/partner", roles: ["growth_partner"] },
-  { prefix: "/reports", roles: ["admin", "finance", "client", "vendor", "growth_partner", "verifier", "ops", "auditor"] },
-  { prefix: "/print", roles: ["admin", "finance", "client"] },
-  { prefix: "/account", roles: ["admin", "finance", "client", "vendor", "growth_partner", "verifier", "ops", "auditor"] },
+  { prefix: "/reports", roles: ROLES },
+  { prefix: "/print", roles: ["admin", "finance", "client", "campaign_manager", "printing_manager"] },
+  { prefix: "/account", roles: ROLES },
 ];
 /** Only same-app paths are accepted as a post-login destination. */
 export const safeRedirect = (v: unknown) =>
@@ -64,16 +77,7 @@ export function rolesFor(path: string) {
   );
 }
 
-export const ROLE_LABEL: Record<Role, string> = {
-  admin: "Central Admin",
-  client: "Client",
-  vendor: "Vendor",
-  finance: "Finance / Audit",
-  growth_partner: "Growth Partner",
-  verifier: "Asset & KYC Verifier",
-  ops: "Operations",
-  auditor: "Auditor",
-};
+export const ROLE_LABEL: Record<Role, string> = ROLE_LABELS;
 
 export function useSession() {
   return useQuery({

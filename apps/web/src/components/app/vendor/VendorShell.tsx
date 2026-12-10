@@ -1,13 +1,11 @@
 import { type ReactNode } from "react";
 import {
-  BookOpenCheck,
   CalendarCheck,
   CreditCard,
   FileCheck,
   Inbox,
   Layers,
-  MapPinned,
-  ShieldCheck,
+  Printer,
   Store,
   Users,
   Wallet,
@@ -20,14 +18,12 @@ export const VENDOR_TABS = [
   "overview",
   "inventory",
   "requests",
-  "bookings",
   "work-orders",
+  "production",
   "finance",
   "wallet",
   "kyc",
   "team",
-  "partner",
-  "ownership",
 ] as const;
 export type VendorTab = (typeof VENDOR_TABS)[number];
 
@@ -77,9 +73,11 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
                   to("requests", "Requests", Inbox, counts?.requests),
                 ]
               : []),
-            ...(can("owner", "manager", "accounts") ? [to("bookings", "My bookings", BookOpenCheck)] : []),
             ...(can("owner", "manager", "field")
-              ? [to("work-orders", "Work Orders", CalendarCheck, counts?.workOrders)]
+              ? [
+                  to("work-orders", "Work Orders", CalendarCheck, counts?.workOrders),
+                  to("production", "Production", Printer),
+                ]
               : []),
           ],
         },
@@ -91,12 +89,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
               : []),
             to("wallet", "Wallet", Wallet),
             ...(can("owner", "manager")
-              ? [
-                  to("kyc", "KYC & Profile", FileCheck),
-                  to("team", "Team", Users),
-                  to("partner", "Official Partner", ShieldCheck),
-                  to("ownership", "Site Ownership", MapPinned),
-                ]
+              ? [to("kyc", "KYC & Profile", FileCheck), to("team", "Team", Users)]
               : []),
           ],
         },

@@ -1,5 +1,5 @@
 import type { ClientSession } from "mongoose";
-import { categoryDef, formatInventoryId, type PublicListing } from "@oohrena/shared";
+import { categoryDef, formatInventoryId, fromDay, type PublicListing } from "@oohrena/shared";
 import { arePhotosSimilar } from "../lib/phash.js";
 import { Counter } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
@@ -13,11 +13,36 @@ export async function nextInventoryId(category: string, session?: ClientSession)
 }
 
 type Flat = Record<string, unknown>;
+function formatPermit(p: InventoryDoc["permit"]) {
+  if (!p) return null;
+  return {
+    authorityName: p.authorityName ?? null,
+    permitNumber: p.permitNumber ?? null,
+    validFrom: p.validFrom ? fromDay(new Date(p.validFrom).getTime()) : null,
+    validTo: p.validTo ? fromDay(new Date(p.validTo).getTime()) : null,
+    status: p.status ?? "not_required",
+    documentFileId: p.documentFileId ?? null,
+  };
+}
+
+function formatPermitInput(p: InventoryDoc["permit"]) {
+  if (!p) return null;
+  const out: Record<string, unknown> = {};
+  if (p.authorityName) out.authorityName = p.authorityName;
+  if (p.permitNumber) out.permitNumber = p.permitNumber;
+  if (p.validFrom) out.validFrom = fromDay(new Date(p.validFrom).getTime());
+  if (p.validTo) out.validTo = fromDay(new Date(p.validTo).getTime());
+  if (p.status) out.status = p.status;
+  if (p.documentFileId) out.documentFileId = p.documentFileId;
+  return Object.keys(out).length ? out : null;
+}
+
 /** Flattens a listing into comparable fields for history rows. */
 export function flatten(i: InventoryDoc): Flat {
   const [lng, lat] = i.location?.coordinates ?? [];
   const out: Flat = {
-    title: i.title, description: i.description ?? null, city: i.city, locality: i.locality, landmark: i.landmark ?? null,
+    title: i.title, description: i.description ?? null, city: i.city, zone: i.zone ?? null, area: i.area ?? null,
+    locality: i.locality, landmark: i.landmark ?? null,
     address: i.address, pin: i.pin, lat: lat ?? null, lng: lng ?? null, rate: i.rate, pricingUnit: i.pricingUnit, quantity: i.quantity,
     faces: i.faces ?? null, faceDirection: i.faceDirection ?? null, trafficSide: i.trafficSide ?? null, illumination: i.illumination ?? null,
     minBookingDays: i.minBookingDays ?? null, leadTimeDays: i.leadTimeDays ?? null, nextFreeDate: i.nextFreeDate ?? null,
@@ -25,6 +50,9 @@ export function flatten(i: InventoryDoc): Flat {
     printingRate: i.printingRate ?? null, mountingRate: i.mountingRate ?? null,
     gstApplicable: i.gstApplicable ?? null, gstRatePct: i.gstRatePct ?? null,
     rateValidUntil: i.rateValidUntil ?? null, minBookingValue: i.minBookingValue ?? null,
+    ownerAuthorizationId: i.ownerAuthorizationId ?? null,
+    availabilityStatus: i.availabilityStatus ?? "available",
+    permit: formatPermitInput(i.permit),
   };
   for (const [k, v] of Object.entries((i.attributes ?? {}) as Flat)) out[`attributes.${k}`] = v;
   return out;
@@ -118,11 +146,13 @@ export function toPublic(i: InventoryDoc): PublicListing {
   return {
     inventoryId: i._id, title: i.title, category: i.category as PublicListing["category"], categoryName: def.name,
     ...(i.description ? { description: i.description } : {}),
-    city: i.city, locality: i.locality, ...(i.landmark ? { landmark: i.landmark } : {}), pin: i.pin, lat, lng,
+    city: i.city, ...(i.zone ? { zone: i.zone } : {}), ...(i.area ? { area: i.area } : {}),
+    locality: i.locality, ...(i.landmark ? { landmark: i.landmark } : {}), pin: i.pin, lat, lng,
     attributes: (i.attributes ?? {}) as PublicListing["attributes"],
     pricingUnit: i.pricingUnit as PublicListing["pricingUnit"], indicativePrice: i.indicativePrice ?? null, quantity: i.quantity,
     photos: (i.photos ?? []).map((p) => photoUrl(i._id, p.fileId)),
     dataType: (i.dataType ?? null) as PublicListing["dataType"], verified, bookable: verified && !!i.indicativePrice,
+    availabilityStatus: (i.availabilityStatus ?? "available") as PublicListing["availabilityStatus"],
     updatedAt: new Date(i.updatedAt).toISOString(),
   };
 }
@@ -132,7 +162,8 @@ export function toOwnerView(i: InventoryDoc) {
   const [lng, lat] = i.location!.coordinates as [number, number];
   return {
     inventoryId: i._id, vendorId: i.vendorId, category: i.category, categoryName: categoryDef(i.category)?.name ?? i.category,
-    title: i.title, description: i.description ?? null, city: i.city, locality: i.locality, landmark: i.landmark ?? null,
+    title: i.title, description: i.description ?? null, city: i.city, zone: i.zone ?? null, area: i.area ?? null,
+    locality: i.locality, landmark: i.landmark ?? null,
     address: i.address, pin: i.pin, lat, lng, attributes: i.attributes ?? {}, rate: i.rate, pricingUnit: i.pricingUnit,
     quantity: i.quantity, indicativePrice: i.indicativePrice ?? null,
     faces: i.faces ?? null, faceDirection: i.faceDirection ?? null, trafficSide: i.trafficSide ?? null,
@@ -141,6 +172,10 @@ export function toOwnerView(i: InventoryDoc) {
     printingRate: i.printingRate ?? null, mountingRate: i.mountingRate ?? null,
     gstApplicable: i.gstApplicable ?? null, gstRatePct: i.gstRatePct ?? null,
     rateValidUntil: i.rateValidUntil ?? null, minBookingValue: i.minBookingValue ?? null,
+    ownerAuthorizationId: i.ownerAuthorizationId ?? null,
+    availabilityStatus: i.availabilityStatus ?? "available",
+    permit: formatPermit(i.permit),
+    reverifyAt: i.reverifyAt ?? null,
     photos: (i.photos ?? []).map((p) => ({ fileId: p.fileId, url: vendorPhotoUrl(p.fileId), uploadedAt: p.uploadedAt, capturedAt: p.capturedAt ?? null })),
     status: i.status, statusReason: i.statusReason ?? null, dataType: i.dataType ?? null, version: i.version,
     submittedAt: i.submittedAt ?? null, approvedAt: i.approvedAt ?? null, createdAt: i.createdAt, updatedAt: i.updatedAt,

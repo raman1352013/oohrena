@@ -25,14 +25,11 @@ export const ID_FORMATS = {
   RFL: { yearly: true, pad: 6 }, // RFL-2026-000001 (referral)
   CNL: { yearly: true, pad: 6 }, // CNL-2026-000001 (coin ledger row)
   LOC: { yearly: false, pad: 6 }, // LOC-000001 (location master entry)
-  CTY: { yearly: false, pad: 6 }, // CTY-000001 (city rollout record)
-  OPA: { yearly: true, pad: 6 }, // OPA-2026-000001 (official partner application)
-  SVC: { yearly: false, pad: 6 }, // SVC-000001 (service catalogue item)
-  RTC: { yearly: true, pad: 6 }, // RTC-2026-000001 (partner rate card)
-  SWO: { yearly: true, pad: 6 }, // SWO-2026-000001 (service work order, P-6)
-  CRV: { yearly: true, pad: 6 }, // CRV-2026-000001 (creative version, P-7)
-  INS: { yearly: true, pad: 6 }, // INS-2026-000001 (Layer 1 installation proof submission: one before/after set)
-  XBK: { yearly: true, pad: 6 }, // XBK-2026-000001 (vendor's own external booking, VBCC Basic)
+  OAZ: { yearly: true, pad: 6 }, // OAZ-2026-000001 (owner-to-vendor authorization)
+  RTV: { yearly: true, pad: 6 }, // RTV-2026-000001 (immutable rate card version)
+  PRB: { yearly: true, pad: 6 }, // PRB-2026-000001 (print batch)
+  QCI: { yearly: true, pad: 6 }, // QCI-2026-000001 (QC inspection)
+  DSP: { yearly: true, pad: 6 }, // DSP-2026-000001 (dispatch manifest)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

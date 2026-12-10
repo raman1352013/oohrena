@@ -60,8 +60,6 @@ export const blockInput = z.object({
   from: isoDate, to: isoDate,
   qty: z.coerce.number().int().min(1).max(10000).optional(),
   reason: z.string().trim().min(3, "Give a reason").max(500),
-  /** Stage 8 availability status for the blocked days. Older blocks without a type read as "not_available". */
-  type: z.enum(["maintenance", "not_available"]).optional(),
 }).superRefine((v, ctx) => { const r = range.safeParse(v); if (!r.success) for (const i of r.error.issues) ctx.addIssue(i as never); });
 
 export const vendorResponseInput = z.object({ response: z.enum(["confirm", "decline"]), note: z.string().trim().max(500).optional() });
@@ -107,6 +105,25 @@ export type LeadSource = (typeof LEAD_SOURCES)[number];
 export const LEAD_STATUSES = ["new", "under_review", "assigned", "quoted", "won", "lost", "closed"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
+export const CREATIVE_STATUSES = ["ready", "in_progress", "need_design_agency", "client_will_provide"] as const;
+export type CreativeStatus = (typeof CREATIVE_STATUSES)[number];
+
+/** Optional Blueprint Campaign Brief fields attached to Leads / Inquiries. */
+export const campaignBriefInput = z
+  .object({
+    campaignName: z.string().trim().min(2).max(160).optional(),
+    objective: z.string().trim().max(400).optional(),
+    targetAudience: z.string().trim().max(300).optional(),
+    creativeStatus: z.enum(CREATIVE_STATUSES).optional(),
+    printingRequired: z.boolean().optional(),
+    mountingRequired: z.boolean().optional(),
+    monitoringRequired: z.boolean().optional(),
+    zone: z.string().trim().max(100).optional(),
+    area: z.string().trim().max(120).optional(),
+  })
+  .strict();
+export type CampaignBriefInput = z.infer<typeof campaignBriefInput>;
+
 export const leadCreateInput = z.object({
   inventoryIds: z.array(z.string().trim().min(1)).max(20, "Add up to 20 media items per inquiry").default([]),
   city: z.string().trim().max(80).optional(),
@@ -116,6 +133,7 @@ export const leadCreateInput = z.object({
   budget: z.coerce.number().positive("Budget must be more than 0").max(1e10).optional(),
   /** Optional when sites are chosen (they say what is wanted); needed for an open brief with no sites. */
   requirement: z.string().trim().max(3000).default(""),
+  brief: campaignBriefInput.optional(),
 }).superRefine((v, ctx) => {
   const r = range.safeParse(v); if (!r.success) for (const i of r.error.issues) ctx.addIssue(i as never);
   if (!v.inventoryIds.length && !v.city) ctx.addIssue({ code: "custom", path: ["city"], message: "Choose media items or tell us the city" });

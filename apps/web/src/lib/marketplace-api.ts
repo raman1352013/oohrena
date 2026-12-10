@@ -50,9 +50,6 @@ export type Entry = {
   expiresAt: string | null;
   leadId: string | null;
   reason: string | null;
-  /** Blocks only: maintenance, not_available, or external_booking (owned by an XBK- record). */
-  blockType?: "maintenance" | "not_available" | "external_booking" | null | undefined;
-  externalBookingId?: string | null | undefined;
 };
 export type OwnerCalendar = {
   inventoryId: string;
@@ -212,7 +209,6 @@ export function useAvailabilityActions(scope: "vendor" | "admin") {
         to: string;
         qty?: number;
         reason: string;
-        type?: "maintenance" | "not_available";
       }) =>
         api<Entry>(
           scope === "vendor"

@@ -192,25 +192,23 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
   // admin verifies the Gwalior one (client gallery shows it), Mumbai stays in the admin queue.
   const woId = wos[0]!.workOrderId as string;
   await call(API, vendor, "POST", `/work-orders/${woId}/acknowledge`);
-  // Layer 1 (P-8): one before/after set per site with the installer's identity.
-  const sets: string[] = [];
+  const exec = await call(API, vendor, "GET", `/work-orders/${woId}/execution`);
+  const proofIds: string[] = [];
   for (const [i, invId] of [inventory[0]!, inventory[1]!].entries()) {
+    const slot = (exec.schedule as Json[]).find((s) => s.inventoryId === invId && s.type === "before");
     const pf2 = new FormData();
     pf2.append("inventoryId", invId);
-    pf2.append("installerName", i === 0 ? "Ramesh Kumar" : "Suresh Patil");
-    pf2.append("installerMobile", i === 0 ? "+919800000001" : "+919800000002");
-    pf2.append("quantityInstalled", "1");
+    if (slot) pf2.append("scheduleId", slot.scheduleId);
     pf2.append("capturedAt", new Date().toISOString());
     pf2.append("lat", String(LISTINGS[i]!.lat + 0.0003));
     pf2.append("lng", String(LISTINGS[i]!.lng + 0.0002));
     pf2.append("accuracyM", "12");
     const [sky, face, accent] = PALETTES[i]!;
-    pf2.append("before", file(sitePhoto(sky, [214, 216, 220], [190, 192, 196]), "image/png"), "before.png"); // blank board
-    pf2.append("after", file(sitePhoto(sky, face, accent), "image/png"), "installed.png");
-    sets.push((await call(API, vendor, "POST", `/work-orders/${woId}/installation-proof`, pf2)).submissionId as string);
+    pf2.append("file", file(sitePhoto(sky, face, accent), "image/png"), "installed.png");
+    proofIds.push((await call(API, vendor, "POST", `/work-orders/${woId}/proofs`, pf2)).proofId as string);
   }
-  await call(API, admin, "POST", `/admin/installation-proofs/${sets[0]}/decision`, { decision: "approve" });
-  log(`  ${woId} acknowledged; installation proof ${sets[0]} approved, ${sets[1]} waiting in the admin queue`);
+  await call(API, admin, "POST", `/admin/proofs/${proofIds[0]}/decision`, { decision: "verify" });
+  log(`  ${woId} acknowledged; installation proof ${proofIds[0]} verified, ${proofIds[1]} waiting in the admin queue`);
 
   // Client A billing profile (company details card) and Vendor A payout bank account (shown masked).
   await call(API, client, "PUT", "/clients/me", {
@@ -250,36 +248,6 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
   const partner = await login(API, PW, "partner@test.oohrena.local");
   await call(API, partner, "POST", "/partner/leads", { clientName: "Sharma Sweets Pvt Ltd", clientEmail: "owner@sharmasweets.test", clientMobile: "+919800000022", requirement: "Diwali hoardings near 3 outlets", city: "Indore", budget: 120000 });
   log("  growth partner referral created");
-
-  // P-6/P-7: Vendor A becomes an Active Official Printing + Execution partner (full review flow),
-  // then Admin issues a printing work order on the booking and uploads artwork v1 for the client to approve.
-  const capabilities: Record<"printing" | "execution", Json> = {
-    printing: { category: "printing", facilityAddress: "Plot 12, Industrial Area", facilityCity: "Gwalior", machines: "2 x 10 ft solvent printers", maxPrintWidthFt: 10, materials: ["flex", "vinyl"], dailyCapacitySqft: 5000, turnaroundH: 24, inHouseQc: true, citiesDelivered: ["Gwalior", "Mumbai"] },
-    execution: { category: "execution", work: ["mounting", "dismantling"], teamSize: 6, citiesCovered: ["Gwalior", "Mumbai"], sitesPerDay: 4, maxHeightFt: 60, equipment: "Ladders, harness, crane on hire", safetyGear: true, turnaroundH: 48 },
-  };
-  const docs: Record<"printing" | "execution", string[]> = { printing: ["facility_photo", "equipment_list", "work_sample"], execution: ["team_list", "work_sample"] };
-  for (const category of ["printing", "execution"] as const) {
-    const opa = (await call(API, vendor, "POST", "/official-partners/me/applications", { category })).applicationId as string;
-    await call(API, vendor, "PATCH", `/official-partners/me/applications/${opa}`, { capability: capabilities[category], rateCard: [{ item: category === "printing" ? "Flex print" : "Mounting", unit: "per_sqft", rate: category === "printing" ? 9 : 4, gstPct: 18 }] });
-    for (const type of docs[category]) {
-      const df = new FormData();
-      df.append("type", type);
-      df.append("file", file(PDF, "application/pdf"), `${type}.pdf`);
-      await call(API, vendor, "POST", `/official-partners/me/applications/${opa}/documents`, df);
-    }
-    await call(API, vendor, "POST", `/official-partners/me/applications/${opa}/submit`);
-    await call(API, admin, "POST", `/admin/official-partners/${opa}/decision`, { to: "under_review" });
-    for (const check of ["kyc", "capability", "rateCard"]) await call(API, admin, "POST", `/admin/official-partners/${opa}/checks`, { check, result: "verified" });
-    await call(API, admin, "POST", `/admin/official-partners/${opa}/decision`, { to: "approved" });
-    await call(API, admin, "POST", `/admin/official-partners/${opa}/decision`, { to: "active" });
-    log(`  vendor A is an Active ${category} partner (${opa})`);
-  }
-  const swo = await call(API, admin, "POST", "/admin/service-work-orders", { type: "printing", bookingId, inventoryIds: [inventory[0], inventory[1]], vendorId, instructions: "Star flex, 40x20 ft and 60x20 ft, eyelets every 2 ft" });
-  const af = new FormData();
-  af.append("bookingId", bookingId);
-  af.append("file", file(PDF, "application/pdf"), "artwork-v1.pdf");
-  const crv = await call(API, admin, "POST", "/creatives", af);
-  log(`  printing work order ${swo.serviceWorkOrderId} issued; artwork v${crv.version} waiting for client A's approval`);
 
   log("\nDemo data ready. Sign in at the web app with the seeded accounts.");
 }

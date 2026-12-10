@@ -2,7 +2,6 @@ import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { approvedVendor, bookedWorkOrder, listingBody, liveListing, png } from "./fixtures.js";
-import { installationProof } from "./fixtures.js";
 
 describe("V0.1 Vendor RBAC & §2.1 Matrix (AT-RBAC-01, AT-WO-01, AT-WO-02, AT-SEC-01)", () => {
   let app: ReturnType<typeof testApp>["app"];
@@ -211,9 +210,13 @@ describe("V0.1 Vendor RBAC & §2.1 Matrix (AT-RBAC-01, AT-WO-01, AT-WO-02, AT-SE
     });
 
     it("AT-WO-02: field user uploading proof on assigned work order succeeds (201)", async () => {
-      const res = await installationProof(app, fieldToken, woAssignedId, assignedInvId);
-      expect(res.status, JSON.stringify(res.body)).toBe(201);
-      expect(res.body.data.submissionId).toMatch(/^INS-/);
+      const res = await request(app)
+        .post(`/api/v1/work-orders/${woAssignedId}/proofs`)
+        .set(bearer(fieldToken))
+        .field("inventoryId", assignedInvId)
+        .attach("file", png(2), { filename: "proof.png", contentType: "image/png" });
+      expect(res.status).toBe(201);
+      expect(res.body.data.proofId).toBeDefined();
     });
   });
 

@@ -28,9 +28,6 @@ const scheduleSchema = new Schema(
     /** Latest proof uploaded for this slot, and the one that was verified (if any). */
     latestProofId: { type: String, default: null },
     receivedProofId: { type: String, default: null },
-    /** Layer 1 (installation slot only): the latest before/after submission (INS-) and the approved one. */
-    latestSubmissionId: { type: String, default: null },
-    approvedSubmissionId: { type: String, default: null },
     status: { type: String, enum: ["due", "uploaded", "verified", "rejected", "cancelled"], default: "due", index: true },
   },
   { versionKey: false },
@@ -65,20 +62,6 @@ const proofSchema = new Schema(
     decidedAt: { type: Date, default: null },
     rejectReason: { type: String, default: null },
     replacesProofId: { type: String, default: null },
-    /** Layer 1 only: the before/after set (INS-) this file belongs to, its phase, and who installed. */
-    submissionId: { type: String, default: null, index: true },
-    phase: { type: String, enum: ["before_installation", "after_installation", null], default: null },
-    installerName: { type: String, default: null },
-    installerMobile: { type: String, default: null },
-    quantityInstalled: { type: Number, default: null },
-    /** Checksum of the bytes: the same file can never be evidence for another site or layer. */
-    sha256: { type: String, default: null, index: true },
-    pHash: { type: String, default: null },
-    /** Set by the server (gps_missing, gps_mismatch, near_duplicate); shown to Admin and the vendor. */
-    flags: {
-      type: [new Schema({ code: { type: String, required: true }, detail: { type: String, default: null }, refProofId: { type: String, default: null } }, { _id: false })],
-      default: [],
-    },
   },
   { versionKey: false },
 );

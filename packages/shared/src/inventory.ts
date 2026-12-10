@@ -117,6 +117,21 @@ const listingCore = z.object({
   gstRatePct: z.coerce.number().min(0).max(28).optional(),
   rateValidUntil: isoDay,
   minBookingValue: z.coerce.number().min(0).max(1e10).optional(),
+  /** Phase 1 Territory & Governance extensions */
+  zone: opt(80),
+  area: opt(120),
+  ownerAuthorizationId: opt(40),
+  availabilityStatus: z.enum(["available", "partially_booked", "booked", "maintenance", "unavailable"]).optional(),
+  permit: z
+    .object({
+      authorityName: opt(160),
+      permitNumber: opt(100),
+      validFrom: isoDay,
+      validTo: isoDay,
+      status: z.enum(["not_required", "active", "expiring_soon", "expired", "pending_renewal"]).optional(),
+      documentFileId: opt(100),
+    })
+    .optional(),
 });
 
 /** Checks category-specific required attributes and that the pricing unit fits the category. */
@@ -179,6 +194,8 @@ export type PublicListing = {
   categoryName: string;
   description?: string;
   city: string;
+  zone?: string;
+  area?: string;
   locality: string;
   landmark?: string;
   pin: string;
@@ -192,5 +209,6 @@ export type PublicListing = {
   dataType: DataType | null;
   verified: boolean;
   bookable: boolean;
+  availabilityStatus?: "available" | "partially_booked" | "booked" | "maintenance" | "unavailable";
   updatedAt: string;
 };

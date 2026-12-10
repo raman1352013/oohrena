@@ -16,7 +16,7 @@ import { Invoice, Payment, PaymentHistory, VendorPayable } from "../models/finan
 import { Client, User, Vendor } from "../models/foundation.js";
 import { notify } from "./notifications.js";
 
-type BookingDoc = { _id: string; clientId?: string | null; status: string; items: { inventoryId: string; title: string; vendorId: string; lineTotal: number; vendorCost: number; from: Date; to: Date }[]; services?: { cost: number }[]; subtotal: number; serviceFee: number; gst: number; total: number; end: Date; cancellation?: { fee: number; feePct: number; refundable: number; rule: string } | null };
+type BookingDoc = { _id: string; clientId?: string | null; status: string; items: { inventoryId: string; title: string; vendorId: string; lineTotal: number; vendorCost: number; from: Date; to: Date }[]; subtotal: number; serviceFee: number; gst: number; total: number; end: Date; cancellation?: { fee: number; feePct: number; refundable: number; rule: string } | null };
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -207,8 +207,6 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
   const refunded = by("refund");
   const billed = b.status === "cancelled" && b.cancellation ? Math.min(b.cancellation.fee, inv?.total ?? b.total) : (inv?.total ?? 0);
   const vendorCost = sum(b.items.map((i) => i.vendorCost));
-  // P-5 partner service lines cost OOHRENA their procurement price (paid to the partner in P-6).
-  const servicesCost = sum((b.services ?? []).map((l) => l.cost));
   const inputGst = sum(payables.map((p) => p.gst));
   const outputGst = inv?.gst ?? 0;
   const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus }));
@@ -225,7 +223,7 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
     bookingId, status: b.status, currency: "INR",
     client: { billed, billedGst: outputGst, received, refunded, balanceDue: billed - (received - refunded), advanceDue, advanceReceived: received >= advanceDue && advanceDue > 0 },
     vendors,
-    platform: { commission: b.subtotal - Math.round(vendorCost) - servicesCost, serviceFee: b.serviceFee, outputGst, inputGst, netGst: outputGst - inputGst, grossMargin: b.subtotal - Math.round(vendorCost) - servicesCost + b.serviceFee },
+    platform: { commission: b.subtotal - Math.round(vendorCost), serviceFee: b.serviceFee, outputGst, inputGst, netGst: outputGst - inputGst, grossMargin: b.subtotal - Math.round(vendorCost) + b.serviceFee },
     cancellation: b.cancellation ? { feePct: b.cancellation.feePct, fee: b.cancellation.fee, refundable: b.cancellation.refundable, rule: b.cancellation.rule } : null,
     checks, generatedAt: new Date().toISOString(),
   };

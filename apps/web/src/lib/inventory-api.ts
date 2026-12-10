@@ -8,6 +8,8 @@ import type {
   KycStatus,
   ListingStatus,
   PricingUnit,
+  PartnerCategory,
+  PartnerCategoryStatus,
   VendorCategory,
   VendorReview,
   VendorReviewInput,
@@ -31,6 +33,16 @@ export type MaskedBank = {
   verified: boolean;
   updatedAt: string;
 } | null;
+export type PartnerCategoryApproval = {
+  category: PartnerCategory;
+  status: PartnerCategoryStatus;
+  serviceAreas?: string[] | undefined;
+  capabilityNote?: string | null | undefined;
+  reason?: string | null | undefined;
+  decidedBy?: string | null | undefined;
+  decidedAt?: string | null | undefined;
+  appliedAt?: string | undefined;
+};
 export type VendorMe = {
   vendorId: string;
   legalName: string;
@@ -38,6 +50,7 @@ export type VendorMe = {
   gstin: string | null;
   city: string;
   categories?: VendorCategory[] | undefined;
+  categoryApprovals?: PartnerCategoryApproval[] | undefined;
   kycStatus: KycStatus;
   kycReason: string | null;
   approvedAt: string | null;
@@ -112,6 +125,8 @@ export type AdminVendorRow = {
   city: string;
   pan: string;
   gstin: string | null;
+  categories?: VendorCategory[] | undefined;
+  categoryApprovals?: PartnerCategoryApproval[] | undefined;
   kycStatus: KycStatus;
   kycReason: string | null;
   contactName: string | null;
@@ -208,16 +223,6 @@ export const useMyInventory = () =>
   useQuery({
     queryKey: K.myInventory,
     queryFn: () => api<Page<Listing>>("/vendors/me/inventory?pageSize=100"),
-  });
-
-/** What each own site is today (booked incl. external bookings, maintenance, not available). Free sites are absent. */
-export const useSiteStatusToday = () =>
-  useQuery({
-    queryKey: ["owner-calendar", "status-today"],
-    queryFn: () =>
-      api<{ date: string; items: { inventoryId: string; state: "booked" | "maintenance" | "not_available" }[] }>(
-        "/vendors/me/inventory/status-today",
-      ),
   });
 
 function useInventoryMutation<V, R>(fn: (v: V) => Promise<R>) {

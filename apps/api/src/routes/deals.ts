@@ -13,15 +13,15 @@ import { CreditNote, Invoice } from "../models/finance.js";
 import { Client, VendorUser } from "../models/foundation.js";
 import { nextId } from "../lib/ids.js";
 import { releaseBookingBlocks } from "../services/availability.js";
-import { clientDecision, quoteView, renderQuotePdf, serviceLineView, type QuoteDoc } from "../services/quotes.js";
+import { clientDecision, quoteView, renderQuotePdf, type QuoteDoc } from "../services/quotes.js";
 import { syncPayables } from "../services/finance.js";
 
 type Item = QuoteDoc["items"][number];
 export type BookingDoc = {
-  _id: string; quoteId: string; leadId: string; clientId?: string | null; status: string; items: Item[]; services?: QuoteDoc["services"]; start: Date; end: Date;
+  _id: string; quoteId: string; leadId: string; clientId?: string | null; status: string; items: Item[]; start: Date; end: Date;
   subtotal: number; serviceFee: number; gst: number; total: number; blockIds: string[]; cancellation?: Record<string, unknown> | null; createdAt: Date; updatedAt: Date;
 };
-type WorkOrderDoc = { _id: string; bookingId: string; vendorId: string; items: Item[]; instructions: string; creativeNote?: string | null; creatives?: { fileId: string; name: string; mime: string; size: number; uploadedAt: Date }[]; status: string; issuedAt: Date; acknowledgedAt?: Date | null; assignedUserId?: string | null };
+type WorkOrderDoc = { _id: string; bookingId: string; vendorId: string; workOrderType?: string; parentWorkOrderId?: string | null; reprintOfBatchId?: string | null; sequenceNo?: number; dueDate?: Date | null; items: Item[]; instructions: string; creativeNote?: string | null; creatives?: { fileId: string; name: string; mime: string; size: number; uploadedAt: Date }[]; status: string; issuedAt: Date; acknowledgedAt?: Date | null; assignedUserId?: string | null };
 
 const itemView = (i: Item, audience: "admin" | "client" | "vendor" | "field") => ({
   inventoryId: i.inventoryId, title: i.title, category: i.category, city: i.city, from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty,
@@ -32,7 +32,7 @@ const itemView = (i: Item, audience: "admin" | "client" | "vendor" | "field") =>
 export function bookingView(b: BookingDoc, audience: "admin" | "client") {
   return {
     bookingId: b._id, quoteId: b.quoteId, leadId: b.leadId, status: b.status, start: fromDay(b.start.getTime()), end: fromDay(b.end.getTime()),
-    items: b.items.map((i) => itemView(i, audience)), services: (b.services ?? []).map((l) => serviceLineView(l, audience)), subtotal: b.subtotal, serviceFee: b.serviceFee, gst: b.gst, total: b.total,
+    items: b.items.map((i) => itemView(i, audience)), subtotal: b.subtotal, serviceFee: b.serviceFee, gst: b.gst, total: b.total,
     cancellation: b.cancellation ?? null, createdAt: b.createdAt, updatedAt: b.updatedAt,
     ...(audience === "admin" ? { clientId: b.clientId ?? null } : {}),
   };
@@ -41,7 +41,10 @@ export function bookingView(b: BookingDoc, audience: "admin" | "client") {
 /** Vendors see campaign details for their own items only — no client price, client identity or other vendors. Field users see no financial details. */
 export function workOrderView(w: WorkOrderDoc, audience: "admin" | "client" | "vendor" | "field") {
   return {
-    workOrderId: w._id, bookingId: w.bookingId, status: w.status, instructions: w.instructions, creativeNote: w.creativeNote ?? null,
+    workOrderId: w._id, bookingId: w.bookingId, workOrderType: w.workOrderType ?? "installation",
+    parentWorkOrderId: w.parentWorkOrderId ?? null, reprintOfBatchId: w.reprintOfBatchId ?? null,
+    sequenceNo: w.sequenceNo ?? 1, dueDate: w.dueDate ? fromDay(w.dueDate.getTime()) : null,
+    status: w.status, instructions: w.instructions, creativeNote: w.creativeNote ?? null,
     creatives: (w.creatives ?? []).map((c) => ({ fileId: c.fileId, name: c.name, mime: c.mime, size: c.size, uploadedAt: c.uploadedAt })),
     items: w.items.map((i) => itemView(i, audience === "client" ? "client" : audience)),
     issuedAt: w.issuedAt, acknowledgedAt: w.acknowledgedAt ?? null,

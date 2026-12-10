@@ -1,11 +1,14 @@
 import crypto from "node:crypto";
 import os from "node:os";
+import { dayMs, fromDay, toDay, todayIST } from "@oohrena/shared";
 import { JobLock, JobRun } from "../models/job-runner.js";
 import { Quote, WorkOrder } from "../models/booking.js";
+import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
 import { audit } from "../lib/audit.js";
 import { logger } from "../lib/logger.js";
 import { expireHolds } from "./availability.js";
+import { notify } from "./notifications.js";
 import { getSetting } from "./settings.js";
 
 export const DEFAULT_INSTANCE_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString("hex")}`;
@@ -197,18 +200,49 @@ export function registerDefaultJobs() {
     },
   });
 
-  // 4. permit_expiry_check: daily, checks permits / licenses expiring soon
+  // 4. permit_expiry_check: daily, updates expired / expiring_soon permit status and alerts vendors
   registerJob({
     name: "permit_expiry_check",
     intervalMs: 24 * 60 * 60 * 1000,
     lockTtlMs: 30 * 60 * 1000,
     handler: async () => {
-      const now = new Date();
-      const in30Days = new Date(now.getTime() + 30 * 86400_000);
-      const expiring = await Inventory.find({
-        "permit.validTo": { $lte: in30Days, $gte: now },
-      }).select("_id vendorId").lean();
-      return { processedCount: expiring.length };
+      const todayMs = toDay(todayIST());
+      const in30Days = new Date(todayMs + 30 * dayMs);
+      const affected = await Inventory.find({
+        "permit.validTo": { $ne: null, $lte: in30Days },
+      })
+        .select("_id vendorId title permit")
+        .lean();
+
+      let updatedCount = 0;
+      for (const item of affected) {
+        if (!item.permit?.validTo) continue;
+        const validToMs = toDay(fromDay(new Date(item.permit.validTo).getTime()));
+        const nextStatus = validToMs < todayMs ? "expired" : "expiring_soon";
+        if (item.permit.status !== nextStatus) {
+          await Inventory.updateOne({ _id: item._id }, { $set: { "permit.status": nextStatus } });
+          await audit(null, {
+            action: "inventory.permit.status_change",
+            entity: "inventory",
+            entityId: item._id,
+            before: { permitStatus: item.permit.status },
+            after: { permitStatus: nextStatus, validTo: fromDay(validToMs) },
+            userId: null,
+            role: "system",
+          });
+          const vUser = await User.findOne({ orgId: item.vendorId }).select("_id email mobile").lean();
+          if (vUser) {
+            await notify("inventory.permit.expiry", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], {
+              inventoryId: item._id,
+              title: item.title,
+              permitStatus: nextStatus,
+              validTo: fromDay(validToMs),
+            });
+          }
+          updatedCount += 1;
+        }
+      }
+      return { processedCount: affected.length, updatedCount };
     },
   });
 

@@ -3,7 +3,6 @@ import { notFound } from "../lib/errors.js";
 import { Vendor } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { toPublic } from "../services/inventory.js";
-import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 
 /** Public routes: /api/v1/public */
 export function publicRoutes() {
@@ -17,9 +16,11 @@ export function publicRoutes() {
       .lean();
     if (!v) throw notFound("Vendor not found");
 
-    const listings = await Inventory.find(
-      withCityFilter({ vendorId, status: "approved", dataType: "VERIFIED" }, await cityVisibilityFilter(req.user?.role)),
-    )
+    const listings = await Inventory.find({
+      vendorId,
+      status: "approved",
+      dataType: "VERIFIED",
+    })
       .sort({ updatedAt: -1 })
       .lean<InventoryDoc[]>();
 

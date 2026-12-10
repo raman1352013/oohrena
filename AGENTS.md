@@ -5,10 +5,7 @@ Read this file completely before changing anything. Then read:
 - `docs/OOHRENA_Vendor_Dashboard_Technical_Blueprint.pdf` — **requirements for the vendor flow** (team decision, Nov 2026). It adds to the MVP document; where the two conflict, follow the decision recorded in `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` ("Decisions needed"), and if none is recorded yet, ask the product owner — don't pick one yourself.
 - `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` — the vendor-flow tasks from that blueprint, in build order, with their acceptance tests (`AT-…`).
 - `docs/DOC-20261126-WA0001.pdf` — the **Founder's Technology Vision & Development Blueprint** (Nov 2026): phase order and Phase 1 scope (vendor registration + verified inventory first, Super Vendor network next). It is kept out of git; ask the owner if it is missing. Remaining Phase 1 work, in order, is in `docs/PHASE1_PLAN_HINGLISH.md`.
-- `docs/MVP_COMPLETION_AUDIT.md` — audit of the code against the **Master MVP Development & Launch Blueprint** and the **MVP Completion & Integration Blueprint** (Dec 2026): module status, what is built, the partner-network build order (P-1…P-10) and open Founder decisions.
-- `docs/ADQUICK_BENCHMARK_AND_ARCHITECTURE.md` — Director's AdQuick benchmark direction (Dec 2026): gap analysis, Existing / In development / Proposed classification, journeys, entities + APIs, state diagrams, phased cost/timeline, QA criteria. The Orai-first operating model is the target.
-- `docs/HANDOFF_REMAINING_TASKS.md` — **start here**: current status, the next tasks in order (next: P-9 All Clear) with acceptance tests, and what is blocked on the product owner.
-- `docs/NEXT_TASKS.md` — older plan (24 Nov 2026), kept for the vendor-blueprint Sprint 1/2 list and decisions D1–D7. Where it disagrees with the handoff file, the handoff file wins.
+- `docs/NEXT_TASKS.md` — **start here**: what is done, what is blocked on the product owner, and the next tasks in order.
 - `docs/VENDOR_ONBOARDING_REFERRAL_PLAN.md` + `docs/VENDOR_ONBOARDING_ARCHITECTURE.md` + `docs/WEEKEND_BUILD_PLAYBOOK.md` — current priority: vendor self-registration, referral coins, public vendor profile (tasks T1–T10, one branch each). The architecture file is the design to follow and `docs/VENDOR_ONBOARDING_UX.md` is the screen spec; both win over the playbook prompts.
 - `docs/REMAINING_WORK.md` — what is still to be built, in order, with acceptance criteria.
 - `docs/LAUNCH_GUIDE.md` — how to deploy and launch.
@@ -49,7 +46,7 @@ docs/             requirements PDF + these instruction documents
 
 ```sh
 npm install                 # .npmrc sets legacy-peer-deps (needed for a vitest peer-dep bug in npm 10)
-npm run dev:api:memory      # API on :4000 with an in-memory MongoDB + test accounts + demo data (resets on restart; DEMO_DATA=0 = empty)
+npm run dev:api:memory      # API on :4000 with an in-memory MongoDB + seeded test accounts (data resets on restart)
 npm run dev:api             # API against MONGODB_URI from apps/api/.env (must be a replica set)
 npm run dev:web             # web on :8080, proxies /api to :4000
 npm test                    # all workspaces (api tests start their own in-memory replica set)
@@ -74,9 +71,6 @@ npm run build -w @oohrena/web
 11. **No secrets in the repo** — not in code, tests, docs or commit messages. Real credentials live in the hosting provider's secret store.
 12. **Double booking is prevented in the database layer**: every hold/booking runs in a MongoDB transaction that bumps `Inventory.availabilityRev` (see `services/availability.ts`). Keep that pattern for anything that consumes capacity.
 13. **Phase 2 features are out of scope** (AI recommendations, dynamic pricing, payment-gateway escrow/splitting, native apps, social ads). Don't build them.
-14. **Do not modify VBCC — build on it** (Director, Dec 2026). The Vendor Business Control Center (vendor account, onboarding, KYC, inventory, availability, vendor work orders) is the foundation. New capabilities reference existing `Vendor` / `Inventory` records by ID; they never replace, rebuild or re-shape them.
-15. **Official Partner = Verified Service Provider.** Registering as a vendor or listing media never grants Official Printing / Execution / Monitoring-Verification Partner status. Each category has its own application, capability verification, KYC check, rate card, Admin approval and activation (`OfficialPartnerApplication`, `OPA-` IDs). Work for a category goes only to vendors with an **Active** application in that category (`isActivePartner`).
-16. **"MVP Ready" means one real campaign completed end-to-end** in the actual system — inquiry → quote approval → booking → creative approval → printing → QC & dispatch → installation proof (Layer 1) → owner/vendor All Clear (Layer 2) → independent monitoring (Layer 3) → exceptions/corrective action → Admin final verification → downloadable Client Campaign Completion & Digital Proof Report — with real evidence, timestamps, geolocation and role permissions. Screens, partial modules, demo data or isolated tests do not count.
 
 ## 5. How to add a feature (follow the existing pattern)
 

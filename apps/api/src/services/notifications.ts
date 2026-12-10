@@ -170,6 +170,13 @@ const DEFAULT_TEMPLATES: Array<{
       body: "Your listing {{inventoryId}} is now {{status}}. Note: {{reason}}.",
     },
     {
+      templateId: "TPL-INVENTORY-PERMIT-EXPIRY-EMAIL",
+      event: "inventory.permit.expiry",
+      channel: "email",
+      subject: "Permit Alert: {{inventoryId}} ({{permitStatus}})",
+      body: "Permit for asset {{title}} ({{inventoryId}}) is {{permitStatus}} (valid to {{validTo}}). Please upload renewed permit documents.",
+    },
+    {
       templateId: "TPL-VENDOR-ONBOARDING-SUBMITTED-EMAIL",
       event: "vendor.onboarding.submitted",
       channel: "email",

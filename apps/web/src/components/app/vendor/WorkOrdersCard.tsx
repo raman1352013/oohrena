@@ -3,9 +3,7 @@ import { toast } from "sonner";
 import { Camera, Loader2 } from "lucide-react";
 import {
   ISSUE_CATEGORIES,
-  installationProofInput,
   issueCreateInput,
-  LAYER1_STATUS_LABEL,
   MAX_PROOF_BYTES,
   PROOF_TYPE_LABEL,
   WO_STATUS_LABEL,
@@ -13,8 +11,6 @@ import {
   type WorkOrderStatus,
 } from "@oohrena/shared";
 import { fmtDate } from "@/lib/format";
-import { ApiError } from "@/lib/api";
-import { Field, FormError } from "@/components/app/AuthShell";
 import { Creatives } from "@/components/app/Creatives";
 import { useAcknowledge, useMyWorkOrders, type WorkOrderView } from "@/lib/deals-api";
 import {
@@ -27,6 +23,7 @@ import {
 } from "@/lib/execution-api";
 import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
 import { ProofTile } from "@/components/app/ProofMedia";
+import { WorkOrderTypeTag } from "@/components/app/ops/StatusBadge";
 import { Textarea } from "@/components/ui/textarea";
 import { selectCls } from "@/lib/format";
 
@@ -78,6 +75,9 @@ function WorkOrderBlock({ w }: { w: WorkOrderView }) {
     <div className="p-5 space-y-3 text-[13px]">
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-mono text-[12px]">{w.workOrderId}</span>
+        {w.workOrderType && (
+          <WorkOrderTypeTag type={w.workOrderType} isReprint={!!w.reprintOfBatchId} />
+        )}
         <span className="font-mono text-[12px] text-mute">{w.bookingId}</span>
         {ex.data?.campaignId && (
           <span className="font-mono text-[12px] text-mute">{ex.data.campaignId}</span>
@@ -154,21 +154,18 @@ function WorkOrderBlock({ w }: { w: WorkOrderView }) {
                   <span className="font-mono">{item.inventoryId}</span> · {item.title}, {item.city}
                 </div>
                 <div className="divide-y divide-line border border-line rounded-lg">
-                  {slots.map((s) => {
-                    const props = {
-                      s,
-                      woId: w.workOrderId,
-                      closed: status === "completed",
-                      rejectReason:
+                  {slots.map((s) => (
+                    <SlotRow
+                      key={s.scheduleId}
+                      s={s}
+                      woId={w.workOrderId}
+                      closed={status === "completed"}
+                      rejectReason={
                         ex.data!.proofs.find((p) => p.proofId === s.latestProofId)?.rejectReason ??
-                        null,
-                    };
-                    return s.type === "before" ? (
-                      <InstallationRow key={s.scheduleId} {...props} />
-                    ) : (
-                      <SlotRow key={s.scheduleId} {...props} />
-                    );
-                  })}
+                        null
+                      }
+                    />
+                  ))}
                 </div>
               </div>
             ))}
@@ -298,185 +295,6 @@ function SlotRow({
             />
           </label>
         </span>
-      )}
-    </div>
-  );
-}
-
-type L1Errors = Partial<
-  Record<"installerName" | "installerMobile" | "quantityInstalled" | "before" | "after", string[]>
->;
-
-/** Layer 1: before and after photos of one site with the installer's identity, sent as one set. */
-function InstallationRow({
-  s,
-  woId,
-  closed,
-  rejectReason,
-}: {
-  s: Slot;
-  woId: string;
-  closed: boolean;
-  rejectReason: string | null;
-}) {
-  const act = useExecutionActions(woId);
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ installerName: "", installerMobile: "", quantityInstalled: "" });
-  const [before, setBefore] = useState<File[]>([]);
-  const [after, setAfter] = useState<File[]>([]);
-  const [withGps, setWithGps] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<{ message?: string; fields: L1Errors }>({
-    fields: {},
-  });
-  const l1 = s.layer1Status ?? "scheduled";
-  const overdue = (s.status === "due" || s.status === "rejected") && s.dueDate < todayIST();
-  const canSubmit = !closed && (s.status === "due" || s.status === "rejected");
-
-  async function submit() {
-    const meta = installationProofInput.safeParse({
-      inventoryId: s.inventoryId,
-      installerName: f.installerName,
-      ...(f.installerMobile.trim() ? { installerMobile: f.installerMobile.trim() } : {}),
-      ...(f.quantityInstalled.trim() ? { quantityInstalled: f.quantityInstalled.trim() } : {}),
-    });
-    const fields: L1Errors = {};
-    if (!meta.success) Object.assign(fields, meta.error.flatten().fieldErrors);
-    if (!before.length) fields.before = ["Add a before-installation photo"];
-    if (!after.length) fields.after = ["Add an after-installation photo"];
-    if ([...before, ...after].some((x) => x.size > MAX_PROOF_BYTES))
-      fields.after = ["Each photo must be 25 MB or smaller"];
-    if (!meta.success || Object.keys(fields).length) return setErr({ fields });
-    setErr({ fields: {} });
-    setBusy(true);
-    const pos = withGps ? await getPosition() : undefined;
-    if (withGps && !pos)
-      toast.message("Location not available — the proof will say “Location not captured”.");
-    const d = meta.data;
-    act.installation.mutate(
-      {
-        inventoryId: s.inventoryId,
-        before,
-        after,
-        installerName: d.installerName,
-        ...(d.installerMobile ? { installerMobile: d.installerMobile } : {}),
-        ...(d.quantityInstalled !== undefined ? { quantityInstalled: d.quantityInstalled } : {}),
-        ...(pos ?? {}),
-      },
-      {
-        onSuccess: (r) => {
-          toast.success(`Installation proof ${r.submissionId} sent for review`);
-          setOpen(false);
-          setBefore([]);
-          setAfter([]);
-        },
-        onError: (e) =>
-          setErr({ message: e.message, fields: e instanceof ApiError ? e.fieldErrors : {} }),
-        onSettled: () => setBusy(false),
-      },
-    );
-    return undefined;
-  }
-
-  const photos = (id: "before" | "after", label: string, n: number, set: (f: File[]) => void) => (
-    <div className="space-y-1.5">
-      <label htmlFor={`${s.scheduleId}-${id}`} className="text-[13px] text-ink block">
-        {label}
-      </label>
-      <input
-        id={`${s.scheduleId}-${id}`}
-        type="file"
-        multiple
-        accept="image/jpeg,image/png,image/webp"
-        disabled={busy}
-        className="block w-full text-[12px]"
-        onChange={(e) => set(Array.from(e.target.files ?? []).slice(0, 10))}
-      />
-      {n > 0 && <div className="text-[12px] text-mute">{n} selected</div>}
-      {err.fields[id]?.[0] && <p className="text-[12px] text-destructive">{err.fields[id][0]}</p>}
-    </div>
-  );
-
-  return (
-    <div className="px-3 py-2 space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="w-44">{PROOF_TYPE_LABEL[s.type]}</span>
-        <span className="font-mono text-[12px] w-28">{s.dueDate}</span>
-        <Pill
-          tone={
-            l1 === "approved"
-              ? "verified"
-              : l1 === "correction_required" || overdue
-                ? "danger"
-                : l1 === "under_review"
-                  ? "hold"
-                  : "neutral"
-          }
-        >
-          {overdue ? `Overdue · ${LAYER1_STATUS_LABEL[l1]}` : LAYER1_STATUS_LABEL[l1]}
-        </Pill>
-        {rejectReason && s.status === "rejected" && (
-          <span className="text-[12px] text-destructive flex-1 min-w-40">{rejectReason}</span>
-        )}
-        {canSubmit && !open && (
-          <Btn variant="secondary" size="sm" className="ml-auto" onClick={() => setOpen(true)}>
-            <Camera size={13} />
-            {s.status === "rejected" ? "Resubmit" : "Add installation proof"}
-          </Btn>
-        )}
-      </div>
-      {open && canSubmit && (
-        <div className="rounded-lg border border-line p-3 space-y-3">
-          <FormError message={err.message} />
-          <div className="grid gap-3">
-            <Field
-              id={`${s.scheduleId}-name`}
-              label="Installer name"
-              value={f.installerName}
-              error={err.fields.installerName?.[0]}
-              onChange={(e) => setF({ ...f, installerName: e.target.value })}
-            />
-            <Field
-              id={`${s.scheduleId}-mobile`}
-              label="Installer mobile"
-              inputMode="tel"
-              value={f.installerMobile}
-              error={err.fields.installerMobile?.[0]}
-              onChange={(e) => setF({ ...f, installerMobile: e.target.value })}
-            />
-            <Field
-              id={`${s.scheduleId}-qty`}
-              label="Quantity installed"
-              inputMode="numeric"
-              value={f.quantityInstalled}
-              error={err.fields.quantityInstalled?.[0]}
-              onChange={(e) => setF({ ...f, quantityInstalled: e.target.value })}
-            />
-          </div>
-          <div className="grid gap-3">
-            {photos("before", "Before installation (up to 10)", before.length, setBefore)}
-            {photos("after", "After installation (up to 10)", after.length, setAfter)}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="text-[12px] text-mute flex items-center gap-1">
-              <input
-                type="checkbox"
-                checked={withGps}
-                onChange={(e) => setWithGps(e.target.checked)}
-              />
-              attach location
-            </label>
-            <span className="ml-auto flex gap-2">
-              <Btn variant="ghost" size="sm" disabled={busy} onClick={() => setOpen(false)}>
-                Cancel
-              </Btn>
-              <Btn variant="dark" size="sm" disabled={busy} onClick={() => void submit()}>
-                {busy && <Loader2 size={13} className="animate-spin" />}
-                Submit for review
-              </Btn>
-            </span>
-          </div>
-        </div>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Role } from "@oohrena/shared";
-import { ROLE_LABELS } from "@oohrena/shared";
+import type { CreatableStaffRole, Role } from "@oohrena/shared";
+import { CREATABLE_STAFF_ROLES, ROLE_LABELS } from "@oohrena/shared";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Btn, Empty, KCard, Loading, Notice, Pill } from "@/components/app/kit";
@@ -24,19 +24,19 @@ import {
 } from "@/lib/admin-users-api";
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[];
-const STAFF_ROLES = ["admin", "finance", "growth_partner", "verifier", "ops", "auditor"] as const;
-type StaffRole = (typeof STAFF_ROLES)[number];
+const STAFF_ROLES = CREATABLE_STAFF_ROLES;
+type StaffRole = CreatableStaffRole;
 
 const roleTone = (r: Role) =>
   r === "admin"
     ? "danger"
     : r === "finance"
       ? "verified"
-      : r === "growth_partner"
+      : r === "growth_partner" || r === "procurement_manager"
         ? "hold"
-        : r === "verifier"
+        : r === "verifier" || r === "partner_manager" || r === "media_manager"
           ? "navy"
-          : r === "ops"
+          : r === "ops" || r === "campaign_manager" || r === "printing_manager" || r === "execution_manager" || r === "monitoring_manager"
             ? "saffron"
             : "neutral";
 const statusTone = (s: AdminUserItem["status"]) =>

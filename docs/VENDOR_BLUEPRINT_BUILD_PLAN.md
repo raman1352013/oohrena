@@ -27,7 +27,6 @@ These conflict with `AGENTS.md` / the MVP document. Product owner must decide; w
 | D4 | Roles | 10 roles incl. vendor_owner / manager / field / accounts, verifier, ops, auditor | 5 roles: client, vendor, admin, finance, growth_partner | Add vendor sub-roles (V0.1) and staff roles verifier / ops / auditor. |
 | D5 | Buyer contact to vendor | Masked until booking confirmed, then shown | Vendor never deals with client directly (admin in middle) | Keep masked always unless contract needs it after booking. |
 | D6 | Release gate | No public Enquiry/Booking until all AT-INV tests pass (§1.2) | Enquiry/booking already live | Decide whether to hide enquiry/booking on production until P1 passes. |
-| D1–D5 | Founder's initial direction (28 Nov 2026 agenda) | Vendor proposes base rate/cost → Admin reviews → OOHRENA issues the client quote; manual payments in Phase 1; no direct client contact at inquiry, only operational details after booking; commission assumption 20 % < ₹1 lakh, 15 % ≥ ₹1 lakh (configurable) | — | Build to this; confirm against the meeting minutes. Details in `docs/MVP_COMPLETION_AUDIT.md` §7. |
 | D7 | Open decisions §17.3 | Re-verify cycle, field verification team, commission, KYC APIs, e-invoice/TDS, gallery vs in-app camera, DOOH scope, retention, non-circumvention clause | — | Business must answer; code reads them from `system_settings`. |
 
 ---

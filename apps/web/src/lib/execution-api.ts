@@ -1,13 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type {
-  InstallationPhase,
-  IssueStatus,
-  Layer1Status,
-  ProofFlag,
-  ProofStatus,
-  ProofType,
-  WorkOrderStatus,
-} from "@oohrena/shared";
+import type { IssueStatus, ProofStatus, ProofType, WorkOrderStatus } from "@oohrena/shared";
 import { api } from "./api";
 
 export type Slot = {
@@ -19,10 +11,6 @@ export type Slot = {
   status: "due" | "uploaded" | "verified" | "rejected" | "cancelled";
   latestProofId: string | null;
   receivedProofId: string | null;
-  /** Installation slot (type "before") only. */
-  layer1Status?: Layer1Status;
-  latestSubmissionId?: string | null;
-  approvedSubmissionId?: string | null;
 };
 export type ProofView = {
   proofId: string;
@@ -46,13 +34,6 @@ export type ProofView = {
   note?: string | null;
   vendorId?: string;
   scheduleId?: string | null;
-  /** Layer 1 set (INS-) and phase; installer and flags are never sent to clients. */
-  submissionId: string | null;
-  phase: InstallationPhase | null;
-  installerName?: string | null;
-  installerMobile?: string | null;
-  quantityInstalled?: number | null;
-  flags?: { code: ProofFlag; detail: string | null; refProofId: string | null }[];
 };
 export type IssueView = {
   issueId: string;
@@ -132,43 +113,6 @@ export function useExecutionActions(woId: string) {
       },
       onSuccess: done,
     }),
-    /** Layer 1: before and after photos for one site, with the installer's identity. */
-    installation: useMutation({
-      mutationFn: (v: {
-        inventoryId: string;
-        before: File[];
-        after: File[];
-        installerName: string;
-        installerMobile?: string;
-        quantityInstalled?: number;
-        lat?: number;
-        lng?: number;
-        accuracyM?: number;
-        note?: string;
-      }) => {
-        const f = new FormData();
-        f.append("inventoryId", v.inventoryId);
-        f.append("installerName", v.installerName);
-        if (v.installerMobile) f.append("installerMobile", v.installerMobile);
-        if (v.quantityInstalled !== undefined)
-          f.append("quantityInstalled", String(v.quantityInstalled));
-        const first = [...v.before, ...v.after][0];
-        f.append("capturedAt", new Date(first?.lastModified || Date.now()).toISOString());
-        if (v.lat !== undefined && v.lng !== undefined) {
-          f.append("lat", String(v.lat));
-          f.append("lng", String(v.lng));
-          if (v.accuracyM !== undefined) f.append("accuracyM", String(Math.round(v.accuracyM)));
-        }
-        if (v.note) f.append("note", v.note);
-        for (const b of v.before) f.append("before", b);
-        for (const a of v.after) f.append("after", a);
-        return api<{ submissionId: string; proofIds: string[] }>(
-          `/work-orders/${woId}/installation-proof`,
-          { form: f },
-        );
-      },
-      onSuccess: done,
-    }),
   };
 }
 
@@ -212,26 +156,6 @@ export const useProofQueue = (status: ProofStatus = "uploaded") =>
     queryKey: ["admin", "proofs", status],
     queryFn: () => api<ProofView[]>(`/admin/proofs?status=${status}`),
   });
-export type InstallationSet = {
-  submissionId: string;
-  workOrderId: string;
-  bookingId: string;
-  campaignId: string;
-  inventoryId: string;
-  vendorId: string;
-  installerName: string | null;
-  installerMobile: string | null;
-  quantityInstalled: number | null;
-  uploadedAt: string;
-  status: ProofStatus;
-  flagged: boolean;
-  proofs: ProofView[];
-};
-export const useInstallationQueue = () =>
-  useQuery({
-    queryKey: ["admin", "installation-proofs"],
-    queryFn: () => api<InstallationSet[]>("/admin/installation-proofs"),
-  });
 export const useOverdue = () =>
   useQuery({ queryKey: ["admin", "overdue"], queryFn: () => api<Slot[]>("/admin/proofs/overdue") });
 export const useIssues = (status?: IssueStatus) =>
@@ -257,21 +181,6 @@ export function useAdminExecution() {
         reason?: string;
       }) =>
         api(`/admin/proofs/${id}/decision`, { body: reason ? { decision, reason } : { decision } }),
-      onSuccess: done,
-    }),
-    decideInstallation: useMutation({
-      mutationFn: ({
-        id,
-        decision,
-        reason,
-      }: {
-        id: string;
-        decision: "approve" | "correction";
-        reason?: string;
-      }) =>
-        api(`/admin/installation-proofs/${id}/decision`, {
-          body: reason ? { decision, reason } : { decision },
-        }),
       onSuccess: done,
     }),
     updateIssue: useMutation({

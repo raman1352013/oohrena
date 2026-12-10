@@ -12,12 +12,10 @@ import { ListingReviewQueue, VendorKycQueue } from "@/components/app/admin/Revie
 import { UserManagement } from "@/components/app/admin/UserManagement";
 import { SystemOverview } from "@/components/app/admin/SystemOverview";
 import { LocationMasters } from "@/components/app/admin/LocationMasters";
-import { CityRollout } from "@/components/app/admin/CityRollout";
-import { PartnerReview } from "@/components/app/admin/PartnerReview";
-import { ServiceWorkOrders } from "@/components/app/admin/ServiceWorkOrders";
-import { OwnershipAdmin, RateCardsAdmin, ServiceCatalogueAdmin } from "@/components/app/admin/PartnerNetworkAdmin";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
+import { GovernancePanel } from "@/components/app/admin/GovernancePanel";
+import { ProductionPipelinePanel } from "@/components/app/ops/ProductionPipelinePanel";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -30,20 +28,16 @@ const TITLES = {
   overview: "Overview",
   inbox: "Inbox",
   bookings: "Bookings",
+  operations: "Operations & Production",
   campaigns: "Campaigns",
   inventory: "Inventory",
   listings: "Listings",
   proofs: "Proofs",
   issues: "Issues",
   vendors: "Vendors",
-  partners: "Official Partners",
-  work: "Service Work Orders",
-  catalogue: "Service Catalogue",
-  rates: "Rate Cards",
-  ownership: "Site Ownership",
+  governance: "Governance",
   users: "Users",
   locations: "Location Masters",
-  cities: "Cities",
   system: "System",
 } as const;
 const STATUS_TABS: { id: LeadStatus | undefined; label: string }[] = [
@@ -141,6 +135,7 @@ function AdminTower() {
       {tab === "inbox" && <Stats items={kpis} />}
       {tab === "inbox" && <Inbox />}
       {tab === "bookings" && <Bookings />}
+      {tab === "operations" && <ProductionPipelinePanel mode="admin" />}
       {tab === "campaigns" && <CampaignBoard />}
       {tab === "inventory" && <InventoryDashboard />}
       {tab === "listings" && (
@@ -150,16 +145,11 @@ function AdminTower() {
         />
       )}
       {tab === "vendors" && <VendorKycQueue />}
+      {tab === "governance" && <GovernancePanel />}
       {tab === "proofs" && <ProofQueue />}
       {tab === "issues" && <IssueTracker />}
       {tab === "users" && <UserManagement />}
       {tab === "locations" && <LocationMasters />}
-      {tab === "cities" && <CityRollout />}
-      {tab === "partners" && <PartnerReview />}
-      {tab === "work" && <ServiceWorkOrders />}
-      {tab === "catalogue" && <ServiceCatalogueAdmin />}
-      {tab === "rates" && <RateCardsAdmin />}
-      {tab === "ownership" && <OwnershipAdmin />}
       {tab === "system" && <SystemOverview />}
     </main>
   );

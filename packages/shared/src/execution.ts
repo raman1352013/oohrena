@@ -60,8 +60,19 @@ export const proofMetaInput = z.object({
 export const proofDecisionInput = z.object({ decision: z.enum(["verify", "reject"]), reason: z.string().trim().max(1000).optional() })
   .refine((v) => v.decision === "verify" || (v.reason && v.reason.length >= 3), { path: ["reason"], message: "A reason is required to reject proof" });
 
-/* ---------- Issues (Module 3 tracker, raised from Module 7) ---------- */
-export const ISSUE_CATEGORIES = ["installation", "damage", "visibility", "creative", "access_permission", "payment", "other"] as const;
+/* ---------- Issues (Module 3 tracker, raised from Module 7 & Phase 3 Exceptions) ---------- */
+export const ISSUE_CATEGORIES = [
+  "installation",
+  "damage",
+  "visibility",
+  "creative",
+  "access_permission",
+  "payment",
+  "all_clear_overdue",
+  "gps_mismatch",
+  "monitoring_discrepancy",
+  "other",
+] as const;
 export const ISSUE_STATUSES = ["open", "in_progress", "resolved"] as const;
 export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 export const issueCreateInput = z.object({

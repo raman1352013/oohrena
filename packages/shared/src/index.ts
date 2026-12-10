@@ -16,3 +16,4 @@ export * from "./notifications";
 export * from "./settings";
 export * from "./governance";
 export * from "./production";
+export * from "./verification";

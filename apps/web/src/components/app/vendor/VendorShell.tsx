@@ -6,6 +6,7 @@ import {
   Inbox,
   Layers,
   Printer,
+  ShieldCheck,
   Store,
   Users,
   Wallet,
@@ -20,6 +21,7 @@ export const VENDOR_TABS = [
   "requests",
   "work-orders",
   "production",
+  "verification",
   "finance",
   "wallet",
   "kyc",
@@ -77,6 +79,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
               ? [
                   to("work-orders", "Work Orders", CalendarCheck, counts?.workOrders),
                   to("production", "Production", Printer),
+                  to("verification", "Verification", ShieldCheck),
                 ]
               : []),
           ],

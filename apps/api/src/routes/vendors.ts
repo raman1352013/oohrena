@@ -27,6 +27,7 @@ import { onUserRegistered } from "../services/referrals.js";
 import { OwnerAuthorization, RateCardVersion, type OwnerAuthorizationDoc, type RateCardVersionDoc } from "../models/governance.js";
 import { applyPartnerCategory, createOwnerAuthorization, initialCategoryApprovals, ownerAuthView, rateCardView } from "../services/governance.js";
 import { vendorProductionRoutes } from "./production.js";
+import { vendorVerificationRoutes } from "./verification.js";
 
 export const maskPan = (pan: string | null | undefined) => (pan ? `${pan.slice(0, 2)}XXXXX${pan.slice(-3)}` : null);
 export const maskAccount = (last4: string) => `XXXXXX${last4}`;
@@ -346,6 +347,9 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
 
   /* ---------- Phase 2 Production Pipeline (Printing, Dispatch & Delivery) ---------- */
   r.use("/me/production", vendorProductionRoutes());
+
+  /* ---------- Phase 3 Three-Layer Verification Tasks ---------- */
+  r.use("/me/verification", vendorVerificationRoutes());
 
   r.use("/me", (_req, _res, next) => next(notFound()));
   return r;

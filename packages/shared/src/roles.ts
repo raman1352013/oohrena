@@ -224,6 +224,62 @@ export const PERMISSIONS = {
     printing_manager: "all",
     execution_manager: "all",
   },
+  // Blueprint Phase 3 — Three-Layer Verification, Exceptions & Digital Proof Report
+  "verification.read": {
+    admin: "all",
+    ops: "all",
+    campaign_manager: "all",
+    execution_manager: "all",
+    monitoring_manager: "all",
+    verifier: "all",
+    auditor: "all",
+    vendor: "assigned",
+    client: "own",
+  },
+  "verification.l1.submit": {
+    vendor: "assigned",
+    admin: "all",
+    execution_manager: "all",
+  },
+  "verification.l2.submit": {
+    vendor: "assigned",
+    admin: "all",
+    monitoring_manager: "all",
+  },
+  "verification.l3.submit": {
+    vendor: "assigned",
+    admin: "all",
+    monitoring_manager: "all",
+  },
+  "verification.decide": {
+    admin: "all",
+    ops: "all",
+    execution_manager: "all",
+    monitoring_manager: "all",
+    verifier: "all",
+  },
+  "verification.final_approve": {
+    admin: "all",
+    monitoring_manager: "all",
+    campaign_manager: "all",
+  },
+  "proof_reports.generate": {
+    admin: "all",
+    campaign_manager: "all",
+    monitoring_manager: "all",
+    ops: "all",
+  },
+  "proof_reports.read": {
+    admin: "all",
+    campaign_manager: "all",
+    monitoring_manager: "all",
+    finance: "all",
+    auditor: "all",
+    client: "own",
+  },
+  "proof_reports.accept": {
+    client: "own",
+  },
 } as const satisfies Record<string, Partial<Record<Role, Scope>>>;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -30,6 +30,9 @@ export const ID_FORMATS = {
   PRB: { yearly: true, pad: 6 }, // PRB-2026-000001 (print batch)
   QCI: { yearly: true, pad: 6 }, // QCI-2026-000001 (QC inspection)
   DSP: { yearly: true, pad: 6 }, // DSP-2026-000001 (dispatch manifest)
+  ALC: { yearly: true, pad: 6 }, // ALC-2026-000001 (Layer 2 Owner All Clear)
+  MON: { yearly: true, pad: 6 }, // MON-2026-000001 (Layer 3 Independent Monitoring)
+  DPR: { yearly: true, pad: 6 }, // DPR-2026-000001 (Versioned Digital Proof Report)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

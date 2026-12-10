@@ -18,6 +18,7 @@ import { VendorDashboard } from "@/components/app/vendor/VendorDashboard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { GiftBox } from "@/components/app/GiftBox";
 import { ProductionPipelinePanel } from "@/components/app/ops/ProductionPipelinePanel";
+import { VerificationTasksCard } from "@/components/app/vendor/VerificationTasksCard";
 
 export const Route = createFileRoute("/vendor")({
   validateSearch: (search: Record<string, unknown>): { tab?: VendorTab | undefined } => {
@@ -165,6 +166,8 @@ function VendorHub() {
         {currentTab === "production" && !isAccounts && (
           <ProductionPipelinePanel mode="vendor" currentVendorId={v.vendorId} />
         )}
+
+        {currentTab === "verification" && !isAccounts && <VerificationTasksCard />}
 
         {currentTab === "finance" && (isOwner || isAccounts) && (
           <div className="space-y-6">

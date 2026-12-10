@@ -35,6 +35,13 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "proof.inspection_every_days": 7,
   "dispute.window_days": 5,
 
+  // Phase 3 — Three-Layer Verification (Blueprint Appendix P: D-07, D-08, D-09)
+  "gps.tolerance_m": 100,
+  "all_clear.window_days": 10,
+  "verification.l1_min_before": 2,
+  "verification.l1_min_after": 3,
+  "verification.l3_value_threshold_inr": 250000,
+
   // Finance & Scoring
   "bank.payout_hold_h": 48,
   "score.weights": {

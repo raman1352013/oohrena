@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
   CalendarCheck,
+  FileCheck2,
   FileText,
   Inbox,
   LayoutDashboard,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { ClientHeading, MyInquiries } from "@/components/app/client/MyInquiries";
 import { CampaignStepper, MyBookings, MyQuotations } from "@/components/app/client/QuotesBookings";
+import { ClientProofReportsCard } from "@/components/app/client/ClientProofReportsCard";
 import { ClientPayments } from "@/components/app/FinanceCards";
 import { ClientProfileCard } from "@/components/app/client/ClientProfileCard";
 import { WalletPanel } from "@/components/app/WalletPanel";
@@ -24,7 +26,7 @@ import { useMyLeads } from "@/lib/marketplace-api";
 import { useMyBookings, useMyQuotes } from "@/lib/deals-api";
 import { useMyPayments } from "@/lib/finance-api";
 
-const CLIENT_TABS = ["overview", "inquiries", "quotations", "bookings", "payments", "wallet", "profile"] as const;
+const CLIENT_TABS = ["overview", "inquiries", "quotations", "bookings", "proof-reports", "payments", "wallet", "profile"] as const;
 type ClientTab = (typeof CLIENT_TABS)[number];
 
 export const Route = createFileRoute("/client")({
@@ -54,6 +56,7 @@ const NAV: { tab: ClientTab; label: string; icon: NavItem["icon"] }[] = [
   { tab: "inquiries", label: "Inquiries", icon: Inbox },
   { tab: "quotations", label: "Quotations", icon: FileText },
   { tab: "bookings", label: "Bookings", icon: CalendarCheck },
+  { tab: "proof-reports", label: "Proof Reports", icon: FileCheck2 },
   { tab: "payments", label: "Payments", icon: ReceiptIndianRupee },
 ];
 
@@ -90,6 +93,7 @@ function ClientPortal() {
         {tab === "inquiries" && <MyInquiries />}
         {tab === "quotations" && <MyQuotations />}
         {tab === "bookings" && <MyBookings />}
+        {tab === "proof-reports" && <ClientProofReportsCard />}
         {tab === "payments" && <ClientPayments />}
         {tab === "wallet" && <WalletPanel role="client" />}
         {tab === "profile" && <ClientProfileCard />}
@@ -197,7 +201,7 @@ function ClientOverview() {
           </Link>
           <Link
             to="/client"
-            search={{ tab: "bookings" }}
+            search={{ tab: "proof-reports" }}
             className="rounded-xl border border-line bg-card p-4 flex flex-col items-center gap-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron/50 hover:shadow-sm text-[13px] font-medium text-ink"
           >
             <MapPin size={20} className="text-verified" />

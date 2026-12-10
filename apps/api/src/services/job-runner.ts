@@ -10,6 +10,7 @@ import { logger } from "../lib/logger.js";
 import { expireHolds } from "./availability.js";
 import { notify } from "./notifications.js";
 import { getSetting } from "./settings.js";
+import { checkOverdueAllClears } from "./verification.js";
 
 export const DEFAULT_INSTANCE_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString("hex")}`;
 
@@ -288,6 +289,16 @@ export function registerDefaultJobs() {
     lockTtlMs: 30 * 60 * 1000,
     handler: async () => {
       return { processedCount: 0 };
+    },
+  });
+
+  // 9. all_clear_overdue: hourly, escalates overdue Layer 2 All Clear submissions & opens blocking exception (NEVER auto-clears)
+  registerJob({
+    name: "all_clear_overdue",
+    intervalMs: 60 * 60 * 1000,
+    lockTtlMs: 15 * 60 * 1000,
+    handler: async () => {
+      return checkOverdueAllClears();
     },
   });
 }

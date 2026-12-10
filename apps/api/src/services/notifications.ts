@@ -218,6 +218,27 @@ const DEFAULT_TEMPLATES: Array<{
       subject: "OOHRENA verification code",
       body: "{{otp}} is your OOHRENA verification code. It expires in 10 minutes. Do not share it with anyone.",
     },
+    {
+      templateId: "TPL-ALL-CLEAR-OVERDUE-EMAIL",
+      event: "all_clear.overdue",
+      channel: "email",
+      subject: "Overdue Layer 2 All Clear: {{allClearId}} ({{inventoryId}})",
+      body: "Layer 2 Owner All Clear {{allClearId}} for campaign {{campaignId}} site {{inventoryId}} passed its due date ({{dueDate}}). Exception {{exceptionId}} has been opened — please submit owner verification promptly.",
+    },
+    {
+      templateId: "TPL-PROOF-REPORT-ISSUED-EMAIL",
+      event: "proof_report.issued",
+      channel: "email",
+      subject: "Digital Proof Report v{{version}} Issued — {{campaignId}} ({{completeness}})",
+      body: "Digital Proof Report {{reportId}} (v{{version}}, status: {{completeness}}) is ready for your review and digital acceptance on campaign {{campaignId}}.",
+    },
+    {
+      templateId: "TPL-PROOF-REPORT-DECISION-EMAIL",
+      event: "proof_report.decision",
+      channel: "email",
+      subject: "Client Proof Report Decision: {{decision}} on {{reportId}} (v{{version}})",
+      body: "Client recorded '{{decision}}' on Digital Proof Report {{reportId}} (v{{version}}) for campaign {{campaignId}}. Note: {{note}}",
+    },
   ];
 
 export async function ensureDefaultTemplates() {

@@ -15,6 +15,7 @@ import { LocationMasters } from "@/components/app/admin/LocationMasters";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 import { GovernancePanel } from "@/components/app/admin/GovernancePanel";
+import { VerificationPanel } from "@/components/app/admin/VerificationPanel";
 import { ProductionPipelinePanel } from "@/components/app/ops/ProductionPipelinePanel";
 
 export const Route = createFileRoute("/admin/")({
@@ -30,6 +31,7 @@ const TITLES = {
   bookings: "Bookings",
   operations: "Operations & Production",
   campaigns: "Campaigns",
+  verification: "Three-Layer Verification",
   inventory: "Inventory",
   listings: "Listings",
   proofs: "Proofs",
@@ -137,6 +139,7 @@ function AdminTower() {
       {tab === "bookings" && <Bookings />}
       {tab === "operations" && <ProductionPipelinePanel mode="admin" />}
       {tab === "campaigns" && <CampaignBoard />}
+      {tab === "verification" && <VerificationPanel />}
       {tab === "inventory" && <InventoryDashboard />}
       {tab === "listings" && (
         <ListingReviewQueue

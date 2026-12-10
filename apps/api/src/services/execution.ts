@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import type { ClientSession } from "mongoose";
 import {
-  MAX_PROOF_BYTES, PROOF_MIME, WO_FLOW, canRaiseIssueFrom, fromDay, gpsLabel, proofScheduleFor, toDay, todayIST,
+  MAX_PROOF_BYTES, PROOF_MIME, WO_FLOW, canRaiseIssueFrom, evaluateGpsTolerance, evaluatePhotoFreshness, fromDay, gpsLabel, proofScheduleFor, toDay, todayIST,
   type WorkOrderStatus,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -16,6 +16,7 @@ import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
 import { syncPayables } from "./finance.js";
 import { notify } from "./notifications.js";
+import { getSetting } from "./settings.js";
 
 type WO = { _id: string; bookingId: string; vendorId: string; status: string; previousStatus?: string | null; campaignId?: string | null; assignedUserId?: string | null; items: { inventoryId: string; from: Date; to: Date }[] };
 
@@ -32,7 +33,9 @@ export async function startExecution(bookingId: string, woIds: string[], session
   let c = (await Campaign.findOne({ bookingId }).session(session ?? null).lean()) as { _id: string } | null;
   if (!c) {
     const id = await nextId("CMP", session);
-    const [created] = await Campaign.create([{ _id: id, bookingId, clientId: b.clientId ?? null, start: b.start, end: b.end }], { session });
+    const l3Threshold = Number((await getSetting("verification.l3_value_threshold_inr")) ?? 250000);
+    const layer3Required = (b.total ?? 0) >= l3Threshold;
+    const [created] = await Campaign.create([{ _id: id, bookingId, clientId: b.clientId ?? null, start: b.start, end: b.end, layer3Required }], { session });
     c = { _id: created!._id };
   }
   for (const woId of woIds) {
@@ -122,17 +125,25 @@ export async function uploadProof(cfg: Config, req: Request, woId: string, file:
   const hasGps = meta.lat !== undefined && meta.lng !== undefined;
   const [lng, lat] = (inv?.location?.coordinates ?? []) as number[];
   const distanceM = hasGps && lat !== undefined && lng !== undefined ? haversineM({ lat: meta.lat!, lng: meta.lng! }, { lat, lng }) : null;
+  const [toleranceM, maxAgeDays] = await Promise.all([
+    getSetting("gps.tolerance_m"),
+    getSetting("photo.max_age_days"),
+  ]);
+  const uploadedAt = new Date();
   const capturedAt = meta.capturedAt ? new Date(meta.capturedAt) : null;
+  const gpsWithinTolerance = evaluateGpsTolerance(distanceM, Number(toleranceM ?? 100));
+  const freshness = evaluatePhotoFreshness(capturedAt, uploadedAt, Number(maxAgeDays ?? 30));
   const id = await nextId("PRF");
   const replaces = slot?.status === "rejected" ? slot.latestProofId : null;
   const p = await Proof.create({
     _id: id, campaignId: w.campaignId, bookingId: w.bookingId, workOrderId: woId, vendorId: w.vendorId, inventoryId: meta.inventoryId,
-    scheduleId: slot ? String(slot._id) : null, type: slot?.type ?? "periodic", fileId: stored._id, mime: stored.mime,
-    capturedAt, lat: hasGps ? meta.lat : null, lng: hasGps ? meta.lng : null, accuracyM: hasGps ? (meta.accuracyM ?? null) : null,
-    gpsSource: hasGps ? "device" : "none", distanceM, uploadedBy: req.user!.userId, note: meta.note ?? null, replacesProofId: replaces,
+    scheduleId: slot ? String(slot._id) : null, layer: "l1_installation", type: slot?.type ?? "periodic", fileId: stored._id, mime: stored.mime, sha256: stored.sha256,
+    uploadedAt, capturedAt, lat: hasGps ? meta.lat : null, lng: hasGps ? meta.lng : null, accuracyM: hasGps ? (meta.accuracyM ?? null) : null,
+    gpsSource: hasGps ? "device" : "none", distanceM, gpsWithinTolerance, freshnessOk: freshness.freshnessOk, clockSkewWarning: freshness.clockSkewWarning,
+    uploadedBy: req.user!.userId, note: meta.note ?? null, replacesProofId: replaces,
   });
   if (slot) await ProofSchedule.updateOne({ _id: slot._id }, { $set: { latestProofId: id, status: "uploaded" } });
-  await audit(req, { action: replaces ? "proof.reupload" : "proof.upload", entity: "proof", entityId: id, after: { workOrderId: woId, bookingId: w.bookingId, campaignId: w.campaignId, type: p.type, gpsSource: p.gpsSource, distanceM, replaces } });
+  await audit(req, { action: replaces ? "proof.reupload" : "proof.upload", entity: "proof", entityId: id, after: { workOrderId: woId, bookingId: w.bookingId, campaignId: w.campaignId, type: p.type, gpsSource: p.gpsSource, distanceM, gpsWithinTolerance, sha256: stored.sha256, replaces } });
   return p.toObject();
 }
 

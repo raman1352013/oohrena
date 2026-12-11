@@ -29,6 +29,7 @@ export type ErrorCode =
   | "IDEMPOTENCY_CONFLICT"
   | "CONFLICT_OF_INTEREST"
   | "VERIFICATION_INCOMPLETE"
+  | "DUPLICATE_REFERENCE"
   | "INTERNAL_ERROR";
 
 export type SessionUser = {

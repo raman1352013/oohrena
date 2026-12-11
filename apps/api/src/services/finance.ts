@@ -97,6 +97,23 @@ export async function syncPayables(bookingId: string) {
 }
 
 /* ---------- Payments (maker) ---------- */
+export const referenceKeyOf = (ref: string) => ref.toUpperCase().replace(/[^A-Z0-9]/g, "");
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** T-048: a reference already used by a live (unverified or verified) payment in the same direction is refused. */
+async function assertReferenceFree(direction: string, reference: string, exceptId?: string) {
+  const key = referenceKeyOf(reference);
+  if (!key) throw badRequest("Enter the UTR / cheque / transaction reference");
+  const dup = await Payment.findOne({
+    direction: direction as never,
+    status: { $in: ["unverified", "verified"] },
+    ...(exceptId ? { _id: { $ne: exceptId } } : {}),
+    // Rows saved before referenceKey existed are matched on the raw reference.
+    $or: [{ referenceKey: key }, { referenceKey: null, reference: new RegExp(`^\\s*${escapeRe(reference.trim())}\\s*$`, "i") }],
+  }).select("_id").lean();
+  if (dup) throw new AppError(409, "DUPLICATE_REFERENCE", `Reference ${reference.trim()} is already recorded on ${dup._id}`);
+}
+
 type Meta = { bookingId: string; amount: number; mode: string; reference: string; paidOn: string; note?: string | undefined; vendorId?: string | undefined; reason?: string | undefined };
 
 /** Records a payment as Unverified. A proof file (UTR screenshot / receipt / bank advice) is mandatory. */
@@ -129,11 +146,12 @@ export async function recordPayment(cfg: Config, req: Request, direction: Paymen
     ruleApplied = `${b.cancellation.rule} (fee ${b.cancellation.feePct}%)`;
   }
 
+  await assertReferenceFree(direction, meta.reference);
   const stored = await saveUpload(cfg, file.buffer, { kind: "payment_proof", allowed: DOC_MIME, maxBytes: MAX_DOC_BYTES, encryptAtRest: true, ownerUserId: req.user!.userId, ...(meta.vendorId ? { vendorId: meta.vendorId } : {}), originalName: file.originalname });
   const id = await nextId("PAY");
   const p = await Payment.create({
     _id: id, direction, bookingId: b._id, invoiceId, clientId: b.clientId ?? null, vendorId: direction === "vendor_payout" ? meta.vendorId : null,
-    amount: round2(meta.amount), mode: meta.mode as never, reference: meta.reference, paidOn: new Date(toDay(meta.paidOn)), proofFileId: stored._id,
+    amount: round2(meta.amount), mode: meta.mode as never, reference: meta.reference, referenceKey: referenceKeyOf(meta.reference), paidOn: new Date(toDay(meta.paidOn)), proofFileId: stored._id,
     note: meta.note ?? null, reason: meta.reason ?? null, ruleApplied, recordedBy: req.user!.userId, recordedByRole: req.user!.role,
   });
   await audit(req, { action: `payment.record.${direction}`, entity: "payment", entityId: id, after: { bookingId: b._id, amount: p.amount, mode: p.mode, reference: p.reference, status: "unverified" } });
@@ -148,12 +166,15 @@ export async function editPayment(req: Request, id: string, patch: { amount?: nu
   const next: Record<string, unknown> = {};
   if (patch.amount !== undefined) next.amount = round2(patch.amount);
   if (patch.mode) next.mode = patch.mode;
-  if (patch.reference) next.reference = patch.reference;
+  if (patch.reference && patch.reference !== p.reference) {
+    await assertReferenceFree(p.direction, patch.reference, id);
+    next.reference = patch.reference;
+  }
   if (patch.paidOn) next.paidOn = new Date(toDay(patch.paidOn));
   if (patch.note !== undefined) next.note = patch.note;
   const changes = Object.entries(next).filter(([k, v]) => JSON.stringify((p as Record<string, unknown>)[k] ?? null) !== JSON.stringify(v ?? null));
   if (!changes.length) return p;
-  const after = await Payment.findOneAndUpdate({ _id: id, status: "unverified" }, { $set: next }, { returnDocument: "after" }).lean();
+  const after = await Payment.findOneAndUpdate({ _id: id, status: "unverified" }, { $set: { ...next, ...(next.reference ? { referenceKey: referenceKeyOf(String(next.reference)) } : {}) } }, { returnDocument: "after" }).lean();
   await PaymentHistory.insertMany(changes.map(([field, v]) => ({ paymentId: id, field, old: (p as Record<string, unknown>)[field] ?? null, new: v, changedBy: req.user!.userId, reason: patch.reason })));
   await audit(req, { action: "payment.edit", entity: "payment", entityId: id, before: Object.fromEntries(changes.map(([k]) => [k, (p as Record<string, unknown>)[k] ?? null])), after: Object.fromEntries(changes), reason: patch.reason });
   return after!;

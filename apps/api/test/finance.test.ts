@@ -174,3 +174,28 @@ describe("Bank details", () => {
     expect((await request(app).get(`/api/v1/finance/vendors/${vendor.vendorId}/bank`).set(bearer(c.token))).status).toBe(403);
   });
 });
+
+describe("T-048 Duplicate payment references are refused", () => {
+  it("blocks a reused reference (case and spaces ignored), frees it after rejection, and checks edits too", async () => {
+    const x = await invoiced();
+    const first = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: 1000, reference: "UTR-DUP-777" });
+    expect(first.status).toBe(201);
+
+    const again = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: 1000, reference: " utr dup 777 " });
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe("DUPLICATE_REFERENCE");
+
+    // Another booking can't reuse it either.
+    const y = await invoiced();
+    expect((await pay("payments", fin1.token, { bookingId: y.bookingId, amount: 1000, reference: "UTR-DUP-777" })).body.error.code).toBe("DUPLICATE_REFERENCE");
+
+    // Editing another payment onto the same reference is refused.
+    const other = (await pay("payments", fin1.token, { bookingId: y.bookingId, amount: 500, reference: "UTR-OTHER-1" })).body.data;
+    const edit = await request(app).patch(`/api/v1/finance/payments/${other.paymentId}`).set(bearer(fin1.token)).send({ reference: "utr-dup-777", reason: "Fix reference" });
+    expect(edit.status).toBe(409);
+
+    // Once the first entry is rejected the reference can be recorded again.
+    expect((await verify(first.body.data.paymentId, fin2.token, "reject", "Wrong UTR attached")).status).toBe(200);
+    expect((await pay("payments", fin1.token, { bookingId: x.bookingId, amount: 1000, reference: "UTR-DUP-777" })).status).toBe(201);
+  });
+});

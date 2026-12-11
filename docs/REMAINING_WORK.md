@@ -30,7 +30,7 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 ### Master MVP Developer Blueprint v1.0 gaps (Dec 2026)
 
 - [x] **Territory Zone + Area** (Ch. 20: State → Zone → District → City → Area; Orai/Jalaun → Bundelkhand by default, Admin may name any zone; areas can be added under built-in cities; duplicates by key) — `location-master.test.ts`, `geo.test.ts`
-- [ ] **Duplicate payment reference blocked** (T-048)
+- [x] **Duplicate payment reference blocked** (T-048: a reference used by a live payment in the same direction is refused with `DUPLICATE_REFERENCE`, ignoring case, spaces and dashes; also on edit; freed once the entry is rejected) — `finance.test.ts`
 - [ ] **Permit expiry** (Ch. 5.4, T-018, T-019)
 - [ ] **QC quantities, reprint, dispatch only accepted quantity, delivery confirmation** (Ch. 13, T-034, T-035)
 - [ ] **Campaign closure rule** (D-10)

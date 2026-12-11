@@ -42,6 +42,8 @@ const paymentSchema = new Schema(
     amount: { type: Number, required: true, min: 0.01 },
     mode: { type: String, enum: PAYMENT_MODES, required: true },
     reference: { type: String, required: true },
+    /** Upper-case letters and digits of the reference; one live payment per reference and direction (T-048). */
+    referenceKey: { type: String, default: null },
     paidOn: { type: Date, required: true },
     proofFileId: { type: String, required: true },
     note: { type: String, default: null },
@@ -57,6 +59,7 @@ const paymentSchema = new Schema(
   },
   { timestamps: true, versionKey: false },
 );
+paymentSchema.index({ direction: 1, referenceKey: 1 });
 export const Payment = mongoose.model("Payment", paymentSchema, "payments");
 
 /** One row per changed field on a payment (old/new value, who, when, why). */

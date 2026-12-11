@@ -81,6 +81,9 @@ export const PERMISSIONS = {
   "allclear.submit": { vendor: "assigned", admin: "all", ops: "all" },
   "allclear.read": { vendor: "assigned", admin: "all", ops: "all", verifier: "all", auditor: "all" },
   "allclear.decide": { admin: "all", ops: "all" },
+  // P-10 Layer 3: the monitoring partner submits through its service work order; Admin/Ops (Monitoring Manager) decide
+  "monitoring.read": { admin: "all", ops: "all", verifier: "all", auditor: "all" },
+  "monitoring.decide": { admin: "all", ops: "all" },
   "creatives.read": { client: "own", admin: "all", ops: "all", auditor: "all" },
   "creatives.decide": { client: "own", admin: "all" },
   // Module 1 — client portal

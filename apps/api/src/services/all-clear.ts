@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { Request } from "express";
 import {
   ALL_CLEAR_CHECKS, MAX_PROOF_BYTES, PROOF_MIME,
@@ -13,11 +12,11 @@ import { signFileUrl } from "../lib/signed-url.js";
 import { saveUpload } from "../lib/storage.js";
 import { withTransaction } from "../lib/tx.js";
 import { AllClear } from "../models/all-clear.js";
-import { Issue, Proof } from "../models/execution.js";
-import { StoredFile } from "../models/files.js";
+import { Issue } from "../models/execution.js";
 import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
 import { allClearVendorFor } from "../routes/partner-network.js";
+import { assertNeverUsed } from "./evidence.js";
 import { gpsFor } from "./installation-proof.js";
 import { notify, type Recipient } from "./notifications.js";
 import { getSetting } from "./settings.js";
@@ -26,7 +25,6 @@ type Upload = Express.Multer.File;
 const findLean = (id: string) => AllClear.findById(id).lean();
 type Lean = NonNullable<Awaited<ReturnType<typeof findLean>>>;
 
-const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const OPEN: AllClearStatus[] = ["due", "overdue", "escalated", "rejected"];
 
 async function vendorRecipients(vendorId: string | null): Promise<Recipient[]> {
@@ -90,23 +88,6 @@ async function loadForCaller(req: Request, id: string) {
   return doc;
 }
 
-/** Fresh photos only: never an installation (Layer 1) photo or any earlier All Clear photo, from any site. */
-async function assertFresh(req: Request, allClearId: string, buffers: Buffer[]) {
-  const hashes = buffers.map(sha);
-  if (new Set(hashes).size !== hashes.length) throw badRequest("The same photo was attached twice", { fieldErrors: { photos: ["Each photo must be different"] } });
-  const fileIds = (await StoredFile.find({ kind: "proof", sha256: { $in: hashes } }).select("_id").lean()).map((f) => String(f._id));
-  const [l1, l2] = await Promise.all([
-    Proof.findOne({ $or: [{ sha256: { $in: hashes } }, { fileId: { $in: fileIds } }] }).select("_id").lean(),
-    AllClear.findOne({ "submissions.photos.sha256": { $in: hashes } }).select("_id").lean(),
-  ]);
-  const ref = l1?._id ?? l2?._id;
-  if (ref) {
-    await audit(req, { action: "allclear.duplicate_rejected", entity: "all_clear", entityId: allClearId, after: { matches: ref } });
-    throw new AppError(409, "CONFLICT", `This photo was already used as evidence (${ref}). Take a fresh photo at the site.`, { matches: ref });
-  }
-  return hashes;
-}
-
 export async function submitAllClear(cfg: Config, req: Request, id: string, photos: Upload[], input: AllClearSubmitInput) {
   const u = req.user!;
   const staff = isStaffRole(u.role);
@@ -120,7 +101,7 @@ export async function submitAllClear(cfg: Config, req: Request, id: string, phot
   if (!canMoveAllClear(from, "submitted")) throw new AppError(409, "INVALID_TRANSITION", `All Clear is already ${from}`);
   if (!photos.length) throw badRequest("Add at least one fresh site photo", { fieldErrors: { photos: ["Add a photo taken today at the site"] } });
 
-  const hashes = await assertFresh(req, doc._id, photos.map((p) => p.buffer));
+  const hashes = await assertNeverUsed(req, { action: "allclear.duplicate_rejected", entity: "all_clear", entityId: doc._id }, photos.map((p) => p.buffer));
   const gps = await gpsFor(doc.inventoryId, input);
   const vendorId = u.role === "vendor" ? u.orgId! : null;
   const stored: { fileId: string; mime: string; sha256: string }[] = [];

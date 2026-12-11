@@ -20,3 +20,4 @@ export * from "./official-partner";
 export * from "./partner-network";
 export * from "./service-work-order";
 export * from "./all-clear";
+export * from "./monitoring";

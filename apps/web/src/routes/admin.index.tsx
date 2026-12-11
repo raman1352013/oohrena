@@ -1,3 +1,4 @@
+import { AdminMonitoring } from "@/components/app/Monitoring";
 import { AdminAllClear } from "@/components/app/AllClear";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
@@ -36,6 +37,7 @@ const TITLES = {
   listings: "Listings",
   proofs: "Proofs",
   allclear: "All Clear",
+  monitoring: "Monitoring",
   issues: "Issues",
   vendors: "Vendors",
   partners: "Official Partners",
@@ -154,6 +156,7 @@ function AdminTower() {
       {tab === "vendors" && <VendorKycQueue />}
       {tab === "proofs" && <ProofQueue />}
       {tab === "allclear" && <AdminAllClear />}
+      {tab === "monitoring" && <AdminMonitoring />}
       {tab === "issues" && <IssueTracker />}
       {tab === "users" && <UserManagement />}
       {tab === "locations" && <LocationMasters />}

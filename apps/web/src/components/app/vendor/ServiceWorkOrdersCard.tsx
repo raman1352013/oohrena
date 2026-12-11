@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { SWO_STATUS_LABEL, SWO_TYPE_LABEL, type SwoItem } from "@oohrena/shared";
 import { Btn, Empty, KCard, Loading, Pill, Row } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
+import { MonitoringSites } from "@/components/app/Monitoring";
 import { assetUrl } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import {
@@ -77,6 +78,7 @@ function Item({ w }: { w: SwoItem }) {
           />
           {w.creativeException && <Row k="Artwork exception" v={w.creativeException.reason} />}
           {w.type === "printing" && w.qc.result !== "pending" && <Row k="QC" v={w.qc.result} />}
+          {w.type === "monitoring" && (w.status === "in_progress" || w.status === "completed") && <MonitoringSites w={w} />}
           {detail.isPending ? (
             <Loading rows={1} />
           ) : (

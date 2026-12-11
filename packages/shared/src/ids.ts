@@ -32,6 +32,7 @@ export const ID_FORMATS = {
   SWO: { yearly: true, pad: 6 }, // SWO-2026-000001 (service work order, P-6)
   CRV: { yearly: true, pad: 6 }, // CRV-2026-000001 (creative version, P-7)
   INS: { yearly: true, pad: 6 }, // INS-2026-000001 (Layer 1 installation proof submission: one before/after set)
+  MON: { yearly: true, pad: 6 }, // MON-2026-000001 (Layer 3 monitoring inspection, P-10)
   ALC: { yearly: true, pad: 6 }, // ALC-2026-000001 (Layer 2 All Clear, P-9)
   XBK: { yearly: true, pad: 6 }, // XBK-2026-000001 (vendor's own external booking, VBCC Basic)
 } as const;

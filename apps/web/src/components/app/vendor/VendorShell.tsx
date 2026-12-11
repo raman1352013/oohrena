@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import {
+  BadgeCheck,
   BookOpenCheck,
   CalendarCheck,
   CreditCard,
@@ -22,6 +23,7 @@ export const VENDOR_TABS = [
   "requests",
   "bookings",
   "work-orders",
+  "all-clear",
   "finance",
   "wallet",
   "kyc",
@@ -81,6 +83,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
             ...(can("owner", "manager", "field")
               ? [to("work-orders", "Work Orders", CalendarCheck, counts?.workOrders)]
               : []),
+            ...(can("owner", "manager") ? [to("all-clear", "All Clear", BadgeCheck)] : []),
           ],
         },
         {

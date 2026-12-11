@@ -77,6 +77,10 @@ export const PERMISSIONS = {
   "serviceorders.read": { vendor: "assigned", admin: "all", ops: "all", auditor: "all" },
   "serviceorders.manage": { admin: "all", ops: "all" },
   "serviceorders.execute": { vendor: "assigned" },
+  // P-9 Layer 2 All Clear: the responsible owner/vendor submits; Admin/Ops (Monitoring Manager) decide
+  "allclear.submit": { vendor: "assigned", admin: "all", ops: "all" },
+  "allclear.read": { vendor: "assigned", admin: "all", ops: "all", verifier: "all", auditor: "all" },
+  "allclear.decide": { admin: "all", ops: "all" },
   "creatives.read": { client: "own", admin: "all", ops: "all", auditor: "all" },
   "creatives.decide": { client: "own", admin: "all" },
   // Module 1 — client portal

@@ -1,3 +1,4 @@
+import { VendorAllClear } from "@/components/app/AllClear";
 import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
@@ -197,6 +198,7 @@ function VendorHub() {
         )}
 
         {currentTab === "ownership" && (isOwner || isManager) && <SiteOwnership />}
+        {currentTab === "all-clear" && (isOwner || isManager) && <VendorAllClear />}
       </div>
       <GiftBox
         reward={reward}

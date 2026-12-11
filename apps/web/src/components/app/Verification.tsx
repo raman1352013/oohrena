@@ -14,7 +14,7 @@ import {
 } from "@oohrena/shared";
 import { fmtDate, selectCls } from "@/lib/format";
 import { useActivePartnersFor } from "@/lib/service-orders-api";
-import { useCampaignVerification, useProofReportActions, useProofReports, useVerificationActions } from "@/lib/verification-api";
+import { useCampaignClosure, useCampaignVerification, useCloseCampaign, useProofReportActions, useProofReports, useVerificationActions } from "@/lib/verification-api";
 import { assetUrl } from "@/lib/api";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Btn, Empty, Loading, Pill } from "@/components/app/kit";
@@ -120,6 +120,7 @@ export function VerificationDialog({ campaignId, onClose }: { campaignId: string
           </DialogTitle>
         </DialogHeader>
         {campaignId && <VerificationPanel campaignId={campaignId} audience="staff" />}
+        {campaignId && <ClosureSection campaignId={campaignId} />}
       </DialogContent>
     </Dialog>
   );
@@ -305,6 +306,45 @@ function ProofReports({ campaignId, audience }: { campaignId: string; audience: 
           </div>
         ))
       )}
+    </div>
+  );
+}
+
+/** D-10: closure checks from the records; Admin closes, or overrides with a reason. */
+function ClosureSection({ campaignId }: { campaignId: string }) {
+  const q = useCampaignClosure(campaignId);
+  const close = useCloseCampaign();
+  if (q.isLoading) return <Loading />;
+  if (q.isError) return <FormError message={q.error.message} />;
+  const v = q.data!;
+  async function go() {
+    if (v.ready) {
+      close.mutate({ campaignId }, { onSuccess: () => toast.success(`${campaignId} closed`), onError: (e) => toast.error(e.message) });
+      return;
+    }
+    const r = await ask({ title: "Close with override", action: "Close campaign", danger: true });
+    if (!r) return;
+    close.mutate({ campaignId, override: true, overrideReason: r.reason }, { onSuccess: () => toast.success(`${campaignId} closed with override`), onError: (e) => toast.error(e.message) });
+  }
+  return (
+    <div className="space-y-2 border-t border-line pt-4 text-[13px]">
+      <div className="flex items-center gap-2">
+        <div className="font-semibold mr-auto">Closure</div>
+        {v.closed ? (
+          <Pill tone={v.closed.overrideReason ? "hold" : "verified"}>{v.closed.overrideReason ? "Closed with override" : "Closed"}</Pill>
+        ) : (
+          <Btn size="sm" variant={v.ready ? "primary" : "danger"} loading={close.isPending} onClick={() => void go()}>
+            {v.ready ? "Close campaign" : "Override…"}
+          </Btn>
+        )}
+      </div>
+      {v.checks.map((c) => (
+        <div key={c.key} className="flex flex-wrap items-center gap-2">
+          <Pill tone={c.ok ? "verified" : "danger"}>{c.ok ? "Done" : "Pending"}</Pill>
+          <span>{c.label}</span>
+          <span className="text-mute text-[12px]">{c.detail}</span>
+        </div>
+      ))}
     </div>
   );
 }

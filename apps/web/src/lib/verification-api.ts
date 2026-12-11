@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CampaignVerification, CorrectiveInput, IssueTriageInput, ProofReportAcceptanceInput, ProofReportView } from "@oohrena/shared";
+import type { CampaignClosureView, CampaignVerification, CorrectiveInput, IssueTriageInput, ProofReportAcceptanceInput, ProofReportView } from "@oohrena/shared";
 import { api } from "./api";
 
 export type { CampaignVerification };
@@ -65,4 +65,24 @@ export function useProofReportActions() {
       onSuccess: done,
     }),
   };
+}
+
+/** D-10 closure checks (staff) and close. */
+export const useCampaignClosure = (campaignId: string | undefined) =>
+  useQuery({
+    queryKey: ["closure", campaignId],
+    enabled: !!campaignId,
+    queryFn: () => api<CampaignClosureView>(`/admin/campaigns/${campaignId}/closure`),
+  });
+
+export function useCloseCampaign() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ campaignId, ...b }: { campaignId: string; note?: string | undefined; override?: boolean; overrideReason?: string | undefined }) =>
+      api<CampaignClosureView>(`/admin/campaigns/${campaignId}/close`, { body: b }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["closure"] });
+      void qc.invalidateQueries({ queryKey: ["admin"] });
+    },
+  });
 }

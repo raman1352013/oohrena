@@ -84,6 +84,9 @@ export const PERMISSIONS = {
   // P-10 Layer 3: the monitoring partner submits through its service work order; Admin/Ops (Monitoring Manager) decide
   "monitoring.read": { admin: "all", ops: "all", verifier: "all", auditor: "all" },
   "monitoring.decide": { admin: "all", ops: "all" },
+  // F-1 Admin final verification (Blueprint §15.4); an override of incomplete verification is Super Admin only (D-11)
+  "campaigns.verify": { admin: "all" },
+  "campaigns.verification.read": { admin: "all", ops: "all", verifier: "all", auditor: "all", client: "own" },
   "creatives.read": { client: "own", admin: "all", ops: "all", auditor: "all" },
   "creatives.decide": { client: "own", admin: "all" },
   // Module 1 — client portal

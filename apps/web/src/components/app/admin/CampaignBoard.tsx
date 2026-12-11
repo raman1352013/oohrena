@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { WO_STATUS_LABEL } from "@oohrena/shared";
-import { KCard, Pill } from "@/components/app/kit";
+import { Btn, KCard, Pill } from "@/components/app/kit";
+import { VerificationDialog } from "@/components/app/Verification";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { useCampaignBoard } from "@/lib/execution-api";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ const STATUS_TONE = {
 export function CampaignBoard() {
   const [view, setView] = useState<"active" | "all">("active");
   const board = useCampaignBoard(view);
+  const [verify, setVerify] = useState<string>();
   const rows = board.data ?? [];
   const columns: ColumnDef<(typeof rows)[number]>[] = [
     {
@@ -122,6 +124,15 @@ export function CampaignBoard() {
           <span className="text-mute">0</span>
         ),
     },
+    {
+      id: "verification",
+      header: "Verification",
+      cell: (c) => (
+        <Btn variant="ghost" size="sm" onClick={() => setVerify(c.campaignId)}>
+          Open
+        </Btn>
+      ),
+    },
   ];
 
   return (
@@ -163,6 +174,7 @@ export function CampaignBoard() {
           exportFilename="admin-campaigns.csv"
         />
       )}
+      <VerificationDialog campaignId={verify} onClose={() => setVerify(undefined)} />
     </KCard>
   );
 }

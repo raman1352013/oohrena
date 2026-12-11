@@ -1,0 +1,45 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CampaignVerification, CorrectiveInput, IssueTriageInput } from "@oohrena/shared";
+import { api } from "./api";
+
+export type { CampaignVerification };
+
+/** F-1: per-site Layer 1/2/3 status and blockers (a client gets only their own campaign, client-safe text). */
+export const useCampaignVerification = (campaignId: string | undefined) =>
+  useQuery({
+    queryKey: ["verification", campaignId],
+    enabled: !!campaignId,
+    queryFn: () => api<CampaignVerification>(`/campaigns/${campaignId}/verification`),
+  });
+
+export function useVerificationActions() {
+  const qc = useQueryClient();
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ["verification"] });
+    void qc.invalidateQueries({ queryKey: ["admin"] });
+  };
+  return {
+    config: useMutation({
+      mutationFn: ({ id, ...b }: { id: string; layer3Required: boolean; reason: string }) =>
+        api<CampaignVerification>(`/admin/campaigns/${id}/verification-config`, { body: b }),
+      onSuccess: done,
+    }),
+    finalize: useMutation({
+      mutationFn: ({ id, ...b }: { id: string; note?: string | undefined; override?: boolean; overrideReason?: string | undefined }) =>
+        api<CampaignVerification>(`/admin/campaigns/${id}/final-verification`, { body: b }),
+      onSuccess: done,
+    }),
+    triage: useMutation({
+      mutationFn: ({ id, ...b }: IssueTriageInput & { id: string }) => api(`/admin/issues/${id}/triage`, { body: b }),
+      onSuccess: done,
+    }),
+    corrective: useMutation({
+      mutationFn: ({ id, ...b }: CorrectiveInput & { id: string }) =>
+        api<{ issueId: string; serviceWorkOrderId: string }>(`/admin/issues/${id}/corrective`, { body: b }),
+      onSuccess: () => {
+        done();
+        void qc.invalidateQueries({ queryKey: ["admin", "service-work-orders"] });
+      },
+    }),
+  };
+}

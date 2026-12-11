@@ -1,0 +1,247 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import {
+  ALL_CLEAR_STATUS_LABEL,
+  COST_PARTIES,
+  CORRECTIVE_TYPES,
+  FINAL_VERIFICATION_LABEL,
+  LAYER1_STATUS_LABEL,
+  MONITORING_STATUS_LABEL,
+  SWO_TYPE_LABEL,
+  type CostParty,
+  type SiteVerification,
+  type SwoType,
+} from "@oohrena/shared";
+import { fmtDate, selectCls } from "@/lib/format";
+import { useActivePartnersFor } from "@/lib/service-orders-api";
+import { useCampaignVerification, useVerificationActions } from "@/lib/verification-api";
+import { Field, FormError } from "@/components/app/AuthShell";
+import { Btn, Empty, Loading, Pill } from "@/components/app/kit";
+import { ask } from "@/components/app/ask";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+type Tone = "verified" | "hold" | "danger" | "neutral";
+const l1Tone = (s: SiteVerification["layer1"]): Tone => (s === "approved" ? "verified" : s === "under_review" ? "hold" : s === "missing" || s === "scheduled" ? "neutral" : "danger");
+const l2Tone = (s: SiteVerification["layer2"]): Tone => (s === "verified" ? "verified" : s === "submitted" ? "hold" : s === "due" || s === "not_started" ? "neutral" : "danger");
+const l3Tone = (s: SiteVerification["layer3"]): Tone => (s === "verified" ? "verified" : s === "submitted" ? "hold" : s === "rejected" ? "danger" : "neutral");
+const l1Label = (s: SiteVerification["layer1"]) => (s === "missing" ? "Not started" : LAYER1_STATUS_LABEL[s]);
+const l2Label = (s: SiteVerification["layer2"]) => (s === "not_started" ? "Not started" : ALL_CLEAR_STATUS_LABEL[s]);
+const l3Label = (s: SiteVerification["layer3"]) => (s === "not_required" ? "Not required" : s === "not_started" ? "Not started" : MONITORING_STATUS_LABEL[s]);
+
+/** F-1: every site's three layers, open exceptions and the final verification. Staff can act; a client only reads. */
+export function VerificationPanel({ campaignId, audience }: { campaignId: string; audience: "staff" | "client" }) {
+  const q = useCampaignVerification(campaignId);
+  const act = useVerificationActions();
+  if (q.isPending) return <Loading rows={2} />;
+  if (q.isError) return <Empty title="Couldn't load verification" />;
+  const v = q.data;
+  const pending = v.final.status === "pending";
+
+  async function toggleLayer3() {
+    const r = await ask({ title: v.layer3Required ? "Layer 3 not required" : "Require Layer 3 monitoring", action: "Save" });
+    if (r) act.config.mutate({ id: campaignId, layer3Required: !v.layer3Required, reason: r.reason }, { onError: (e) => toast.error(e.message) });
+  }
+
+  async function finalize() {
+    const r = v.ready
+      ? await ask({ title: "Final verification", action: "Verify", label: "Note", required: false })
+      : await ask({ title: "Override incomplete verification", action: "Override", danger: true, body: `${v.blockers.length} open item(s) will be recorded as overridden.` });
+    if (!r) return;
+    act.finalize.mutate(
+      v.ready ? { id: campaignId, note: r.reason || undefined } : { id: campaignId, override: true, overrideReason: r.reason },
+      { onSuccess: () => toast.success(`${campaignId} verified`), onError: (e) => toast.error(e.message) },
+    );
+  }
+
+  return (
+    <div className="space-y-4 text-[13px]">
+      <div className="flex flex-wrap items-center gap-2">
+        <Pill tone={v.final.status === "verified" ? "verified" : v.final.status === "pending" ? "neutral" : "saffron"}>{FINAL_VERIFICATION_LABEL[v.final.status]}</Pill>
+        {v.final.at && <span className="text-mute">{fmtDate(v.final.at)}</span>}
+        <Pill>{v.layer3Required ? "Layer 3 required" : "Layer 3 not required"}</Pill>
+        {audience === "staff" && pending && (
+          <span className="ml-auto flex gap-2">
+            <Btn variant="ghost" size="sm" disabled={act.config.isPending} onClick={() => void toggleLayer3()}>
+              {v.layer3Required ? "Don't require Layer 3" : "Require Layer 3"}
+            </Btn>
+            <Btn variant={v.ready ? "dark" : "danger"} size="sm" disabled={act.finalize.isPending} onClick={() => void finalize()}>
+              {v.ready ? "Final verify" : "Override…"}
+            </Btn>
+          </span>
+        )}
+      </div>
+      {v.final.overrideReason && <div className="text-mute">Override: {v.final.overrideReason}</div>}
+      <div className="divide-y divide-line rounded-lg border border-line">
+        {v.sites.map((s) => (
+          <div key={s.inventoryId} className="p-3 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{s.title ?? s.inventoryId}</span>
+              <span className="font-mono text-[12px] text-mute">{s.inventoryId}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Pill tone={l1Tone(s.layer1)}>L1 {l1Label(s.layer1)}</Pill>
+              <Pill tone={l2Tone(s.layer2)}>L2 {l2Label(s.layer2)}</Pill>
+              <Pill tone={l3Tone(s.layer3)}>L3 {l3Label(s.layer3)}</Pill>
+              {s.openMandatoryIssues.map((i) => (
+                <Pill key={i} tone="danger">
+                  {i}
+                </Pill>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {v.exceptions.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="font-semibold">Exceptions</div>
+          {v.exceptions.map((e) => (
+            <div key={e.issueId} className="flex flex-wrap gap-2">
+              <span className="font-mono text-[12px]">{e.issueId}</span>
+              <Pill tone={e.status === "resolved" ? "verified" : e.mandatory ? "danger" : "hold"}>{e.status}</Pill>
+              <span className="text-mute flex-1 min-w-40">{e.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Admin campaign board: the panel in a dialog. */
+export function VerificationDialog({ campaignId, onClose }: { campaignId: string | undefined; onClose: () => void }) {
+  return (
+    <Dialog open={!!campaignId} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
+            Verification <span className="font-mono">{campaignId}</span>
+          </DialogTitle>
+        </DialogHeader>
+        {campaignId && <VerificationPanel campaignId={campaignId} audience="staff" />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Issue tracker: triage (mandatory, client text, cost) and corrective work. */
+export function IssueActions({ issueId, inventoryId, mandatory }: { issueId: string; inventoryId: string | null; mandatory: boolean }) {
+  const [open, setOpen] = useState<"triage" | "corrective" | null>(null);
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <Btn variant="ghost" size="sm" onClick={() => setOpen(open === "triage" ? null : "triage")}>
+          Triage
+        </Btn>
+        <Btn variant="ghost" size="sm" onClick={() => setOpen(open === "corrective" ? null : "corrective")}>
+          Corrective work
+        </Btn>
+      </div>
+      {open === "triage" && <TriageForm issueId={issueId} inventoryId={inventoryId} mandatory={mandatory} onDone={() => setOpen(null)} />}
+      {open === "corrective" && <CorrectiveForm issueId={issueId} inventoryId={inventoryId} onDone={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function TriageForm({ issueId, inventoryId, mandatory, onDone }: { issueId: string; inventoryId: string | null; mandatory: boolean; onDone: () => void }) {
+  const act = useVerificationActions();
+  const [f, setF] = useState({ inventoryId: inventoryId ?? "", mandatory, clientVisible: false, clientNote: "", cost: "undecided" as CostParty, reason: "" });
+  const [err, setErr] = useState<string>();
+  const save = () =>
+    act.triage.mutate(
+      {
+        id: issueId, mandatory: f.mandatory, clientVisible: f.clientVisible, costResponsibility: f.cost, reason: f.reason,
+        ...(f.inventoryId ? { inventoryId: f.inventoryId } : {}), ...(f.clientVisible ? { clientNote: f.clientNote } : {}),
+      },
+      { onSuccess: () => { toast.success(`${issueId} triaged`); onDone(); }, onError: (e) => setErr(e.message) },
+    );
+  return (
+    <div className="rounded-lg border border-line p-3 space-y-3">
+      <FormError message={err} />
+      <Field id={`${issueId}-site`} label="Site (Inventory ID)" value={f.inventoryId} onChange={(e) => setF({ ...f, inventoryId: e.target.value })} />
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={f.mandatory} onChange={(e) => setF({ ...f, mandatory: e.target.checked })} />
+        Mandatory (blocks final verification)
+      </label>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={f.clientVisible} onChange={(e) => setF({ ...f, clientVisible: e.target.checked })} />
+        Show to client
+      </label>
+      {f.clientVisible && <Field id={`${issueId}-cnote`} label="What the client sees" value={f.clientNote} onChange={(e) => setF({ ...f, clientNote: e.target.value })} />}
+      <div className="space-y-1.5">
+        <label htmlFor={`${issueId}-cost`} className="text-[13px] text-ink block">
+          Cost responsibility
+        </label>
+        <select id={`${issueId}-cost`} className={selectCls} value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value as CostParty })}>
+          {COST_PARTIES.map((c) => (
+            <option key={c} value={c}>
+              {c === "oohrena" ? "OOHRENA" : c.charAt(0).toUpperCase() + c.slice(1)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <Field id={`${issueId}-reason`} label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+      <div className="flex justify-end">
+        <Btn variant="dark" size="sm" disabled={act.triage.isPending} onClick={save}>
+          Save
+        </Btn>
+      </div>
+    </div>
+  );
+}
+
+function CorrectiveForm({ issueId, inventoryId, onDone }: { issueId: string; inventoryId: string | null; onDone: () => void }) {
+  const act = useVerificationActions();
+  const [type, setType] = useState<Exclude<SwoType, "monitoring">>("maintenance");
+  const partners = useActivePartnersFor(type);
+  const [vendorId, setVendorId] = useState("");
+  const [sites, setSites] = useState(inventoryId ?? "");
+  const [instructions, setInstructions] = useState("");
+  const [err, setErr] = useState<string>();
+  const save = () =>
+    act.corrective.mutate(
+      {
+        id: issueId, type, vendorId, instructions,
+        ...(sites.trim() ? { inventoryIds: sites.split(",").map((x) => x.trim()).filter(Boolean) } : {}),
+      },
+      { onSuccess: (r) => { toast.success(`Corrective work ${r.serviceWorkOrderId} issued`); onDone(); }, onError: (e) => setErr(e.message) },
+    );
+  return (
+    <div className="rounded-lg border border-line p-3 space-y-3">
+      <FormError message={err} />
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <label htmlFor={`${issueId}-type`} className="text-[13px] text-ink block">
+            Work type
+          </label>
+          <select id={`${issueId}-type`} className={selectCls} value={type} onChange={(e) => { setType(e.target.value as Exclude<SwoType, "monitoring">); setVendorId(""); }}>
+            {CORRECTIVE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {SWO_TYPE_LABEL[t]}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor={`${issueId}-partner`} className="text-[13px] text-ink block">
+            Active partner
+          </label>
+          <select id={`${issueId}-partner`} className={selectCls} value={vendorId} disabled={partners.isPending} onChange={(e) => setVendorId(e.target.value)}>
+            <option value="">{partners.data?.length === 0 ? "No active partner" : "Choose"}</option>
+            {partners.data?.map((p) => (
+              <option key={p.vendorId} value={p.vendorId}>
+                {p.vendorName}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <Field id={`${issueId}-sites`} label="Sites (Inventory IDs, comma-separated)" value={sites} onChange={(e) => setSites(e.target.value)} />
+      <Field id={`${issueId}-instr`} label="What must be corrected" value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+      <div className="flex justify-end">
+        <Btn variant="dark" size="sm" disabled={act.corrective.isPending || !vendorId} onClick={save}>
+          Issue
+        </Btn>
+      </div>
+    </div>
+  );
+}

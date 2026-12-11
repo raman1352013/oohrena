@@ -45,6 +45,8 @@ const serviceWorkOrderSchema = new Schema(
       default: null,
     },
     history: { type: [historySchema], default: [] },
+    /** F-1: set when this is corrective work for an exception (ISS-). */
+    issueId: { type: String, default: null, index: true },
     createdBy: { type: String, required: true },
   },
   { collection: "service_work_orders", timestamps: true, versionKey: false },

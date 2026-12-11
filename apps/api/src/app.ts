@@ -38,6 +38,7 @@ import { adminLocationRoutes, publicLocationRoutes } from "./routes/locations.js
 import { adminCityRoutes } from "./routes/cities.js";
 import { allClearRoutes } from "./routes/all-clear.js";
 import { monitoringAdminRoutes } from "./routes/monitoring.js";
+import { verificationRoutes } from "./routes/verification.js";
 
 const limitHandler: Parameters<typeof rateLimit>[0] = {
   standardHeaders: "draft-8",
@@ -111,6 +112,7 @@ export function createApp(cfg: Config) {
   v1.use("/admin/cities", adminCityRoutes());
   v1.use("/all-clears", allClearRoutes(cfg));
   v1.use("/admin/monitoring-inspections", monitoringAdminRoutes(cfg));
+  v1.use("/", verificationRoutes());
   v1.use("/admin/official-partners", officialPartnerAdminRoutes());
   v1.use("/official-partners", officialPartnerVendorRoutes(cfg));
   v1.use("/admin/service-work-orders", serviceWorkOrderAdminRoutes(cfg));

@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { ISSUE_CATEGORIES, ISSUE_STATUSES, PROOF_STATUSES, PROOF_TYPES, WORK_ORDER_STATUSES } from "@oohrena/shared";
+import { COST_PARTIES, FINAL_VERIFICATION_STATUSES, ISSUE_CATEGORIES, ISSUE_STATUSES, PROOF_STATUSES, PROOF_TYPES, WORK_ORDER_STATUSES } from "@oohrena/shared";
 
 /** One campaign per booking, created when execution starts (first work order). */
 const campaignSchema = new Schema(
@@ -10,6 +10,17 @@ const campaignSchema = new Schema(
     start: { type: Date, required: true },
     end: { type: Date, required: true },
     status: { type: String, enum: ["scheduled", "live", "completed", "cancelled"], default: "scheduled" },
+    /** F-1 (D-08): Layer 3 monitoring is required for final verification when contracted or by policy. */
+    layer3Required: { type: Boolean, default: false },
+    /** F-1 Admin final verification, with the per-site basis it was given on. */
+    finalVerification: {
+      status: { type: String, enum: FINAL_VERIFICATION_STATUSES, default: "pending" },
+      by: { type: String, default: null },
+      at: { type: Date, default: null },
+      note: { type: String, default: null },
+      overrideReason: { type: String, default: null },
+      basis: { type: Schema.Types.Mixed, default: null },
+    },
   },
   { timestamps: true, versionKey: false },
 );
@@ -115,7 +126,17 @@ const issueSchema = new Schema(
     resolutionNote: { type: String, default: null },
     resolvedAt: { type: Date, default: null },
     resolvedBy: { type: String, default: null },
+    /** F-1 exception triage (Blueprint §16.2). A mandatory exception blocks final verification until resolved. */
+    inventoryId: { type: String, default: null },
+    mandatory: { type: Boolean, default: false },
+    clientVisible: { type: Boolean, default: false },
+    clientNote: { type: String, default: null },
+    costResponsibility: { type: String, enum: COST_PARTIES, default: "undecided" },
+    triagedBy: { type: String, default: null },
+    triagedAt: { type: Date, default: null },
+    correctiveWorkOrderIds: { type: [String], default: [] },
   },
   { timestamps: true, versionKey: false },
 );
+issueSchema.index({ campaignId: 1, mandatory: 1, status: 1 });
 export const Issue = mongoose.model("Issue", issueSchema, "issues");

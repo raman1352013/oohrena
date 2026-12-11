@@ -6,6 +6,7 @@ import { assetUrl } from "@/lib/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Btn, Empty, Pill, Tabs } from "@/components/app/kit";
 import { ProofTile } from "@/components/app/ProofMedia";
+import { VerificationPanel } from "@/components/app/Verification";
 import { IssueForm } from "@/components/app/vendor/WorkOrdersCard";
 
 type FilterTab = "all" | ProofType;
@@ -65,6 +66,7 @@ export function ProofGallery({
           <p className="text-destructive">{g.error.message}</p>
         ) : (
           <div className="space-y-4 text-[13px]">
+            {g.data.campaignId && <VerificationPanel campaignId={g.data.campaignId} audience="client" />}
             {proofs.length > 0 && <Tabs tabs={tabList} value={tab} onChange={setTab} />}
             {filtered.length ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">

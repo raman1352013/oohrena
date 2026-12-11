@@ -68,6 +68,11 @@ export type IssueView = {
   status: IssueStatus;
   resolutionNote: string | null;
   createdAt: string;
+  inventoryId?: string | null;
+  mandatory?: boolean;
+  clientVisible?: boolean;
+  costResponsibility?: string;
+  correctiveWorkOrderIds?: string[];
 };
 export type Execution = {
   workOrderId: string;

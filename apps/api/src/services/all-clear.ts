@@ -265,7 +265,7 @@ export async function runAllClearSla(now = Date.now()) {
       await Issue.create([{
         _id: iid, campaignId: d.campaignId, bookingId: d.bookingId, workOrderId: d.workOrderId, raisedBy: "SYSTEM", raisedByRole: "system",
         category: "missing_proof", description: `All Clear ${d._id} for ${d.inventoryId} was due on ${fromDay(d.dueDate.getTime())} and is still missing.`,
-        owner: null, dueDate: null, status: "open",
+        owner: null, dueDate: null, status: "open", inventoryId: d.inventoryId, mandatory: true,
       }], { session });
       await audit(null, { action: "allclear.escalate", entity: "all_clear", entityId: d._id, before: { status: "overdue" }, after: { status: "escalated", issueId: iid }, userId: null, role: "system" }, session);
       return iid;

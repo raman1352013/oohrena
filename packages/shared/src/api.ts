@@ -28,6 +28,7 @@ export type ErrorCode =
   | "QC_NOT_PASSED"
   | "IDEMPOTENCY_CONFLICT"
   | "CONFLICT_OF_INTEREST"
+  | "VERIFICATION_INCOMPLETE"
   | "INTERNAL_ERROR";
 
 export type SessionUser = {

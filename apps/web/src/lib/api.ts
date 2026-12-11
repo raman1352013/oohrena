@@ -29,7 +29,7 @@ export const assetUrl = (u: string) =>
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal } = {},
+  init: { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal; idempotencyKey?: string | undefined } = {},
 ): Promise<T> {
   let res: Response;
   const hasBody = init.body !== undefined || init.form !== undefined;
@@ -38,10 +38,12 @@ export async function api<T>(
       method: init.method ?? (hasBody ? "POST" : "GET"),
       credentials: "include",
       // For FormData the browser sets the multipart boundary itself.
-      headers:
-        init.body !== undefined
-          ? { Accept: "application/json", "Content-Type": "application/json" }
-          : { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
+        // Money/booking writes: a retry with the same key is applied once on the server.
+        ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}),
+      },
       body: init.form ?? (init.body === undefined ? null : JSON.stringify(init.body)),
       signal: init.signal ?? null,
     });

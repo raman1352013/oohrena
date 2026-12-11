@@ -131,15 +131,18 @@ export function useFinanceActions() {
         kind,
         file,
         fields,
+        idempotencyKey,
       }: {
         kind: "payments" | "vendor-payments" | "refunds";
         file: File;
         fields: Record<string, string>;
+        /** One per form: a double click or retry records the payment once. */
+        idempotencyKey: string;
       }) => {
         const f = new FormData();
         for (const [k, v] of Object.entries(fields)) if (v !== "") f.append(k, v);
         f.append("file", file);
-        return api<PaymentRow>(`/finance/${kind}`, { form: f });
+        return api<PaymentRow>(`/finance/${kind}`, { form: f, idempotencyKey });
       },
       onSuccess: done,
     }),

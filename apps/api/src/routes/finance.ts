@@ -6,6 +6,7 @@ import {
   type PaymentDirection,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
+import { withIdempotency } from "../lib/idempotency.js";
 import { audit } from "../lib/audit.js";
 import { decryptString } from "../lib/crypto.js";
 import { badRequest, notFound } from "../lib/errors.js";
@@ -116,8 +117,8 @@ export function financeRoutes(cfg: Config) {
   const recorder = (direction: PaymentDirection, schema: z.ZodTypeAny) => async (req: import("express").Request, res: import("express").Response) => {
     const meta = schema.safeParse(req.body ?? {});
     if (!meta.success) throw badRequest("Please check the payment details", meta.error.flatten());
-    const p = await recordPayment(cfg, req, direction, meta.data as never, req.file);
-    res.status(201).json({ data: paymentView(p as never, "finance") });
+    // A retried submit (double click, flaky network) with the same Idempotency-Key records the payment once.
+    await withIdempotency(req, res, 201, async () => paymentView((await recordPayment(cfg, req, direction, meta.data as never, req.file)) as never, "finance"));
   };
   r.post("/payments", requirePermission("finance.record"), upload.single("file"), recorder("client_receipt", paymentMetaInput));
   r.post("/vendor-payments", requirePermission("finance.record"), upload.single("file"), recorder("vendor_payout", vendorPayoutMetaInput));

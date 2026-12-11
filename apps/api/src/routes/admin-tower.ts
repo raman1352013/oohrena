@@ -8,6 +8,7 @@ import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
+import { withIdempotency } from "../lib/idempotency.js";
 import { withTransaction } from "../lib/tx.js";
 import { requirePermission, requireRecentAuth } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
@@ -168,8 +169,12 @@ export function adminTowerRoutes(cfg: Config) {
     res.json({ data: items.map((b) => bookingView(b, "admin")) });
   });
 
-  /** Booking ID only from a client-approved quote; holds become booked dates in one transaction. */
+  /** Booking ID only from a client-approved quote; holds become booked dates in one transaction. Accepts Idempotency-Key. */
   r.post("/bookings", validateBody(bookingCreateInput), async (req, res) => {
+    await withIdempotency(req, res, 201, () => createBooking(req));
+  });
+
+  async function createBooking(req: import("express").Request) {
     const { quoteId } = req.body as { quoteId: string };
     const q = await Quote.findById(quoteId).lean<QuoteDoc>();
     if (!q) throw notFound("Quote not found");
@@ -204,8 +209,8 @@ export function adminTowerRoutes(cfg: Config) {
       start: fromDay(booking.start.getTime()),
       end: fromDay(booking.end.getTime()),
     });
-    res.status(201).json({ data: bookingView(booking, "admin") });
-  });
+    return bookingView(booking, "admin");
+  }
 
   /** One Work Order per vendor on the booking; the vendor sees it immediately. */
   r.post("/bookings/:id/work-order", validateBody(workOrderInput), async (req, res) => {

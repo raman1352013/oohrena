@@ -285,7 +285,7 @@ export function useLeadActions(leadId: string) {
     release: useAction((id: string) => api<QuoteView>(`/admin/quotes/${id}/approve`, { body: {} })),
     revise: useAction((id: string) => api<QuoteView>(`/admin/quotes/${id}/revise`, { body: {} })),
     book: useAction((quoteId: string) =>
-      api<BookingView>("/admin/bookings", { body: { quoteId } }),
+      api<BookingView>("/admin/bookings", { body: { quoteId }, idempotencyKey: `book-${quoteId}` }),
     ),
     workOrder: useAction(
       ({ bookingId, ...v }: { bookingId: string; instructions: string; creativeNote?: string }) =>

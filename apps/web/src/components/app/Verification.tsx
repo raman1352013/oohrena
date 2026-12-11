@@ -14,7 +14,8 @@ import {
 } from "@oohrena/shared";
 import { fmtDate, selectCls } from "@/lib/format";
 import { useActivePartnersFor } from "@/lib/service-orders-api";
-import { useCampaignVerification, useVerificationActions } from "@/lib/verification-api";
+import { useCampaignVerification, useProofReportActions, useProofReports, useVerificationActions } from "@/lib/verification-api";
+import { assetUrl } from "@/lib/api";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Btn, Empty, Loading, Pill } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
@@ -91,6 +92,7 @@ export function VerificationPanel({ campaignId, audience }: { campaignId: string
           </div>
         ))}
       </div>
+      <ProofReports campaignId={campaignId} audience={audience} />
       {v.exceptions.length > 0 && (
         <div className="space-y-1.5">
           <div className="font-semibold">Exceptions</div>
@@ -242,6 +244,67 @@ function CorrectiveForm({ issueId, inventoryId, onDone }: { issueId: string; inv
           Issue
         </Btn>
       </div>
+    </div>
+  );
+}
+
+/** F-2: report versions. Staff generate; the client downloads and accepts or asks for a revision on the latest complete one. */
+function ProofReports({ campaignId, audience }: { campaignId: string; audience: "staff" | "client" }) {
+  const q = useProofReports(campaignId);
+  const act = useProofReportActions();
+  const err = (e: Error) => toast.error(e.message);
+
+  async function respond(id: string, decision: "accepted" | "revision_requested") {
+    const r = await ask(
+      decision === "accepted"
+        ? { title: "Accept report", action: "Accept", label: "Remarks", required: false }
+        : { title: "Ask for a revision", action: "Send", label: "What should change" },
+    );
+    if (r) act.respond.mutate({ id, decision, ...(r.reason ? { remarks: r.reason } : {}) }, { onSuccess: () => toast.success("Response recorded"), onError: err });
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <span className="font-semibold">Proof reports</span>
+        {audience === "staff" && (
+          <Btn variant="ghost" size="sm" className="ml-auto" disabled={act.generate.isPending} onClick={() => act.generate.mutate(campaignId, { onSuccess: (r) => toast.success(`${r.reportId} v${r.version} generated`), onError: err })}>
+            Generate
+          </Btn>
+        )}
+      </div>
+      {q.isPending ? (
+        <Loading rows={1} />
+      ) : q.isError ? (
+        <Empty title="Couldn't load reports" />
+      ) : !q.data.length ? (
+        <Empty title="No reports" />
+      ) : (
+        q.data.map((r) => (
+          <div key={r.reportId} className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[12px]">{r.reportId}</span>
+            <span>v{r.version}</span>
+            <Pill tone={r.completeness === "COMPLETE" ? "verified" : "danger"}>{r.completeness === "COMPLETE" ? "Complete" : "Incomplete"}</Pill>
+            {r.acceptance && <Pill tone={r.acceptance.decision === "accepted" ? "verified" : "saffron"}>{r.acceptance.decision === "accepted" ? "Accepted" : "Revision requested"}</Pill>}
+            <span className="text-mute">{fmtDate(r.generatedAt)}</span>
+            <span className="ml-auto flex gap-2">
+              <a className="text-navy underline text-[12px]" href={assetUrl(`/api/v1/proof-reports/${r.reportId}/pdf`)}>
+                PDF
+              </a>
+              {audience === "client" && r.latest && r.completeness === "COMPLETE" && !r.acceptance && (
+                <>
+                  <Btn variant="ghost" size="sm" disabled={act.respond.isPending} onClick={() => void respond(r.reportId, "revision_requested")}>
+                    Ask for revision
+                  </Btn>
+                  <Btn variant="dark" size="sm" disabled={act.respond.isPending} onClick={() => void respond(r.reportId, "accepted")}>
+                    Accept
+                  </Btn>
+                </>
+              )}
+            </span>
+          </div>
+        ))
+      )}
     </div>
   );
 }

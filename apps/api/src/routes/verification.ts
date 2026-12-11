@@ -1,5 +1,6 @@
 import { Router } from "express";
-import { correctiveInput, finalVerificationInput, issueTriageInput, isStaffRole, verificationConfigInput, type CorrectiveInput, type FinalVerificationInput, type IssueTriageInput } from "@oohrena/shared";
+import { correctiveInput, finalVerificationInput, issueTriageInput, isStaffRole, proofReportAcceptanceInput, verificationConfigInput, type CorrectiveInput, type FinalVerificationInput, type IssueTriageInput, type ProofReportAcceptanceInput } from "@oohrena/shared";
+import { acceptProofReport, generateProofReport, listProofReports, proofReportPdf } from "../services/proof-report.js";
 import { requirePermission } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
 import { campaignVerification, finalVerify, issueCorrective, loadCampaignFor, setVerificationConfig, triageIssue } from "../services/verification.js";
@@ -28,6 +29,25 @@ export function verificationRoutes() {
 
   r.post("/admin/issues/:id/corrective", requirePermission("issues.manage"), validateBody(correctiveInput), async (req, res) => {
     res.status(201).json({ data: await issueCorrective(req, String(req.params.id), req.body as CorrectiveInput) });
+  });
+
+  /* ---------- F-2 Digital Proof Report: versions, audited PDF download, client acceptance ---------- */
+  r.post("/admin/campaigns/:id/proof-reports", requirePermission("proofreports.generate"), async (req, res) => {
+    res.status(201).json({ data: await generateProofReport(req, String(req.params.id)) });
+  });
+
+  r.get("/campaigns/:id/proof-reports", requirePermission("proofreports.read"), async (req, res) => {
+    res.json({ data: await listProofReports(req, String(req.params.id)) });
+  });
+
+  r.get("/proof-reports/:id/pdf", requirePermission("proofreports.read"), async (req, res) => {
+    const { filename, pdf } = await proofReportPdf(req, String(req.params.id));
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.type("application/pdf").send(pdf);
+  });
+
+  r.post("/proof-reports/:id/acceptance", requirePermission("proofreports.accept"), validateBody(proofReportAcceptanceInput), async (req, res) => {
+    res.json({ data: await acceptProofReport(req, String(req.params.id), req.body as ProofReportAcceptanceInput) });
   });
 
   return r;

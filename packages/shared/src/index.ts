@@ -22,3 +22,4 @@ export * from "./service-work-order";
 export * from "./all-clear";
 export * from "./monitoring";
 export * from "./verification";
+export * from "./proof-report";

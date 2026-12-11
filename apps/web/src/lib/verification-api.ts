@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CampaignVerification, CorrectiveInput, IssueTriageInput } from "@oohrena/shared";
+import type { CampaignVerification, CorrectiveInput, IssueTriageInput, ProofReportAcceptanceInput, ProofReportView } from "@oohrena/shared";
 import { api } from "./api";
 
 export type { CampaignVerification };
@@ -40,6 +40,29 @@ export function useVerificationActions() {
         done();
         void qc.invalidateQueries({ queryKey: ["admin", "service-work-orders"] });
       },
+    }),
+  };
+}
+
+/** F-2 Digital Proof Report versions for a campaign (newest first). */
+export const useProofReports = (campaignId: string | undefined) =>
+  useQuery({
+    queryKey: ["proof-reports", campaignId],
+    enabled: !!campaignId,
+    queryFn: () => api<ProofReportView[]>(`/campaigns/${campaignId}/proof-reports`),
+  });
+
+export function useProofReportActions() {
+  const qc = useQueryClient();
+  const done = () => void qc.invalidateQueries({ queryKey: ["proof-reports"] });
+  return {
+    generate: useMutation({
+      mutationFn: (campaignId: string) => api<ProofReportView>(`/admin/campaigns/${campaignId}/proof-reports`, { body: {} }),
+      onSuccess: done,
+    }),
+    respond: useMutation({
+      mutationFn: ({ id, ...b }: ProofReportAcceptanceInput & { id: string }) => api<ProofReportView>(`/proof-reports/${id}/acceptance`, { body: b }),
+      onSuccess: done,
     }),
   };
 }

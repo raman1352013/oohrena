@@ -19,6 +19,8 @@ import { requireVendorRole } from "../middleware/auth.js";
 import { Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { activeFilter, addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import { AvailabilityBlock } from "../models/availability.js";
+import { permitInput } from "@oohrena/shared";
+import { getPermitView, savePermit } from "../services/permit.js";
 import { detectDuplicates, diff, flatten, nextInventoryId, submitProblems, toOwnerView, writeHistory } from "../services/inventory.js";
 
 const listQuery = z.object({
@@ -151,6 +153,21 @@ export function vendorInventoryRoutes(cfg: Config) {
       if (!prev || RANK[state] > RANK[prev]) out.set(b.inventoryId, state);
     }
     res.json({ data: { date: t, items: [...out.entries()].map(([inventoryId, state]) => ({ inventoryId, state })) } });
+  });
+
+  /** Permit / permission for an own listing (Blueprint §5.4). Another vendor's listing is 404. */
+  r.get("/:id/permit", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {
+    const v = await currentVendor(req);
+    const i = await ownListing(v._id, String(req.params.id));
+    res.json({ data: await getPermitView(i._id) });
+  });
+
+  r.put("/:id/permit", requireVendorRole("owner", "manager"), upload.single("file"), async (req, res) => {
+    const v = await currentVendor(req);
+    const i = await ownListing(v._id, String(req.params.id));
+    const parsed = permitInput.safeParse(req.body ?? {});
+    if (!parsed.success) throw badRequest("Check the permit details", { fieldErrors: parsed.error.flatten().fieldErrors });
+    res.json({ data: await savePermit(cfg, req, { _id: i._id, vendorId: i.vendorId }, parsed.data, req.file) });
   });
 
   r.get("/:id", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {

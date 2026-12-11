@@ -12,6 +12,7 @@ import { ACTIVE_BLOCK_STATUSES, AvailabilityBlock, AvailabilityRequest } from ".
 import { User } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { notify } from "./notifications.js";
+import { assertPermitCovers } from "./permit.js";
 import { getSetting } from "./settings.js";
 
 type Block = { _id: unknown; inventoryId: string; from: Date; to: Date; qty: number; status: string; kind: string; expiresAt?: Date | null; updatedAt?: Date };
@@ -101,6 +102,7 @@ export async function placeHold(cfg: Config, req: Request, input: { inventoryId:
     if (inv.status !== "approved") throw new AppError(409, "CONFLICT", "Only approved listings can be held");
     if (inv.dataType !== "VERIFIED") throw new AppError(409, "CONFLICT", "Demo or unverified inventory can never be held or booked");
     checkRange(input.from, input.to, inv.category);
+    await assertPermitCovers(inv._id, input.to, session);
     await assertCapacity(inv, input.from, input.to, input.qty, session);
     const holdHours = cfg.HOLD_HOURS < 1 ? cfg.HOLD_HOURS : ((await getSetting("hold.payment_window_h")) ?? cfg.HOLD_HOURS);
     const expiresAt = new Date(Date.now() + holdHours * 3600_000);
@@ -250,6 +252,7 @@ export async function bookItems(req: Request, bookingId: string, items: BookItem
     if (inv.status !== "approved" || inv.dataType !== "VERIFIED") throw new AppError(409, "CONFLICT", `${inv._id} is no longer bookable`);
     const from = fromDay(it.from.getTime());
     const to = fromDay(it.to.getTime());
+    await assertPermitCovers(inv._id, to, session);
     await assertCapacity(inv, from, to, it.qty, session);
     const [b] = await AvailabilityBlock.create([{
       inventoryId: inv._id, vendorId: inv.vendorId, kind: "booking", from: it.from, to: it.to, qty: it.qty,

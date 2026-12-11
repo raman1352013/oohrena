@@ -219,6 +219,20 @@ const DEFAULT_TEMPLATES: Array<{
       body: "All Clear {{allClearId}} for {{inventoryId}} was sent back. Reason: {{reason}}.",
     },
     {
+      templateId: "TPL-PERMIT-EXPIRING-EMAIL",
+      event: "permit.expiring",
+      channel: "email",
+      subject: "Permit for {{inventoryId}} expires on {{validTo}}",
+      body: "Permit {{permitNumber}} for {{inventoryId}} expires on {{validTo}} ({{daysLeft}} days). Upload the renewed permit; the site can't be booked past that date.",
+    },
+    {
+      templateId: "TPL-PERMIT-EXPIRED-EMAIL",
+      event: "permit.expired",
+      channel: "email",
+      subject: "Permit for {{inventoryId}} has expired",
+      body: "Permit {{permitNumber}} for {{inventoryId}} expired on {{validTo}}. New bookings are blocked until a renewed permit is uploaded. Bookings affected: {{issues}}.",
+    },
+    {
       templateId: "TPL-PASSWORD-RESET-EMAIL",
       event: "user.password_reset",
       channel: "email",

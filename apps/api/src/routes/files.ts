@@ -34,6 +34,7 @@ export function fileRoutes(cfg: Config) {
     const allowed = isOwnerVendor || u.role === "admin" || (u.role === "finance" && f.kind === "kyc_document");
     if (!allowed) throw notFound("File not found");
     if (f.kind === "kyc_document") await audit(req, { action: "vendor.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
+    if (f.kind === "permit_document") await audit(req, { action: "permit.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
     res.setHeader("Content-Type", f.mime);
     res.setHeader("Cache-Control", "private, no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");

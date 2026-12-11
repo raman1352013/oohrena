@@ -27,6 +27,8 @@ export const NOTIFICATION_EVENTS = [
   "allclear.overdue",
   "allclear.escalated",
   "allclear.rejected",
+  "permit.expiring",
+  "permit.expired",
   "user.invited",
   "user.password_reset",
   "auth.mobile_otp",

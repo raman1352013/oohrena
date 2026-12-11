@@ -31,6 +31,7 @@ import { Btn, Empty } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { ListingPill } from "@/components/app/status";
+import { PermitSection } from "@/components/app/Permits";
 import { selectCls } from "@/lib/format";
 
 type Form = {
@@ -675,6 +676,7 @@ export function ListingEditor({
             )}
           </section>
         )}
+        {current && <PermitSection inventoryId={current.inventoryId} />}
       </DialogContent>
     </Dialog>
   );

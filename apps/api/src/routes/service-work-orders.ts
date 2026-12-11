@@ -175,40 +175,8 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
 
   /** Issue a typed work order to an Active Official Partner in the matching category. */
   r.post("/", requirePermission("serviceorders.manage"), validateBody(swoCreateInput), async (req, res) => {
-    const input = req.body as SwoCreateInput;
-    const booking = await Booking.findById(input.bookingId, { status: 1, items: 1 }).lean();
-    if (!booking) throw notFound("Booking not found");
-    if (!["confirmed", "live"].includes(booking.status as string)) throw new AppError(409, "BOOKING_NOT_ACTIVE", "Work can only be issued on a confirmed or live booking");
-    const sites = new Set((booking.items ?? []).map((i) => i.inventoryId));
-    const outside = input.inventoryIds.filter((id) => !sites.has(id));
-    if (outside.length) throw badRequest("These sites are not in the booking", { fieldErrors: { inventoryIds: outside } });
-    const category = SWO_CATEGORY[input.type];
-    const partnerApp = await OfficialPartnerApplication.findOne({ vendorId: input.vendorId, category: category as never, status: "active" as never }, { _id: 1 }).lean();
-    if (!partnerApp) throw new AppError(409, "NOT_ACTIVE_PARTNER", `This vendor is not an Active ${category} partner`);
-    // P-10: the installer of a site can never be its independent monitor (and the reverse).
-    await assertIndependent(req, { type: input.type, bookingId: input.bookingId, inventoryIds: input.inventoryIds, vendorId: input.vendorId, ref: input.bookingId });
-
-    const id = await nextId("SWO");
-    const doc = await ServiceWorkOrder.create({
-      _id: id,
-      type: input.type,
-      status: "issued",
-      bookingId: input.bookingId,
-      inventoryIds: [...new Set(input.inventoryIds)],
-      vendorId: input.vendorId,
-      partnerApplicationId: partnerApp._id,
-      instructions: input.instructions ?? null,
-      dueDate: input.dueDate ? new Date(`${input.dueDate}T00:00:00.000Z`) : null,
-      createdBy: req.user!.userId,
-      history: [{ from: null, to: "issued", by: req.user!.userId, at: new Date(), reason: null }],
-    });
-    await audit(req, {
-      action: "service_work_order.issued",
-      entity: "service_work_order",
-      entityId: id,
-      after: { type: input.type, bookingId: input.bookingId, vendorId: input.vendorId, partnerApplicationId: partnerApp._id, inventoryIds: input.inventoryIds },
-    });
-    res.status(201).json({ data: (await withVendorNames(cfg, [doc.toObject()]))[0] });
+    const doc = await issueServiceWorkOrder(req, req.body as SwoCreateInput);
+    res.status(201).json({ data: (await withVendorNames(cfg, [doc]))[0] });
   });
 
   r.post("/:id/cancel", requirePermission("serviceorders.manage"), validateBody(swoReasonInput), async (req, res) => {
@@ -267,6 +235,47 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
   });
 
   return r;
+}
+
+/**
+ * Issues a typed work order to an Active Official Partner in the matching category (P-6). Used by the route and by
+ * F-1 corrective work; the partner, booking and independence checks are the same for both.
+ */
+export async function issueServiceWorkOrder(req: Request, input: SwoCreateInput, extra: { issueId?: string | undefined } = {}) {
+  const booking = await Booking.findById(input.bookingId, { status: 1, items: 1 }).lean();
+  if (!booking) throw notFound("Booking not found");
+  if (!["confirmed", "live"].includes(booking.status as string)) throw new AppError(409, "BOOKING_NOT_ACTIVE", "Work can only be issued on a confirmed or live booking");
+  const sites = new Set((booking.items ?? []).map((i) => i.inventoryId));
+  const outside = input.inventoryIds.filter((id) => !sites.has(id));
+  if (outside.length) throw badRequest("These sites are not in the booking", { fieldErrors: { inventoryIds: outside } });
+  const category = SWO_CATEGORY[input.type];
+  const partnerApp = await OfficialPartnerApplication.findOne({ vendorId: input.vendorId, category: category as never, status: "active" as never }, { _id: 1 }).lean();
+  if (!partnerApp) throw new AppError(409, "NOT_ACTIVE_PARTNER", `This vendor is not an Active ${category} partner`);
+  // P-10: the installer of a site can never be its independent monitor (and the reverse).
+  await assertIndependent(req, { type: input.type, bookingId: input.bookingId, inventoryIds: input.inventoryIds, vendorId: input.vendorId, ref: input.bookingId });
+
+  const id = await nextId("SWO");
+  const doc = await ServiceWorkOrder.create({
+    _id: id,
+    type: input.type,
+    status: "issued",
+    bookingId: input.bookingId,
+    inventoryIds: [...new Set(input.inventoryIds)],
+    vendorId: input.vendorId,
+    partnerApplicationId: partnerApp._id,
+    instructions: input.instructions ?? null,
+    dueDate: input.dueDate ? new Date(`${input.dueDate}T00:00:00.000Z`) : null,
+    issueId: extra.issueId ?? null,
+    createdBy: req.user!.userId,
+    history: [{ from: null, to: "issued", by: req.user!.userId, at: new Date(), reason: null }],
+  });
+  await audit(req, {
+    action: "service_work_order.issued",
+    entity: "service_work_order",
+    entityId: id,
+    after: { type: input.type, bookingId: input.bookingId, vendorId: input.vendorId, partnerApplicationId: partnerApp._id, inventoryIds: input.inventoryIds, issueId: extra.issueId ?? null },
+  });
+  return doc.toObject();
 }
 
 const inspectionUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 10, fields: 30 } });

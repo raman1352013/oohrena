@@ -15,6 +15,7 @@ import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { ProofTile } from "@/components/app/ProofMedia";
 import { cn } from "@/lib/utils";
+import { IssueActions } from "@/components/app/Verification";
 
 /** Admin verifies or rejects (with reason) every uploaded proof before clients can see it. */
 export function ProofQueue() {
@@ -297,6 +298,11 @@ function IssueRow({ i }: { i: IssueView }) {
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-mono text-[12px]">{i.issueId}</span>
         <Pill>{i.category.replace("_", " ")}</Pill>
+        {i.mandatory && <Pill tone="danger">Mandatory</Pill>}
+        {i.inventoryId && <span className="font-mono text-[12px]">{i.inventoryId}</span>}
+        {(i.correctiveWorkOrderIds ?? []).map((w) => (
+          <span key={w} className="font-mono text-[12px] text-mute">{w}</span>
+        ))}
         <span className="text-[12px] text-mute">
           raised by {i.raisedByRole} {i.raisedBy} · {fmtDate(i.createdAt)}
         </span>
@@ -309,6 +315,7 @@ function IssueRow({ i }: { i: IssueView }) {
         </Pill>
       </div>
       <p>{i.description}</p>
+      {i.status !== "resolved" && <IssueActions issueId={i.issueId} inventoryId={i.inventoryId ?? null} mandatory={!!i.mandatory} />}
       {i.status === "resolved" ? (
         <p className="text-verified text-[12px]">Resolved: {i.resolutionNote}</p>
       ) : (

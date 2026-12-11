@@ -1,3 +1,4 @@
+import { assertCorrectiveDone } from "./verification.js";
 import type { Request } from "express";
 import type { ClientSession } from "mongoose";
 import {
@@ -259,6 +260,7 @@ export async function updateIssue(req: Request, id: string, patch: { owner?: str
   const before = await Issue.findById(id).lean();
   if (!before) throw notFound("Issue not found");
   if (before.status === "resolved") throw new AppError(409, "CONFLICT", "This issue is already resolved");
+  if (patch.status === "resolved") await assertCorrectiveDone(before);
   const set: Record<string, unknown> = {};
   if (patch.owner !== undefined) set.owner = patch.owner;
   if (patch.dueDate) set.dueDate = new Date(toDay(patch.dueDate));

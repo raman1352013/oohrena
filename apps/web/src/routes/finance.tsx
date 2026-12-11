@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertCircle,
@@ -589,6 +589,8 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
   });
   const [file, setFile] = useState<File>();
   const [err, setErr] = useState<string>();
+  // New key each time the dialog opens for a booking; kept across retries of this one entry.
+  const idempotencyKey = useMemo(() => `pay-${crypto.randomUUID()}`, [rec]);
   if (!rec) return null;
   const title =
     rec.kind === "payments"
@@ -604,6 +606,7 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
     act.record.mutate(
       {
         kind: rec.kind,
+        idempotencyKey,
         file,
         fields: {
           bookingId: rec.booking.bookingId,

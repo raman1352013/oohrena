@@ -26,6 +26,7 @@ export type ErrorCode =
   | "BOOKING_NOT_ACTIVE"
   | "CREATIVE_NOT_APPROVED"
   | "QC_NOT_PASSED"
+  | "IDEMPOTENCY_CONFLICT"
   | "INTERNAL_ERROR";
 
 export type SessionUser = {

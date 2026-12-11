@@ -52,7 +52,11 @@ async function buildSnapshot(campaignId: string, reportId: string, version: numb
     return {
       inventoryId: inv, title: it.title, city: it.city, category: it.category, from: fromDay(it.from.getTime()), to: fromDay(it.to.getTime()),
       creative: creative ? { version: creative.version, approvedAt: iso(creative.decidedAt) } : null,
-      printing: swos.filter((w) => w.inventoryIds.includes(inv)).map((w) => ({ qc: w.qc?.result ?? "pending", qcAt: iso(w.qc?.at), dispatchedAt: iso(w.dispatch?.at as Date | undefined), carrier: (w.dispatch?.carrier as string | undefined) ?? null })),
+      printing: swos.filter((w) => w.inventoryIds.includes(inv)).map((w) => ({
+        serviceWorkOrderId: w._id as string, qc: w.qc?.result ?? "pending", qcAt: iso(w.qc?.at), acceptedQty: w.qc?.acceptedQty ?? null, rejectedQty: w.qc?.rejectedQty ?? null,
+        dispatchedAt: iso(w.dispatch?.at as Date | undefined), carrier: (w.dispatch?.carrier as string | undefined) ?? null, dispatchedQty: (w.dispatch?.quantity as number | undefined) ?? null,
+        deliveredAt: iso(w.delivery?.at as Date | undefined), receivedBy: (w.delivery?.receivedBy as string | undefined) ?? null, damage: (w.delivery?.damage as string | undefined) ?? null,
+      })),
       layer1: {
         status: v?.layer1 ?? "missing", submissionId: slot?.approvedSubmissionId ?? null, installer: first?.installerName ?? null, uploadedAt: iso(first?.uploadedAt),
         gps: first ? gpsLabel({ gpsSource: first.gpsSource as "device" | "none", distanceM: first.distanceM, accuracyM: first.accuracyM }) : null,
@@ -153,7 +157,7 @@ function renderReport(s: ProofReportSnapshot, acceptance: { decision: string; by
         kind: "kv",
         rows: [
           ["Creative", x.creative ? `v${x.creative.version} approved ${x.creative.approvedAt?.slice(0, 10) ?? ""}` : "—"],
-          ["Printing QC / dispatch", x.printing.length ? x.printing.map((p) => `${p.qc}${p.dispatchedAt ? `, dispatched ${p.dispatchedAt.slice(0, 10)}` : ""}`).join("; ") : "—"],
+          ["Printing QC / dispatch", x.printing.length ? x.printing.map((p) => `${p.qc}${p.acceptedQty != null ? ` (${p.acceptedQty} accepted, ${p.rejectedQty ?? 0} rejected)` : ""}${p.dispatchedAt ? `, dispatched ${p.dispatchedAt.slice(0, 10)}${p.dispatchedQty != null ? ` (${p.dispatchedQty})` : ""}` : ""}${p.deliveredAt ? `, delivered ${p.deliveredAt.slice(0, 10)} to ${p.receivedBy}${p.damage ? ` — damage: ${p.damage}` : ""}` : ""}`).join("; ") : "—"],
           ["Layer 1 installation", x.layer1.submissionId ? `${x.layer1.submissionId} · ${x.layer1.installer ?? ""} · ${x.layer1.uploadedAt?.slice(0, 16).replace("T", " ") ?? ""}` : x.layer1.status],
           ["Photos (before / after)", `${x.layer1.beforePhotos} / ${x.layer1.afterPhotos}`],
           ["Location", x.layer1.gps ?? "—"],

@@ -61,8 +61,11 @@ export const swoCreateInput = z
     vendorId: id,
     instructions: z.string().trim().max(3000).optional(),
     dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional(),
+    /** Printing only: pieces to print. With it, QC counts accepted/rejected pieces (Blueprint §13, T-034). */
+    quantity: z.coerce.number().int().min(1).max(100000).optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.quantity === undefined || v.type === "printing", { path: ["quantity"], message: "Quantity applies to printing only" });
 export type SwoCreateInput = z.infer<typeof swoCreateInput>;
 
 export const swoReasonInput = z.object({ reason }).strict();
@@ -82,15 +85,22 @@ export const creativeDecisionInput = z
   });
 export type CreativeDecisionInput = z.infer<typeof creativeDecisionInput>;
 
-export const QC_RESULTS = ["pending", "passed", "failed"] as const;
+export const QC_RESULTS = ["pending", "passed", "partial", "failed"] as const;
 export type QcResult = (typeof QC_RESULTS)[number];
 
 /** Multipart fields sent with QC photos. A fail needs a reason. */
+const count = z.coerce.number().int().min(0).max(100000);
 export const qcInput = z
-  .object({ result: z.enum(["pass", "fail"]), note: z.string().trim().max(1000).optional() })
-  .refine((v) => v.result === "pass" || (v.note && v.note.length >= 3), {
+  .object({
+    result: z.enum(["pass", "fail", "partial"]),
+    note: z.string().trim().max(1000).optional(),
+    /** Required when the work order has a quantity: accepted + rejected must equal it. */
+    acceptedQty: count.optional(),
+    rejectedQty: count.optional(),
+  })
+  .refine((v) => (v.result === "pass" && !v.rejectedQty) || (v.note && v.note.length >= 3), {
     path: ["note"],
-    message: "A reason is required when QC fails",
+    message: "A reason is required when pieces are rejected",
   });
 export type QcInput = z.infer<typeof qcInput>;
 
@@ -99,9 +109,21 @@ export const dispatchInput = z
     carrier: z.string().trim().min(2, "Who is carrying it?").max(120),
     reference: z.string().trim().max(120).optional(),
     note: z.string().trim().max(1000).optional(),
+    /** Pieces sent; never more than QC accepted (T-035). Defaults to the accepted count. */
+    quantity: z.coerce.number().int().min(1).max(100000).optional(),
   })
   .strict();
 export type DispatchInput = z.infer<typeof dispatchInput>;
+
+/** Multipart fields sent with delivery photos (Blueprint §13.1: receiver, time, photo, damage notes). */
+export const deliveryInput = z
+  .object({
+    receivedBy: z.string().trim().min(2, "Who received it?").max(120),
+    damage: z.string().trim().max(1000).optional(),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict();
+export type DeliveryInput = z.infer<typeof deliveryInput>;
 
 export type CreativeItem = {
   creativeId: string;
@@ -130,8 +152,13 @@ export type SwoItem = {
   instructions: string | null;
   dueDate: string | null;
   creativeException: { reason: string; by: string; at: string } | null;
-  qc: { result: QcResult; note: string | null; by: string | null; at: string | null; photos: string[] };
-  dispatch: { carrier: string; reference: string | null; note: string | null; by: string; at: string } | null;
+  /** Printing: pieces ordered (null on work orders issued without a count). */
+  quantity: number | null;
+  /** Set on a reprint: the printing work order whose rejected pieces it replaces. */
+  parentSwoId: string | null;
+  qc: { result: QcResult; note: string | null; by: string | null; at: string | null; photos: string[]; acceptedQty: number | null; rejectedQty: number | null; reprintSwoId: string | null };
+  dispatch: { carrier: string; reference: string | null; note: string | null; by: string; at: string; quantity: number | null } | null;
+  delivery: { receivedBy: string; damage: string | null; note: string | null; by: string; at: string; photos: string[] } | null;
   history: { from: SwoStatus | null; to: SwoStatus; by: string; at: string; reason: string | null }[];
   createdAt: string;
 };

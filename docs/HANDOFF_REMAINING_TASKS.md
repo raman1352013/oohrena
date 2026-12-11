@@ -1,7 +1,7 @@
 # OOHRENA — remaining tasks (handoff for any coding agent)
 
-Status on 2026-12-11: P-1 … P-9 and VBCC Basic external bookings (`XBK-`) are built, tested and merged into `main`.
-Next task is **P-10 (independent monitoring, Layer 3)**. AI Studio's Dec 10 work is on branch `aistudio/dec10-production-verification`: port pieces from it onto the existing models; never merge it as is. Cut one branch per task from `main`.
+Status on 2026-12-11: P-1 … P-10, Idempotency-Key and VBCC Basic external bookings (`XBK-`) are built, tested and merged into `main`.
+Next task is **F-1 (exceptions + Admin final verification)**. AI Studio's Dec 10 work is on branch `aistudio/dec10-production-verification`: port pieces from it onto the existing models; never merge it as is. Cut one branch per task from `main`.
 
 ## Rules for every task (from AGENTS.md — read it in full first)
 
@@ -27,7 +27,7 @@ Do these in order. Spec: `docs/MVP_COMPLETION_AUDIT.md` §4, Completion Blueprin
 | P-7 ✅ built (`service-work-orders.test.ts`) | Creative → printing → QC → dispatch | Creative upload + client/admin approval (versions). The printing work order cannot start on unapproved artwork unless an exception with a reason is recorded. QC step (pass/fail with photos), then dispatch. | Start printing without approved creative → 409; with an exception and reason → OK and audited. Installation work order cannot start before QC passes → 409. |
 | P-8 ✅ built (`installation-proof.test.ts`) | Installation proof (Layer 1) | Extend proof: separate before/after photo sets, installer identity, GPS-mismatch flag (distance from the inventory lat/lng above a configured limit), duplicate-image flag (hash already used). | Flags are set automatically and shown to Admin; proof without "after" photos is rejected (400). |
 | P-9 ✅ built (`all-clear.test.ts`) | All Clear (Layer 2) | Site-condition report by the owner/vendor from `allClearVendorFor()` within a 7–15 day window. Never auto-generated. Missing → Overdue → Escalated (scheduled job). **Blocked on Q-04** (window + reminder schedule): build it with a config value, default 7 days. | Wrong vendor → 404. Report after Overdue still allowed but stays flagged. The job moves due → overdue → escalated. |
-| P-10 | Independent monitoring (Layer 3) | Monitoring work order (type `monitoring`) to an Active monitoring partner; findings + photos; the installer cannot be the only verifier. **Blocked on Q-03**: ask the owner for the outcome texts. | Assigning monitoring to the same partner who installed it (as the only verifier) → 409. |
+| P-10 ✅ built (`monitoring.test.ts`) | Independent monitoring (Layer 3) | Monitoring work order (type `monitoring`) to an Active monitoring partner; findings + photos; the installer cannot be the only verifier. **Blocked on Q-03**: ask the owner for the outcome texts. | Assigning monitoring to the same partner who installed it (as the only verifier) → 409. |
 | F-1 | Exceptions + Admin final verification | Exceptions/corrective action list per campaign; Admin final sign-off only after Layers 1–3 are complete or the exception is closed. | Sign-off with open exceptions → 409. |
 | F-2 | Campaign Completion & Digital Proof Report | Downloadable PDF (`lib/pdf.ts` `renderPdf`) for the client: sites, timestamps, GPS, photos (signed URLs or thumbnails), the three layers, exceptions, Admin verification. | Only the campaign's client + admin can download; other client → 404. Download audited. |
 | C-02 | Campaign brief before quote | Campaign brief with its own Campaign ID before the quote (today the inquiry `LD-` acts as the brief). Ask the owner first whether `LD-` is enough. | — |

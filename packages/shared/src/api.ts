@@ -27,6 +27,7 @@ export type ErrorCode =
   | "CREATIVE_NOT_APPROVED"
   | "QC_NOT_PASSED"
   | "IDEMPOTENCY_CONFLICT"
+  | "CONFLICT_OF_INTEREST"
   | "INTERNAL_ERROR";
 
 export type SessionUser = {

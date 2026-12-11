@@ -12,6 +12,7 @@ import {
   canSwoTransition,
   creativeDecisionInput,
   dispatchInput,
+  monitoringInspectionInput,
   qcInput,
   swoCreateInput,
   swoNoteInput,
@@ -37,6 +38,7 @@ import { Booking } from "../models/booking.js";
 import { Vendor } from "../models/foundation.js";
 import { OfficialPartnerApplication } from "../models/official-partner.js";
 import { Creative, ServiceWorkOrder } from "../models/service-work-order.js";
+import { assertIndependent, listInspections, missingInspections, submitInspection } from "../services/monitoring.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = any;
@@ -183,6 +185,8 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
     const category = SWO_CATEGORY[input.type];
     const partnerApp = await OfficialPartnerApplication.findOne({ vendorId: input.vendorId, category: category as never, status: "active" as never }, { _id: 1 }).lean();
     if (!partnerApp) throw new AppError(409, "NOT_ACTIVE_PARTNER", `This vendor is not an Active ${category} partner`);
+    // P-10: the installer of a site can never be its independent monitor (and the reverse).
+    await assertIndependent(req, { type: input.type, bookingId: input.bookingId, inventoryIds: input.inventoryIds, vendorId: input.vendorId, ref: input.bookingId });
 
     const id = await nextId("SWO");
     const doc = await ServiceWorkOrder.create({
@@ -265,6 +269,8 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
   return r;
 }
 
+const inspectionUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 10, fields: 30 } });
+
 /** Partner side, mounted inside routes/vendors.ts at /vendors/me/service-work-orders. Another vendor's ID → 404. */
 export function vendorServiceWorkOrderRoutes(cfg: Config) {
   const r = Router();
@@ -318,7 +324,25 @@ export function vendorServiceWorkOrderRoutes(cfg: Config) {
 
   r.post("/:id/complete", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager", "field"), validateBody(swoNoteInput), async (req, res) => {
     const w = await own(req);
+    if (w.type === "monitoring" && w.status === "in_progress") {
+      const missing = await missingInspections(w._id, w.inventoryIds);
+      if (missing.length) throw new AppError(409, "INVALID_TRANSITION", "Submit an inspection for every site first", { missing });
+    }
     res.json({ data: shape(cfg, await moveStatus(req, w, "completed", (req.body as { note?: string }).note ?? null)) });
+  });
+
+  /* ---------- P-10 Layer 3: inspections on a monitoring work order ---------- */
+  r.get("/:id/inspections", requirePermission("serviceorders.read"), async (req, res) => {
+    const w = await own(req);
+    res.json({ data: await listInspections(cfg, req, { serviceWorkOrderId: w._id }) });
+  });
+
+  /** multipart: photos[] (2–10) + inventoryId, the Appendix I checks, severity, findings?, reinspectionRequired, reinspectionReason?, inspectorName, capturedAt?, lat?, lng?, accuracyM? */
+  r.post("/:id/inspections", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager", "field"), inspectionUpload.array("photos", 10), async (req, res) => {
+    const meta = monitoringInspectionInput.safeParse(req.body ?? {});
+    if (!meta.success) throw badRequest("Please check the inspection details", meta.error.flatten());
+    const out = await submitInspection(cfg, req, String(req.params.id), (req.files ?? []) as Express.Multer.File[], meta.data);
+    res.status(201).json({ data: out });
   });
 
   return r;

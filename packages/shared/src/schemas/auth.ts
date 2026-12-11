@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CREATABLE_STAFF_ROLES, ROLES } from "../roles.js";
+import { ROLES } from "../roles.js";
 import { REFERRAL_CODE_RE } from "../referral.js";
 import { SELECTABLE_VENDOR_CATEGORIES } from "../vendor.js";
 
@@ -149,7 +149,7 @@ export const createStaffUserInput = z.object({
   fullName: trimmed(120),
   email,
   mobile,
-  role: z.enum(CREATABLE_STAFF_ROLES),
+  role: z.enum(["admin", "finance", "growth_partner", "verifier", "ops", "auditor"]),
 });
 
 export const forgotPasswordInput = z.object({

@@ -5,7 +5,6 @@ import {
   districtsForState,
   INDIAN_STATES,
   locationMasterCreateInput,
-  zoneForDistrict,
   type LocationMasterEntry,
   type StateCode,
 } from "@oohrena/shared";
@@ -17,30 +16,26 @@ import { selectCls } from "@/lib/format";
 import { useAdminLocations, useCreateLocation, useToggleLocation } from "@/lib/geo-api";
 import { ApiError } from "@/lib/api";
 
-/** Admin Location Masters screen: browse 5-level State -> Zone -> District -> City -> Area and add custom locations. */
+/** Admin Location Masters screen: browse all States -> Districts -> Cities and add custom locations. */
 export function LocationMasters() {
   const list = useAdminLocations();
   const create = useCreateLocation();
   const toggle = useToggleLocation();
 
-  const [stateCode, setStateCode] = useState<StateCode>("UP");
-  const [zone, setZone] = useState("");
+  const [stateCode, setStateCode] = useState<StateCode>("MP");
   const [district, setDistrict] = useState("");
   const [newDistrictMode, setNewDistrictMode] = useState(false);
   const [city, setCity] = useState("");
-  const [area, setArea] = useState("");
   const [err, setErr] = useState<string>();
 
   const rows = list.data ?? [];
 
   const stats = useMemo(() => {
     const active = rows.filter((r) => r.active);
-    const zones = new Set(active.map((r) => `${r.stateCode}::${r.zone}`));
     const districts = new Set(active.map((r) => `${r.stateCode}::${r.district}`));
     const custom = rows.filter((r) => r.source === "custom");
     return {
       states: INDIAN_STATES.length,
-      zones: zones.size,
       districts: districts.size,
       cities: active.length,
       custom: custom.length,
@@ -55,25 +50,15 @@ export function LocationMasters() {
   function addLocation(e: React.FormEvent) {
     e.preventDefault();
     setErr(undefined);
-    const parsed = locationMasterCreateInput.safeParse({
-      stateCode,
-      ...(zone.trim() ? { zone: zone.trim() } : {}),
-      district,
-      city,
-      ...(area.trim() ? { area: area.trim() } : {}),
-    });
+    const parsed = locationMasterCreateInput.safeParse({ stateCode, district, city });
     if (!parsed.success) {
       setErr(parsed.error.issues[0]?.message ?? "Check state, district and city");
       return;
     }
     create.mutate(parsed.data, {
       onSuccess: () => {
-        const label = parsed.data.area
-          ? `${parsed.data.area}, ${parsed.data.city}`
-          : `${parsed.data.city}, ${parsed.data.district}`;
-        toast.success(`Added ${label} (${parsed.data.stateCode})`);
-        setArea("");
-        if (!parsed.data.area) setCity("");
+        toast.success(`Added ${parsed.data.city}, ${parsed.data.district} (${parsed.data.stateCode})`);
+        setCity("");
       },
       onError: (error) => {
         setErr(error instanceof ApiError ? error.message : String(error));
@@ -92,14 +77,6 @@ export function LocationMasters() {
       className: "font-medium whitespace-nowrap",
     },
     {
-      id: "zone",
-      header: "Zone / Region",
-      accessorKey: "zone",
-      sortable: true,
-      filterable: true,
-      className: "whitespace-nowrap text-[12px]",
-    },
-    {
       id: "district",
       header: "District",
       accessorKey: "district",
@@ -112,13 +89,6 @@ export function LocationMasters() {
       accessorKey: "city",
       sortable: true,
       className: "font-semibold",
-    },
-    {
-      id: "area",
-      header: "Area / Locality",
-      accessorFn: (r) => r.area ?? "—",
-      sortable: true,
-      className: "text-[12px] text-mute",
     },
     {
       id: "source",
@@ -167,7 +137,7 @@ export function LocationMasters() {
                 { locationId: r.locationId!, active: !r.active },
                 {
                   onSuccess: () =>
-                    toast.success(`${r.area ? `${r.area}, ` : ""}${r.city} ${r.active ? "deactivated" : "activated"}`),
+                    toast.success(`${r.city} ${r.active ? "deactivated" : "activated"}`),
                   onError: (e) => toast.error(e.message),
                 },
               )
@@ -186,17 +156,16 @@ export function LocationMasters() {
       <Stats
         items={[
           { label: "States & UTs", value: stats.states, icon: Globe2, iconTone: "bg-navy text-white" },
-          { label: "Zones", value: stats.zones, icon: MapPin, iconTone: "bg-muted text-navy" },
           { label: "Districts", value: stats.districts, icon: MapPin, iconTone: "bg-hold-soft text-hold" },
-          { label: "Cities & Areas", value: stats.cities, icon: MapPin, iconTone: "bg-verified-soft text-verified" },
+          { label: "Cities & Towns", value: stats.cities, icon: MapPin, iconTone: "bg-verified-soft text-verified" },
           { label: "Custom added", value: stats.custom, icon: Plus, iconTone: "bg-saffron/15 text-saffron-deep" },
         ]}
       />
 
-      <KCard title="Add Territory (State → Zone → District → City → Area)">
+      <KCard title="Add District or City to Master">
         <form onSubmit={addLocation} className="space-y-3">
           <FormError message={err} />
-          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+          <div className="grid sm:grid-cols-3 gap-3 items-end">
             <div className="space-y-1.5">
               <Label htmlFor="master-state" className="text-[13px] text-ink">
                 State
@@ -207,7 +176,6 @@ export function LocationMasters() {
                 onChange={(e) => {
                   setStateCode(e.target.value as StateCode);
                   setDistrict("");
-                  setZone("");
                   setNewDistrictMode(false);
                 }}
                 className={selectCls}
@@ -229,11 +197,8 @@ export function LocationMasters() {
                     id="master-district"
                     required
                     value={district}
-                    onChange={(e) => {
-                      const d = e.target.value;
-                      setDistrict(d);
-                      if (!zone) setZone(zoneForDistrict(stateCode, d));
-                    }}
+                    placeholder="New district name"
+                    onChange={(e) => setDistrict(e.target.value)}
                     className="h-11 w-full rounded-lg border border-line bg-card px-3 text-[13px] text-ink focus:border-navy focus:outline-none"
                   />
                   <button
@@ -257,9 +222,7 @@ export function LocationMasters() {
                       setNewDistrictMode(true);
                       setDistrict("");
                     } else {
-                      const d = e.target.value;
-                      setDistrict(d);
-                      setZone(zoneForDistrict(stateCode, d));
+                      setDistrict(e.target.value);
                     }
                   }}
                   className={selectCls}
@@ -275,23 +238,12 @@ export function LocationMasters() {
               )}
             </div>
             <Field
-              id="master-zone"
-              label="Zone / Region"
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-            />
-            <Field
               id="master-city"
               label="City / Town"
               required
               value={city}
+              placeholder="City or town name"
               onChange={(e) => setCity(e.target.value)}
-            />
-            <Field
-              id="master-area"
-              label="Area / Locality (optional)"
-              value={area}
-              onChange={(e) => setArea(e.target.value)}
             />
           </div>
           <div className="flex justify-end">
@@ -312,10 +264,10 @@ export function LocationMasters() {
           <DataTable
             data={rows}
             columns={columns}
-            keyExtractor={(r) => `${r.stateCode}-${r.district}-${r.city}-${r.area ?? ""}`}
+            keyExtractor={(r) => `${r.stateCode}-${r.district}-${r.city}`}
             defaultPageSize={10}
             emptyTitle="No locations"
-            searchPlaceholder="Search state, zone, district, city or area..."
+            searchPlaceholder="Search state, district or city..."
             exportable
             exportFilename="location-masters.csv"
           />

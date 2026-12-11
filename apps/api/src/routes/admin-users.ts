@@ -3,7 +3,6 @@ import { z } from "zod";
 import {
   createStaffUserInput,
   isStaffRole,
-  requiresStaffMakerChecker,
   ROLES,
   roleAssignInput,
   staffActionApproveInput,
@@ -139,7 +138,7 @@ export function adminUserRoutes(cfg: Config) {
     const user = await User.findById(id);
     if (!user) throw notFound("User not found");
 
-    if (requiresStaffMakerChecker(user.role)) {
+    if (["verifier", "ops", "auditor"].includes(user.role)) {
       const pendingAction = {
         type: "suspend" as const,
         reason,
@@ -176,7 +175,7 @@ export function adminUserRoutes(cfg: Config) {
     const user = await User.findById(id);
     if (!user) throw notFound("User not found");
 
-    if (requiresStaffMakerChecker(user.role)) {
+    if (["verifier", "ops", "auditor"].includes(user.role)) {
       const reason = (req.body as any)?.reason || "Staff reinstatement requested";
       const pendingAction = {
         type: "reactivate" as const,
@@ -327,7 +326,7 @@ export function adminUserRoutes(cfg: Config) {
     if (!before) throw notFound("User not found");
     if (before.role === role) return res.json({ data: toSessionUser(before) });
 
-    if (requiresStaffMakerChecker(role) || requiresStaffMakerChecker(before.role)) {
+    if (["verifier", "ops", "auditor"].includes(role) || ["verifier", "ops", "auditor"].includes(before.role)) {
       const pendingAction = {
         type: "role_change" as const,
         targetRole: role,

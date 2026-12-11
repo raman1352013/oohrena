@@ -4,9 +4,11 @@ import { ISSUE_STATUSES, PROOF_TYPE_LABEL, type IssueStatus } from "@oohrena/sha
 import { fmtDate, selectCls } from "@/lib/format";
 import {
   useAdminExecution,
+  useInstallationQueue,
   useIssues,
   useOverdue,
   useProofQueue,
+  type InstallationSet,
   type IssueView,
 } from "@/lib/execution-api";
 import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
@@ -47,6 +49,7 @@ export function ProofQueue() {
   };
   return (
     <>
+      <InstallationQueue />
       <KCard
         title="To verify"
         bodyClass="divide-y divide-line"
@@ -131,6 +134,96 @@ export function ProofQueue() {
         )}
       </KCard>
     </>
+  );
+}
+
+/** Layer 1: each before/after set is approved or sent back for correction as a whole. */
+function InstallationQueue() {
+  const q = useInstallationQueue();
+  const act = useAdminExecution();
+  const decide = async (set: InstallationSet, decision: "approve" | "correction") => {
+    let reason: string | undefined;
+    if (decision === "correction" || set.flagged) {
+      const r = await ask({
+        title: decision === "correction" ? "Ask for correction" : "Approve flagged proof",
+        action: decision === "correction" ? "Send back" : "Approve",
+        danger: decision === "correction",
+      });
+      if (!r) return;
+      reason = r.reason;
+    }
+    act.decideInstallation.mutate(
+      { id: set.submissionId, decision, ...(reason ? { reason } : {}) },
+      {
+        onSuccess: () =>
+          toast.success(
+            decision === "approve"
+              ? `${set.submissionId} approved`
+              : `${set.submissionId} sent back to vendor`,
+          ),
+        onError: (e) => toast.error(e.message),
+      },
+    );
+    return undefined;
+  };
+  return (
+    <KCard
+      title="Installation proof"
+      bodyClass="divide-y divide-line"
+      right={q.data?.length ? <Pill tone="saffron">{q.data.length} waiting</Pill> : undefined}
+    >
+      {q.isPending ? (
+        <Loading />
+      ) : q.isError ? (
+        <Empty title="Couldn't load installation proof" />
+      ) : !q.data?.length ? (
+        <Empty title="No installation proof to review" />
+      ) : (
+        q.data.map((set) => (
+          <div key={set.submissionId} className="p-5 space-y-3 text-[13px]">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-[12px]">{set.submissionId}</span>
+              <span className="font-mono text-[12px]">{set.inventoryId}</span>
+              <span className="font-mono text-[12px] text-mute">
+                {set.workOrderId} · {set.bookingId} · vendor {set.vendorId}
+              </span>
+              {set.flagged && <Pill tone="danger">Flagged</Pill>}
+            </div>
+            <div>
+              Installer <b>{set.installerName ?? "—"}</b>
+              {set.installerMobile ? ` · ${set.installerMobile}` : ""}
+              {set.quantityInstalled != null ? ` · qty ${set.quantityInstalled}` : ""} · uploaded{" "}
+              {fmtDate(set.uploadedAt)}
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-1">
+              {[...set.proofs]
+                .sort((a, b) => (a.phase ?? "").localeCompare(b.phase ?? "") * -1)
+                .map((p) => (
+                  <ProofTile key={p.proofId} p={p} />
+                ))}
+            </div>
+            <div className="flex gap-2">
+              <Btn
+                variant="secondary"
+                size="sm"
+                disabled={act.decideInstallation.isPending}
+                onClick={() => void decide(set, "correction")}
+              >
+                Ask for correction…
+              </Btn>
+              <Btn
+                variant="dark"
+                size="sm"
+                disabled={act.decideInstallation.isPending}
+                onClick={() => void decide(set, "approve")}
+              >
+                Approve
+              </Btn>
+            </div>
+          </div>
+        ))
+      )}
+    </KCard>
   );
 }
 

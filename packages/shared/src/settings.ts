@@ -33,14 +33,12 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "availability.unconfirmed_days": 30,
   "proof.max_upload_delay_h": 2,
   "proof.inspection_every_days": 7,
+  // Layer 1 installation proof (Completion Blueprint §17): minimum photo counts and the GPS distance that flags evidence.
+  "proof.layer1.min_before_photos": 1,
+  "proof.layer1.min_after_photos": 1,
+  "proof.gps_mismatch_m": 100,
+  "proof.near_duplicate_max_distance": 4,
   "dispute.window_days": 5,
-
-  // Phase 3 — Three-Layer Verification (Blueprint Appendix P: D-07, D-08, D-09)
-  "gps.tolerance_m": 100,
-  "all_clear.window_days": 10,
-  "verification.l1_min_before": 2,
-  "verification.l1_min_after": 3,
-  "verification.l3_value_threshold_inr": 250000,
 
   // Finance & Scoring
   "bank.payout_hold_h": 48,
@@ -53,6 +51,9 @@ export const DEFAULT_SYSTEM_SETTINGS = {
     buyer_rating: 10,
     compliance: 5,
   } as Record<string, number>,
+
+  // City rollout (Master MVP Blueprint Part 3). Off until Admin has entered the live cities.
+  "marketplace.city_gating": false as boolean,
 
   // Referral coins (docs/VENDOR_ONBOARDING_ARCHITECTURE.md §3.5). Coins have no rupee value.
   "referral.enabled": true as boolean,
@@ -75,6 +76,7 @@ export const SENSITIVE_SETTING_KEYS: SystemSettingKey[] = [
   "bank.payout_hold_h",
   "rate.change_guard_pct",
   "score.weights",
+  "marketplace.city_gating",
 ];
 
 /** Every referral.* key changes what people earn, so all of them need a second admin. */

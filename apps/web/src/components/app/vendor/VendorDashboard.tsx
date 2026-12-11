@@ -12,10 +12,11 @@ import {
   Monitor,
   Plus,
   Upload,
+  Wrench,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { useMyInventory } from "@/lib/inventory-api";
+import { useMyInventory, useSiteStatusToday } from "@/lib/inventory-api";
 import { useMyWorkOrders } from "@/lib/deals-api";
 import { useVendorRequests } from "@/lib/marketplace-api";
 import { useVendorOverdue } from "@/lib/execution-api";
@@ -34,6 +35,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
   const wos = useMyWorkOrders();
   const reqs = useVendorRequests();
   const overdue = useVendorOverdue();
+  const status = useSiteStatusToday();
 
   if (inv.isPending || wos.isPending) return <Loading rows={4} />;
   if (inv.isError) return <div className="text-destructive text-[13px]">{inv.error.message}</div>;
@@ -51,8 +53,14 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
       w.items.filter((i) => day(i.from) <= t && day(i.to) >= t).map((i) => i.inventoryId),
     ),
   );
+  // Today's blocks: external bookings count as booked; maintenance and not-available sites are not free either.
+  const todayState = new Map((status.data?.items ?? []).map((i) => [i.inventoryId, i.state]));
+  for (const [id, st] of todayState) if (st === "booked") bookedNow.add(id);
   const booked = live.filter((s) => bookedNow.has(s.inventoryId)).length;
-  const available = live.length - booked;
+  const offline = live.filter(
+    (s) => !bookedNow.has(s.inventoryId) && (todayState.get(s.inventoryId) === "maintenance" || todayState.get(s.inventoryId) === "not_available"),
+  ).length;
+  const available = live.length - booked - offline;
 
   const holds = (reqs.data ?? []).filter((r) => r.status === "pending").length;
   const late = overdue.data?.length ?? 0;
@@ -119,6 +127,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
   const donut = [
     { name: "Available", value: available, color: "var(--verified)" },
     { name: "Booked", value: booked, color: "var(--navy)" },
+    { name: "Maintenance / unavailable", value: offline, color: "var(--hold)" },
     { name: "In review", value: inReview, color: "var(--saffron)" },
     { name: "Correction / draft", value: rejected + other, color: "var(--line)" },
   ];
@@ -127,7 +136,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
     <div className="space-y-5">
       <PilotBanner />
       {/* KPI tiles (6 cards matching executive overview layout) */}
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
         <Tile
           icon={Monitor}
           label="Total assets"
@@ -168,8 +177,15 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
           iconTone="bg-hold-soft text-hold"
         />
         <Tile
+          icon={Wrench}
+          label="Maintenance / unavailable"
+          value={offline}
+          className="bg-card border border-line text-ink"
+          iconTone="bg-hold-soft text-hold"
+        />
+        <Tile
           icon={AlertTriangle}
-          label="Needs action"
+          label="Correction required"
           value={rejected}
           className="bg-card border border-line text-ink"
           iconTone="bg-destructive/10 text-destructive"

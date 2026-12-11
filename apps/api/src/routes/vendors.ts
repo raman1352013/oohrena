@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
-import { DOC_MIME, KYC_DOC_TYPES, MAX_DOC_BYTES, REQUIRED_KYC_DOCS, inviteVendorStaffInput, ownerAuthorizationCreateInput, partnerCategoryApplyInput, registerVendorInput, updateVendorStaffInput, vendorBankInput, type RegisterVendorInput } from "@oohrena/shared";
+import { DOC_MIME, KYC_DOC_TYPES, MAX_DOC_BYTES, REQUIRED_KYC_DOCS, inviteVendorStaffInput, registerVendorInput, updateVendorStaffInput, vendorBankInput, type RegisterVendorInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { encryptString } from "../lib/crypto.js";
@@ -19,15 +19,13 @@ import { hashPassword, revokeAllSessions, startSession, toSessionUser } from "..
 import { consentDocs } from "./auth.js";
 import { vendorInventoryRoutes } from "./vendor-inventory.js";
 import { vendorWorkOrderRoutes } from "./deals.js";
+import { vendorServiceWorkOrderRoutes } from "./service-work-orders.js";
 import { slotView } from "./execution.js";
+import { vendorExternalBookingRoutes } from "./external-bookings.js";
 import { ownPayables } from "./finance.js";
 import { overdueSlots } from "../services/execution.js";
 import { getOnboardingState, saveOnboardingStep, submitOnboarding } from "../services/onboarding.js";
 import { onUserRegistered } from "../services/referrals.js";
-import { OwnerAuthorization, RateCardVersion, type OwnerAuthorizationDoc, type RateCardVersionDoc } from "../models/governance.js";
-import { applyPartnerCategory, createOwnerAuthorization, initialCategoryApprovals, ownerAuthView, rateCardView } from "../services/governance.js";
-import { vendorProductionRoutes } from "./production.js";
-import { vendorVerificationRoutes } from "./verification.js";
 
 export const maskPan = (pan: string | null | undefined) => (pan ? `${pan.slice(0, 2)}XXXXX${pan.slice(-3)}` : null);
 export const maskAccount = (last4: string) => `XXXXXX${last4}`;
@@ -59,7 +57,7 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
         { session },
       );
       // PAN and GSTIN come later, in onboarding step "business".
-      await Vendor.create([{ _id: vendorId, userId, legalName: input.legalName, city: input.city, categories: input.categories, categoryApprovals: initialCategoryApprovals(input.categories), kycStatus: "pending" }], { session });
+      await Vendor.create([{ _id: vendorId, userId, legalName: input.legalName, city: input.city, categories: input.categories, kycStatus: "pending" }], { session });
       const vnuId = await nextId("VNU", session);
       await VendorUser.create([{ _id: vnuId, vendorId, userId, role: "owner", status: "active" }], { session });
       await Consent.create(consentDocs(userId, req.ip), { session, ordered: true });
@@ -79,7 +77,6 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
     res.json({
       data: {
         vendorId: v._id, legalName: v.legalName, pan: maskPan(v.pan), gstin: v.gstin, city: v.city, categories: v.categories,
-        categoryApprovals: v.categoryApprovals ?? [],
         kycStatus: v.kycStatus, kycReason: v.kycReason, approvedAt: v.approvedAt,
         documents: docs,
         missingDocuments: REQUIRED_KYC_DOCS.filter((t) => !docs.some((d) => d.type === t)),
@@ -289,6 +286,8 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
 
   r.use("/me/inventory", vendorInventoryRoutes(cfg));
   r.use("/me/work-orders", vendorWorkOrderRoutes());
+  r.use("/me/service-work-orders", vendorServiceWorkOrderRoutes(cfg));
+  r.use("/me/external-bookings", vendorExternalBookingRoutes());
   r.get("/me/payables", requireVendorRole("owner", "accounts"), async (req, res) => {
     const v = await currentVendor(req);
     res.json({ data: await ownPayables(v._id) });
@@ -310,46 +309,6 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
     const v = await currentVendor(req);
     res.json({ data: (await overdueSlots({ vendorId: v._id })).map(slotView) });
   });
-
-  /* ---------- Phase 1 Governance: Categories, Owner Authorizations & Partner-Safe Rate Cards ---------- */
-  r.post("/me/categories/apply", requireVendorRole("owner", "manager"), validateBody(partnerCategoryApplyInput), async (req, res) => {
-    const v = await currentVendor(req);
-    const out = await applyPartnerCategory(req, v._id, req.body);
-    res.status(201).json({ data: out });
-  });
-
-  r.get("/me/authorizations", requireVendorRole("owner", "manager"), async (req, res) => {
-    const v = await currentVendor(req);
-    const items = await OwnerAuthorization.find({
-      $or: [{ authorizedVendorId: v._id }, { ownerVendorId: v._id }],
-    })
-      .sort({ createdAt: -1 })
-      .limit(100)
-      .lean<OwnerAuthorizationDoc[]>();
-    res.json({ data: items.map(ownerAuthView) });
-  });
-
-  r.post("/me/authorizations", requireVendorRole("owner", "manager"), validateBody(ownerAuthorizationCreateInput), async (req, res) => {
-    const v = await currentVendor(req);
-    const out = await createOwnerAuthorization(req, v._id, req.body);
-    res.status(201).json({ data: out });
-  });
-
-  /** Partner-safe rate card view: strictly strips clientSellingRate, approvedProcurementRate and margin (Rule #14). */
-  r.get("/me/rate-cards", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {
-    const v = await currentVendor(req);
-    const items = await RateCardVersion.find({ vendorId: v._id })
-      .sort({ createdAt: -1, version: -1 })
-      .limit(100)
-      .lean<RateCardVersionDoc[]>();
-    res.json({ data: items.map((doc) => rateCardView(doc, "vendor")) });
-  });
-
-  /* ---------- Phase 2 Production Pipeline (Printing, Dispatch & Delivery) ---------- */
-  r.use("/me/production", vendorProductionRoutes());
-
-  /* ---------- Phase 3 Three-Layer Verification Tasks ---------- */
-  r.use("/me/verification", vendorVerificationRoutes());
 
   r.use("/me", (_req, _res, next) => next(notFound()));
   return r;

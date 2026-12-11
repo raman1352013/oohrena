@@ -24,14 +24,14 @@ export default defineConfig({
     server: { entry: "server" },
   },
   nitro: {
-    preset: "node-server",
     // @ts-expect-error routeRules is passed through to nitro; the wrapper's type omits it.
     routeRules: {
       ...(apiOrigin ? { "/api/**": { proxy: `${apiOrigin}/api/**` } } : {}),
       "/**": {
         headers: {
           "Content-Security-Policy":
-            "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://* ws: wss:;",
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://* ws: wss:; frame-ancestors 'none';",
+          "X-Frame-Options": "DENY",
           "X-Content-Type-Options": "nosniff",
           "Referrer-Policy": "strict-origin-when-cross-origin",
           "Permissions-Policy": "camera=(self), geolocation=(self), microphone=()",
@@ -42,49 +42,11 @@ export default defineConfig({
   },
   vite: {
     server: {
-      host: "0.0.0.0",
-      port: 3000,
-      allowedHosts: true,
       // Local dev: forward API calls to the Express server so the session cookie stays same-origin.
       proxy: {
         "/api": {
           target: process.env["API_PROXY_TARGET"] ?? "http://localhost:4000",
           changeOrigin: false,
-          configure: (proxy) => {
-            proxy.on("error", (_err, req, res) => {
-              if (!("writeHead" in res) || res.headersSent) return;
-              const url = req.url ?? "";
-              res.setHeader("Content-Type", "application/json");
-              if (url.startsWith("/api/v1/auth/me")) {
-                res.writeHead(401);
-                res.end(
-                  JSON.stringify({
-                    error: { code: "UNAUTHENTICATED", message: "Not signed in" },
-                  }),
-                );
-                return;
-              }
-              if (url.startsWith("/api/v1/inventory/search")) {
-                res.writeHead(200);
-                res.end(
-                  JSON.stringify({
-                    data: { items: [], total: 0, truncated: false },
-                  }),
-                );
-                return;
-              }
-              res.writeHead(503);
-              res.end(
-                JSON.stringify({
-                  error: {
-                    code: "INTERNAL_ERROR",
-                    message:
-                      "OOHRENA API is not running in this preview. Set VITE_API_URL or API_PROXY_TARGET to connect your backend.",
-                  },
-                }),
-              );
-            });
-          },
         },
       },
     },

@@ -3,10 +3,6 @@
   "private": true,
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "npm run dev --workspace=apps/web",
-    "build": "npm run build --workspace=apps/web",
-    "start": "npm run preview --workspace=apps/web",
-    "lint": "npm run lint --workspace=apps/web",
     "dev:web": "npm run dev -w @oohrena/web",
     "dev:api": "npm run dev -w @oohrena/api",
     "dev:api:memory": "npm run dev:memory -w @oohrena/api",

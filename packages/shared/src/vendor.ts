@@ -58,87 +58,25 @@ export const MAX_DOC_BYTES = 5 * 1024 * 1024;
 export const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 export const MAX_PHOTOS_PER_LISTING = 10;
 
-/** Vendor form §B + Blueprint v1.0 partner categories. */
-export const VENDOR_CATEGORIES = [
-  "media_owner",
-  "media_vendor",
-  "printing_partner",
-  "execution_partner",
-  "monitoring_partner",
-  "aggregator",
-  "agency",
-  "proposed_super_vendor",
-  "other",
-] as const;
+/** Vendor form §B partner category (asked at sign-up). */
+/** Every value that may be stored. "proposed_super_vendor" stays only so older sign-ups still load. */
+export const VENDOR_CATEGORIES = ["media_owner", "aggregator", "execution_partner", "agency", "proposed_super_vendor", "other"] as const;
 /**
- * What a partner may pick at sign-up and in onboarding. Super Vendor is never self-selected: Admin invites,
- * the vendor accepts, a second admin approves.
+ * What a vendor may pick at sign-up and in onboarding. Super Vendor is never self-selected: Admin invites,
+ * the vendor accepts, a second admin approves (founder blueprint §5.3, "no self-assigned elevation").
  */
-export const SELECTABLE_VENDOR_CATEGORIES = [
-  "media_owner",
-  "media_vendor",
-  "printing_partner",
-  "execution_partner",
-  "monitoring_partner",
-  "aggregator",
-  "agency",
-  "other",
-] as const;
+export const SELECTABLE_VENDOR_CATEGORIES = ["media_owner", "aggregator", "execution_partner", "agency", "other"] as const;
 export type SelectableVendorCategory = (typeof SELECTABLE_VENDOR_CATEGORIES)[number];
 export const isSelectableVendorCategory = (c: string): c is SelectableVendorCategory =>
   (SELECTABLE_VENDOR_CATEGORIES as readonly string[]).includes(c);
 export type VendorCategory = (typeof VENDOR_CATEGORIES)[number];
 export const VENDOR_CATEGORY_LABEL: Record<VendorCategory, string> = {
-  media_owner: "Media Owner / Site Owner",
-  media_vendor: "Media Vendor / Supplier",
-  printing_partner: "Official Printing Partner",
-  execution_partner: "Official Execution / Installation Partner",
-  monitoring_partner: "Official Monitoring / Verification Partner",
-  aggregator: "Authorised Operator / Aggregator",
-  agency: "Agency / Media Buying",
+  media_owner: "Media owner / site owner",
+  aggregator: "Authorised operator / aggregator",
+  execution_partner: "Execution partner",
+  agency: "Agency / media buying",
   // Old sign-ups only; shown to Admin as a lead for a future invite, never as a role.
   proposed_super_vendor: "Interested in regional partnership",
   other: "Other",
 };
-
-/** Blueprint v1.0 five official partner categories that require independent per-category Admin approval. */
-export const PARTNER_CATEGORIES = [
-  "media_owner",
-  "media_vendor",
-  "printing_partner",
-  "execution_partner",
-  "monitoring_partner",
-] as const;
-export type PartnerCategory = (typeof PARTNER_CATEGORIES)[number];
-
-export const PARTNER_CATEGORY_STATUSES = ["pending", "approved", "rejected", "suspended"] as const;
-export type PartnerCategoryStatus = (typeof PARTNER_CATEGORY_STATUSES)[number];
-
-export const PARTNER_CATEGORY_TRANSITIONS: Record<PartnerCategoryStatus, readonly PartnerCategoryStatus[]> = {
-  pending: ["approved", "rejected"],
-  approved: ["suspended"],
-  suspended: ["approved"],
-  rejected: ["pending"],
-};
-
-export const partnerCategoryApplyInput = z
-  .object({
-    category: z.enum(PARTNER_CATEGORIES, { error: "Choose an official partner category" }),
-    serviceAreas: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
-    capabilityNote: z.string().trim().max(1000).optional(),
-  })
-  .strict();
-export type PartnerCategoryApplyInput = z.infer<typeof partnerCategoryApplyInput>;
-
-export const partnerCategoryDecisionInput = z
-  .object({
-    decision: z.enum(["approve", "reject", "suspend", "reinstate"]),
-    reason: z.string().trim().max(1000).optional(),
-  })
-  .strict()
-  .refine((v) => v.decision === "approve" || v.decision === "reinstate" || (v.reason && v.reason.length >= 3), {
-    path: ["reason"],
-    message: "Give a reason (at least 3 characters)",
-  });
-export type PartnerCategoryDecisionInput = z.infer<typeof partnerCategoryDecisionInput>;
 

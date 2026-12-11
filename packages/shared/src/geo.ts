@@ -61,10 +61,8 @@ export type LocationMasterEntry = {
   locationId?: string | undefined;
   stateCode: StateCode;
   stateName: string;
-  zone: string;
   district: string;
   city: string;
-  area?: string | undefined;
   source: "builtin" | "custom";
   active: boolean;
 };
@@ -72,20 +70,16 @@ export type LocationMasterEntry = {
 export type CustomLocationRow = {
   locationId: string;
   stateCode: StateCode;
-  zone?: string | undefined;
   district: string;
   city: string;
-  area?: string | undefined;
   active: boolean;
 };
 
 export const locationMasterCreateInput = z
   .object({
     stateCode,
-    zone: z.string().trim().min(2, "Zone must be at least 2 characters").max(80).optional(),
     district: z.string({ error: "District is required" }).trim().min(2, "District is required").max(80),
     city: z.string({ error: "City is required" }).trim().min(2, "City is required").max(80),
-    area: z.string().trim().max(120).optional(),
   })
   .strict();
 
@@ -96,69 +90,6 @@ export const locationMasterToggleInput = z
     active: z.boolean(),
   })
   .strict();
-
-/** Regional zones for major states (data-driven default; Admin can specify any custom zone). */
-const DISTRICT_ZONES: Partial<Record<StateCode, Record<string, string>>> = {
-  UP: {
-    jalaun: "Bundelkhand",
-    jhansi: "Bundelkhand",
-    lalitpur: "Bundelkhand",
-    banda: "Bundelkhand",
-    chitrakoot: "Bundelkhand",
-    hamirpur: "Bundelkhand",
-    mahoba: "Bundelkhand",
-    "gautam buddha nagar": "Western UP / NCR",
-    ghaziabad: "Western UP / NCR",
-    meerut: "Western UP / NCR",
-    agra: "Western UP / Braj",
-    mathura: "Western UP / Braj",
-    lucknow: "Central UP / Awadh",
-    "kanpur nagar": "Central UP / Awadh",
-    "kanpur dehat": "Central UP / Awadh",
-    unnao: "Central UP / Awadh",
-    varanasi: "Eastern UP / Purvanchal",
-    prayagraj: "Eastern UP / Purvanchal",
-    gorakhpur: "Eastern UP / Purvanchal",
-    ayodhya: "Eastern UP / Purvanchal",
-  },
-  MP: {
-    gwalior: "Gwalior-Chambal",
-    morena: "Gwalior-Chambal",
-    bhind: "Gwalior-Chambal",
-    datia: "Gwalior-Chambal",
-    shivpuri: "Gwalior-Chambal",
-    guna: "Gwalior-Chambal",
-    ashoknagar: "Gwalior-Chambal",
-    sheopur: "Gwalior-Chambal",
-    bhopal: "Central MP / Bhopal",
-    indore: "Malwa-Nimar",
-    ujjain: "Malwa-Nimar",
-    jabalpur: "Mahakoshal",
-    rewa: "Vindhya",
-    satna: "Vindhya",
-  },
-  MH: {
-    "mumbai city": "Konkan / MMR",
-    "mumbai suburban": "Konkan / MMR",
-    thane: "Konkan / MMR",
-    pune: "Western Maharashtra",
-    nagpur: "Vidarbha",
-    nashik: "North Maharashtra",
-  },
-  DL: {
-    "central delhi": "Delhi NCR",
-    "new delhi": "Delhi NCR",
-    "south delhi": "Delhi NCR",
-    "east delhi": "Delhi NCR",
-    "west delhi": "Delhi NCR",
-    "north delhi": "Delhi NCR",
-  },
-};
-
-export function zoneForDistrict(code: StateCode, district: string): string {
-  const mapped = DISTRICT_ZONES[code]?.[district.trim().toLowerCase()];
-  return mapped ?? `${stateName(code)} General`;
-}
 
 /**
  * Built-in India State -> District -> Cities master hierarchy.
@@ -500,20 +431,18 @@ export const INDIA_GEO_MASTER: Record<StateCode, readonly DistrictMaster[]> = {
   SK: [{ district: "Gangtok", cities: ["Gangtok", "Rangpo"] }],
 };
 
-/** Merge built-in India location master with custom DB entries into a uniform 5-level hierarchy list. */
+/** Merge built-in India location master with custom DB entries into a uniform list. */
 export function buildLocationEntries(customRows: CustomLocationRow[] = []): LocationMasterEntry[] {
   const map = new Map<string, LocationMasterEntry>();
-  const key = (sc: StateCode, district: string, city: string, area?: string) =>
-    `${sc}::${district.trim().toLowerCase()}::${city.trim().toLowerCase()}::${(area ?? "").trim().toLowerCase()}`;
+  const key = (sc: StateCode, district: string, city: string) =>
+    `${sc}::${district.trim().toLowerCase()}::${city.trim().toLowerCase()}`;
 
   for (const st of INDIAN_STATES) {
     for (const d of INDIA_GEO_MASTER[st.code] ?? []) {
-      const zone = zoneForDistrict(st.code, d.district);
       for (const city of d.cities) {
         map.set(key(st.code, d.district, city), {
           stateCode: st.code,
           stateName: st.name,
-          zone,
           district: d.district,
           city,
           source: "builtin",
@@ -524,16 +453,12 @@ export function buildLocationEntries(customRows: CustomLocationRow[] = []): Loca
   }
 
   for (const r of customRows) {
-    const area = r.area?.trim() || undefined;
-    const zone = r.zone?.trim() || zoneForDistrict(r.stateCode, r.district);
-    map.set(key(r.stateCode, r.district, r.city, area), {
+    map.set(key(r.stateCode, r.district, r.city), {
       locationId: r.locationId,
       stateCode: r.stateCode,
       stateName: stateName(r.stateCode),
-      zone,
       district: r.district.trim(),
       city: r.city.trim(),
-      ...(area ? { area } : {}),
       source: "custom",
       active: r.active,
     });
@@ -542,39 +467,9 @@ export function buildLocationEntries(customRows: CustomLocationRow[] = []): Loca
   return [...map.values()].sort(
     (a, b) =>
       a.stateName.localeCompare(b.stateName) ||
-      a.zone.localeCompare(b.zone) ||
       a.district.localeCompare(b.district) ||
-      a.city.localeCompare(b.city) ||
-      (a.area ?? "").localeCompare(b.area ?? ""),
+      a.city.localeCompare(b.city),
   );
-}
-
-/** Distinct sorted active zones for a given state code. */
-export function zonesForState(code: StateCode, entries?: readonly LocationMasterEntry[]): string[] {
-  const list = entries ?? buildLocationEntries();
-  const set = new Set<string>();
-  for (const e of list) {
-    if (e.active && e.stateCode === code && e.zone) set.add(e.zone);
-  }
-  return [...set].sort((a, b) => a.localeCompare(b));
-}
-
-/** Distinct sorted active areas for `(stateCode, district, city)`. */
-export function areasForCity(
-  code: StateCode,
-  district: string,
-  city: string,
-  entries?: readonly LocationMasterEntry[],
-): string[] {
-  if (!entries) return [];
-  const dTarget = district.trim().toLowerCase();
-  const cTarget = city.trim().toLowerCase();
-  const set = new Set<string>();
-  for (const e of entries) {
-    if (!e.active || e.stateCode !== code || !e.area) continue;
-    if (e.district.toLowerCase() === dTarget && e.city.toLowerCase() === cTarget) set.add(e.area);
-  }
-  return [...set].sort((a, b) => a.localeCompare(b));
 }
 
 /** Distinct sorted active districts for a given state code. */

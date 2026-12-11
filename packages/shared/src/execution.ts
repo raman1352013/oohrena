@@ -60,19 +60,8 @@ export const proofMetaInput = z.object({
 export const proofDecisionInput = z.object({ decision: z.enum(["verify", "reject"]), reason: z.string().trim().max(1000).optional() })
   .refine((v) => v.decision === "verify" || (v.reason && v.reason.length >= 3), { path: ["reason"], message: "A reason is required to reject proof" });
 
-/* ---------- Issues (Module 3 tracker, raised from Module 7 & Phase 3 Exceptions) ---------- */
-export const ISSUE_CATEGORIES = [
-  "installation",
-  "damage",
-  "visibility",
-  "creative",
-  "access_permission",
-  "payment",
-  "all_clear_overdue",
-  "gps_mismatch",
-  "monitoring_discrepancy",
-  "other",
-] as const;
+/* ---------- Issues (Module 3 tracker, raised from Module 7) ---------- */
+export const ISSUE_CATEGORIES = ["installation", "damage", "visibility", "creative", "access_permission", "payment", "other"] as const;
 export const ISSUE_STATUSES = ["open", "in_progress", "resolved"] as const;
 export type IssueStatus = (typeof ISSUE_STATUSES)[number];
 export const issueCreateInput = z.object({
@@ -86,3 +75,62 @@ export const issueUpdateInput = z.object({
   status: z.enum(ISSUE_STATUSES).optional(),
   resolutionNote: z.string().trim().max(3000).optional(),
 }).refine((v) => v.status !== "resolved" || (v.resolutionNote && v.resolutionNote.length >= 5), { path: ["resolutionNote"], message: "Add resolution notes before resolving" });
+
+/* ---------- Layer 1: installation proof (Completion Blueprint §17, continuation §17.7; P-8) ---------- */
+
+/**
+ * The installation slot (proof type "before") is Layer 1. It takes one submission at a time: a set of
+ * before-installation and after-installation photos with the installer's identity. Evidence is never edited;
+ * a correction is a new submission that keeps the earlier one.
+ */
+export const INSTALLATION_PHASES = ["before_installation", "after_installation"] as const;
+export type InstallationPhase = (typeof INSTALLATION_PHASES)[number];
+export const INSTALLATION_PHASE_LABEL: Record<InstallationPhase, string> = {
+  before_installation: "Before installation",
+  after_installation: "After installation",
+};
+
+/** Layer 1 status, derived from the installation slot (never stored separately, never set by hand). */
+export const LAYER1_STATUSES = ["scheduled", "under_review", "correction_required", "approved", "cancelled"] as const;
+export type Layer1Status = (typeof LAYER1_STATUSES)[number];
+export const LAYER1_STATUS_LABEL: Record<Layer1Status, string> = {
+  scheduled: "Scheduled",
+  under_review: "Under admin review",
+  correction_required: "Correction required",
+  approved: "Approved",
+  cancelled: "Cancelled",
+};
+export const layer1StatusOf = (slotStatus: "due" | "uploaded" | "verified" | "rejected" | "cancelled"): Layer1Status =>
+  ({ due: "scheduled", uploaded: "under_review", rejected: "correction_required", verified: "approved", cancelled: "cancelled" } as const)[slotStatus];
+
+/** Flags the server sets on evidence; shown to Admin and the vendor, never to the client. */
+export const PROOF_FLAGS = ["gps_missing", "gps_mismatch", "near_duplicate"] as const;
+export type ProofFlag = (typeof PROOF_FLAGS)[number];
+export const PROOF_FLAG_LABEL: Record<ProofFlag, string> = {
+  gps_missing: "GPS not available",
+  gps_mismatch: "GPS far from site",
+  near_duplicate: "Looks like another site's photo",
+};
+
+/** Multipart fields that come with the before[] and after[] files. */
+export const installationProofInput = z
+  .object({
+    inventoryId: z.string().trim().min(1).max(30),
+    installerName: z.string().trim().min(2, "Enter the installer's name").max(120),
+    installerMobile: z.string().trim().regex(/^\+?\d{10,13}$/, "Enter a valid mobile number").optional(),
+    quantityInstalled: z.coerce.number().int().min(0).max(10000).optional(),
+    capturedAt: z.string().datetime({ offset: true }).optional(),
+    lat: z.coerce.number().min(-90).max(90).optional(),
+    lng: z.coerce.number().min(-180).max(180).optional(),
+    accuracyM: z.coerce.number().min(0).max(100000).optional(),
+    note: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((v) => (v.lat === undefined) === (v.lng === undefined), { path: ["lng"], message: "Send both latitude and longitude, or neither" });
+export type InstallationProofInput = z.infer<typeof installationProofInput>;
+
+/** Admin decides the whole set. Correction needs a reason; approving flagged evidence needs one too. */
+export const installationDecisionInput = z
+  .object({ decision: z.enum(["approve", "correction"]), reason: z.string().trim().max(1000).optional() })
+  .strict()
+  .refine((v) => v.decision === "approve" || (v.reason && v.reason.length >= 3), { path: ["reason"], message: "A reason is required to ask for correction" });

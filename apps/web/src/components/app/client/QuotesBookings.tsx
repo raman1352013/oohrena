@@ -25,6 +25,7 @@ import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { QuoteBreakdown, QuotePill } from "@/components/app/QuoteBreakdown";
 import { cn } from "@/lib/utils";
 import { ProofGallery } from "./ProofGallery";
+import { ArtworkVersions } from "@/components/app/ArtworkVersions";
 
 /** Real quotations addressed to this client: open one to see every line, earlier versions, and decide. */
 export function MyQuotations() {
@@ -340,6 +341,7 @@ export function MyBookings() {
   const { cancel } = useClientActions();
   const [target, setTarget] = useState<BookingView>();
   const [gallery, setGallery] = useState<string>();
+  const [artwork, setArtwork] = useState<string>();
   const [reason, setReason] = useState("");
   const fee = target ? cancellationFor(target.total, target.start, todayIST()) : undefined;
   const rows = b.data ?? [];
@@ -410,6 +412,11 @@ export function MyBookings() {
               Proof & updates
             </Btn>
           )}
+          {x.status !== "cancelled" && (
+            <Btn variant="secondary" className="h-8 px-3 text-[12px]" onClick={() => setArtwork(x.bookingId)}>
+              Artwork
+            </Btn>
+          )}
           {x.status === "confirmed" && (
             <Btn variant="ghost" className="h-8 px-3 text-[12px]" onClick={() => setTarget(x)}>
               Cancel
@@ -452,6 +459,11 @@ export function MyBookings() {
                   Proof & updates
                 </Btn>
               )}
+              {x.status !== "cancelled" && (
+                <Btn variant="secondary" size="sm" onClick={() => setArtwork(x.bookingId)}>
+                  Artwork
+                </Btn>
+              )}
               {x.status === "confirmed" && (
                 <Btn variant="ghost" size="sm" onClick={() => setTarget(x)}>
                   Cancel
@@ -462,6 +474,14 @@ export function MyBookings() {
         )}
       />
       <ProofGallery bookingId={gallery} onClose={() => setGallery(undefined)} />
+      <Dialog open={!!artwork} onOpenChange={(o) => !o && setArtwork(undefined)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{artwork}</DialogTitle>
+          </DialogHeader>
+          {artwork && <ArtworkVersions bookingId={artwork} canUpload={false} canDecide />}
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!target} onOpenChange={(o) => !o && setTarget(undefined)}>
         <DialogContent className="max-w-md">
           <DialogHeader>

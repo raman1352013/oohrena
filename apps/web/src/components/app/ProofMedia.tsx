@@ -1,5 +1,5 @@
 import { MapPin, MapPinOff } from "lucide-react";
-import { PROOF_TYPE_LABEL } from "@oohrena/shared";
+import { INSTALLATION_PHASE_LABEL, PROOF_FLAG_LABEL, PROOF_TYPE_LABEL } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import type { ProofView } from "@/lib/execution-api";
@@ -8,8 +8,9 @@ import { Pill } from "@/components/app/kit";
 /** One proof: the media, what kind of proof it is, the server time, and an honest location label. */
 export function ProofTile({ p, showStatus }: { p: ProofView; showStatus?: boolean }) {
   const src = assetUrl(p.url);
+  const label = p.phase ? INSTALLATION_PHASE_LABEL[p.phase] : PROOF_TYPE_LABEL[p.type];
   return (
-    <figure className="w-56 border border-line rounded-lg overflow-hidden bg-card text-[12px]">
+    <figure className="w-56 shrink-0 border border-line rounded-lg overflow-hidden bg-card text-[12px]">
       {p.mime.startsWith("video/") ? (
         <video
           src={src}
@@ -19,16 +20,12 @@ export function ProofTile({ p, showStatus }: { p: ProofView; showStatus?: boolea
         />
       ) : (
         <a href={src} target="_blank" rel="noreferrer">
-          <img
-            src={src}
-            alt={`${PROOF_TYPE_LABEL[p.type]} proof`}
-            className="h-36 w-full object-cover"
-          />
+          <img src={src} alt={`${label} proof`} className="h-36 w-full object-cover" />
         </a>
       )}
       <figcaption className="p-2 space-y-1">
         <div className="flex items-center gap-1.5">
-          <span className="font-semibold">{PROOF_TYPE_LABEL[p.type]}</span>
+          <span className="font-semibold">{label}</span>
           {showStatus && (
             <Pill
               tone={
@@ -50,6 +47,13 @@ export function ProofTile({ p, showStatus }: { p: ProofView; showStatus?: boolea
           )}
           {p.gpsLabel}
         </div>
+        {p.flags?.map((f) => (
+          <div key={f.code} className="text-destructive">
+            {PROOF_FLAG_LABEL[f.code]}
+            {f.detail ? ` · ${f.detail}` : ""}
+            {f.refProofId ? ` · ${f.refProofId}` : ""}
+          </div>
+        ))}
         {p.rejectReason && <div className="text-destructive">Rejected: {p.rejectReason}</div>}
         <div className="font-mono text-[10px] text-mute">{p.proofId}</div>
       </figcaption>

@@ -21,15 +21,11 @@ export const NOTIFICATION_EVENTS = [
   "vendor.kyc.decision",
   "vendor.onboarding.submitted",
   "inventory.decision",
-  "inventory.permit.expiry",
   "proof.overdue",
   "user.invited",
   "user.password_reset",
   "auth.mobile_otp",
   "auth.verify_email",
-  "all_clear.overdue",
-  "proof_report.issued",
-  "proof_report.decision",
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 

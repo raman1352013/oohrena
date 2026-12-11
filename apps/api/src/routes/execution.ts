@@ -1,7 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { CREATIVE_MIME, ISSUE_STATUSES, MAX_CREATIVE_BYTES, MAX_PROOF_BYTES, PROOF_STATUSES, fromDay, issueCreateInput, issueUpdateInput, proofDecisionInput, proofMetaInput, workOrderStatusInput } from "@oohrena/shared";
+import { CREATIVE_MIME, ISSUE_STATUSES, installationDecisionInput, installationProofInput, layer1StatusOf, MAX_CREATIVE_BYTES, MAX_PROOF_BYTES, PROOF_STATUSES, fromDay, issueCreateInput, issueUpdateInput, proofDecisionInput, proofMetaInput, workOrderStatusInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
@@ -11,14 +11,18 @@ import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Booking, WorkOrder } from "../models/booking.js";
 import { Campaign, ExecutionUpdate, Issue, Proof, ProofSchedule } from "../models/execution.js";
 import { Client, Vendor } from "../models/foundation.js";
+import { decideInstallationProof, submitInstallationProof } from "../services/installation-proof.js";
 import { changeWorkOrderStatus, decideProof, loadWorkOrderFor, overdueSlots, proofView, raiseIssue, updateIssue, uploadProof } from "../services/execution.js";
 
 const creativeUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 } });
 const proofUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 20 } });
+/** Layer 1 set: up to 10 before + 10 after photos in one request. */
+const installationUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 20, fields: 20 } });
 
-export const slotView = (s: { _id: unknown; type: string; dueDate: Date; inventoryId: string; status: string; latestProofId?: string | null; receivedProofId?: string | null; workOrderId: string }) => ({
+export const slotView = (s: { _id: unknown; type: string; dueDate: Date; inventoryId: string; status: string; latestProofId?: string | null; receivedProofId?: string | null; latestSubmissionId?: string | null; approvedSubmissionId?: string | null; workOrderId: string }) => ({
   scheduleId: String(s._id), workOrderId: s.workOrderId, inventoryId: s.inventoryId, type: s.type, dueDate: fromDay(s.dueDate.getTime()), status: s.status,
   latestProofId: s.latestProofId ?? null, receivedProofId: s.receivedProofId ?? null,
+  ...(s.type === "before" ? { layer1Status: layer1StatusOf(s.status as never), latestSubmissionId: s.latestSubmissionId ?? null, approvedSubmissionId: s.approvedSubmissionId ?? null } : {}),
 });
 const issueView = (i: Record<string, unknown> & { _id: string; dueDate?: Date | null }) => ({ ...i, issueId: i._id, _id: undefined, dueDate: i.dueDate ? fromDay(i.dueDate.getTime()) : null });
 
@@ -61,6 +65,24 @@ export function executionRoutes(cfg: Config) {
     res.status(201).json({ data: proofView(cfg, p, req.user!.role === "admin" ? "admin" : "vendor") });
   });
 
+  /**
+   * P-8 Layer 1: multipart before[] and after[] photos (each up to 25 MB) + inventoryId, installerName, installerMobile?,
+   * quantityInstalled?, capturedAt?, lat?, lng?, accuracyM?, note?. Missing after photos: 400; a reused file: 409.
+   */
+  r.post(
+    "/work-orders/:id/installation-proof",
+    requirePermission("workorders.execute"),
+    requireVendorRole("owner", "manager", "field"),
+    installationUpload.fields([{ name: "before", maxCount: 10 }, { name: "after", maxCount: 10 }]),
+    async (req, res) => {
+      const meta = installationProofInput.safeParse(req.body ?? {});
+      if (!meta.success) throw badRequest("Please check the installation details", meta.error.flatten());
+      const f = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
+      const out = await submitInstallationProof(cfg, req, String(req.params.id), { before: f.before ?? [], after: f.after ?? [] }, meta.data);
+      res.status(201).json({ data: out });
+    },
+  );
+
   /** Module 7: Admin attaches artwork to a work order; the assigned vendor downloads it via /files/:id. */
   r.post("/admin/work-orders/:id/creatives", requirePermission("workorders.manage"), creativeUpload.single("file"), async (req, res) => {
     const w = await WorkOrder.findById(String(req.params.id)).lean();
@@ -78,7 +100,8 @@ export function executionRoutes(cfg: Config) {
   /* ---------- Admin verification ---------- */
   r.get("/admin/proofs", requirePermission("proofs.decide"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(PROOF_STATUSES).default("uploaded"), bookingId: z.string().trim().optional() }), req);
-    const filter: Record<string, unknown> = { status: q.status };
+    // Layer 1 photos are decided as a set in /admin/installation-proofs, never one by one.
+    const filter: Record<string, unknown> = { status: q.status, submissionId: null };
     if (q.bookingId) filter.bookingId = q.bookingId;
     const items = await Proof.find(filter).sort({ uploadedAt: 1 }).limit(200).lean();
     res.json({ data: items.map((p) => proofView(cfg, p as never, "admin")) });
@@ -87,6 +110,30 @@ export function executionRoutes(cfg: Config) {
   r.post("/admin/proofs/:id/decision", requirePermission("proofs.decide"), validateBody(proofDecisionInput), async (req, res) => {
     const { decision, reason } = req.body as z.infer<typeof proofDecisionInput>;
     res.json({ data: await decideProof(req, String(req.params.id), decision, reason) });
+  });
+
+  /** Layer 1 queue: one row per before/after set with the given status (default: waiting for review). */
+  r.get("/admin/installation-proofs", requirePermission("proofs.decide"), async (req, res) => {
+    const q = parseQuery(z.object({ status: z.enum(PROOF_STATUSES).default("uploaded") }), req);
+    const items = await Proof.find({ submissionId: { $ne: null }, status: q.status }).sort({ uploadedAt: 1 }).limit(500).lean();
+    const sets = new Map<string, typeof items>();
+    for (const p of items) sets.set(p.submissionId!, [...(sets.get(p.submissionId!) ?? []), p]);
+    res.json({
+      data: [...sets.entries()].map(([submissionId, ps]) => {
+        const f = ps[0]!;
+        return {
+          submissionId, workOrderId: f.workOrderId, bookingId: f.bookingId, campaignId: f.campaignId, inventoryId: f.inventoryId, vendorId: f.vendorId,
+          installerName: f.installerName ?? null, installerMobile: f.installerMobile ?? null, quantityInstalled: f.quantityInstalled ?? null,
+          uploadedAt: f.uploadedAt, status: f.status, flagged: ps.some((p) => (p.flags ?? []).length > 0),
+          proofs: ps.map((p) => proofView(cfg, p as never, "admin")),
+        };
+      }),
+    });
+  });
+
+  r.post("/admin/installation-proofs/:id/decision", requirePermission("proofs.decide"), validateBody(installationDecisionInput), async (req, res) => {
+    const { decision, reason } = req.body as z.infer<typeof installationDecisionInput>;
+    res.json({ data: await decideInstallationProof(req, String(req.params.id), decision, reason) });
   });
 
   r.get("/admin/proofs/overdue", requirePermission("proofs.decide"), async (_req, res) => {
@@ -137,7 +184,9 @@ export function executionRoutes(cfg: Config) {
       WorkOrder.find({ bookingId: { $in: bookingIds } }).select("_id bookingId vendorId status").lean(),
       Proof.aggregate<{ _id: { c: string; s: string }; n: number }>([
         { $match: { campaignId: { $in: ids } } },
-        { $group: { _id: { c: "$campaignId", s: "$status" }, n: { $sum: 1 } } },
+        // A Layer 1 before/after set is one item to review, however many photos it has.
+        { $group: { _id: { c: "$campaignId", s: "$status", k: { $ifNull: ["$submissionId", "$_id"] } } } },
+        { $group: { _id: { c: "$_id.c", s: "$_id.s" }, n: { $sum: 1 } } },
       ]),
       overdueSlots({ campaignId: { $in: ids } }),
       Issue.aggregate<{ _id: string; n: number }>([

@@ -10,15 +10,6 @@ const campaignSchema = new Schema(
     start: { type: Date, required: true },
     end: { type: Date, required: true },
     status: { type: String, enum: ["scheduled", "live", "completed", "cancelled"], default: "scheduled" },
-    layer3Required: { type: Boolean, default: false },
-    finalVerificationStatus: {
-      type: String,
-      enum: ["pending", "verified", "verified_with_override"],
-      default: "pending",
-    },
-    finalVerifiedAt: { type: Date, default: null },
-    finalVerifiedBy: { type: String, default: null },
-    finalOverrideReason: { type: String, default: null },
   },
   { timestamps: true, versionKey: false },
 );
@@ -37,6 +28,9 @@ const scheduleSchema = new Schema(
     /** Latest proof uploaded for this slot, and the one that was verified (if any). */
     latestProofId: { type: String, default: null },
     receivedProofId: { type: String, default: null },
+    /** Layer 1 (installation slot only): the latest before/after submission (INS-) and the approved one. */
+    latestSubmissionId: { type: String, default: null },
+    approvedSubmissionId: { type: String, default: null },
     status: { type: String, enum: ["due", "uploaded", "verified", "rejected", "cancelled"], default: "due", index: true },
   },
   { versionKey: false },
@@ -45,23 +39,16 @@ export const ProofSchedule = mongoose.model("ProofSchedule", scheduleSchema, "pr
 
 const proofSchema = new Schema(
   {
-    _id: { type: String, required: true }, // PRF-2026-000001 (server generated)
+    _id: { type: String, required: true }, // PRF-uuid-like (server generated)
     campaignId: { type: String, required: true, index: true },
     bookingId: { type: String, required: true, index: true },
     workOrderId: { type: String, required: true, index: true },
     vendorId: { type: String, required: true, index: true },
     inventoryId: { type: String, required: true },
     scheduleId: { type: String, default: null },
-    layer: {
-      type: String,
-      enum: ["l1_installation", "l2_all_clear", "l3_monitoring"],
-      default: "l1_installation",
-      index: true,
-    },
     type: { type: String, enum: PROOF_TYPES, required: true },
     fileId: { type: String, required: true },
     mime: { type: String, required: true },
-    sha256: { type: String, default: null, index: true },
     /** Server's own upload time — authoritative. */
     uploadedAt: { type: Date, required: true, default: () => new Date(), immutable: true },
     /** Device-reported capture time — secondary evidence only. */
@@ -71,9 +58,6 @@ const proofSchema = new Schema(
     accuracyM: { type: Number, default: null },
     gpsSource: { type: String, enum: ["device", "none"], required: true },
     distanceM: { type: Number, default: null },
-    gpsWithinTolerance: { type: Boolean, default: null },
-    freshnessOk: { type: Boolean, default: true },
-    clockSkewWarning: { type: Boolean, default: false },
     uploadedBy: { type: String, required: true },
     note: { type: String, default: null },
     status: { type: String, enum: PROOF_STATUSES, default: "uploaded", index: true },
@@ -81,6 +65,20 @@ const proofSchema = new Schema(
     decidedAt: { type: Date, default: null },
     rejectReason: { type: String, default: null },
     replacesProofId: { type: String, default: null },
+    /** Layer 1 only: the before/after set (INS-) this file belongs to, its phase, and who installed. */
+    submissionId: { type: String, default: null, index: true },
+    phase: { type: String, enum: ["before_installation", "after_installation", null], default: null },
+    installerName: { type: String, default: null },
+    installerMobile: { type: String, default: null },
+    quantityInstalled: { type: Number, default: null },
+    /** Checksum of the bytes: the same file can never be evidence for another site or layer. */
+    sha256: { type: String, default: null, index: true },
+    pHash: { type: String, default: null },
+    /** Set by the server (gps_missing, gps_mismatch, near_duplicate); shown to Admin and the vendor. */
+    flags: {
+      type: [new Schema({ code: { type: String, required: true }, detail: { type: String, default: null }, refProofId: { type: String, default: null } }, { _id: false })],
+      default: [],
+    },
   },
   { versionKey: false },
 );
@@ -100,23 +98,13 @@ const updateSchema = new Schema(
 );
 export const ExecutionUpdate = mongoose.model("ExecutionUpdate", updateSchema, "execution_updates");
 
-/** Module 3 complaint / issue tracker & Phase 3 verification exceptions. */
+/** Module 3 complaint / issue tracker. */
 const issueSchema = new Schema(
   {
     _id: { type: String, required: true }, // ISS-2026-000001
     campaignId: { type: String, required: true, index: true },
     bookingId: { type: String, required: true, index: true },
     workOrderId: { type: String, default: null },
-    inventoryId: { type: String, default: null, index: true },
-    layer: {
-      type: String,
-      enum: ["l1_installation", "l2_all_clear", "l3_monitoring", "general"],
-      default: "general",
-    },
-    severity: { type: String, enum: ["mandatory", "advisory"], default: "advisory" },
-    blocksVerification: { type: Boolean, default: false, index: true },
-    correctiveWorkOrderId: { type: String, default: null },
-    linkedProofIds: { type: [String], default: [] },
     raisedBy: { type: String, required: true },
     raisedByRole: { type: String, required: true },
     category: { type: String, enum: ISSUE_CATEGORIES, required: true },

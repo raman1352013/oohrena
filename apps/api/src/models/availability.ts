@@ -20,6 +20,10 @@ const blockSchema = new Schema(
     leadId: { type: String, default: null },
     bookingId: { type: String, default: null },
     reason: { type: String, default: null },
+    /** Vendor/admin blocks only: maintenance or not_available (VBCC Stage 8). null on older rows = not_available. */
+    blockType: { type: String, enum: ["maintenance", "not_available", null], default: null },
+    /** Set when the block belongs to a vendor's external booking (XBK-); only that record may change or release it. */
+    externalBookingId: { type: String, default: null, index: true },
     source: { type: String, enum: ["admin", "vendor", "system"], required: true },
     createdBy: { type: String, required: true },
     endedAt: { type: Date, default: null },

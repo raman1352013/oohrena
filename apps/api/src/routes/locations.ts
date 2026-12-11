@@ -5,7 +5,6 @@ import {
   INDIAN_STATES,
   locationMasterCreateInput,
   locationMasterToggleInput,
-  zoneForDistrict,
   type CustomLocationRow,
   type StateCode,
 } from "@oohrena/shared";
@@ -21,15 +20,13 @@ async function loadCustomRows(): Promise<CustomLocationRow[]> {
   return docs.map((d) => ({
     locationId: d.locationId,
     stateCode: d.stateCode as StateCode,
-    zone: d.zone || undefined,
     district: d.district,
     city: d.city,
-    area: d.area || undefined,
     active: d.active,
   }));
 }
 
-/** Public location master endpoint used by State -> Zone -> District -> City -> Area dropdowns across the portal. */
+/** Public location master endpoint used by State -> District -> City dropdowns across the portal. */
 export function publicLocationRoutes() {
   const r = Router();
 
@@ -42,7 +39,7 @@ export function publicLocationRoutes() {
   return r;
 }
 
-/** Admin location master management (view all entries, add zones/districts/cities/areas, toggle active). */
+/** Admin location master management (view all entries, add districts/cities, toggle active). */
 export function adminLocationRoutes() {
   const r = Router();
 
@@ -52,30 +49,21 @@ export function adminLocationRoutes() {
   });
 
   r.post("/", requirePermission("settings.manage"), validateBody(locationMasterCreateInput), async (req, res) => {
-    const { stateCode, zone, district, city, area } = req.body;
-    const cleanDistrict = district.trim();
-    const cleanCity = city.trim();
-    const cleanArea = (area ?? "").trim();
-    const resolvedZone = (zone ?? "").trim() || zoneForDistrict(stateCode as StateCode, cleanDistrict);
+    const { stateCode, district, city } = req.body;
+    const districtKey = district.trim().toLowerCase();
+    const cityKey = city.trim().toLowerCase();
 
-    const districtKey = cleanDistrict.toLowerCase();
-    const cityKey = cleanCity.toLowerCase();
-    const areaKey = cleanArea.toLowerCase();
-    const zoneKey = resolvedZone.toLowerCase();
-
-    // Prevent city-level duplicates against the built-in India Geo master (areas under built-in cities ARE allowed).
-    if (!areaKey) {
-      const builtinDup = (INDIA_GEO_MASTER[stateCode as StateCode] ?? []).some(
-        (d) =>
-          d.district.trim().toLowerCase() === districtKey &&
-          d.cities.some((c) => c.trim().toLowerCase() === cityKey),
-      );
-      if (builtinDup) {
-        throw conflict("This state, district and city already exist in the built-in master");
-      }
+    // Prevent duplicates against both built-in India Geo master and DB records.
+    const builtinDup = (INDIA_GEO_MASTER[stateCode as StateCode] ?? []).some(
+      (d) =>
+        d.district.trim().toLowerCase() === districtKey &&
+        d.cities.some((c) => c.trim().toLowerCase() === cityKey),
+    );
+    if (builtinDup) {
+      throw conflict("This state, district and city already exist in the built-in master");
     }
 
-    const existing = await LocationMaster.findOne({ stateCode, districtKey, cityKey, areaKey }).lean();
+    const existing = await LocationMaster.findOne({ stateCode, districtKey, cityKey }).lean();
     if (existing) {
       throw conflict("This location already exists");
     }
@@ -85,14 +73,10 @@ export function adminLocationRoutes() {
       _id: locationId,
       locationId,
       stateCode,
-      zone: resolvedZone,
-      zoneKey,
-      district: cleanDistrict,
-      city: cleanCity,
-      area: cleanArea,
+      district: district.trim(),
+      city: city.trim(),
       districtKey,
       cityKey,
-      areaKey,
       active: true,
       createdBy: req.user!.userId,
     });
@@ -101,17 +85,15 @@ export function adminLocationRoutes() {
       action: "location.create",
       entity: "location_master",
       entityId: locationId,
-      after: { stateCode, zone: doc.zone, district: doc.district, city: doc.city, area: doc.area || undefined },
+      after: { stateCode, district: doc.district, city: doc.city },
     });
 
     res.status(201).json({
       data: {
         locationId: doc.locationId,
         stateCode: doc.stateCode,
-        zone: doc.zone,
         district: doc.district,
         city: doc.city,
-        ...(doc.area ? { area: doc.area } : {}),
         source: "custom",
         active: doc.active,
       },
@@ -141,10 +123,8 @@ export function adminLocationRoutes() {
       data: {
         locationId: updated!.locationId,
         stateCode: updated!.stateCode,
-        zone: updated!.zone || zoneForDistrict(updated!.stateCode as StateCode, updated!.district),
         district: updated!.district,
         city: updated!.city,
-        ...(updated!.area ? { area: updated!.area } : {}),
         source: "custom",
         active: updated!.active,
       },

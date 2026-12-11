@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CreatableStaffRole, Role } from "@oohrena/shared";
+import type { Role } from "@oohrena/shared";
 import { api } from "./api";
 
 export type PendingStaffAction = {
@@ -73,7 +73,7 @@ export function useCreateStaffUser() {
       fullName: string;
       email: string;
       mobile: string;
-      role: CreatableStaffRole;
+      role: "admin" | "finance" | "growth_partner" | "verifier" | "ops" | "auditor";
     }) =>
       api<{ user: AdminUserItem; inviteSent: boolean; devInviteLink?: string }>("/admin/users", {
         method: "POST",

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { ASSET_AVAILABILITY_STATUSES, CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, fromDay, listingDecisionInput, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
+import { CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, fromDay, listingDecisionInput, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
 import { AvailabilityBlock } from "../models/availability.js";
 import { addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import type { Config } from "../config.js";
@@ -135,10 +135,8 @@ export function adminInventoryRoutes(cfg: Config) {
       }
       const set: Record<string, unknown> = { status: to, statusReason: reason ?? null };
       if (to === "approved") {
-        const now = new Date();
         set.approvedBy = req.user!.userId;
-        set.approvedAt = now;
-        set.reverifyAt = new Date(now.getTime() + 90 * 86_400_000);
+        set.approvedAt = new Date();
         set.indicativePrice = indicativePrice ?? i.indicativePrice ?? roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100));
         // Approval verifies a real listing unless an admin has explicitly marked it as DEMO.
         if (i.dataType !== "DEMO") set.dataType = "VERIFIED";
@@ -174,26 +172,6 @@ export function adminInventoryRoutes(cfg: Config) {
     await audit(req, { action: "inventory.data_type", entity: "inventory", entityId: i._id, before: { dataType: i.dataType ?? null }, after: { dataType }, reason });
     res.json({ data: toOwnerView(updated!) });
   });
-
-  /** Blueprint Rule #2: availability status is tracked independently of listing approval status. */
-  r.patch(
-    "/inventory/:id/availability-status",
-    validateBody(z.object({ availabilityStatus: z.enum(ASSET_AVAILABILITY_STATUSES), reason: z.string().trim().min(3, "Provide a reason").max(500) }).strict()),
-    async (req, res) => {
-      const { availabilityStatus, reason } = req.body as { availabilityStatus: (typeof ASSET_AVAILABILITY_STATUSES)[number]; reason: string };
-      const i = await Inventory.findById(String(req.params.id)).lean<InventoryDoc>();
-      if (!i) throw notFound("Listing not found");
-      const prev = i.availabilityStatus ?? "available";
-      const updated = await Inventory.findOneAndUpdate(
-        { _id: i._id },
-        { $set: { availabilityStatus, availabilityUpdatedAt: new Date() } },
-        { returnDocument: "after" },
-      ).lean<InventoryDoc>();
-      await writeHistory(i._id, [{ field: "availabilityStatus", old: prev, new: availabilityStatus }], req.user!.userId, i.version);
-      await audit(req, { action: "inventory.availability_status", entity: "inventory", entityId: i._id, before: { availabilityStatus: prev }, after: { availabilityStatus }, reason });
-      res.json({ data: toOwnerView(updated!) });
-    },
-  );
 
   /** Admin calendar view with every hold/block, plus block/unblock with reason. */
   r.get("/inventory/:id/availability", async (req, res) => {

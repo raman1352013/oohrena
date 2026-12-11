@@ -8,7 +8,6 @@ import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
-import { withIdempotency } from "../lib/idempotency.js";
 import { withTransaction } from "../lib/tx.js";
 import { requirePermission, requireRecentAuth } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
@@ -26,7 +25,7 @@ import { notify } from "../services/notifications.js";
 import { createQuote, effectiveStatus, quoteView, releaseQuote, reviseQuote, updateDraft, type QuoteDoc } from "../services/quotes.js";
 import { bookingView, workOrderView, type BookingDoc } from "./deals.js";
 
-type LeadDoc = { _id: string; source: string; status: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; brief?: Record<string, unknown> | null; contact?: unknown; createdAt: Date; updatedAt: Date };
+type LeadDoc = { _id: string; source: string; status: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; contact?: unknown; createdAt: Date; updatedAt: Date };
 
 export async function setLeadStatus(leadId: string, from: string, to: string) {
   const allowed = (LEAD_TRANSITIONS as Record<string, readonly string[]>)[from] ?? [];
@@ -47,7 +46,7 @@ export function adminTowerRoutes(cfg: Config) {
     const lead = await Lead.create({
       _id: leadId, source: input.source, clientId: input.clientId ?? null, createdBy: req.user!.userId, inventoryIds: input.inventoryIds,
       city: input.city ?? null, from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), budget: input.budget ?? null,
-      requirement: input.requirement, brief: input.brief ?? null, status: "new", contact: input.contact,
+      requirement: input.requirement, status: "new", contact: input.contact,
     });
     await audit(req, { action: "lead.create", entity: "lead", entityId: leadId, after: { source: input.source, clientId: input.clientId ?? null } });
     const recipients = [];
@@ -82,7 +81,7 @@ export function adminTowerRoutes(cfg: Config) {
       : [];
     res.json({
       data: {
-        leadId: l._id, source: l.source, status: l.status, requirement: l.requirement, brief: l.brief ?? null, from: fromDay(l.from.getTime()), to: fromDay(l.to.getTime()), qty: l.qty,
+        leadId: l._id, source: l.source, status: l.status, requirement: l.requirement, from: fromDay(l.from.getTime()), to: fromDay(l.to.getTime()), qty: l.qty,
         budget: l.budget ?? null, city: l.city ?? null, contact: l.contact ?? null, client: client ? { clientId: client._id, companyName: client.companyName, gstin: client.gstin } : null,
         createdAt: l.createdAt,
         items: items.map((i) => ({ ...toPublic(i), vendorId: i.vendorId, vendorRate: i.rate, availabilityMode: i.availabilityMode ?? "on_request" })),
@@ -169,57 +168,53 @@ export function adminTowerRoutes(cfg: Config) {
     res.json({ data: items.map((b) => bookingView(b, "admin")) });
   });
 
-  /** Booking ID only from a client-approved quote; holds become booked dates in one transaction. Supports Idempotency-Key. */
+  /** Booking ID only from a client-approved quote; holds become booked dates in one transaction. */
   r.post("/bookings", validateBody(bookingCreateInput), async (req, res) => {
-    await withIdempotency(req, res, 201, async () => {
-      const { quoteId } = req.body as { quoteId: string };
-      const q = await Quote.findById(quoteId).lean<QuoteDoc>();
-      if (!q) throw notFound("Quote not found");
-      if (q.status !== "approved") throw new AppError(409, "INVALID_TRANSITION", `A booking can only be created from a client-approved quote (this one is ${effectiveStatus(q)})`);
-      if (await Booking.exists({ quoteId })) throw new AppError(409, "CONFLICT", "A booking already exists for this quote");
-      const lead = await Lead.findById(q.leadId).lean();
-      const booking = await withTransaction(async (session) => {
-        const bookingId = await nextId("BK", session);
-        const blockIds = await bookItems(req, bookingId, q.items, q.holdIds, session);
-        const start = new Date(Math.min(...q.items.map((i) => i.from.getTime())));
-        const end = new Date(Math.max(...q.items.map((i) => i.to.getTime())));
-        const [b] = await Booking.create([{
-          _id: bookingId, quoteId, leadId: q.leadId, clientId: q.clientId ?? null, status: "confirmed", items: q.items, start, end,
-          subtotal: q.subtotal, serviceFee: q.serviceFee, gst: q.gst, total: q.total, blockIds, createdBy: req.user!.userId,
-        }], { session });
-        await BookingHistory.create([{ bookingId, fromStatus: null, toStatus: "confirmed", changedBy: req.user!.userId, reason: `From approved quote ${quoteId}` }], { session });
-        if (lead && lead.status === "quoted") await Lead.updateOne({ _id: lead._id }, { $set: { status: "won" } }, { session });
-        await audit(req, { action: "booking.create", entity: "booking", entityId: bookingId, after: { quoteId, total: q.total, status: "confirmed" } }, session);
-        return b!.toObject() as unknown as BookingDoc;
-      });
-      await syncPayables(booking._id);
-      const bkRecipients = [];
-      if (booking.clientId) {
-        const clientUser = await User.findOne({ orgId: booking.clientId }).select("_id email mobile").lean();
-        if (clientUser) bkRecipients.push({ userId: clientUser._id, email: clientUser.email, mobile: clientUser.mobile });
-      }
-      const vendorIds = [...new Set(booking.items.map((i) => i.vendorId))];
-      const vendorUsers = await User.find({ orgId: { $in: vendorIds } }).select("_id email mobile").lean();
-      bkRecipients.push(...vendorUsers.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile })));
-      await notify("booking.created", bkRecipients, {
-        bookingId: booking._id,
-        start: fromDay(booking.start.getTime()),
-        end: fromDay(booking.end.getTime()),
-      });
-      return bookingView(booking, "admin");
+    const { quoteId } = req.body as { quoteId: string };
+    const q = await Quote.findById(quoteId).lean<QuoteDoc>();
+    if (!q) throw notFound("Quote not found");
+    if (q.status !== "approved") throw new AppError(409, "INVALID_TRANSITION", `A booking can only be created from a client-approved quote (this one is ${effectiveStatus(q)})`);
+    if (await Booking.exists({ quoteId })) throw new AppError(409, "CONFLICT", "A booking already exists for this quote");
+    const lead = await Lead.findById(q.leadId).lean();
+    const booking = await withTransaction(async (session) => {
+      const bookingId = await nextId("BK", session);
+      const blockIds = await bookItems(req, bookingId, q.items, q.holdIds, session);
+      const start = new Date(Math.min(...q.items.map((i) => i.from.getTime())));
+      const end = new Date(Math.max(...q.items.map((i) => i.to.getTime())));
+      const [b] = await Booking.create([{
+        _id: bookingId, quoteId, leadId: q.leadId, clientId: q.clientId ?? null, status: "confirmed", items: q.items, services: q.services ?? [], start, end,
+        subtotal: q.subtotal, serviceFee: q.serviceFee, gst: q.gst, total: q.total, blockIds, createdBy: req.user!.userId,
+      }], { session });
+      await BookingHistory.create([{ bookingId, fromStatus: null, toStatus: "confirmed", changedBy: req.user!.userId, reason: `From approved quote ${quoteId}` }], { session });
+      if (lead && lead.status === "quoted") await Lead.updateOne({ _id: lead._id }, { $set: { status: "won" } }, { session });
+      await audit(req, { action: "booking.create", entity: "booking", entityId: bookingId, after: { quoteId, total: q.total, status: "confirmed" } }, session);
+      return b!.toObject() as unknown as BookingDoc;
     });
+    await syncPayables(booking._id);
+    const bkRecipients = [];
+    if (booking.clientId) {
+      const clientUser = await User.findOne({ orgId: booking.clientId }).select("_id email mobile").lean();
+      if (clientUser) bkRecipients.push({ userId: clientUser._id, email: clientUser.email, mobile: clientUser.mobile });
+    }
+    const vendorIds = [...new Set(booking.items.map((i) => i.vendorId))];
+    const vendorUsers = await User.find({ orgId: { $in: vendorIds } }).select("_id email mobile").lean();
+    bkRecipients.push(...vendorUsers.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile })));
+    await notify("booking.created", bkRecipients, {
+      bookingId: booking._id,
+      start: fromDay(booking.start.getTime()),
+      end: fromDay(booking.end.getTime()),
+    });
+    res.status(201).json({ data: bookingView(booking, "admin") });
   });
 
-  /** One installation Work Order per vendor on the booking; the vendor sees it immediately. */
+  /** One Work Order per vendor on the booking; the vendor sees it immediately. */
   r.post("/bookings/:id/work-order", validateBody(workOrderInput), async (req, res) => {
     const { instructions, creativeNote } = req.body as z.infer<typeof workOrderInput>;
     const b = await Booking.findById(String(req.params.id)).lean<BookingDoc>();
     if (!b) throw notFound("Booking not found");
     if (b.status !== "confirmed") throw new AppError(409, "INVALID_TRANSITION", `Work orders are issued for confirmed bookings (this one is ${b.status})`);
     const existing = await WorkOrder.find({ bookingId: b._id }).lean();
-    const vendors = [...new Set(b.items.map((i) => i.vendorId))].filter(
-      (v) => !existing.some((w) => w.vendorId === v && (w.workOrderType ?? "installation") === "installation"),
-    );
+    const vendors = [...new Set(b.items.map((i) => i.vendorId))].filter((v) => !existing.some((w) => w.vendorId === v));
     if (!vendors.length) throw new AppError(409, "CONFLICT", "Work orders have already been issued for every vendor on this booking");
     const created = [];
     for (const vendorId of vendors) {
@@ -316,7 +311,14 @@ export function adminTowerRoutes(cfg: Config) {
       AvailabilityBlock.countDocuments({ kind: "hold", status: { $in: ["held", "pending_vendor"] }, expiresAt: { $gt: now, $lt: new Date(now.getTime() + 12 * 3600_000) } }),
       Quote.countDocuments({ status: "released", validUntil: { $lt: today } }),
     ]);
-    const [proofsToVerify, overdueProofs, openIssues] = await Promise.all([Proof.countDocuments({ status: "uploaded" }), overdueSlots().then((x) => x.length), Issue.countDocuments({ status: { $ne: "resolved" } })]);
+    // A Layer 1 before/after set is one item to review, however many photos it has.
+    const [singleProofs, installationSets, overdueProofs, openIssues] = await Promise.all([
+      Proof.countDocuments({ status: "uploaded", submissionId: null }),
+      Proof.distinct("submissionId", { status: "uploaded", submissionId: { $ne: null } }).then((x) => x.length),
+      overdueSlots().then((x) => x.length),
+      Issue.countDocuments({ status: { $ne: "resolved" } }),
+    ]);
+    const proofsToVerify = singleProofs + installationSets;
     const by = (rows: { _id: string; n: number }[]) => Object.fromEntries(rows.map((x) => [x._id, x.n]));
     res.json({
       data: {

@@ -19,7 +19,7 @@ export function fileRoutes(cfg: Config) {
     const id = String(req.params.id);
     if (!exp || !sig || !verifyFileSignature(cfg, id, exp, sig)) throw notFound("Link expired or invalid");
     const f = await StoredFile.findById(id).lean();
-    if (!f || f.kind !== "proof") throw notFound("File not found");
+    if (!f || (f.kind !== "proof" && f.kind !== "creative")) throw notFound("File not found");
     res.setHeader("Content-Type", f.mime);
     res.setHeader("Cache-Control", "private, max-age=300");
     res.setHeader("X-Content-Type-Options", "nosniff");

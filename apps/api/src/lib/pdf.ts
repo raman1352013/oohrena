@@ -8,6 +8,8 @@ export type PdfBlock =
 
 const inr = (n: number) => `Rs. ${Math.round(n).toLocaleString("en-IN")}`;
 export const pdfMoney = inr;
+/** Unit rates keep paise (Rs. 13.5); totals use pdfMoney. */
+export const pdfRate = (n: number) => `Rs. ${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 /** Plain, printable A4 document: OOHRENA header, title, blocks, and a generated-at footer on every page. */
 export function renderPdf(title: string, subtitle: string, blocks: PdfBlock[]): Promise<Buffer> {
@@ -52,6 +54,8 @@ export function renderPdf(title: string, subtitle: string, blocks: PdfBlock[]): 
         };
         row(b.head, true);
         for (const r of b.rows) row(r, false);
+        // Back to the left margin, or the next block wraps inside the last column.
+        doc.x = 48;
         doc.moveDown(0.3);
       }
     }

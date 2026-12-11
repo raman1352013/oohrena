@@ -9,6 +9,8 @@ import { CsvImportCard, InventoryPanel } from "@/components/app/vendor/Inventory
 import { RequestsCard } from "@/components/app/vendor/RequestsCard";
 import { WorkOrdersCard } from "@/components/app/vendor/WorkOrdersCard";
 import { TeamPanel } from "@/components/app/vendor/TeamPanel";
+import { PartnerApplications } from "@/components/app/vendor/PartnerApplications";
+import { SiteOwnership } from "@/components/app/vendor/PartnerNetworkVendor";
 import { VendorShell, VENDOR_TABS, type VendorTab } from "@/components/app/vendor/VendorShell";
 import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
 import { VendorPayables } from "@/components/app/FinanceCards";
@@ -17,8 +19,8 @@ import { OnboardingWizard } from "@/components/app/vendor/OnboardingWizard";
 import { VendorDashboard } from "@/components/app/vendor/VendorDashboard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { GiftBox } from "@/components/app/GiftBox";
-import { ProductionPipelinePanel } from "@/components/app/ops/ProductionPipelinePanel";
-import { VerificationTasksCard } from "@/components/app/vendor/VerificationTasksCard";
+import { ServiceWorkOrdersCard } from "@/components/app/vendor/ServiceWorkOrdersCard";
+import { ExternalBookingsPanel } from "@/components/app/vendor/ExternalBookingsPanel";
 
 export const Route = createFileRoute("/vendor")({
   validateSearch: (search: Record<string, unknown>): { tab?: VendorTab | undefined } => {
@@ -161,13 +163,16 @@ function VendorHub() {
 
         {currentTab === "requests" && (isOwner || isManager) && <RequestsCard />}
 
-        {currentTab === "work-orders" && !isAccounts && <WorkOrdersCard />}
-
-        {currentTab === "production" && !isAccounts && (
-          <ProductionPipelinePanel mode="vendor" currentVendorId={v.vendorId} />
+        {currentTab === "bookings" && (isOwner || isManager || isAccounts) && (
+          <ExternalBookingsPanel canWrite={isOwner || isManager} />
         )}
 
-        {currentTab === "verification" && !isAccounts && <VerificationTasksCard />}
+        {currentTab === "work-orders" && !isAccounts && (
+          <div className="space-y-6">
+            <WorkOrdersCard />
+            <ServiceWorkOrdersCard />
+          </div>
+        )}
 
         {currentTab === "finance" && (isOwner || isAccounts) && (
           <div className="space-y-6">
@@ -186,6 +191,12 @@ function VendorHub() {
         )}
 
         {currentTab === "team" && (isOwner || isManager) && <TeamPanel isOwner={isOwner} />}
+
+        {currentTab === "partner" && (isOwner || isManager) && (
+          <PartnerApplications kycApproved={v.kycStatus === "approved"} />
+        )}
+
+        {currentTab === "ownership" && (isOwner || isManager) && <SiteOwnership />}
       </div>
       <GiftBox
         reward={reward}

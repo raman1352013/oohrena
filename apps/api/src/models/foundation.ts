@@ -1,5 +1,5 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
-import { ROLES, VENDOR_ROLES, CONSENT_DOCUMENTS, VENDOR_CATEGORIES, PARTNER_CATEGORIES, PARTNER_CATEGORY_STATUSES } from "@oohrena/shared";
+import { ROLES, VENDOR_ROLES, CONSENT_DOCUMENTS, VENDOR_CATEGORIES } from "@oohrena/shared";
 
 const ts = { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } } as const;
 
@@ -113,20 +113,6 @@ const clientSchema = new Schema(
 );
 export const Client = mongoose.model("Client", clientSchema, "clients");
 
-const partnerCategoryApprovalSchema = new Schema(
-  {
-    category: { type: String, enum: PARTNER_CATEGORIES, required: true },
-    status: { type: String, enum: PARTNER_CATEGORY_STATUSES, default: "pending" },
-    serviceAreas: { type: [String], default: [] },
-    capabilityNote: { type: String, default: null },
-    reason: { type: String, default: null },
-    decidedBy: { type: String, default: null },
-    decidedAt: { type: Date, default: null },
-    appliedAt: { type: Date, default: () => new Date() },
-  },
-  { _id: false },
-);
-
 const vendorSchema = new Schema(
   {
     _id: { type: String, required: true }, // VND-000001
@@ -142,8 +128,6 @@ const vendorSchema = new Schema(
     approvedBy: { type: String, default: null },
     approvedAt: { type: Date, default: null },
     categories: { type: [String], enum: VENDOR_CATEGORIES, default: [] },
-    /** Blueprint v1.0: separate approval record per official partner category. */
-    categoryApprovals: { type: [partnerCategoryApprovalSchema], default: [] },
     // Onboarding wizard (vendor form §A–K). Step data is validated by the shared zod schemas before it is written.
     business: { type: Schema.Types.Mixed, default: null },
     category: { type: Schema.Types.Mixed, default: null },

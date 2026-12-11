@@ -1,6 +1,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
+  BadgeCheck,
   BarChart3,
   Building2,
   BookOpen,
@@ -36,6 +37,7 @@ export const ADMIN_TABS = [
   "inventory",
   "listings",
   "proofs",
+  "allclear",
   "issues",
   "vendors",
   "partners",
@@ -89,6 +91,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
             to("inventory", "Inventory", Layers),
             to("listings", "Listings", ListChecks, listings?.total),
             to("proofs", "Proofs", Images, d?.proofsToVerify),
+            to("allclear", "All Clear", BadgeCheck),
             to("issues", "Issues", CircleAlert, d?.openIssues),
             to("vendors", "Vendors", Store, kyc?.total),
             to("partners", "Official Partners", ShieldCheck),

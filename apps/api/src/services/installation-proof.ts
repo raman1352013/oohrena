@@ -15,6 +15,7 @@ import { Proof, ProofSchedule } from "../models/execution.js";
 import { StoredFile } from "../models/files.js";
 import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
+import { createAllClearTask } from "./all-clear.js";
 import { syncPayables } from "./finance.js";
 import { haversineM, loadWorkOrderFor } from "./execution.js";
 import { notify } from "./notifications.js";
@@ -178,7 +179,11 @@ export async function decideInstallationProof(req: Request, submissionId: string
       reason: reason ?? null,
     }, session);
   });
-  if (decision === "approve") await syncPayables(first.bookingId);
+  if (decision === "approve") {
+    await syncPayables(first.bookingId);
+    // P-9: approving Layer 1 opens the site's Layer 2 All Clear task (never an All Clear itself).
+    await createAllClearTask(req, { campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, inventoryId: first.inventoryId, submissionId });
+  }
   else {
     const vUser = await User.findOne({ orgId: first.vendorId }).select("_id email mobile").lean();
     if (vUser) await notify("proof.rejected", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], { proofId: submissionId, workOrderId: first.workOrderId, reason: reason ?? "" });

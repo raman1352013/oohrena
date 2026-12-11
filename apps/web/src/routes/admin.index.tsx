@@ -1,3 +1,4 @@
+import { AdminAllClear } from "@/components/app/AllClear";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarCheck, CalendarClock, Clock, FileText, Images, Inbox as InboxIcon } from "lucide-react";
@@ -34,6 +35,7 @@ const TITLES = {
   inventory: "Inventory",
   listings: "Listings",
   proofs: "Proofs",
+  allclear: "All Clear",
   issues: "Issues",
   vendors: "Vendors",
   partners: "Official Partners",
@@ -151,6 +153,7 @@ function AdminTower() {
       )}
       {tab === "vendors" && <VendorKycQueue />}
       {tab === "proofs" && <ProofQueue />}
+      {tab === "allclear" && <AdminAllClear />}
       {tab === "issues" && <IssueTracker />}
       {tab === "users" && <UserManagement />}
       {tab === "locations" && <LocationMasters />}

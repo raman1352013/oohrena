@@ -38,6 +38,10 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "proof.layer1.min_after_photos": 1,
   "proof.gps_mismatch_m": 100,
   "proof.near_duplicate_max_distance": 4,
+  // Layer 2 All Clear (Blueprint §15.2). Window is held to 7–15 days; Q-04 pending, so default 7.
+  "proof.layer2.window_days": 7,
+  "proof.layer2.reminder_days_before": [3, 1] as number[],
+  "proof.layer2.escalate_after_days": 3,
   "dispute.window_days": 5,
 
   // Finance & Scoring

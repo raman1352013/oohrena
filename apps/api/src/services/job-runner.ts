@@ -5,6 +5,7 @@ import { Quote, WorkOrder } from "../models/booking.js";
 import { Inventory } from "../models/inventory.js";
 import { audit } from "../lib/audit.js";
 import { logger } from "../lib/logger.js";
+import { runAllClearSla } from "./all-clear.js";
 import { expireHolds } from "./availability.js";
 import { getSetting } from "./settings.js";
 
@@ -225,6 +226,14 @@ export function registerDefaultJobs() {
       }).select("_id status").lean();
       return { processedCount: overdueWOs.length };
     },
+  });
+
+  // 5b. all_clear_sla: hourly, Layer 2 reminders → overdue → escalated (never an automatic All Clear)
+  registerJob({
+    name: "all_clear_sla",
+    intervalMs: 60 * 60 * 1000,
+    lockTtlMs: 10 * 60 * 1000,
+    handler: () => runAllClearSla(),
   });
 
   // 6. reconciliation: daily, verifies balances across payments and invoices

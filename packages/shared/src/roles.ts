@@ -86,6 +86,10 @@ export const PERMISSIONS = {
   "monitoring.decide": { admin: "all", ops: "all" },
   // F-1 Admin final verification (Blueprint §15.4); an override of incomplete verification is Super Admin only (D-11)
   "campaigns.verify": { admin: "all" },
+  // F-2 Digital Proof Report: Admin/Ops generate versions; the campaign's client downloads and accepts
+  "proofreports.generate": { admin: "all", ops: "all" },
+  "proofreports.read": { admin: "all", ops: "all", auditor: "all", client: "own" },
+  "proofreports.accept": { client: "own" },
   "campaigns.verification.read": { admin: "all", ops: "all", verifier: "all", auditor: "all", client: "own" },
   "creatives.read": { client: "own", admin: "all", ops: "all", auditor: "all" },
   "creatives.decide": { client: "own", admin: "all" },

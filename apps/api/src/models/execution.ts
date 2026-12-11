@@ -9,7 +9,7 @@ const campaignSchema = new Schema(
     clientId: { type: String, default: null, index: true },
     start: { type: Date, required: true },
     end: { type: Date, required: true },
-    status: { type: String, enum: ["scheduled", "live", "completed", "cancelled"], default: "scheduled" },
+    status: { type: String, enum: ["scheduled", "live", "completed", "closed", "cancelled"], default: "scheduled" },
     /** F-1 (D-08): Layer 3 monitoring is required for final verification when contracted or by policy. */
     layer3Required: { type: Boolean, default: false },
     /** F-1 Admin final verification, with the per-site basis it was given on. */
@@ -20,6 +20,11 @@ const campaignSchema = new Schema(
       note: { type: String, default: null },
       overrideReason: { type: String, default: null },
       basis: { type: Schema.Types.Mixed, default: null },
+    },
+    /** D-10 closure: who closed it, when, and the checks it was closed on (override reason if any failed). */
+    closure: {
+      type: new Schema({ by: String, at: Date, note: String, overrideReason: String, checks: Schema.Types.Mixed }, { _id: false }),
+      default: null,
     },
   },
   { timestamps: true, versionKey: false },

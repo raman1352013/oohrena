@@ -3,6 +3,9 @@ import { correctiveInput, finalVerificationInput, issueTriageInput, isStaffRole,
 import { acceptProofReport, generateProofReport, listProofReports, proofReportPdf } from "../services/proof-report.js";
 import { requirePermission } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
+import { campaignCloseInput, type CampaignCloseInput } from "@oohrena/shared";
+import { campaignClosure, closeCampaign } from "../services/closure.js";
+import { notFound } from "../lib/errors.js";
 import { campaignVerification, finalVerify, issueCorrective, loadCampaignFor, setVerificationConfig, triageIssue } from "../services/verification.js";
 
 /** F-1: exceptions + corrective work (/admin/issues/:id/…) and campaign final verification (/campaigns/:id/verification). */
@@ -17,6 +20,15 @@ export function verificationRoutes() {
 
   r.post("/admin/campaigns/:id/verification-config", requirePermission("campaigns.verify"), validateBody(verificationConfigInput), async (req, res) => {
     res.json({ data: await setVerificationConfig(req, String(req.params.id), req.body as { layer3Required: boolean; reason: string }) });
+  });
+
+  /** D-10 closure checks and close (Admin; override with a reason). */
+  r.get("/admin/campaigns/:id/closure", requirePermission("campaigns.verification.read"), async (req, res) => {
+    if (req.user!.role === "client") throw notFound("Campaign not found");
+    res.json({ data: await campaignClosure(String(req.params.id)) });
+  });
+  r.post("/admin/campaigns/:id/close", requirePermission("campaigns.verify"), validateBody(campaignCloseInput), async (req, res) => {
+    res.json({ data: await closeCampaign(req, String(req.params.id), req.body as CampaignCloseInput) });
   });
 
   r.post("/admin/campaigns/:id/final-verification", requirePermission("campaigns.verify"), validateBody(finalVerificationInput), async (req, res) => {

@@ -24,3 +24,4 @@ export * from "./monitoring";
 export * from "./verification";
 export * from "./proof-report";
 export * from "./permit";
+export * from "./closure";

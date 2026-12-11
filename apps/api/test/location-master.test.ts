@@ -85,4 +85,34 @@ describe("Location Master API (State -> District -> City)", () => {
     const logs = await AuditLog.find({ entity: "location_master", entityId: locId }).lean();
     expect(logs.length).toBe(2);
   });
+
+  it("adds Zone and Area levels: Orai sits in Bundelkhand, and an area can be added under a built-in city", async () => {
+    const pub = await request(app).get("/api/v1/geo/locations");
+    const orai = pub.body.data.entries.find((e: { district: string; city: string; area?: string }) => e.district === "Jalaun" && e.city === "Orai" && !e.area);
+    expect(orai.zone).toBe("Bundelkhand");
+
+    const area = await request(app).post("/api/v1/admin/locations").set(bearer(adminToken)).set("Origin", ORIGIN)
+      .send({ stateCode: "UP", district: "Jalaun", city: "Orai", area: "Station Road" });
+    expect(area.status).toBe(201);
+    expect(area.body.data).toMatchObject({ zone: "Bundelkhand", city: "Orai", area: "Station Road" });
+
+    const dup = await request(app).post("/api/v1/admin/locations").set(bearer(adminToken)).set("Origin", ORIGIN)
+      .send({ stateCode: "UP", district: "Jalaun", city: "Orai", area: " station road " });
+    expect(dup.status).toBe(409);
+
+    const custom = await request(app).post("/api/v1/admin/locations").set(bearer(adminToken)).set("Origin", ORIGIN)
+      .send({ stateCode: "UP", zone: "Pilot", district: "Jalaun", city: "Kuthaund" });
+    expect(custom.status).toBe(201);
+    expect(custom.body.data.zone).toBe("Pilot");
+
+    const unknown = await request(app).post("/api/v1/admin/locations").set(bearer(adminToken)).set("Origin", ORIGIN)
+      .send({ stateCode: "UP", district: "Jalaun", city: "Orai", region: "x" });
+    expect(unknown.status).toBe(400);
+
+    const pub2 = await request(app).get("/api/v1/geo/locations");
+    const areas = pub2.body.data.entries.filter((e: { city: string; area?: string }) => e.city === "Orai" && e.area);
+    expect(areas.map((e: { area: string }) => e.area)).toEqual(["Station Road"]);
+    const log = await AuditLog.findOne({ action: "location.create", entityId: area.body.data.locationId }).lean();
+    expect(log?.after).toMatchObject({ zone: "Bundelkhand", area: "Station Road" });
+  });
 });

@@ -7,6 +7,9 @@ import {
   findLocationByCity,
   INDIA_GEO_MASTER,
   INDIAN_STATES,
+  areasForCity,
+  zoneForDistrict,
+  zonesForState,
 } from "./geo.js";
 
 describe("India State -> District -> City master", () => {
@@ -73,5 +76,19 @@ describe("India State -> District -> City master", () => {
     expect(gwaliorCities).toContain("Murar Cantt");
     expect(gwaliorCities).not.toContain("Inactive Town");
     expect(allMasterCities(merged)).toContain("Murar Cantt");
+  });
+});
+
+describe("Zone and Area levels", () => {
+  it("maps districts to zones and falls back to '<State> General'", () => {
+    expect(zoneForDistrict("UP", " Jalaun ")).toBe("Bundelkhand");
+    expect(zoneForDistrict("MP", "Gwalior")).toBe("Gwalior-Chambal");
+    expect(zoneForDistrict("UP", "Nowhere")).toBe("Uttar Pradesh General");
+  });
+  it("lists zones per state and areas per city from custom rows", () => {
+    const entries = buildLocationEntries([{ locationId: "LOC-1", stateCode: "UP", district: "Jalaun", city: "Orai", area: "Station Road", active: true }]);
+    expect(zonesForState("UP", entries)).toContain("Bundelkhand");
+    expect(areasForCity("UP", "jalaun", "ORAI", entries)).toEqual(["Station Road"]);
+    expect(entries.filter((e) => e.city === "Orai")).toHaveLength(2);
   });
 });

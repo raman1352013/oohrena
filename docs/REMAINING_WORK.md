@@ -27,6 +27,17 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 - [x] **F-1 Exceptions + Admin final verification** (Issue records triaged by Admin/Ops: site, **mandatory** flag that blocks final verification, client-visible text, cost responsibility, reason — audited; Blueprint §16.1 exception types added; corrective work is a P-6 service work order linked to the exception (same Active-partner and independence checks), and the exception can't be resolved while it is open; an escalated All Clear opens a mandatory exception for the site; per-campaign site summary L1/L2/L3 + open mandatory exceptions; Layer 3 required per campaign with a reason (D-08); final verification only when every site is complete, else 409 `VERIFICATION_INCOMPLETE` with blockers; Super Admin override needs a reason and writes an `Override` row (D-11); the basis is stored; the client sees their own summary with client-safe text only) — `final-verification.test.ts`
 - [x] **F-2 Campaign Completion & Digital Proof Report** (each generation is a new immutable `PRR-` version with an Appendix K snapshot built only from records — cover, campaign summary, site index, per-site creative / printing QC + dispatch / Layer 1 set, installer, GPS label, photo counts / Layer 2 / Layer 3, client-visible exceptions + corrective work, Admin verification, finance summary, client acceptance — and its SHA-256; stamped INCOMPLETE with the reasons until Admin final verification; PDF download for the campaign's client and staff only (other client → 404), every download audited; the client accepts or asks for a revision (with remarks) on the latest complete version, once) — `proof-report.test.ts`
 
+### Master MVP Developer Blueprint v1.0 gaps (Dec 2026)
+
+- [x] **Territory Zone + Area** (Ch. 20: State → Zone → District → City → Area; Orai/Jalaun → Bundelkhand by default, Admin may name any zone; areas can be added under built-in cities; duplicates by key) — `location-master.test.ts`, `geo.test.ts`
+- [ ] **Duplicate payment reference blocked** (T-048)
+- [ ] **Permit expiry** (Ch. 5.4, T-018, T-019)
+- [ ] **QC quantities, reprint, dispatch only accepted quantity, delivery confirmation** (Ch. 13, T-034, T-035)
+- [ ] **Campaign closure rule** (D-10)
+- [ ] **Listing approval needs ownership/authority** (T-015) and installation proof minimums (T-039, T-040)
+- [ ] **Upload retry on poor network** (T-059)
+- [ ] 16 Admin roles (Ch. 3, Appendix B) — waits for Founder decision D-11
+
 ---
 
 ## 0. Acceptance tests (MVP doc §4) — where each stands

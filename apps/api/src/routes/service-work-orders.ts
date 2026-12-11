@@ -39,6 +39,7 @@ import { Booking } from "../models/booking.js";
 import { Vendor } from "../models/foundation.js";
 import { OfficialPartnerApplication } from "../models/official-partner.js";
 import { Creative, ServiceWorkOrder } from "../models/service-work-order.js";
+import { withIdempotency } from "../lib/idempotency.js";
 import { assertIndependent, listInspections, missingInspections, submitInspection } from "../services/monitoring.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -423,8 +424,7 @@ export function vendorServiceWorkOrderRoutes(cfg: Config) {
   r.post("/:id/inspections", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager", "field"), inspectionUpload.array("photos", 10), async (req, res) => {
     const meta = monitoringInspectionInput.safeParse(req.body ?? {});
     if (!meta.success) throw badRequest("Please check the inspection details", meta.error.flatten());
-    const out = await submitInspection(cfg, req, String(req.params.id), (req.files ?? []) as Express.Multer.File[], meta.data);
-    res.status(201).json({ data: out });
+    await withIdempotency(req, res, 201, () => submitInspection(cfg, req, String(req.params.id), (req.files ?? []) as Express.Multer.File[], meta.data));
   });
 
   return r;

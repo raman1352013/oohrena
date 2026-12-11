@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AllClearCheck, AllClearStatus, AllClearView } from "@oohrena/shared";
-import { api } from "./api";
+import { api, newIdempotencyKey } from "./api";
 
 export type { AllClearView };
 
@@ -38,7 +38,7 @@ export function useAllClearActions() {
         form.append("declaration", "true");
         form.append("capturedAt", new Date().toISOString());
         for (const [k, v] of Object.entries(m)) if (v !== undefined && v !== "") form.append(k, String(v));
-        return api<AllClearView>(`/all-clears/${id}/submit`, { form });
+        return api<AllClearView>(`/all-clears/${id}/submit`, { form, idempotencyKey: newIdempotencyKey("alc") });
       },
       onSuccess: done,
     }),

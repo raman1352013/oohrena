@@ -12,6 +12,7 @@ import { Booking, WorkOrder } from "../models/booking.js";
 import { Campaign, ExecutionUpdate, Issue, Proof, ProofSchedule } from "../models/execution.js";
 import { Client, Vendor } from "../models/foundation.js";
 import { decideInstallationProof, submitInstallationProof } from "../services/installation-proof.js";
+import { withIdempotency } from "../lib/idempotency.js";
 import { changeWorkOrderStatus, decideProof, loadWorkOrderFor, overdueSlots, proofView, raiseIssue, updateIssue, uploadProof } from "../services/execution.js";
 
 const creativeUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 } });
@@ -78,8 +79,7 @@ export function executionRoutes(cfg: Config) {
       const meta = installationProofInput.safeParse(req.body ?? {});
       if (!meta.success) throw badRequest("Please check the installation details", meta.error.flatten());
       const f = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
-      const out = await submitInstallationProof(cfg, req, String(req.params.id), { before: f.before ?? [], after: f.after ?? [] }, meta.data);
-      res.status(201).json({ data: out });
+      await withIdempotency(req, res, 201, () => submitInstallationProof(cfg, req, String(req.params.id), { before: f.before ?? [], after: f.after ?? [] }, meta.data));
     },
   );
 

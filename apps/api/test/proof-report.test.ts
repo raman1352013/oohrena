@@ -7,7 +7,7 @@ import { AuditLog } from "../src/models/audit-log.js";
 import { AllClear } from "../src/models/all-clear.js";
 import { ProofReport } from "../src/models/proof-report.js";
 import { approveInstallation, approvedVendor, bookedWorkOrder, installationProof, png } from "./fixtures.js";
-import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { setPhotoMinimums, bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-f2-"));
 const { app, cfg } = testApp({ UPLOAD_DIR: uploadDir });
@@ -27,7 +27,7 @@ const accept = (id: string, token: string, body: Record<string, unknown>) => req
 /** One site taken through Layer 1 and Layer 2; optionally finally verified. */
 async function campaign(verify: boolean) {
   const x = await bookedWorkOrder(app, admin, vendor);
-  const ins = await installationProof(app, vendor.token, x.woId, x.inv);
+  const ins = await installationProof(app, vendor.token, x.woId, x.inv, {}, { before: 1, after: 1 });
   await approveInstallation(app, admin, ins.body.data.submissionId);
   const alc = (await AllClear.findOne({ workOrderId: x.woId }).lean())!;
   let r = request(app).post(`/api/v1/all-clears/${alc._id}/submit`).set(bearer(vendor.token));
@@ -40,6 +40,7 @@ async function campaign(verify: boolean) {
 
 beforeAll(async () => {
   await startTestDb();
+  await setPhotoMinimums(1, 1);
   admin = (await createStaff(app, cfg, "admin")).token;
   ops = (await createStaff(app, cfg, "ops")).token;
   vendor = await approvedVendor(app, admin);

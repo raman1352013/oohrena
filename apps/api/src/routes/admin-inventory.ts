@@ -13,6 +13,7 @@ import { User, Vendor } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { toOwnerView, writeHistory } from "../services/inventory.js";
 import { assertPermitValidToday, getPermitView, listPermits } from "../services/permit.js";
+import { AssetOwnership } from "../models/partner-network.js";
 import { notify } from "../services/notifications.js";
 
 const listQuery = z.object({
@@ -145,6 +146,13 @@ export function adminInventoryRoutes(cfg: Config) {
         const v = await Vendor.findById(i.vendorId).session(session).lean();
         if (v?.kycStatus !== "approved") throw new AppError(409, "CONFLICT", "Approve the vendor's KYC before approving their listings");
         await assertPermitValidToday(i._id, session);
+        // T-015: ownership or a valid owner authorisation must be on record (P-2), never rejected.
+        const own = await AssetOwnership.findById(i._id).session(session).lean();
+        if (!own) throw new AppError(409, "CONFLICT", "Declare who owns this site (Site ownership) before approving it");
+        if (own.status === "rejected") throw new AppError(409, "CONFLICT", "The ownership declaration for this site was rejected; it can't be approved");
+        if (own.ownerType === "third_party" && own.authorisedUntil && fromDay(own.authorisedUntil.getTime()) < todayIST()) {
+          throw new AppError(409, "CONFLICT", `The owner's authorisation ended on ${fromDay(own.authorisedUntil.getTime())}`);
+        }
       }
       const set: Record<string, unknown> = { status: to, statusReason: reason ?? null };
       if (to === "approved") {

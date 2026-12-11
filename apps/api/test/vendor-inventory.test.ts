@@ -59,6 +59,7 @@ async function liveListing(token: string, o: Record<string, unknown> = {}) {
   const l = await createListing(token, o);
   await addPhoto(token, l.inventoryId);
   expect((await request(app).post(`/api/v1/vendors/me/inventory/${l.inventoryId}/submit`).set(bearer(token))).status).toBe(200);
+  expect((await request(app).put(`/api/v1/asset-ownership/me/${l.inventoryId}`).set(bearer(token)).send({ ownerType: "self" })).status).toBe(200);
   const d = await request(app).post(`/api/v1/admin/inventory/${l.inventoryId}/decision`).set(bearer(admin.token)).send({ decision: "approve", indicativePrice: 52000 });
   expect(d.status, JSON.stringify(d.body)).toBe(200);
   return l.inventoryId;
@@ -181,6 +182,7 @@ describe("T-02 Inventory upload & admin approval", () => {
     await Vendor.updateOne({ _id: v.vendorId }, { $set: { pan: panFor() } });
     await uploadPan(v.token);
     await request(app).post(`/api/v1/admin/vendors/${v.vendorId}/kyc-decision`).set(bearer(admin.token)).send({ decision: "approve" });
+    await request(app).put(`/api/v1/asset-ownership/me/${l.inventoryId}`).set(bearer(v.token)).send({ ownerType: "self" });
     const ok = await request(app).post(`/api/v1/admin/inventory/${l.inventoryId}/decision`).set(bearer(admin.token)).send({ decision: "approve", indicativePrice: 50000 });
     expect(ok.body.data).toMatchObject({ status: "approved", dataType: "VERIFIED", indicativePrice: 50000 });
 

@@ -11,7 +11,7 @@ import { nextId } from "../lib/ids.js";
 import { computePerceptualHash, hammingDistance } from "../lib/phash.js";
 import { saveUpload } from "../lib/storage.js";
 import { withTransaction } from "../lib/tx.js";
-import { Proof, ProofSchedule } from "../models/execution.js";
+import { Issue, Proof, ProofSchedule } from "../models/execution.js";
 import { StoredFile } from "../models/files.js";
 import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
@@ -184,9 +184,27 @@ export async function decideInstallationProof(req: Request, submissionId: string
     // P-9: approving Layer 1 opens the site's Layer 2 All Clear task (never an All Clear itself).
     await createAllClearTask(req, { campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, inventoryId: first.inventoryId, submissionId });
   }
-  else {
+  let corrections = 0;
+  let escalationIssueId: string | null = null;
+  if (decision === "correction") {
     const vUser = await User.findOne({ orgId: first.vendorId }).select("_id email mobile").lean();
     if (vUser) await notify("proof.rejected", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], { proofId: submissionId, workOrderId: first.workOrderId, reason: reason ?? "" });
+    // T-040: count correction cycles for this site's slot; past the threshold, open one exception for Admin.
+    corrections = (await Proof.distinct("submissionId", { scheduleId: first.scheduleId, status: "rejected" })).length;
+    const limit = (await getSetting("proof.layer1.escalate_after_corrections")) ?? 3;
+    if (corrections >= limit) {
+      const open = await Issue.findOne({ campaignId: first.campaignId, inventoryId: first.inventoryId, category: "installation", raisedBy: "SYSTEM", status: { $ne: "resolved" } }).select("_id").lean();
+      if (open) escalationIssueId = open._id;
+      else {
+        escalationIssueId = await nextId("ISS");
+        await Issue.create({
+          _id: escalationIssueId, campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, raisedBy: "SYSTEM", raisedByRole: "system",
+          category: "installation", description: `Installation proof for ${first.inventoryId} was sent back ${corrections} times (latest ${submissionId}: ${reason ?? ""}).`,
+          owner: null, dueDate: null, status: "open", inventoryId: first.inventoryId, mandatory: false,
+        });
+        await audit(req, { action: "proof.layer1.escalated", entity: "proof", entityId: submissionId, after: { corrections, issueId: escalationIssueId, inventoryId: first.inventoryId } });
+      }
+    }
   }
-  return { submissionId, status: decision === "approve" ? "approved" : "correction_required", reason: reason ?? null };
+  return { submissionId, status: decision === "approve" ? "approved" : "correction_required", reason: reason ?? null, corrections, escalationIssueId };
 }

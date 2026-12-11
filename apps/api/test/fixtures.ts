@@ -34,6 +34,7 @@ export async function liveListing(app: Express, vendorToken: string, adminToken:
   const id = c.body.data.inventoryId as string;
   expect((await request(app).post(`/api/v1/vendors/me/inventory/${id}/photos`).set(bearer(vendorToken)).attach("photos", png(Math.random()), { filename: "s.png", contentType: "image/png" })).status).toBe(201);
   expect((await request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendorToken))).status).toBe(200);
+  expect((await request(app).put(`/api/v1/asset-ownership/me/${id}`).set(bearer(vendorToken)).send({ ownerType: "self" })).status).toBe(200);
   const d = await request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(adminToken)).send({ decision: "approve", indicativePrice: price });
   expect(d.status, JSON.stringify(d.body)).toBe(200);
   return id;
@@ -63,12 +64,12 @@ export async function bookedWorkOrder(app: Express, adminToken: string, vendor: 
   return { inv, client, leadId, quoteId, bookingId, woId: wo.body.data[0].workOrderId as string, from, to };
 }
 
-/** P-8 Layer 1: one before and one after photo (fresh bytes) with the installer's name. Returns the response. */
+/** P-8 Layer 1: two before and three after photos (fresh bytes, the Appendix G minimum) with the installer's name. */
 export function installationProof(app: Express, token: string, woId: string, inv: string, fields: Record<string, string | number> = {}, o: { before?: number; after?: number } = {}) {
   let r = request(app).post(`/api/v1/work-orders/${woId}/installation-proof`).set(bearer(token)).field("inventoryId", inv).field("installerName", "Ramesh Kumar");
   for (const [k, v] of Object.entries(fields)) r = r.field(k, String(v));
-  for (let i = 0; i < (o.before ?? 1); i++) r = r.attach("before", png(Math.random()), { filename: `before-${i}.png`, contentType: "image/png" });
-  for (let i = 0; i < (o.after ?? 1); i++) r = r.attach("after", png(Math.random()), { filename: `after-${i}.png`, contentType: "image/png" });
+  for (let i = 0; i < (o.before ?? 2); i++) r = r.attach("before", png(Math.random()), { filename: `before-${i}.png`, contentType: "image/png" });
+  for (let i = 0; i < (o.after ?? 3); i++) r = r.attach("after", png(Math.random()), { filename: `after-${i}.png`, contentType: "image/png" });
   return r;
 }
 

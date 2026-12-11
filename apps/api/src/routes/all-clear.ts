@@ -5,6 +5,7 @@ import type { Config } from "../config.js";
 import { badRequest } from "../lib/errors.js";
 import { requirePermission } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
+import { withIdempotency } from "../lib/idempotency.js";
 import { decideAllClear, getAllClear, listAllClears, submitAllClear } from "../services/all-clear.js";
 
 /** Up to 10 fresh site photos per All Clear report. */
@@ -30,7 +31,7 @@ export function allClearRoutes(cfg: Config) {
     const meta = allClearSubmitInput.safeParse(req.body ?? {});
     if (!meta.success) throw badRequest("Please check the All Clear details", meta.error.flatten());
     const files = (req.files ?? []) as Express.Multer.File[];
-    res.status(201).json({ data: await submitAllClear(cfg, req, String(req.params.id), files, meta.data) });
+    await withIdempotency(req, res, 201, () => submitAllClear(cfg, req, String(req.params.id), files, meta.data));
   });
 
   r.post("/:id/decision", requirePermission("allclear.decide"), validateBody(allClearDecisionInput), async (req, res) => {

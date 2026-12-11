@@ -7,7 +7,7 @@ import { AuditLog } from "../src/models/audit-log.js";
 import { AllClear } from "../src/models/all-clear.js";
 import { Issue } from "../src/models/execution.js";
 import { runAllClearSla } from "../src/services/all-clear.js";
-import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { setPhotoMinimums, bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { approveInstallation, approvedVendor, bookedWorkOrder, installationProof, png } from "./fixtures.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-l2-"));
@@ -18,6 +18,7 @@ let vendor: { token: string; vendorId: string };
 
 beforeAll(async () => {
   await startTestDb();
+  await setPhotoMinimums(1, 1);
   admin = await createStaff(app, cfg, "admin");
   ops = await createStaff(app, cfg, "ops");
   vendor = await approvedVendor(app, admin.token);

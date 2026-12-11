@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IssueSeverity, MonitoringCheck, MonitoringStatus, MonitoringView } from "@oohrena/shared";
-import { api } from "./api";
+import { api, newIdempotencyKey } from "./api";
 
 export type { MonitoringView };
 
@@ -49,7 +49,7 @@ export function useMonitoringActions() {
         for (const [k, v] of Object.entries(checks)) f.append(k, String(v));
         f.append("capturedAt", new Date().toISOString());
         for (const [k, v] of Object.entries(m)) if (v !== undefined && v !== "") f.append(k, String(v));
-        return api<MonitoringView>(`/vendors/me/service-work-orders/${swoId}/inspections`, { form: f });
+        return api<MonitoringView>(`/vendors/me/service-work-orders/${swoId}/inspections`, { form: f, idempotencyKey: newIdempotencyKey("mon") });
       },
       onSuccess: done,
     }),

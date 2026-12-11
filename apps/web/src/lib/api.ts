@@ -27,10 +27,31 @@ export class ApiError extends Error {
 export const assetUrl = (u: string) =>
   u.startsWith("/api/v1") ? `${BASE}${u.slice("/api/v1".length)}` : u;
 
-export async function api<T>(
-  path: string,
-  init: { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal; idempotencyKey?: string | undefined } = {},
-): Promise<T> {
+type ApiInit = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal; idempotencyKey?: string | undefined };
+
+const RETRY_DELAYS_MS = [1000, 3000, 8000];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * T-059 (poor network at sites): a request carrying an Idempotency-Key is retried with backoff when the
+ * connection drops or a gateway times out. The server applies a key once, so a retry never duplicates a record.
+ */
+export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await apiOnce<T>(path, init);
+    } catch (e) {
+      const transient = e instanceof ApiError && (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504);
+      if (!init.idempotencyKey || !transient || attempt >= RETRY_DELAYS_MS.length || init.signal?.aborted) throw e;
+      await sleep(RETRY_DELAYS_MS[attempt]!);
+    }
+  }
+}
+
+/** A fresh key for one user action (one form submit). */
+export const newIdempotencyKey = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+
+async function apiOnce<T>(path: string, init: ApiInit): Promise<T> {
   let res: Response;
   const hasBody = init.body !== undefined || init.form !== undefined;
   try {

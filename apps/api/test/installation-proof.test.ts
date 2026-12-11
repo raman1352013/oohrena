@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Proof } from "../src/models/execution.js";
-import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { setPhotoMinimums, bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { approvedVendor, bookedWorkOrder, installationProof, png } from "./fixtures.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-l1-"));
@@ -15,6 +15,7 @@ let vendor: { token: string; vendorId: string };
 
 beforeAll(async () => {
   await startTestDb();
+  await setPhotoMinimums(1, 1);
   admin = await createStaff(app, cfg, "admin");
   vendor = await approvedVendor(app, admin.token);
 });

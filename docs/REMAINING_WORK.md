@@ -31,7 +31,7 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 
 - [x] **Territory Zone + Area** (Ch. 20: State → Zone → District → City → Area; Orai/Jalaun → Bundelkhand by default, Admin may name any zone; areas can be added under built-in cities; duplicates by key) — `location-master.test.ts`, `geo.test.ts`
 - [x] **Duplicate payment reference blocked** (T-048: a reference used by a live payment in the same direction is refused with `DUPLICATE_REFERENCE`, ignoring case, spaces and dashes; also on edit; freed once the entry is rejected) — `finance.test.ts`
-- [ ] **Permit expiry** (Ch. 5.4, T-018, T-019)
+- [x] **Permit expiry** (Ch. 5.4, T-018, T-019: `AssetPermit` kept beside the listing — VBCC untouched; vendor declares number, authority, dates and an encrypted document, a renewal needs a new document; holds, bookings and listing approval are refused past the expiry with `PERMIT_EXPIRED`; daily job reminds vendor + Admin at 60/30/7 days (setting), then on expiry alerts and opens one `site_unavailable` exception per running booking; Admin → Permits lists expiring/expired) — `permit.test.ts`
 - [ ] **QC quantities, reprint, dispatch only accepted quantity, delivery confirmation** (Ch. 13, T-034, T-035)
 - [ ] **Campaign closure rule** (D-10)
 - [ ] **Listing approval needs ownership/authority** (T-015) and installation proof minimums (T-039, T-040)

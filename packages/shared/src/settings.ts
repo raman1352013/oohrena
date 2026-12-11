@@ -42,6 +42,8 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "proof.layer2.window_days": 7,
   "proof.layer2.reminder_days_before": [3, 1] as number[],
   "proof.layer2.escalate_after_days": 3,
+  // Permit expiry reminders (Blueprint §5.4, proposal 60/30/7 days before).
+  "inventory.permit.reminder_days": [60, 30, 7] as number[],
   "dispute.window_days": 5,
 
   // Finance & Scoring

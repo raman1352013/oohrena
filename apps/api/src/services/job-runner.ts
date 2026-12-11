@@ -7,6 +7,7 @@ import { audit } from "../lib/audit.js";
 import { logger } from "../lib/logger.js";
 import { runAllClearSla } from "./all-clear.js";
 import { expireHolds } from "./availability.js";
+import { runPermitExpiry } from "./permit.js";
 import { getSetting } from "./settings.js";
 
 export const DEFAULT_INSTANCE_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString("hex")}`;
@@ -203,14 +204,7 @@ export function registerDefaultJobs() {
     name: "permit_expiry_check",
     intervalMs: 24 * 60 * 60 * 1000,
     lockTtlMs: 30 * 60 * 1000,
-    handler: async () => {
-      const now = new Date();
-      const in30Days = new Date(now.getTime() + 30 * 86400_000);
-      const expiring = await Inventory.find({
-        "permit.validTo": { $lte: in30Days, $gte: now },
-      }).select("_id vendorId").lean();
-      return { processedCount: expiring.length };
-    },
+    handler: () => runPermitExpiry(),
   });
 
   // 5. sla_monitor: hourly, checks overdue proof upload & unconfirmed availability

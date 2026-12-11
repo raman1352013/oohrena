@@ -23,8 +23,7 @@ import {
   Store,
   Users,
   Wrench,
-  type LucideIcon,
-} from "lucide-react";
+  type LucideIcon, FileBadge } from "lucide-react";
 import { useDashboard } from "@/lib/deals-api";
 import { useAdminInventory, useAdminVendors } from "@/lib/inventory-api";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
@@ -37,6 +36,7 @@ export const ADMIN_TABS = [
   "campaigns",
   "inventory",
   "listings",
+  "permits",
   "proofs",
   "allclear",
   "monitoring",
@@ -92,6 +92,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
             to("work", "Service Work Orders", Wrench),
             to("inventory", "Inventory", Layers),
             to("listings", "Listings", ListChecks, listings?.total),
+            to("permits", "Permits", FileBadge),
             to("proofs", "Proofs", Images, d?.proofsToVerify),
             to("allclear", "All Clear", BadgeCheck),
             to("monitoring", "Monitoring", ScanEye),

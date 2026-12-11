@@ -1,5 +1,6 @@
 import { AdminMonitoring } from "@/components/app/Monitoring";
 import { AdminAllClear } from "@/components/app/AllClear";
+import { AdminPermits } from "@/components/app/Permits";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarCheck, CalendarClock, Clock, FileText, Images, Inbox as InboxIcon } from "lucide-react";
@@ -35,6 +36,7 @@ const TITLES = {
   campaigns: "Campaigns",
   inventory: "Inventory",
   listings: "Listings",
+  permits: "Permits",
   proofs: "Proofs",
   allclear: "All Clear",
   monitoring: "Monitoring",
@@ -156,6 +158,7 @@ function AdminTower() {
       {tab === "vendors" && <VendorKycQueue />}
       {tab === "proofs" && <ProofQueue />}
       {tab === "allclear" && <AdminAllClear />}
+      {tab === "permits" && <AdminPermits />}
       {tab === "monitoring" && <AdminMonitoring />}
       {tab === "issues" && <IssueTracker />}
       {tab === "users" && <UserManagement />}

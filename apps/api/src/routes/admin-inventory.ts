@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, fromDay, listingDecisionInput, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
+import { CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, fromDay, listingDecisionInput, permitListQuery, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
 import { AvailabilityBlock } from "../models/availability.js";
 import { addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import type { Config } from "../config.js";
@@ -12,6 +12,7 @@ import { parseQuery, validateBody } from "../middleware/validate.js";
 import { User, Vendor } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { toOwnerView, writeHistory } from "../services/inventory.js";
+import { assertPermitValidToday, getPermitView, listPermits } from "../services/permit.js";
 import { notify } from "../services/notifications.js";
 
 const listQuery = z.object({
@@ -27,7 +28,18 @@ const roundTo100 = (n: number) => Math.round(n / 100) * 100;
 /** Module 3/4: listing verification, data-type control and duplicate review. */
 export function adminInventoryRoutes(cfg: Config) {
   const r = Router();
-  r.use(["/inventory", "/duplicates"], requirePermission("inventory.decide"));
+  r.use(["/inventory", "/duplicates", "/permits"], requirePermission("inventory.decide"));
+
+  /** Permits expiring within the reminder window, or expired (Blueprint §5.4). */
+  r.get("/permits", async (req, res) => {
+    const { state } = parseQuery(permitListQuery, req);
+    res.json({ data: await listPermits(state) });
+  });
+  r.get("/inventory/:id/permit", async (req, res) => {
+    const i = await Inventory.findById(String(req.params.id)).select("_id").lean();
+    if (!i) throw notFound("Listing not found");
+    res.json({ data: await getPermitView(i._id) });
+  });
 
   r.get("/inventory", async (req, res) => {
     const q = parseQuery(listQuery, req);
@@ -132,6 +144,7 @@ export function adminInventoryRoutes(cfg: Config) {
       if (to === "approved") {
         const v = await Vendor.findById(i.vendorId).session(session).lean();
         if (v?.kycStatus !== "approved") throw new AppError(409, "CONFLICT", "Approve the vendor's KYC before approving their listings");
+        await assertPermitValidToday(i._id, session);
       }
       const set: Record<string, unknown> = { status: to, statusReason: reason ?? null };
       if (to === "approved") {

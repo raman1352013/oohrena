@@ -30,6 +30,7 @@ export type ErrorCode =
   | "CONFLICT_OF_INTEREST"
   | "VERIFICATION_INCOMPLETE"
   | "DUPLICATE_REFERENCE"
+  | "PERMIT_EXPIRED"
   | "INTERNAL_ERROR";
 
 export type SessionUser = {

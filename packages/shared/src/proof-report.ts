@@ -25,7 +25,7 @@ export type ProofReportSite = {
   from: string;
   to: string;
   creative: { version: number; approvedAt: string | null } | null;
-  printing: { qc: string; qcAt: string | null; dispatchedAt: string | null; carrier: string | null }[];
+  printing: { serviceWorkOrderId?: string; qc: string; qcAt: string | null; acceptedQty?: number | null; rejectedQty?: number | null; dispatchedAt: string | null; carrier: string | null; dispatchedQty?: number | null; deliveredAt?: string | null; receivedBy?: string | null; damage?: string | null }[];
   layer1: { status: string; submissionId: string | null; installer: string | null; uploadedAt: string | null; gps: string | null; beforePhotos: number; afterPhotos: number; proofIds: string[] };
   layer2: { status: string; allClearId: string | null; declarant: string | null; submittedAt: string | null; verifiedAt: string | null; late: boolean };
   layer3: { status: string; inspectionId: string | null; outcome: string | null; inspectedAt: string | null };

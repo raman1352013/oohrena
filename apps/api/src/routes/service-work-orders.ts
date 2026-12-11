@@ -11,6 +11,7 @@ import {
   SWO_TYPES,
   canSwoTransition,
   creativeDecisionInput,
+  deliveryInput,
   dispatchInput,
   monitoringInspectionInput,
   qcInput,
@@ -60,15 +61,23 @@ function shape(cfg: Config, d: Doc, vendorName?: string): SwoItem {
     instructions: d.instructions ?? null,
     dueDate: d.dueDate ? iso(d.dueDate)!.slice(0, 10) : null,
     creativeException: d.creativeException ? { reason: d.creativeException.reason, by: d.creativeException.by, at: iso(d.creativeException.at)! } : null,
+    quantity: d.quantity ?? null,
+    parentSwoId: d.parentSwoId ?? null,
     qc: {
       result: d.qc?.result ?? "pending",
       note: d.qc?.note ?? null,
       by: d.qc?.by ?? null,
       at: iso(d.qc?.at),
       photos: (d.qc?.photos ?? []).map((id: string) => signFileUrl(cfg, id)),
+      acceptedQty: d.qc?.acceptedQty ?? null,
+      rejectedQty: d.qc?.rejectedQty ?? null,
+      reprintSwoId: d.qc?.reprintSwoId ?? null,
     },
     dispatch: d.dispatch
-      ? { carrier: d.dispatch.carrier, reference: d.dispatch.reference ?? null, note: d.dispatch.note ?? null, by: d.dispatch.by, at: iso(d.dispatch.at)! }
+      ? { carrier: d.dispatch.carrier, reference: d.dispatch.reference ?? null, note: d.dispatch.note ?? null, by: d.dispatch.by, at: iso(d.dispatch.at)!, quantity: d.dispatch.quantity ?? null }
+      : null,
+    delivery: d.delivery
+      ? { receivedBy: d.delivery.receivedBy, damage: d.delivery.damage ?? null, note: d.delivery.note ?? null, by: d.delivery.by, at: iso(d.delivery.at)!, photos: (d.delivery.photos ?? []).map((id: string) => signFileUrl(cfg, id)) }
       : null,
     history: (d.history ?? []).map((h: Doc) => ({ from: h.from ?? null, to: h.to, by: h.by, at: iso(h.at)!, reason: h.reason ?? null })),
     createdAt: iso(d.createdAt)!,
@@ -203,9 +212,12 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
     const w = await load(String(req.params.id));
     if (w.type !== "printing") throw badRequest("QC applies to printing work orders only");
     if (w.status !== "completed") throw new AppError(409, "INVALID_TRANSITION", "QC is recorded after printing is completed");
-    if (w.qc?.result === "passed" || w.dispatch) throw new AppError(409, "INVALID_TRANSITION", "QC has already passed");
+    if (w.qc?.result === "passed" || w.qc?.result === "partial" || w.dispatch) throw new AppError(409, "INVALID_TRANSITION", "QC is already recorded");
+    // With a piece count, QC is recorded once: rejected pieces go to a reprint work order, not a re-check.
+    if (w.quantity && w.qc?.result === "failed") throw new AppError(409, "INVALID_TRANSITION", `QC is already recorded; the reprint is ${w.qc.reprintSwoId ?? "issued separately"}`);
     const parsed = qcInput.safeParse(req.body ?? {});
     if (!parsed.success) throw badRequest("Check the QC details", parsed.error.flatten());
+    const counts = qcCounts(w.quantity ?? null, parsed.data);
     const files = (req.files as Express.Multer.File[] | undefined) ?? [];
     if (!files.length) throw badRequest("Attach at least one QC photo", { fieldErrors: { photos: ["Attach at least one photo"] } });
     const photos: string[] = [];
@@ -213,24 +225,65 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
       const stored = await saveUpload(cfg, f.buffer, { kind: "proof", allowed: PROOF_MIME, maxBytes: MAX_PROOF_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, vendorId: w.vendorId, originalName: f.originalname });
       photos.push(String(stored._id));
     }
-    const result = parsed.data.result === "pass" ? "passed" : "failed";
-    const qc = { result, note: parsed.data.note ?? null, by: req.user!.userId, at: new Date(), photos };
+    const result = parsed.data.result === "pass" ? "passed" : parsed.data.result === "partial" ? "partial" : "failed";
+    // T-034: rejected pieces are reprinted on a new printing work order linked to this one.
+    let reprintSwoId: string | null = null;
+    if (counts && counts.rejectedQty > 0) {
+      const reprint = await issueServiceWorkOrder(
+        req,
+        {
+          type: "printing", bookingId: w.bookingId, inventoryIds: w.inventoryIds, vendorId: w.vendorId, quantity: counts.rejectedQty,
+          instructions: `Reprint of ${w._id}: ${counts.rejectedQty} of ${w.quantity} pieces rejected at QC. ${parsed.data.note ?? ""}`.trim(),
+        },
+        { parentSwoId: w._id, ...(w.issueId ? { issueId: w.issueId } : {}) },
+      );
+      reprintSwoId = reprint._id;
+    }
+    const qc = { result, note: parsed.data.note ?? null, by: req.user!.userId, at: new Date(), photos, acceptedQty: counts?.acceptedQty ?? null, rejectedQty: counts?.rejectedQty ?? null, reprintSwoId };
     const updated = await ServiceWorkOrder.findOneAndUpdate({ _id: w._id, "qc.result": (w.qc?.result ?? "pending") as never, dispatch: null }, { $set: { qc } }, { returnDocument: "after" }).lean();
     if (!updated) throw conflict("The work order changed. Refresh and try again.");
-    await audit(req, { action: `service_work_order.qc_${result}`, entity: "service_work_order", entityId: w._id, before: { qc: w.qc?.result ?? "pending" }, after: { qc: result, photos: photos.length }, ...(qc.note ? { reason: qc.note } : {}) });
+    await audit(req, { action: `service_work_order.qc_${result}`, entity: "service_work_order", entityId: w._id, before: { qc: w.qc?.result ?? "pending" }, after: { qc: result, photos: photos.length, acceptedQty: qc.acceptedQty, rejectedQty: qc.rejectedQty, reprintSwoId }, ...(qc.note ? { reason: qc.note } : {}) });
     res.json({ data: (await withVendorNames(cfg, [updated]))[0] });
   });
 
   r.post("/:id/dispatch", requirePermission("serviceorders.manage"), validateBody(dispatchInput), async (req, res) => {
     const w = await load(String(req.params.id));
     if (w.type !== "printing") throw badRequest("Dispatch applies to printing work orders only");
-    if (w.qc?.result !== "passed") throw new AppError(409, "QC_NOT_PASSED", "QC must pass before dispatch");
+    if (w.qc?.result !== "passed" && w.qc?.result !== "partial") throw new AppError(409, "QC_NOT_PASSED", "QC must pass before dispatch");
     if (w.dispatch) throw new AppError(409, "INVALID_TRANSITION", "Already dispatched");
     const input = req.body as DispatchInput;
-    const value = { carrier: input.carrier, reference: input.reference ?? null, note: input.note ?? null, by: req.user!.userId, at: new Date() };
+    // T-035: only pieces accepted at QC can leave.
+    const accepted = w.qc?.acceptedQty ?? null;
+    if (accepted !== null && input.quantity !== undefined && input.quantity > accepted) {
+      throw new AppError(409, "QC_NOT_PASSED", `Only ${accepted} piece${accepted === 1 ? "" : "s"} passed QC; you can't dispatch ${input.quantity}`);
+    }
+    const quantity = input.quantity ?? accepted;
+    const value = { carrier: input.carrier, reference: input.reference ?? null, note: input.note ?? null, by: req.user!.userId, at: new Date(), quantity };
     const updated = await ServiceWorkOrder.findOneAndUpdate({ _id: w._id, dispatch: null }, { $set: { dispatch: value } }, { returnDocument: "after" }).lean();
     if (!updated) throw conflict("The work order changed. Refresh and try again.");
     await audit(req, { action: "service_work_order.dispatched", entity: "service_work_order", entityId: w._id, after: value });
+    res.json({ data: (await withVendorNames(cfg, [updated]))[0] });
+  });
+
+  /** Delivery confirmation at site or installer (Blueprint §13.1): who received it, when, a photo, damage notes. */
+  r.post("/:id/delivery", requirePermission("serviceorders.manage"), qcUpload.array("photos", 10), async (req, res) => {
+    const w = await load(String(req.params.id));
+    if (w.type !== "printing") throw badRequest("Delivery applies to printing work orders only");
+    if (!w.dispatch) throw new AppError(409, "INVALID_TRANSITION", "Dispatch it before confirming delivery");
+    if (w.delivery) throw new AppError(409, "INVALID_TRANSITION", "Delivery is already confirmed");
+    const parsed = deliveryInput.safeParse(req.body ?? {});
+    if (!parsed.success) throw badRequest("Check the delivery details", parsed.error.flatten());
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    if (!files.length) throw badRequest("Attach at least one delivery photo", { fieldErrors: { photos: ["Attach at least one photo"] } });
+    const photos: string[] = [];
+    for (const f of files) {
+      const stored = await saveUpload(cfg, f.buffer, { kind: "proof", allowed: PROOF_MIME, maxBytes: MAX_PROOF_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, vendorId: w.vendorId, originalName: f.originalname });
+      photos.push(String(stored._id));
+    }
+    const value = { receivedBy: parsed.data.receivedBy, damage: parsed.data.damage ?? null, note: parsed.data.note ?? null, by: req.user!.userId, at: new Date(), photos };
+    const updated = await ServiceWorkOrder.findOneAndUpdate({ _id: w._id, delivery: null }, { $set: { delivery: value } }, { returnDocument: "after" }).lean();
+    if (!updated) throw conflict("The work order changed. Refresh and try again.");
+    await audit(req, { action: "service_work_order.delivered", entity: "service_work_order", entityId: w._id, after: { receivedBy: value.receivedBy, damage: value.damage, photos: photos.length } });
     res.json({ data: (await withVendorNames(cfg, [updated]))[0] });
   });
 
@@ -241,7 +294,25 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
  * Issues a typed work order to an Active Official Partner in the matching category (P-6). Used by the route and by
  * F-1 corrective work; the partner, booking and independence checks are the same for both.
  */
-export async function issueServiceWorkOrder(req: Request, input: SwoCreateInput, extra: { issueId?: string | undefined } = {}) {
+/** T-034: with a piece count, accepted + rejected must add up and agree with the result. Without one, no counts. */
+function qcCounts(quantity: number | null, v: { result: "pass" | "fail" | "partial"; acceptedQty?: number | undefined; rejectedQty?: number | undefined }) {
+  if (!quantity) {
+    if (v.result === "partial" || v.acceptedQty !== undefined || v.rejectedQty !== undefined) {
+      throw badRequest("This work order has no piece count; record pass or fail", { fieldErrors: { result: ["Pass or fail only"] } });
+    }
+    return null;
+  }
+  const acceptedQty = v.acceptedQty ?? (v.result === "pass" ? quantity : v.result === "fail" ? 0 : undefined);
+  const rejectedQty = v.rejectedQty ?? (v.result === "pass" ? 0 : v.result === "fail" ? quantity : undefined);
+  if (acceptedQty === undefined || rejectedQty === undefined || acceptedQty + rejectedQty !== quantity) {
+    throw badRequest(`Accepted and rejected pieces must add up to ${quantity}`, { fieldErrors: { acceptedQty: [`Accepted + rejected = ${quantity}`] } });
+  }
+  const expected = rejectedQty === 0 ? "pass" : acceptedQty === 0 ? "fail" : "partial";
+  if (expected !== v.result) throw badRequest(`With ${acceptedQty} accepted and ${rejectedQty} rejected the result is "${expected}"`, { fieldErrors: { result: [`Should be ${expected}`] } });
+  return { acceptedQty, rejectedQty };
+}
+
+export async function issueServiceWorkOrder(req: Request, input: SwoCreateInput, extra: { issueId?: string | undefined; parentSwoId?: string | undefined } = {}) {
   const booking = await Booking.findById(input.bookingId, { status: 1, items: 1 }).lean();
   if (!booking) throw notFound("Booking not found");
   if (!["confirmed", "live"].includes(booking.status as string)) throw new AppError(409, "BOOKING_NOT_ACTIVE", "Work can only be issued on a confirmed or live booking");
@@ -266,6 +337,8 @@ export async function issueServiceWorkOrder(req: Request, input: SwoCreateInput,
     instructions: input.instructions ?? null,
     dueDate: input.dueDate ? new Date(`${input.dueDate}T00:00:00.000Z`) : null,
     issueId: extra.issueId ?? null,
+    quantity: input.type === "printing" ? (input.quantity ?? null) : null,
+    parentSwoId: extra.parentSwoId ?? null,
     createdBy: req.user!.userId,
     history: [{ from: null, to: "issued", by: req.user!.userId, at: new Date(), reason: null }],
   });
@@ -273,7 +346,7 @@ export async function issueServiceWorkOrder(req: Request, input: SwoCreateInput,
     action: "service_work_order.issued",
     entity: "service_work_order",
     entityId: id,
-    after: { type: input.type, bookingId: input.bookingId, vendorId: input.vendorId, partnerApplicationId: partnerApp._id, inventoryIds: input.inventoryIds, issueId: extra.issueId ?? null },
+    after: { type: input.type, bookingId: input.bookingId, vendorId: input.vendorId, partnerApplicationId: partnerApp._id, inventoryIds: input.inventoryIds, issueId: extra.issueId ?? null, quantity: input.quantity ?? null, parentSwoId: extra.parentSwoId ?? null },
   });
   return doc.toObject();
 }

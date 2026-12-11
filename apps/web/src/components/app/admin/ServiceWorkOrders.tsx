@@ -67,6 +67,7 @@ function IssueForm({ onDone }: { onDone: () => void }) {
   const [vendorId, setVendorId] = useState("");
   const [instructions, setInstructions] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [quantity, setQuantity] = useState("");
   const partners = useActivePartnersFor(type);
   const { issue } = useServiceWorkOrderAdmin();
 
@@ -83,6 +84,7 @@ function IssueForm({ onDone }: { onDone: () => void }) {
         vendorId,
         ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
         ...(dueDate ? { dueDate } : {}),
+        ...(type === "printing" && Number(quantity) > 0 ? { quantity: Number(quantity) } : {}),
       },
       {
         onSuccess: (w) => {
@@ -168,6 +170,16 @@ function IssueForm({ onDone }: { onDone: () => void }) {
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
             />
+            {type === "printing" && (
+              <Field
+                id="swo-qty"
+                label="Pieces"
+                type="number"
+                min={1}
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
+            )}
           </div>
           {booking && (
             <div className="space-y-1">
@@ -218,6 +230,8 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
   const [open, setOpen] = useState(false);
   const a = useServiceWorkOrderAdmin();
   const [qcFiles, setQcFiles] = useState<File[]>([]);
+  const [accepted, setAccepted] = useState("");
+  const [deliveryFiles, setDeliveryFiles] = useState<File[]>([]);
   const err = (e: Error) => toast.error(e.message);
 
   async function cancel() {
@@ -237,20 +251,51 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
     if (r) a.exception.mutate({ id: w.serviceWorkOrderId, reason: r.reason }, { onError: err });
   }
   async function qc(result: "pass" | "fail") {
+    // With a piece count, the result follows the counts: some rejected → partial, with a reprint for them.
+    let counts: { acceptedQty: number; rejectedQty: number } | undefined;
+    let outcome: "pass" | "fail" | "partial" = result;
+    if (w.quantity) {
+      const acc = result === "fail" ? 0 : accepted === "" ? w.quantity : Number(accepted);
+      if (!Number.isInteger(acc) || acc < 0 || acc > w.quantity) {
+        toast.error(`Accepted pieces must be 0–${w.quantity}`);
+        return;
+      }
+      counts = { acceptedQty: acc, rejectedQty: w.quantity - acc };
+      outcome = counts.rejectedQty === 0 ? "pass" : counts.acceptedQty === 0 ? "fail" : "partial";
+    }
     let note: string | undefined;
-    if (result === "fail") {
-      const r = await ask({ title: "QC failed", action: "Record fail", danger: true });
+    if (outcome !== "pass") {
+      const r = await ask({
+        title: outcome === "partial" ? `${counts!.rejectedQty} pieces rejected` : "QC failed",
+        action: counts ? `Record and reprint ${counts.rejectedQty}` : "Record fail",
+        danger: true,
+      });
       if (!r) return;
       note = r.reason;
     }
     a.qc.mutate(
-      { id: w.serviceWorkOrderId, result, note, photos: qcFiles },
-      { onSuccess: () => setQcFiles([]), onError: err },
+      { id: w.serviceWorkOrderId, result: outcome, note, photos: qcFiles, ...(counts ?? {}) },
+      {
+        onSuccess: (x) => {
+          setQcFiles([]);
+          if (x.qc.reprintSwoId) toast.success(`Reprint ${x.qc.reprintSwoId} issued`);
+        },
+        onError: err,
+      },
     );
   }
   async function dispatch() {
-    const r = await ask({ title: "Dispatch", action: "Dispatch", label: "Carrier / vehicle" });
+    const n = w.qc.acceptedQty;
+    const r = await ask({ title: n !== null ? `Dispatch ${n} pieces` : "Dispatch", action: "Dispatch", label: "Carrier / vehicle" });
     if (r) a.dispatch.mutate({ id: w.serviceWorkOrderId, carrier: r.reason }, { onError: err });
+  }
+  async function delivered() {
+    const r = await ask({ title: "Delivery received", action: "Confirm delivery", label: "Received by" });
+    if (!r) return;
+    a.delivery.mutate(
+      { id: w.serviceWorkOrderId, receivedBy: r.reason, photos: deliveryFiles },
+      { onSuccess: () => setDeliveryFiles([]), onError: err },
+    );
   }
 
   const active = w.status === "issued" || w.status === "accepted" || w.status === "in_progress";
@@ -266,9 +311,14 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
       right={
         <span className="flex flex-wrap gap-1.5">
           {isPrinting && w.qc.result !== "pending" && (
-            <Pill tone={w.qc.result === "passed" ? "verified" : "danger"}>QC {w.qc.result}</Pill>
+            <Pill tone={w.qc.result === "passed" ? "verified" : w.qc.result === "partial" ? "hold" : "danger"}>
+              QC {w.qc.result}
+              {w.qc.acceptedQty !== null ? ` ${w.qc.acceptedQty}/${w.quantity}` : ""}
+            </Pill>
           )}
-          {w.dispatch && <Pill tone="navy">Dispatched</Pill>}
+          {w.parentSwoId && <Pill tone="saffron">Reprint</Pill>}
+          {w.dispatch && !w.delivery && <Pill tone="navy">Dispatched</Pill>}
+          {w.delivery && <Pill tone="verified">Delivered</Pill>}
           <Pill tone={SWO_TONE[w.status]}>{SWO_STATUS_LABEL[w.status]}</Pill>
         </span>
       }
@@ -280,6 +330,7 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
           {w.inventoryIds.length} site{w.inventoryIds.length === 1 ? "" : "s"}
         </span>
         {w.dueDate && <span>Due {fmtDate(w.dueDate)}</span>}
+        {w.quantity !== null && <span>{w.quantity} pcs</span>}
       </div>
       {!open ? (
         <Btn size="sm" variant="ghost" className="mt-2 -ml-3" onClick={() => setOpen(true)}>
@@ -295,11 +346,19 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
             />
             <Row k="Partner application" v={w.partnerApplicationId} />
             {w.creativeException && <Row k="Artwork exception" v={w.creativeException.reason} />}
+            {w.parentSwoId && <Row k="Reprint of" v={w.parentSwoId} />}
             {w.qc.note && <Row k="QC note" v={w.qc.note} />}
+            {w.qc.reprintSwoId && <Row k="Reprint" v={w.qc.reprintSwoId} />}
             {w.dispatch && (
               <Row
                 k="Dispatch"
-                v={`${w.dispatch.carrier}${w.dispatch.reference ? ` · ${w.dispatch.reference}` : ""} · ${fmtDate(w.dispatch.at)}`}
+                v={`${w.dispatch.carrier}${w.dispatch.reference ? ` · ${w.dispatch.reference}` : ""}${w.dispatch.quantity !== null ? ` · ${w.dispatch.quantity} pcs` : ""} · ${fmtDate(w.dispatch.at)}`}
+              />
+            )}
+            {w.delivery && (
+              <Row
+                k="Delivered"
+                v={`${w.delivery.receivedBy} · ${fmtDate(w.delivery.at)}${w.delivery.damage ? ` · ${w.delivery.damage}` : ""}`}
               />
             )}
           </div>
@@ -322,9 +381,22 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
             <ArtworkVersions bookingId={w.bookingId} canUpload canDecide />
           )}
 
-          {isPrinting && w.status === "completed" && w.qc.result !== "passed" && (
+          {isPrinting &&
+            w.status === "completed" &&
+            (w.qc.result === "pending" || (w.qc.result === "failed" && w.quantity === null)) && (
             <div className="space-y-2 border-t border-line pt-4">
               <h3 className="font-semibold text-[14px] text-ink">Quality check</h3>
+              {w.quantity !== null && (
+                <Field
+                  id={`qc-acc-${w.serviceWorkOrderId}`}
+                  label={`Accepted pieces (of ${w.quantity})`}
+                  type="number"
+                  min={0}
+                  max={w.quantity}
+                  value={accepted}
+                  onChange={(e) => setAccepted(e.target.value)}
+                />
+              )}
               <input
                 type="file"
                 multiple
@@ -354,10 +426,30 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
           )}
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-            {isPrinting && w.qc.result === "passed" && !w.dispatch && (
+            {isPrinting && (w.qc.result === "passed" || w.qc.result === "partial") && !w.dispatch && (
               <Btn size="sm" loading={a.dispatch.isPending} onClick={() => void dispatch()}>
                 Dispatch
               </Btn>
+            )}
+            {isPrinting && w.dispatch && !w.delivery && (
+              <>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  aria-label="Delivery photos"
+                  onChange={(e) => setDeliveryFiles([...(e.target.files ?? [])])}
+                  className="text-[13px]"
+                />
+                <Btn
+                  size="sm"
+                  disabled={!deliveryFiles.length}
+                  loading={a.delivery.isPending}
+                  onClick={() => void delivered()}
+                >
+                  Confirm delivery
+                </Btn>
+              </>
             )}
             {isPrinting &&
               (w.status === "issued" || w.status === "accepted") &&

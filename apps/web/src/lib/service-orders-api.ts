@@ -52,15 +52,21 @@ export function useServiceWorkOrderAdmin() {
         result,
         note,
         photos,
+        acceptedQty,
+        rejectedQty,
       }: {
         id: string;
-        result: "pass" | "fail";
+        result: "pass" | "fail" | "partial";
         note?: string | undefined;
         photos: File[];
+        acceptedQty?: number | undefined;
+        rejectedQty?: number | undefined;
       }) => {
         const f = new FormData();
         f.append("result", result);
         if (note) f.append("note", note);
+        if (acceptedQty !== undefined) f.append("acceptedQty", String(acceptedQty));
+        if (rejectedQty !== undefined) f.append("rejectedQty", String(rejectedQty));
         for (const p of photos) f.append("photos", p);
         return api<SwoItem>(`/admin/service-work-orders/${id}/qc`, { form: f });
       },
@@ -69,6 +75,16 @@ export function useServiceWorkOrderAdmin() {
     dispatch: useMutation({
       mutationFn: ({ id, ...b }: DispatchInput & { id: string }) =>
         api<SwoItem>(`/admin/service-work-orders/${id}/dispatch`, { body: b }),
+      onSuccess: done,
+    }),
+    delivery: useMutation({
+      mutationFn: ({ id, receivedBy, damage, photos }: { id: string; receivedBy: string; damage?: string | undefined; photos: File[] }) => {
+        const f = new FormData();
+        f.append("receivedBy", receivedBy);
+        if (damage) f.append("damage", damage);
+        for (const p of photos) f.append("photos", p);
+        return api<SwoItem>(`/admin/service-work-orders/${id}/delivery`, { form: f });
+      },
       onSuccess: done,
     }),
   };

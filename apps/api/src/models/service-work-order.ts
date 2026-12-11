@@ -33,15 +33,25 @@ const serviceWorkOrderSchema = new Schema(
       default: null,
     },
     /** P-7: quality check of a printing work order (photos are StoredFile ids, kind "proof"). */
+    /** Printing: pieces ordered; reprints point at the work order whose rejected pieces they replace. */
+    quantity: { type: Number, default: null },
+    parentSwoId: { type: String, default: null, index: true },
     qc: {
       result: { type: String, enum: QC_RESULTS, default: "pending" },
+      acceptedQty: { type: Number, default: null },
+      rejectedQty: { type: Number, default: null },
+      reprintSwoId: { type: String, default: null },
       note: { type: String, default: null },
       by: { type: String, default: null },
       at: { type: Date, default: null },
       photos: { type: [String], default: [] },
     },
     dispatch: {
-      type: new Schema({ carrier: String, reference: String, note: String, by: String, at: Date }, { _id: false }),
+      type: new Schema({ carrier: String, reference: String, note: String, by: String, at: Date, quantity: Number }, { _id: false }),
+      default: null,
+    },
+    delivery: {
+      type: new Schema({ receivedBy: String, damage: String, note: String, by: String, at: Date, photos: [String] }, { _id: false }),
       default: null,
     },
     history: { type: [historySchema], default: [] },

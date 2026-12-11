@@ -143,6 +143,7 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
     fd.append("photos", file(sitePhoto(sky, face, accent), "image/png"), "site.png");
     await call(API, vendor, "POST", `/vendors/me/inventory/${id}/photos`, fd);
     await call(API, vendor, "POST", `/vendors/me/inventory/${id}/submit`);
+    await call(API, vendor, "PUT", `/asset-ownership/me/${id}`, { ownerType: "self" });
     await call(API, admin, "POST", `/admin/inventory/${id}/decision`, { decision: "approve", indicativePrice: l.price });
     await call(API, vendor, "PATCH", `/vendors/me/inventory/${id}/availability-mode`, { mode: "managed" });
     inventory.push(id);

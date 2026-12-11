@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { approvedVendor, bookedWorkOrder, PDF, png } from "./fixtures.js";
 import { approveInstallation, installationProof } from "./fixtures.js";
-import { bearer, createStaff, mobileFor, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { setPhotoMinimums, bearer, createStaff, mobileFor, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { ReportExport } from "../src/models/report-export.js";
 import { Notification } from "../src/models/notification.js";
 
@@ -14,6 +14,7 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
 
   beforeAll(async () => {
     await startTestDb();
+    await setPhotoMinimums(1, 1);
     const t = testApp();
     app = t.app;
     cfg = t.cfg;
@@ -36,7 +37,7 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     const chain = await bookedWorkOrder(app, adminToken, vendor);
 
     // 2. Upload proof and have admin verify it
-    const uploadRes = await installationProof(app, vendor.token, chain.woId, chain.inv, { lat: 26.205, lng: 78.175 });
+    const uploadRes = await installationProof(app, vendor.token, chain.woId, chain.inv, { lat: 26.205, lng: 78.175 }, { before: 1, after: 1 });
     expect(uploadRes.status).toBe(201);
     const [beforeId, afterId] = uploadRes.body.data.proofIds as string[];
 

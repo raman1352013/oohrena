@@ -8,7 +8,7 @@ import type {
   ProofType,
   WorkOrderStatus,
 } from "@oohrena/shared";
-import { api } from "./api";
+import { api, newIdempotencyKey } from "./api";
 
 export type Slot = {
   scheduleId: string;
@@ -169,7 +169,7 @@ export function useExecutionActions(woId: string) {
         for (const a of v.after) f.append("after", a);
         return api<{ submissionId: string; proofIds: string[] }>(
           `/work-orders/${woId}/installation-proof`,
-          { form: f },
+          { form: f, idempotencyKey: newIdempotencyKey("ins") },
         );
       },
       onSuccess: done,

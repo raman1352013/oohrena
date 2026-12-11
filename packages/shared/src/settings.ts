@@ -34,8 +34,11 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "proof.max_upload_delay_h": 2,
   "proof.inspection_every_days": 7,
   // Layer 1 installation proof (Completion Blueprint §17): minimum photo counts and the GPS distance that flags evidence.
-  "proof.layer1.min_before_photos": 1,
-  "proof.layer1.min_after_photos": 1,
+  // Blueprint §14.1 / Appendix G: at least 2 before (face, surroundings) and 3 after (wide, close, night if lit).
+  "proof.layer1.min_before_photos": 2,
+  "proof.layer1.min_after_photos": 3,
+  // T-040: after this many correction cycles on one site, an exception is opened for Admin.
+  "proof.layer1.escalate_after_corrections": 3,
   "proof.gps_mismatch_m": 100,
   "proof.near_duplicate_max_distance": 4,
   // Layer 2 All Clear (Blueprint §15.2). Window is held to 7–15 days; Q-04 pending, so default 7.

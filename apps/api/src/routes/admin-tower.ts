@@ -169,6 +169,20 @@ export function adminTowerRoutes(cfg: Config) {
     res.json({ data: items.map((b) => bookingView(b, "admin")) });
   });
 
+  /** F4: client-approved quotes that have no booking yet, oldest first. Past-validity ones are marked; they can't be booked. */
+  r.get("/bookings/awaiting", async (_req, res) => {
+    const booked = (await Booking.find({}).select("quoteId").lean()).map((b) => b.quoteId);
+    const quotes = await Quote.find({ status: "approved", _id: { $nin: booked } }).sort({ updatedAt: 1 }).limit(200).lean<QuoteDoc[]>();
+    const today = toDay(todayIST());
+    res.json({
+      data: quotes.map((q) => ({
+        quoteId: q._id, leadId: q.leadId, clientId: q.clientId ?? null, total: q.total,
+        validUntil: fromDay(q.validUntil.getTime()), pastValidity: q.validUntil.getTime() < today,
+        approvedAt: (q as { updatedAt?: Date }).updatedAt ?? null, sites: q.items.length,
+      })),
+    });
+  });
+
   /** Booking ID only from a client-approved quote; holds become booked dates in one transaction. Accepts Idempotency-Key. */
   r.post("/bookings", validateBody(bookingCreateInput), async (req, res) => {
     await withIdempotency(req, res, 201, () => createBooking(req));
@@ -180,6 +194,8 @@ export function adminTowerRoutes(cfg: Config) {
     if (!q) throw notFound("Quote not found");
     if (q.status !== "approved") throw new AppError(409, "INVALID_TRANSITION", `A booking can only be created from a client-approved quote (this one is ${effectiveStatus(q)})`);
     if (await Booking.exists({ quoteId })) throw new AppError(409, "CONFLICT", "A booking already exists for this quote");
+    if (q.validUntil.getTime() < toDay(todayIST()))
+      throw new AppError(409, "CONFLICT", `This quote was valid until ${fromDay(q.validUntil.getTime())}. Extend its validity with an override (the client approves again) before booking`);
     const lead = await Lead.findById(q.leadId).lean();
     const booking = await withTransaction(async (session) => {
       const bookingId = await nextId("BK", session);

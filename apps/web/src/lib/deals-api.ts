@@ -260,6 +260,12 @@ export function useCreateBooking() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin"] }),
   });
 }
+/** F5: booking (media) work orders, WO-. */
+export const useBookingWorkOrders = () =>
+  useQuery({
+    queryKey: ["admin", "bookings", "work-orders"],
+    queryFn: () => api<WorkOrderView[]>("/admin/bookings/work-orders"),
+  });
 export const useAdminBookings = () =>
   useQuery({
     queryKey: ["admin", "bookings"],

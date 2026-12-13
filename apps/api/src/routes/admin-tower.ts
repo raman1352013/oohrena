@@ -169,6 +169,12 @@ export function adminTowerRoutes(cfg: Config) {
     res.json({ data: items.map((b) => bookingView(b, "admin")) });
   });
 
+  /** F5: media work orders issued from bookings (WO-), so Admin sees them next to typed service work orders (SWO-). */
+  r.get("/bookings/work-orders", async (_req, res) => {
+    const wos = await WorkOrder.find({}).sort({ issuedAt: -1 }).limit(300).lean();
+    res.json({ data: wos.map((w) => workOrderView(w as never, "admin")) });
+  });
+
   /** F4: client-approved quotes that have no booking yet, oldest first. Past-validity ones are marked; they can't be booked. */
   r.get("/bookings/awaiting", async (_req, res) => {
     const booked = (await Booking.find({}).select("quoteId").lean()).map((b) => b.quoteId);

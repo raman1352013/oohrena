@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   SWO_STATUS_LABEL,
@@ -13,7 +14,7 @@ import { ask } from "@/components/app/ask";
 import { ArtworkVersions } from "@/components/app/ArtworkVersions";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { assetUrl } from "@/lib/api";
-import { useAdminBookings } from "@/lib/deals-api";
+import { useAdminBookings, useBookingWorkOrders } from "@/lib/deals-api";
 import { fmtDate, selectCls } from "@/lib/format";
 import {
   SWO_TONE,
@@ -45,6 +46,7 @@ export function ServiceWorkOrders() {
         </Btn>
       </div>
       {issuing && <IssueForm onDone={() => setIssuing(false)} />}
+      <BookingWorkOrders />
       <Tabs tabs={QUEUE} value={status} onChange={setStatus} />
       {q.isPending ? (
         <Loading />
@@ -56,6 +58,39 @@ export function ServiceWorkOrders() {
         q.data.map((w) => <WorkOrderCard key={w.serviceWorkOrderId} w={w} />)
       )}
     </div>
+  );
+}
+
+/** F5: media work orders issued from a booking (WO-) are a separate record; listed here so every work order is in one place. */
+function BookingWorkOrders() {
+  const q = useBookingWorkOrders();
+  return (
+    <KCard title="Booking work orders" bodyClass="px-5 divide-y divide-line">
+      {q.isPending ? (
+        <Loading rows={1} />
+      ) : q.isError ? (
+        <Empty title="Couldn't load booking work orders" />
+      ) : !q.data.length ? (
+        <Empty title="No booking work orders" />
+      ) : (
+        q.data.map((w) => (
+          <Row
+            key={w.workOrderId}
+            k={
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[12px] font-semibold">{w.workOrderId}</span>
+                <span className="font-mono text-[12px] text-mute">{w.bookingId}</span>
+                <span className="font-mono text-[12px] text-mute">{w.vendorId}</span>
+                <span className="text-mute">
+                  {w.items.length} site{w.items.length === 1 ? "" : "s"}
+                </span>
+              </span>
+            }
+            v={<Pill tone={w.status === "completed" ? "verified" : w.status === "issue_raised" || w.status === "cancelled" ? "danger" : "neutral"}>{w.status.replace("_", " ")}</Pill>}
+          />
+        ))
+      )}
+    </KCard>
   );
 }
 
@@ -162,6 +197,11 @@ function IssueForm({ onDone }: { onDone: () => void }) {
                   </option>
                 ))}
               </select>
+              {!partners.isPending && (partners.data?.length ?? 0) === 0 && (
+                <Link to="/admin" search={{ tab: "partners" }} className="text-[12px] text-saffron-deep hover:underline">
+                  No partner is Active for {SWO_TYPE_LABEL[type]}. Review Official Partners
+                </Link>
+              )}
             </label>
             <Field
               id="swo-due"

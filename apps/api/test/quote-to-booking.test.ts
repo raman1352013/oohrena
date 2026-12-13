@@ -45,6 +45,12 @@ describe("F4 approved quote to booking", () => {
     expect((await request(app).get("/api/v1/admin/bookings/awaiting").set(bearer(admin))).body.data.some((q: { quoteId: string }) => q.quoteId === x.quoteId)).toBe(false);
     const after = (await request(app).get("/api/v1/leads").set(bearer(x.client.token))).body.data.find((l: { leadId: string }) => l.leadId === x.leadId);
     expect(after).toMatchObject({ status: "won", quoteApproved: false });
+
+    // F5: the booking's media work order shows in the Admin work order list.
+    const wo = await request(app).post(`/api/v1/admin/bookings/${b.body.data.bookingId}/work-order`).set(bearer(admin)).send({ instructions: "Mount and upload proof" });
+    const list = (await request(app).get("/api/v1/admin/bookings/work-orders").set(bearer(admin))).body.data;
+    expect(list.find((w: { workOrderId: string }) => w.workOrderId === wo.body.data[0].workOrderId)).toMatchObject({ bookingId: b.body.data.bookingId, vendorId: vendor.vendorId });
+    expect((await request(app).get("/api/v1/admin/bookings/work-orders").set(bearer(x.client.token))).status).toBe(403);
   });
 
   it("a quote past its validity can't be booked (409) and is marked in the queue", async () => {

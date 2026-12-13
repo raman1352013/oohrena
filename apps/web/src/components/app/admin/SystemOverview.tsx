@@ -1,10 +1,50 @@
-import { useSystemOverview } from "@/lib/admin-users-api";
+import { useState } from "react";
+import { useMissingFiles, useSystemOverview } from "@/lib/admin-users-api";
 import { fmtDate } from "@/lib/format";
-import { Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/kit";
 import { SettingsPanel } from "./SettingsPanel";
 
 const str = (d: Record<string, unknown>, k: string) =>
   typeof d[k] === "string" ? d[k] : undefined;
+
+/** Uploads whose bytes are gone; the vendor or installer has to upload them again. */
+function MissingFiles() {
+  const [run, setRun] = useState(false);
+  const q = useMissingFiles(run);
+  return (
+    <KCard
+      title="Missing files"
+      bodyClass="px-5 divide-y divide-line"
+      right={
+        <Btn variant="ghost" size="sm" disabled={q.isFetching} onClick={() => (run ? void q.refetch() : setRun(true))}>
+          Check
+        </Btn>
+      }
+    >
+      {!run ? null : q.isPending ? (
+        <Loading rows={1} />
+      ) : q.isError ? (
+        <Empty title="Couldn't check files" />
+      ) : !q.data.missing.length ? (
+        <Empty title={`No missing files (${q.data.checked} checked)`} />
+      ) : (
+        q.data.missing.map((f) => (
+          <Row
+            key={f.fileId}
+            k={
+              <span className="flex flex-wrap items-center gap-2">
+                <Pill tone="danger">{f.kind}</Pill>
+                <span className="font-mono text-[12px]">{f.vendorId ?? f.ownerUserId}</span>
+                <span className="text-mute">{f.storage}</span>
+              </span>
+            }
+            v={fmtDate(f.uploadedAt)}
+          />
+        ))
+      )}
+    </KCard>
+  );
+}
 
 export function SystemOverview() {
   const { data, isLoading } = useSystemOverview();
@@ -73,6 +113,8 @@ export function SystemOverview() {
           <Empty title="No backups" />
         )}
       </KCard>
+
+      <MissingFiles />
 
       {data.recentErrors.length > 0 && (
         <KCard title="Recent errors" bodyClass="divide-y divide-line">

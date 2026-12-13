@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import mongoose from "mongoose";
 import type { Config, FileStorage } from "../config.js";
 import { StoredFile } from "../models/files.js";
@@ -123,6 +123,20 @@ export async function saveUpload(cfg: Config, buf: Buffer, o: SaveOpts) {
     ownerUserId: o.ownerUserId, vendorId: o.vendorId ?? null, originalName: o.originalName?.slice(0, 200) ?? null,
   });
   return doc.toObject();
+}
+
+/** Whether a stored file's bytes still exist in its backend (without reading them). */
+export async function bytesExist(cfg: Config, f: { storagePath: string; storage?: string | null }): Promise<boolean> {
+  const where = (f.storage as FileStorage | null | undefined) ?? "disk";
+  try {
+    if (where === "s3") await getS3Client(cfg).send(new HeadObjectCommand({ Bucket: cfg.S3_BUCKET, Key: f.storagePath }));
+    else if (where === "mongo") return !!(await mongoose.connection.db!.collection("uploads.files").findOne({ filename: f.storagePath }, { projection: { _id: 1 } }));
+    else await access(path.resolve(cfg.UPLOAD_DIR, f.storagePath));
+    return true;
+  } catch (e) {
+    if (isMissing(e) || (e as { name?: string }).name === "NotFound") return false;
+    throw e;
+  }
 }
 
 /** Reads from the backend the file was saved to, so switching FILE_STORAGE never orphans older files. */

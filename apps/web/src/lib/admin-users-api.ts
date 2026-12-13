@@ -166,6 +166,24 @@ export function useAssignUserRole() {
   });
 }
 
+export type MissingFile = {
+  fileId: string;
+  kind: string;
+  storage: string;
+  vendorId: string | null;
+  ownerUserId: string;
+  uploadedAt: string;
+};
+
+/** Runs only when asked: checks every stored file's bytes on the server. */
+export function useMissingFiles(enabled: boolean) {
+  return useQuery({
+    queryKey: ["admin", "system", "missing-files"],
+    enabled,
+    queryFn: () => api<{ checked: number; missing: MissingFile[] }>("/admin/system/missing-files"),
+  });
+}
+
 export function useSystemOverview() {
   return useQuery({
     queryKey: ["admin", "system", "overview"],

@@ -73,6 +73,8 @@ const Env = z.object({
   S3_ENDPOINT: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** Set by Render on its hosts. Its local disk is wiped on every deploy, so disk storage is refused there. */
+  RENDER: z.string().optional(),
   /** Redis URL for multi-instance distributed rate limiting. If unset, uses memory store. */
   REDIS_URL: z.string().optional(),
 });
@@ -107,6 +109,8 @@ export function loadConfig(overrides: Record<string, unknown> = {}): Config {
     .filter(Boolean);
   const fileStorage: FileStorage = env.FILE_STORAGE ?? (env.S3_BUCKET ? "s3" : secure ? "mongo" : "disk");
   if (fileStorage === "s3" && !env.S3_BUCKET) throw new Error("FILE_STORAGE=s3 needs S3_BUCKET");
+  if (fileStorage === "disk" && env.RENDER)
+    throw new Error("File storage is 'disk' on Render, whose disk is wiped on every deploy. Set NODE_ENV=staging (GridFS) or S3_BUCKET, and don't set FILE_STORAGE=disk");
   return {
     ...env,
     fileStorage,

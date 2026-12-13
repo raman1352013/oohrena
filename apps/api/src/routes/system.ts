@@ -5,6 +5,8 @@ import { consentInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { buildInfo } from "../lib/build-info.js";
 import type { Config } from "../config.js";
+import { bytesExist } from "../lib/storage.js";
+import { StoredFile } from "../models/files.js";
 import { requireAuth, requirePermission } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
 import { Consent, SystemEvent } from "../models/foundation.js";
@@ -40,7 +42,7 @@ export function consentRoutes() {
 }
 
 /** GET /api/v1/admin/system/deployments — read-only deployment history. */
-export function adminSystemRoutes(cfg: Pick<Config, "fileStorage" | "NODE_ENV">) {
+export function adminSystemRoutes(cfg: Config) {
   const r = Router();
   r.get("/system/deployments", requirePermission("system.deployments.read"), async (_req, res) => {
     const items = await SystemEvent.find({ type: { $in: ["deploy", "backup", "restore"] } }).sort({ at: -1 }).limit(100).lean();
@@ -64,6 +66,19 @@ export function adminSystemRoutes(cfg: Pick<Config, "fileStorage" | "NODE_ENV">)
         recentErrors,
       },
     });
+  });
+
+  /** Files whose metadata exists but whose bytes are gone (e.g. saved to a host disk a deploy wiped). Re-upload is the only fix. */
+  r.get("/system/missing-files", requirePermission("system.deployments.read"), async (req, res) => {
+    const files = await StoredFile.find().sort({ uploadedAt: -1 }).limit(5000).select("kind storage storagePath vendorId ownerUserId uploadedAt").lean();
+    const missing = [];
+    for (const f of files) {
+      if (!(await bytesExist(cfg, f))) {
+        missing.push({ fileId: f._id, kind: f.kind, storage: f.storage, vendorId: f.vendorId ?? null, ownerUserId: f.ownerUserId, uploadedAt: f.uploadedAt });
+      }
+    }
+    await audit(req, { action: "system.missing_files.check", entity: "system", entityId: null, after: { checked: files.length, missing: missing.length } });
+    res.json({ data: { checked: files.length, missing } });
   });
 
   /** Record deploy or backup event (e.g. from CI or backup job). */

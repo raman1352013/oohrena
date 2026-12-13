@@ -8,6 +8,7 @@ import { logger } from "../lib/logger.js";
 import { runAllClearSla } from "./all-clear.js";
 import { expireHolds } from "./availability.js";
 import { runPermitExpiry } from "./permit.js";
+import { runStartWithoutInstall } from "./start-alert.js";
 import { getSetting } from "./settings.js";
 
 export const DEFAULT_INSTANCE_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString("hex")}`;
@@ -220,6 +221,14 @@ export function registerDefaultJobs() {
       }).select("_id status").lean();
       return { processedCount: overdueWOs.length };
     },
+  });
+
+  // 5a. start_without_install: daily, one exception per booking whose start passed with nothing installed (F13)
+  registerJob({
+    name: "start_without_install",
+    intervalMs: 24 * 60 * 60 * 1000,
+    lockTtlMs: 30 * 60 * 1000,
+    handler: () => runStartWithoutInstall(),
   });
 
   // 5b. all_clear_sla: hourly, Layer 2 reminders → overdue → escalated (never an automatic All Clear)

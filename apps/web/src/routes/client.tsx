@@ -17,11 +17,11 @@ import { ClientPayments } from "@/components/app/FinanceCards";
 import { ClientProfileCard } from "@/components/app/client/ClientProfileCard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
-import { Btn, Empty, KCard, Loading, Pill, PilotBanner, Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Notice, Pill, PilotBanner, Stats } from "@/components/app/kit";
 import { QuotePill } from "@/components/app/QuoteBreakdown";
 import { dayRange, inr } from "@/lib/format";
 import { useMyLeads } from "@/lib/marketplace-api";
-import { useMyBookings, useMyQuotes } from "@/lib/deals-api";
+import { useClientProfile, useMyBookings, useMyQuotes } from "@/lib/deals-api";
 import { useMyPayments } from "@/lib/finance-api";
 
 const CLIENT_TABS = ["overview", "inquiries", "quotations", "bookings", "payments", "wallet", "profile"] as const;
@@ -85,6 +85,7 @@ function ClientPortal() {
     >
       <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-5">
         <ClientHeading />
+        {tab !== "profile" && tab !== "wallet" && <BillingDetailsNotice />}
         {tab !== "profile" && tab !== "wallet" && <ClientSummary />}
         {tab === "overview" && <ClientOverview />}
         {tab === "inquiries" && <MyInquiries />}
@@ -267,5 +268,22 @@ function ClientSummary() {
         },
       ]}
     />
+  );
+}
+
+/** #28: a GST invoice needs the client's GSTIN and billing address; ask before one is raised. */
+function BillingDetailsNotice() {
+  const p = useClientProfile();
+  const quotes = useMyQuotes();
+  if (!p.data || !quotes.data?.length) return null;
+  const missing = [!p.data.gstin && "GSTIN", !p.data.billingAddress && "billing address"].filter(Boolean);
+  if (!missing.length) return null;
+  return (
+    <Notice tone="hold">
+      Add your {missing.join(" and ")} for GST invoices.{" "}
+      <Link to="/client" search={{ tab: "profile" }} className="underline font-semibold">
+        Profile
+      </Link>
+    </Notice>
   );
 }

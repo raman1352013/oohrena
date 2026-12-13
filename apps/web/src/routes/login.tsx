@@ -185,7 +185,11 @@ function LoginPage() {
           autoComplete="email"
           value={form.email}
           error={errors["email"]}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
+          onChange={(e) => {
+            setForm({ ...form, email: e.target.value });
+            // #19: a stale error clears as soon as the field is edited.
+            if (errors["email"]) setErrors(({ email: _e, ...rest }) => rest);
+          }}
         />
         <Field
           id="password"
@@ -194,7 +198,10 @@ function LoginPage() {
           autoComplete="current-password"
           value={form.password}
           error={errors["password"]}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
+          onChange={(e) => {
+            setForm({ ...form, password: e.target.value });
+            if (errors["password"]) setErrors(({ password: _p, ...rest }) => rest);
+          }}
         />
         <div className="text-right -mt-2">
           <Link

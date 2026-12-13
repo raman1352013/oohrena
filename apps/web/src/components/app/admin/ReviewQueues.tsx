@@ -191,7 +191,7 @@ export function VendorKycQueue() {
             </div>
           )}
           {v.kycReason && (
-            <div className="text-[11px] text-destructive">Reason: {v.kycReason}</div>
+            <div className={cn("text-[11px]", v.kycStatus === "rejected" ? "text-destructive" : "text-mute")}>Reason: {v.kycReason}</div>
           )}
         </div>
       ),
@@ -750,11 +750,12 @@ export function ListingReviewQueue({
     {
       id: "actions",
       header: "",
-      className: "text-right whitespace-nowrap",
+      // #13: buttons wrap inside the cell instead of being clipped at 1366 px.
+      className: "text-right min-w-[180px] max-w-[260px]",
       cell: (l) => {
         const vendorBlocked = l.vendor?.kycStatus !== "approved";
         return (
-          <div className="inline-flex flex-wrap justify-end gap-1.5">
+          <div className="flex flex-wrap justify-end gap-1.5">
             <Btn
               variant="ghost"
               className="h-8 px-2 text-[12px]"

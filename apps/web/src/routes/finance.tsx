@@ -838,7 +838,7 @@ function Banks() {
       title="Vendor bank accounts"
       bodyClass="divide-y divide-line"
       right={
-        <select aria-label="Status" className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+        <select aria-label="Status" className={cn(selectCls, "w-auto sm:w-56")} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
           <option value="unverified">Awaiting verification</option>
           <option value="verified">Verified</option>
           <option value="all">All</option>

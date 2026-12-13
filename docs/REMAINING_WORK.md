@@ -38,6 +38,23 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 - [x] **Upload retry on poor network** (T-059: Layer 1, All Clear and monitoring uploads carry an Idempotency-Key; the web retries a dropped or gateway-timed-out request up to 3 times with backoff and the same key, so a retry never stores a second record) — `blueprint-checks.test.ts`, `apps/web/src/lib/api.test.ts`
 - [ ] 16 Admin roles (Ch. 3, Appendix B) — waits for Founder decision D-11
 
+### Fix list of 13 Dec 2026 (live app test) — details in `docs/HANDOFF_REMAINING_TASKS.md`
+
+- [x] F1 running commit on health + Admin → System; proof reports under Reports — `proof-report.test.ts`, `foundation.test.ts`
+- [x] F2 disk storage refused on Render; missing-files check — `storage-guard.test.ts` (Render setting change still needed)
+- [ ] F3 Atlas backups + restore drill (hosting step)
+- [x] F4 approved-quote queue, past-validity booking refused, "Quote approved" on the inquiry — `quote-to-booking.test.ts` (D-02/D-03 open)
+- [x] F5 booking work orders listed with service work orders — `quote-to-booking.test.ts` (partners to approve)
+- [ ] F6 rate cards — appear once a partner is approved
+- [x] F7 pilot cities from rollout data; undeclared live sites list; suspect-listing script — `live-data-checks.test.ts`
+- [x] F8 settings drift + remove unknown keys — `live-data-checks.test.ts`
+- [x] F9 Finance bank-verification queue — `finance.test.ts`
+- [x] F10 refunds list matching the count — `finance.test.ts`
+- [x] F11 one 10-digit mobile rule — `packages/shared/src/mobile.test.ts`
+- [ ] F12 required KYC documents — waits for the Founder's list
+- [x] F13 exception when a booking starts with nothing installed — `start-alert.test.ts`
+- [x] P2 small UI fixes #13–#20, #27–#31
+
 ---
 
 ## 0. Acceptance tests (MVP doc §4) — where each stands

@@ -35,7 +35,7 @@ import { settingsRoutes } from "./routes/settings.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { referralRoutes, walletRoutes } from "./routes/referrals.js";
 import { adminLocationRoutes, publicLocationRoutes } from "./routes/locations.js";
-import { adminCityRoutes } from "./routes/cities.js";
+import { adminCityRoutes, publicCityRoutes } from "./routes/cities.js";
 import { allClearRoutes } from "./routes/all-clear.js";
 import { monitoringAdminRoutes } from "./routes/monitoring.js";
 import { verificationRoutes } from "./routes/verification.js";
@@ -110,6 +110,7 @@ export function createApp(cfg: Config) {
   v1.use("/files", fileRoutes(cfg));
   v1.use("/admin/vendors", adminVendorRoutes());
   v1.use("/admin/cities", adminCityRoutes());
+  v1.use("/cities", publicCityRoutes());
   v1.use("/all-clears", allClearRoutes(cfg));
   v1.use("/admin/monitoring-inspections", monitoringAdminRoutes(cfg));
   v1.use("/", verificationRoutes());

@@ -112,6 +112,13 @@ export const useOwnershipQueue = (status?: "declared" | "verified" | "rejected" 
     queryFn: () => api<AssetOwnershipItem[]>(`/asset-ownership${status ? `?status=${status}` : ""}`),
   });
 
+/** F7: live listings with no ownership declaration (approved before the gate). */
+export const useUndeclaredOwnership = () =>
+  useQuery({
+    queryKey: [...OWN, "undeclared"],
+    queryFn: () => api<{ inventoryId: string; title: string; city: string; vendorId: string }[]>("/asset-ownership/undeclared"),
+  });
+
 export function useVerifyOwnership() {
   const qc = useQueryClient();
   return useMutation({

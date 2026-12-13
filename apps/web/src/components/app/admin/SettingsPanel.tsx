@@ -1,15 +1,77 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { isSensitiveSetting, type SystemSettingItem } from "@oohrena/shared";
-import { Btn, Empty, KCard, Loading, Pill, Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { fmtDate } from "@/lib/format";
-import { useApproveSetting, useSystemSettings, useUpdateSetting } from "@/lib/settings-api";
+import { useApproveSetting, useRemoveUnknownSetting, useSettingsDrift, useSystemSettings, useUpdateSetting } from "@/lib/settings-api";
 
 function formatVal(v: unknown): string {
   if (v === null || v === undefined) return "—";
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
+}
+
+/** F8: what live stores vs what the code says. Unknown keys can be removed; a default is proposed through the usual maker-checker. */
+function SettingsDrift() {
+  const q = useSettingsDrift();
+  const update = useUpdateSetting();
+  const remove = useRemoveUnknownSetting();
+  if (q.isPending) return <Loading rows={1} />;
+  if (q.isError) return <Empty title="Couldn't compare settings" />;
+  const { unknown, differs } = q.data;
+  if (!unknown.length && !differs.length) return null;
+
+  async function drop(key: string) {
+    const r = await ask({ title: `Remove ${key}`, action: "Remove", danger: true });
+    if (r) remove.mutate({ key, reason: r.reason }, { onSuccess: () => toast.success(`${key} removed`), onError: (e) => toast.error(e.message) });
+  }
+  async function propose(key: string, value: unknown) {
+    const r = await ask({ title: `Use code default for ${key}`, action: "Propose", body: formatVal(value) });
+    if (r) update.mutate({ key, value, reason: r.reason }, { onSuccess: (s) => toast.success(s.status === "pending_approval" ? "Sent for approval" : "Updated"), onError: (e) => toast.error(e.message) });
+  }
+
+  return (
+    <KCard title="Settings that differ from the code" bodyClass="px-5 divide-y divide-line">
+      {unknown.map((s) => (
+        <Row
+          key={s.key}
+          k={
+            <span className="flex flex-wrap items-center gap-2">
+              <Pill tone="danger">Not used</Pill>
+              <span className="font-mono text-[12px]">{s.key}</span>
+              <span className="text-mute font-mono text-[12px]">{formatVal(s.value)}</span>
+            </span>
+          }
+          v={
+            <Btn variant="ghost" size="sm" disabled={remove.isPending} onClick={() => void drop(s.key)}>
+              Remove
+            </Btn>
+          }
+        />
+      ))}
+      {differs.map((s) => (
+        <Row
+          key={s.key}
+          k={
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[12px]">{s.key}</span>
+              <span className="font-mono text-[12px]">{formatVal(s.value)}</span>
+              <span className="text-mute text-[12px]">code: {formatVal(s.codeDefault)}</span>
+              {s.pendingValue !== null && <Pill tone="hold">Pending</Pill>}
+            </span>
+          }
+          v={
+            s.pendingValue === null ? (
+              <Btn variant="ghost" size="sm" disabled={update.isPending} onClick={() => void propose(s.key, s.codeDefault)}>
+                Use default
+              </Btn>
+            ) : null
+          }
+        />
+      ))}
+    </KCard>
+  );
 }
 
 export function SettingsPanel() {
@@ -99,6 +161,7 @@ export function SettingsPanel() {
 
   return (
     <div className="space-y-5">
+      <SettingsDrift />
       <Stats
         items={[
           { label: "Total Settings", value: items.length },

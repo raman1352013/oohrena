@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import { settingApproveInput, settingUpdateInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { requirePermission } from "../middleware/auth.js";
@@ -7,6 +8,8 @@ import {
   approveSetting,
   getAllSettings,
   proposeOrUpdateSetting,
+  removeUnknownSetting,
+  settingsDrift,
 } from "../services/settings.js";
 
 export function settingsRoutes() {
@@ -15,6 +18,18 @@ export function settingsRoutes() {
   r.get("/", requirePermission("settings.read"), async (_req, res) => {
     const data = await getAllSettings();
     res.json({ data });
+  });
+
+  r.get("/drift", requirePermission("settings.read"), async (_req, res) => {
+    res.json({ data: await settingsDrift() });
+  });
+
+  /** F8: an unknown (leftover) key is removed with a reason; the old value stays in the audit log. */
+  r.delete("/:key", requirePermission("settings.manage"), validateBody(z.object({ reason: z.string().trim().min(3, "Give a reason").max(500) }).strict()), async (req, res) => {
+    const key = String(req.params.key);
+    const doc = await removeUnknownSetting(key);
+    await audit(req, { action: "setting.remove_unknown", entity: "system_setting", entityId: key, before: { value: doc.value, version: doc.version }, reason: (req.body as { reason: string }).reason });
+    res.json({ data: { key, removed: true } });
   });
 
   r.put("/:key", requirePermission("settings.manage"), validateBody(settingUpdateInput), async (req, res) => {

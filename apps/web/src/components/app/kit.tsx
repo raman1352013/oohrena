@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { ImageOff, Inbox, LoaderCircle, MapPin, type LucideIcon } from "lucide-react";
 import { assetUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { usePilotCityNames } from "@/lib/cities-api";
 
 export function KCard({
   title,
@@ -387,10 +388,10 @@ export function ChipGroup<T extends string>({
   );
 }
 
-const PILOT_CITIES = ["Orai", "Jhansi", "Gwalior", "Guna", "Shivpuri"] as const;
-
 /** Active MVP pilot strip linking directly into each pilot city marketplace. */
 export function PilotBanner() {
+  const PILOT_CITIES = usePilotCityNames();
+  if (!PILOT_CITIES.length) return null;
   return (
     <div className="rounded-xl bg-gradient-to-r from-saffron to-saffron-deep text-white px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px] shadow-xs">
       <div className="flex items-center gap-2 font-semibold tracking-wide">

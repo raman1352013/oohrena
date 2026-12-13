@@ -39,6 +39,16 @@ const shape = (d: Row): CityRolloutItem => ({
   })),
 });
 
+/** F7: GET /api/v1/cities/rollout — public names of Pilot and Public cities, so headers and filters read the rollout data. */
+export function publicCityRoutes() {
+  const r = Router();
+  r.get("/rollout", async (_req, res) => {
+    const rows = await CityRollout.find({ status: { $in: ["pilot", "public"] } }).sort({ city: 1 }).select("city stateCode status").lean<Row[]>();
+    res.json({ data: rows.map((c) => ({ city: c.city, stateCode: c.stateCode, status: c.status as CityStatus })) });
+  });
+  return r;
+}
+
 /** Master MVP Blueprint A09: /api/v1/admin/cities — city rollout status (Inactive, Internal, Pilot, Public). */
 export function adminCityRoutes() {
   const r = Router();

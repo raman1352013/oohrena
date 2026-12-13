@@ -88,6 +88,31 @@ export async function getAllSettings(): Promise<SystemSettingItem[]> {
   return docs.map(formatSettingItem);
 }
 
+/**
+ * F8: stored settings the code no longer knows (e.g. leftovers of a reverted commit) and stored values
+ * that differ from the code default. A stored value always wins, so these explain "the code says X, live does Y".
+ */
+export async function settingsDrift() {
+  const docs = await SystemSetting.find().sort({ key: 1 }).lean();
+  const defaults = DEFAULT_SYSTEM_SETTINGS as Record<string, unknown>;
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  return {
+    unknown: docs.filter((d) => !(d.key in defaults)).map((d) => ({ key: d.key, value: d.value })),
+    differs: docs
+      .filter((d) => d.key in defaults && !same(d.value, defaults[d.key]))
+      .map((d) => ({ key: d.key, value: d.value, codeDefault: defaults[d.key], pendingValue: d.pendingValue ?? null })),
+  };
+}
+
+/** F8: removes a stored setting the code doesn't know. Known keys can only be changed, never removed. */
+export async function removeUnknownSetting(key: string) {
+  if (key in DEFAULT_SYSTEM_SETTINGS) throw badRequest("Only settings the code no longer uses can be removed");
+  const doc = await SystemSetting.findOneAndDelete({ _id: key }).lean();
+  if (!doc) throw notFound(`Setting not found: ${key}`);
+  cache.delete(key);
+  return doc;
+}
+
 export async function proposeOrUpdateSetting(
   key: string,
   value: unknown,

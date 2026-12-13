@@ -446,6 +446,14 @@ export function assetOwnershipRoutes() {
     });
   });
 
+  /** F7: approved (live) listings with no ownership declaration — approved before the T-015 gate. Staff only. */
+  r.get("/undeclared", requirePermission("ownership.read"), async (req, res) => {
+    if (req.user!.role === "vendor") throw notFound();
+    const live = await Inventory.find({ status: "approved" }, { title: 1, city: 1, vendorId: 1 }).sort({ vendorId: 1 }).limit(5000).lean();
+    const declared = new Set((await AssetOwnership.find({ _id: { $in: live.map((i) => i._id) } }).select("_id").lean()).map((o) => o._id));
+    res.json({ data: live.filter((i) => !declared.has(i._id)).map((i) => ({ inventoryId: i._id, title: i.title, city: i.city, vendorId: i.vendorId })) });
+  });
+
   /** Vendor declares who owns the site. Any change goes back to "declared" for re-verification. */
   r.put("/me/:inventoryId", requirePermission("ownership.declare"), validateBody(assetOwnershipInput), async (req, res) => {
     const v = await currentVendor(req);

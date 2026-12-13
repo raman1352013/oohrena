@@ -28,6 +28,7 @@ import {
   useAddServiceItem,
   useAddStarterItems,
   useOwnershipQueue,
+  useUndeclaredOwnership,
   useRateCards,
   useRateComparison,
   useRateDecision,
@@ -392,6 +393,31 @@ const OWN_QUEUE: { id: "declared" | "verified" | "rejected"; label: string }[] =
   { id: "rejected", label: "Rejected" },
 ];
 
+/** F7: sites that went live before the ownership gate. Whether to suspend them waits on the Founder; the vendor declares under Site ownership. */
+function UndeclaredLive() {
+  const q = useUndeclaredOwnership();
+  if (q.isPending) return <Loading rows={1} />;
+  if (q.isError) return <Empty title="Couldn't load undeclared sites" />;
+  if (!q.data.length) return null;
+  return (
+    <KCard title={`Live without ownership declaration (${q.data.length})`} bodyClass="px-5 divide-y divide-line">
+      {q.data.map((i) => (
+        <Row
+          key={i.inventoryId}
+          k={
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[12px]">{i.inventoryId}</span>
+              <span>{i.title}</span>
+              <span className="text-mute">{i.city}</span>
+            </span>
+          }
+          v={<span className="font-mono text-[12px]">{i.vendorId}</span>}
+        />
+      ))}
+    </KCard>
+  );
+}
+
 export function OwnershipAdmin() {
   const role = useRole();
   const verifyRight = !!role && can(role, "ownership.verify");
@@ -407,6 +433,7 @@ export function OwnershipAdmin() {
 
   return (
     <div className="space-y-4">
+      <UndeclaredLive />
       <Tabs tabs={OWN_QUEUE} value={status} onChange={setStatus} />
       {q.isPending ? (
         <Loading />

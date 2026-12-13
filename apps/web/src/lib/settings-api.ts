@@ -32,3 +32,25 @@ export function useApproveSetting() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "settings"] }),
   });
 }
+
+export type SettingsDrift = {
+  unknown: { key: string; value: unknown }[];
+  differs: { key: string; value: unknown; codeDefault: unknown; pendingValue: unknown }[];
+};
+
+/** F8: stored settings the code no longer knows, and stored values that differ from the code default. */
+export function useSettingsDrift() {
+  return useQuery({
+    queryKey: ["admin", "settings", "drift"],
+    queryFn: () => api<SettingsDrift>("/admin/settings/drift"),
+  });
+}
+
+export function useRemoveUnknownSetting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, reason }: { key: string; reason: string }) =>
+      api(`/admin/settings/${encodeURIComponent(key)}`, { method: "DELETE", body: { reason } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "settings"] }),
+  });
+}

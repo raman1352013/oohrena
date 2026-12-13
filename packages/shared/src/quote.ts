@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PRICING_UNITS, type PricingUnit } from "./inventory";
 import { daysInclusive, isoDate, toDay } from "./availability";
+import { mobile } from "./schemas/auth";
 
 /** Module 6 — quotation & booking rules. Totals are always computed with these functions on the server. */
 export const GST_PCT = 18; // shown as CGST 9% + SGST 9%
@@ -150,7 +151,7 @@ export const leadStatusInput = z.object({ status: z.enum(["under_review", "lost"
 export const adminLeadCreateInput = z.object({
   source: z.enum(["phone", "whatsapp", "growth_partner", "agency", "other"]),
   clientId: z.string().trim().optional(),
-  contact: z.object({ name: z.string().trim().min(2).max(120), company: z.string().trim().max(160).optional(), email: z.string().trim().email().optional(), mobile: z.string().trim().regex(/^\+?[0-9]{10,13}$/, "Enter a valid mobile number") }),
+  contact: z.object({ name: z.string().trim().min(2).max(120), company: z.string().trim().max(160).optional(), email: z.string().trim().email().optional(), mobile }),
   inventoryIds: z.array(z.string().trim()).max(20).default([]),
   city: z.string().trim().max(80).optional(),
   from: isoDate, to: isoDate,

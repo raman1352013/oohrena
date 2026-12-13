@@ -180,7 +180,7 @@ describe("System", () => {
   it("health check reports db status without sensitive data", async () => {
     const r = await request(app).get("/api/v1/system/health");
     expect(r.status).toBe(200);
-    expect(Object.keys(r.body.data).sort()).toEqual(["db", "status", "time"]);
+    expect(Object.keys(r.body.data).sort()).toEqual(["commit", "db", "startedAt", "status", "time"]);
   });
 
   it("unknown routes and malformed JSON return the standard error envelope", async () => {

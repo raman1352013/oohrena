@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { dayMs, fromDay, isoDate, toDay } from "./availability";
 import type { WorkOrderStatus } from "./quote";
+import { mobile } from "./schemas/auth";
 
 /**
  * Module 7 — execution & proof of display.
@@ -122,7 +123,7 @@ export const installationProofInput = z
   .object({
     inventoryId: z.string().trim().min(1).max(30),
     installerName: z.string().trim().min(2, "Enter the installer's name").max(120),
-    installerMobile: z.string().trim().regex(/^\+?\d{10,13}$/, "Enter a valid mobile number").optional(),
+    installerMobile: mobile.optional(),
     quantityInstalled: z.coerce.number().int().min(0).max(10000).optional(),
     capturedAt: z.string().datetime({ offset: true }).optional(),
     lat: z.coerce.number().min(-90).max(90).optional(),

@@ -6,13 +6,31 @@ import { SELECTABLE_VENDOR_CATEGORIES } from "../vendor.js";
 /** Indian formats; validated server-side, mirrored in forms. */
 export const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
-export const MOBILE_RE = /^\+?[0-9]{10,13}$/;
+/** Indian mobile: optional +91 / 91 / 0, then exactly 10 digits starting 6–9 (blueprint 4.6). */
+export const MOBILE_RE = /^(?:\+?91|0)?[6-9][0-9]{9}$/;
+
+/** "+91 98765-43210", "09876543210", "9876543210" → "+919876543210"; anything else → null. */
+export function normalizeMobile(v: string): string | null {
+  const m = v.replace(/[\s-]/g, "").match(/^(?:\+?91|0)?([6-9][0-9]{9})$/);
+  return m ? `+91${m[1]}` : null;
+}
 
 const trimmed = (max: number) =>
   z.string({ error: "This field is required" }).trim().min(1, "This field is required").max(max, `Use ${max} characters or fewer`);
 
 export const email = z.string({ error: "Enter your email address" }).trim().toLowerCase().email("Enter a valid email address").max(254);
-export const mobile = z.string().trim().regex(MOBILE_RE, "Enter a valid mobile number");
+/** One rule for every form (lead, client, vendor, installer); stored as +91XXXXXXXXXX. */
+export const mobile = z
+  .string()
+  .trim()
+  .transform((v, ctx) => {
+    const n = normalizeMobile(v);
+    if (!n) {
+      ctx.addIssue({ code: "custom", message: "Enter a valid 10-digit mobile number" });
+      return z.NEVER;
+    }
+    return n;
+  });
 export const gstin = z.string().trim().toUpperCase().regex(GSTIN_RE, "Enter a valid 15-character GSTIN");
 export const pan = z.string().trim().toUpperCase().regex(PAN_RE, "Enter a valid PAN");
 

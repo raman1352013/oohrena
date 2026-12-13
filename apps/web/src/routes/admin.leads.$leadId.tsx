@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import type { RateCardItem } from "@oohrena/shared";
+import { MOBILE_RE, type RateCardItem } from "@oohrena/shared";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import {
@@ -147,7 +147,15 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
           <Row k="Company" v={l.client?.companyName ?? l.contact?.company ?? "—"} />
           <Row k="Contact" v={l.contact?.name ?? "—"} />
           <Row k="Email" v={l.contact?.email ?? "—"} />
-          <Row k="Mobile" v={l.contact?.mobile ?? "—"} />
+          <Row
+            k="Mobile"
+            v={
+              <span className="inline-flex items-center gap-2">
+                {l.contact?.mobile ?? "—"}
+                {l.contact?.mobile && !MOBILE_RE.test(l.contact.mobile.replace(/[\s-]/g, "")) && <Pill tone="danger">Invalid mobile</Pill>}
+              </span>
+            }
+          />
           <Row k="GSTIN" v={l.client?.gstin ?? "—"} />
         </KCard>
         <KCard title="Requirement">

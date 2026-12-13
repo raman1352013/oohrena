@@ -37,6 +37,7 @@ export type UserSessionItem = {
 };
 
 export type SystemOverviewData = {
+  running: { commit: string | null; startedAt: string; storage: "s3" | "mongo" | "disk"; environment: string };
   deployments: Array<{ _id: string; type: "deploy"; detail: Record<string, unknown>; at: string }>;
   backups: Array<{
     _id: string;

@@ -121,7 +121,7 @@ export function createApp(cfg: Config) {
   v1.use("/rate-cards", rateCardRoutes());
   v1.use("/asset-ownership", assetOwnershipRoutes());
   v1.use("/admin", adminUserRoutes(cfg));
-  v1.use("/admin", adminSystemRoutes());
+  v1.use("/admin", adminSystemRoutes(cfg));
   v1.use("/admin", adminInventoryRoutes(cfg));
   v1.use("/admin", adminLeadRoutes());
   v1.use("/admin", adminTowerRoutes(cfg));

@@ -52,6 +52,13 @@ export const useProofReports = (campaignId: string | undefined) =>
     queryFn: () => api<ProofReportView[]>(`/campaigns/${campaignId}/proof-reports`),
   });
 
+/** Latest proof report of every campaign the caller can see (staff: all; client: own). */
+export const useAllProofReports = () =>
+  useQuery({
+    queryKey: ["proof-reports", "all"],
+    queryFn: () => api<ProofReportView[]>("/proof-reports"),
+  });
+
 export function useProofReportActions() {
   const qc = useQueryClient();
   const done = () => void qc.invalidateQueries({ queryKey: ["proof-reports"] });

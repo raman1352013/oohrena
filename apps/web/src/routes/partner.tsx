@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { LEAD_STATUSES } from "@oohrena/shared";
 import { inr } from "@/lib/format";
 import { Btn, KCard, Notice, Pill, Stats } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
@@ -241,12 +242,7 @@ function Partner() {
                   accessorKey: "status",
                   sortable: true,
                   filterable: true,
-                  filterOptions: [
-                    { label: "New", value: "new" },
-                    { label: "Quoted", value: "quoted" },
-                    { label: "Won", value: "won" },
-                    { label: "Lost", value: "lost" },
-                  ],
+                  filterOptions: LEAD_STATUSES.map((s) => ({ label: s.replace("_", " "), value: s })),
                   cell: (l) => (
                     <Pill
                       tone={
@@ -257,7 +253,7 @@ function Partner() {
                             : "neutral"
                       }
                     >
-                      {l.status}
+                      {l.status.replace("_", " ")}
                     </Pill>
                   ),
                 },

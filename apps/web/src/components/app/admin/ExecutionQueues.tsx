@@ -239,7 +239,7 @@ export function IssueTracker() {
       right={
         <div className="flex gap-1 text-[12px]">
           {[
-            { id: undefined, label: "Open" },
+            { id: undefined, label: "Unresolved" },
             ...ISSUE_STATUSES.map((s) => ({ id: s, label: s.replace("_", " ") })),
           ].map((f) => (
             <button

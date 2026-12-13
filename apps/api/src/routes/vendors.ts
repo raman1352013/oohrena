@@ -151,7 +151,13 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
         createdAt: m.createdAt,
       };
     });
-    res.json({ data });
+    // #31: the account owner who registered the vendor may have no team row; show them as Owner.
+    const owners = await User.find({ orgId: v._id, role: "vendor", vendorRole: "owner", _id: { $nin: userIds } }).lean();
+    const ownerRows = owners.map((u) => ({
+      vendorUserId: `owner-${u._id}`, userId: u._id, role: "owner", status: "active",
+      name: u.fullName, fullName: u.fullName, email: u.email, mobile: u.mobile ?? "", createdAt: (u as { createdAt?: Date }).createdAt ?? null,
+    }));
+    res.json({ data: [...ownerRows, ...data] });
   });
 
   r.post("/me/team/invite", requireVendorRole("owner"), validateBody(inviteVendorStaffInput), async (req, res) => {

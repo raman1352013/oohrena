@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ROLE_HOME, ROLE_LABEL, useLogout, useSession } from "@/lib/auth";
+import { ROLE_HOME, ROLE_LABEL, isPublicPath, useLogout, useSession } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
 import { Btn, PinLogo } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
@@ -134,8 +134,13 @@ export function AccountMenu({ dark = false }: { dark?: boolean | undefined }) {
 
 export function AppHeader() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const { data: user } = useSession();
+  const { data: user, isPending } = useSession();
   const isAdmin = user?.role === "admin";
+
+  // #20: on a protected page, show no public links or "Sign in" while the session loads.
+  if (isPending && !isPublicPath(path)) {
+    return <header className="app-top-header no-print bg-navy h-14 sticky top-0 z-40 md:hidden" />;
+  }
 
   return (
     <header className="app-top-header no-print bg-navy text-navy-foreground h-14 px-4 md:px-6 flex items-center gap-3 md:gap-6 sticky top-0 z-40">

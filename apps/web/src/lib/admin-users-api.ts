@@ -56,7 +56,9 @@ export function useAdminUsers(
   if (params.role) sp.set("role", params.role);
   if (params.q) sp.set("q", params.q);
   if (params.page) sp.set("page", String(params.page));
-  const query = sp.toString() ? `?${sp.toString()}` : "";
+  // #14: load the whole list the table pages through (the API caps a page at 100).
+  sp.set("pageSize", "100");
+  const query = `?${sp.toString()}`;
 
   return useQuery({
     queryKey: ["admin", "users", params],

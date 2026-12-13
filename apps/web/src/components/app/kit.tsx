@@ -202,7 +202,7 @@ export function Stats({ items }: { items: StatItem[] }) {
               </div>
             )}
             <div className="min-w-0">
-              <div className="text-[12px] text-mute font-medium truncate">{x.label}</div>
+              <div className="text-[12px] text-mute font-medium leading-snug">{x.label}</div>
               <div
                 className={cn(
                   "text-2xl font-bold mt-0.5 tabular-nums tracking-tight animate-in fade-in duration-300",

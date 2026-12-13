@@ -83,18 +83,21 @@ export function InventoryDashboard({ hideTiles = false }: { hideTiles?: boolean 
           {d.byCategory.length === 0 ? (
             <Empty title="No live sites" />
           ) : (
-            <div className="h-48">
+            // #16: horizontal bars so every format name fits without overlapping.
+            <div style={{ height: Math.max(120, d.byCategory.length * 30) }}>
               <ResponsiveContainer>
-                <BarChart data={d.byCategory} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
-                  <XAxis
+                <BarChart data={d.byCategory} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <YAxis
+                    type="category"
                     dataKey="name"
+                    width={110}
+                    interval={0}
                     tick={{ fontSize: 11 }}
                     tickFormatter={(v: string) => v.split(" /")[0] ?? v}
-                    interval={0}
                   />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                   <Tooltip cursor={{ fill: "var(--muted)" }} />
-                  <Bar dataKey="count" name="Sites" radius={[4, 4, 0, 0]} maxBarSize={44}>
+                  <Bar dataKey="count" name="Sites" radius={[0, 4, 4, 0]} maxBarSize={22}>
                     {d.byCategory.map((c, i) => (
                       <Cell key={c.category} fill={CAT_COLORS[i % CAT_COLORS.length]} />
                     ))}
@@ -347,7 +350,7 @@ function Donut({
 }) {
   const shown = slices.filter((x) => x.value > 0);
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-4">
       <div className="relative w-36 h-36 shrink-0">
         <ResponsiveContainer>
           <PieChart>
@@ -365,13 +368,13 @@ function Donut({
           </div>
         </div>
       </div>
-      <ul className="space-y-1.5 text-[12px] flex-1 min-w-0">
+      <ul className="space-y-1.5 text-[12px] flex-1 min-w-[140px]">
         {slices.map((x) => {
           const pct = total > 0 ? Math.round((x.value / total) * 100) : 0;
           return (
             <li key={x.name} className="flex items-center gap-2">
               <span className="size-2.5 rounded-full shrink-0" style={{ background: x.color }} />
-              <span className="flex-1 truncate">{x.name}</span>
+              <span className="flex-1 break-words">{x.name}</span>
               <span className="tabular-nums font-medium">
                 {x.value} <span className="text-[11px] text-mute">({pct}%)</span>
               </span>

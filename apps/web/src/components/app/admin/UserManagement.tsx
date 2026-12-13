@@ -226,7 +226,10 @@ export function UserManagement() {
         </Btn>
       </div>
 
-      <KCard title={`Users · ${data?.total ?? 0}`} bodyClass="p-4">
+      <KCard
+        title={`Users · ${data?.total ?? 0}${data && data.total > rows.length ? ` (showing ${rows.length})` : ""}`}
+        bodyClass="p-4"
+      >
         <DataTable
           data={rows}
           columns={columns}

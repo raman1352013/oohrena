@@ -36,6 +36,24 @@ const payableView = (p: { bookingId: string; vendorId: string; base: number; gst
   bookingId: p.bookingId, vendorId: p.vendorId, base: p.base, gst: p.gst, amount: p.amount, paid: p.paid, balance: p.amount - p.paid, status: p.status, dueDate: fromDay(p.dueDate.getTime()),
 });
 
+/** Refund owed = min(refundable, verified received) − verified refunded; listed when > 0. Unverified refunds are shown, not subtracted. */
+async function pendingRefunds() {
+  const bookings = await Booking.find({ status: "cancelled", "cancellation.refundable": { $gt: 0 } }).sort({ updatedAt: -1 }).limit(500).lean();
+  const out = [];
+  for (const b of bookings) {
+    const rec = await reconcile(b._id);
+    const owed = Math.min(b.cancellation?.refundable ?? 0, rec.client.received) - rec.client.refunded;
+    if (owed <= 0.5) continue;
+    const unverified = await Payment.find({ bookingId: b._id, direction: "refund", status: "unverified" }).select("amount").lean();
+    out.push({
+      bookingId: b._id, clientId: b.clientId ?? null, received: rec.client.received, refunded: rec.client.refunded,
+      refundable: b.cancellation?.refundable ?? 0, owed: Math.round(owed), awaitingVerification: unverified.reduce((n, p) => n + p.amount, 0),
+      rule: b.cancellation?.rule ?? null,
+    });
+  }
+  return out;
+}
+
 /** Module 8: Finance / Audit workspace. Admin may record (maker) but only Finance verifies (checker) and sees amounts/evidence. */
 export function financeRoutes(cfg: Config) {
   const r = Router();
@@ -47,7 +65,7 @@ export function financeRoutes(cfg: Config) {
       Payment.countDocuments({ status: "unverified" }),
       Invoice.countDocuments({ status: { $in: ["issued", "partially_paid"] } }),
       VendorPayable.countDocuments({ status: { $in: ["due", "partially_paid"] } }),
-      Booking.countDocuments({ status: "cancelled", "cancellation.refundable": { $gt: 0 } }),
+      pendingRefunds().then((rows) => rows.length),
       Booking.countDocuments({ status: { $in: ["confirmed", "live", "completed"] }, _id: { $nin: (await Invoice.find({}).select("bookingId").lean()).map((i) => i.bookingId) } }),
     ]);
     const overdueInvoices = await Invoice.countDocuments({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: new Date() } });
@@ -178,6 +196,26 @@ export function financeRoutes(cfg: Config) {
     if (!b) throw notFound("No bank details on file for this vendor");
     await audit(req, { action: "vendor.bank.view", entity: "vendor", entityId: String(req.params.id) });
     res.json({ data: { vendorId: b.vendorId, accountName: b.accountName, accountNo: decryptString(cfg.encryptionKey, b.accountNoEnc!), ifsc: b.ifsc, bankName: b.bankName, verified: !!b.verifiedAt } });
+  });
+
+  /** F9: every vendor's bank details, masked (last 4 only). Default: the ones still waiting for Finance. */
+  r.get("/vendor-banks", requirePermission("finance.manage"), async (req, res) => {
+    const q = parseQuery(z.object({ status: z.enum(["unverified", "verified", "all"]).default("unverified") }), req);
+    const filter = q.status === "all" ? {} : { verifiedAt: q.status === "verified" ? { $ne: null } : null };
+    const banks = await VendorBank.find(filter).sort({ updatedAt: -1 }).limit(500).lean();
+    const vendors = await Vendor.find({ _id: { $in: banks.map((b) => b.vendorId) } }).select("_id legalName").lean();
+    res.json({
+      data: banks.map((b) => ({
+        vendorId: b.vendorId, vendorName: vendors.find((v) => v._id === b.vendorId)?.legalName ?? null,
+        accountName: b.accountName, accountMasked: `XXXX${b.accountLast4}`, ifsc: b.ifsc, bankName: b.bankName ?? null,
+        verified: !!b.verifiedAt, verifiedAt: b.verifiedAt ?? null, updatedAt: (b as { updatedAt?: Date }).updatedAt ?? null,
+      })),
+    });
+  });
+
+  /** F10: cancelled bookings where verified receipts exceed verified refunds, up to the cancellation rule. */
+  r.get("/refunds/pending", requirePermission("finance.manage"), async (_req, res) => {
+    res.json({ data: await pendingRefunds() });
   });
 
   r.post("/vendors/:id/bank/verify", requirePermission("finance.verify"), requireRecentAuth(), async (req, res) => {

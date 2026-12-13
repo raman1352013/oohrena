@@ -147,6 +147,27 @@ describe("Refunds follow the cancellation rule", () => {
     expect(rec.client).toMatchObject({ refunded: refundable, balanceDue: rec.client.billed - (x.total - refundable) });
     expect(rec.checks.every((c2: { ok: boolean }) => c2.ok)).toBe(true);
   });
+
+  it("F10: the pending list and the overview count match; a verified refund clears it", async () => {
+    const pendingIds = async () => (await request(app).get("/api/v1/finance/refunds/pending").set(bearer(fin1.token))).body.data.map((r: { bookingId: string }) => r.bookingId);
+    const x = await invoiced();
+    const p = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: x.total });
+    await verify(p.body.data.paymentId, fin2.token);
+    const c = await request(app).post(`/api/v1/bookings/${x.bookingId}/cancel`).set(bearer(x.client.token)).send({ reason: "Campaign dropped" });
+    const { refundable } = c.body.data.cancellation;
+    const rows = (await request(app).get("/api/v1/finance/refunds/pending").set(bearer(fin1.token))).body.data;
+    expect(rows.find((r: { bookingId: string }) => r.bookingId === x.bookingId)).toMatchObject({ owed: refundable, refunded: 0 });
+    const ov = (await request(app).get("/api/v1/finance/overview").set(bearer(fin1.token))).body.data;
+    expect(ov.refundsPending).toBe(rows.length);
+
+    const ref = await pay("refunds", fin1.token, { bookingId: x.bookingId, amount: refundable, reason: "Cancellation refund" });
+    expect((await request(app).get("/api/v1/finance/refunds/pending").set(bearer(fin1.token))).body.data.find((r: { bookingId: string }) => r.bookingId === x.bookingId)).toMatchObject({ awaitingVerification: refundable });
+    expect((await verify(ref.body.data.paymentId, fin1.token)).status).toBe(403); // maker can't check
+    await verify(ref.body.data.paymentId, fin2.token);
+    expect(await pendingIds()).not.toContain(x.bookingId);
+    const cl = await registerClient(app);
+    expect((await request(app).get("/api/v1/finance/refunds/pending").set(bearer(cl.token))).status).toBe(403);
+  });
 });
 
 describe("Payment edits are fully logged; no edits after verification", () => {
@@ -172,6 +193,19 @@ describe("Bank details", () => {
     expect((await request(app).get(`/api/v1/finance/vendors/${vendor.vendorId}/bank`).set(bearer(admin.token))).status).toBe(403);
     const c = await registerClient(app);
     expect((await request(app).get(`/api/v1/finance/vendors/${vendor.vendorId}/bank`).set(bearer(c.token))).status).toBe(403);
+  });
+
+  it("F9: Finance lists unverified bank accounts (masked), verifies one, and it moves to verified", async () => {
+    await request(app).put("/api/v1/vendors/me/bank").set(bearer(vendor.token)).send({ accountName: "Vendor A", accountNo: "123456789012", ifsc: "HDFC0001234" });
+    const list = async (status: string) => (await request(app).get(`/api/v1/finance/vendor-banks?status=${status}`).set(bearer(fin1.token))).body.data as { vendorId: string; accountMasked: string; verified: boolean }[];
+    const row = (await list("unverified")).find((b) => b.vendorId === vendor.vendorId);
+    expect(row).toMatchObject({ accountMasked: "XXXX9012", verified: false });
+    expect(JSON.stringify(row)).not.toContain("123456789012");
+    expect((await request(app).post(`/api/v1/finance/vendors/${vendor.vendorId}/bank/verify`).set(bearer(fin1.token))).status).toBe(200);
+    expect(await AuditLog.countDocuments({ action: "vendor.bank.verify", entityId: vendor.vendorId })).toBeGreaterThan(0);
+    expect((await list("unverified")).some((b) => b.vendorId === vendor.vendorId)).toBe(false);
+    expect((await list("verified")).find((b) => b.vendorId === vendor.vendorId)?.verified).toBe(true);
+    expect((await request(app).get("/api/v1/finance/vendor-banks").set(bearer(vendor.token))).status).toBe(403);
   });
 });
 

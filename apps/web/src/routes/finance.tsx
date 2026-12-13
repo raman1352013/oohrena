@@ -8,6 +8,7 @@ import {
   Eye,
   FileText,
   HandCoins,
+  Landmark,
   ListChecks,
   ReceiptIndianRupee,
   RotateCcw,
@@ -23,6 +24,8 @@ import {
   useFinanceBookings,
   useFinanceOverview,
   usePayables,
+  usePendingRefunds,
+  useVendorBanks,
   usePaymentHistory,
   usePayments,
   useReconciliation,
@@ -43,7 +46,7 @@ import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { cn } from "@/lib/utils";
 
-const FINANCE_TABS = ["queue", "bookings", "payables", "all"] as const;
+const FINANCE_TABS = ["queue", "bookings", "payables", "banks", "refunds", "all"] as const;
 type Tab = (typeof FINANCE_TABS)[number];
 
 export const Route = createFileRoute("/finance")({
@@ -129,6 +132,8 @@ function FinancePage() {
             item("queue", "To verify", ShieldCheck, o?.toVerify),
             item("bookings", "Bookings", CalendarCheck, o?.uninvoicedBookings),
             item("payables", "Vendor payables", HandCoins, o?.payablesDue),
+            item("banks", "Bank accounts", Landmark),
+            item("refunds", "Refunds", RotateCcw, o?.refundsPending),
           ],
         },
         { label: "Records", items: [item("all", "All payments", ListChecks)] },
@@ -140,6 +145,8 @@ function FinancePage() {
         {tab === "queue" && <PaymentList status="unverified" />}
         {tab === "bookings" && <Bookings />}
         {tab === "payables" && <Payables />}
+        {tab === "banks" && <Banks />}
+        {tab === "refunds" && <Refunds />}
         {tab === "all" && <PaymentList />}
       </main>
     </WorkspaceShell>
@@ -813,6 +820,115 @@ function ReconciliationDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** F9: vendor bank accounts waiting for Finance. Full number only on "View" (logged, recent sign-in). */
+function Banks() {
+  const [status, setStatus] = useState<"unverified" | "verified" | "all">("unverified");
+  const list = useVendorBanks(status);
+  const act = useFinanceActions();
+  const [full, setFull] = useState<Record<string, string>>({});
+  const view = (vendorId: string) =>
+    fetchVendorBank(vendorId)
+      .then((b) => setFull((m) => ({ ...m, [vendorId]: b.accountNo })))
+      .catch((e: Error) => toast.error(e.message));
+  return (
+    <KCard
+      title="Vendor bank accounts"
+      bodyClass="divide-y divide-line"
+      right={
+        <select aria-label="Status" className={selectCls} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+          <option value="unverified">Awaiting verification</option>
+          <option value="verified">Verified</option>
+          <option value="all">All</option>
+        </select>
+      }
+    >
+      {list.isPending ? (
+        <Loading rows={2} />
+      ) : list.isError ? (
+        <Empty title="Couldn't load bank accounts" />
+      ) : !list.data.length ? (
+        <Empty title={status === "unverified" ? "No bank accounts awaiting verification" : "No bank accounts"} />
+      ) : (
+        list.data.map((b) => (
+          <div key={b.vendorId} className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]">
+            <span className="flex-1 min-w-48">
+              {b.vendorName ?? b.vendorId} <span className="font-mono text-[12px] text-mute">{b.vendorId}</span>
+              <span className="block text-[12px] font-mono">
+                {b.accountName} · {full[b.vendorId] ?? b.accountMasked} · {b.ifsc}
+                {b.bankName ? ` · ${b.bankName}` : ""}
+              </span>
+            </span>
+            <Pill tone={b.verified ? "verified" : "hold"}>{b.verified ? "Verified" : "Awaiting verification"}</Pill>
+            {!full[b.vendorId] && (
+              <Btn variant="ghost" size="sm" onClick={() => void view(b.vendorId)}>
+                View (logged)
+              </Btn>
+            )}
+            {!b.verified && (
+              <Btn
+                variant="dark"
+                size="sm"
+                disabled={act.verifyBank.isPending}
+                onClick={() =>
+                  act.verifyBank.mutate(b.vendorId, {
+                    onSuccess: () => toast.success(`${b.vendorId} bank verified`),
+                    onError: (e) => toast.error(e.message),
+                  })
+                }
+              >
+                Verify
+              </Btn>
+            )}
+          </div>
+        ))
+      )}
+    </KCard>
+  );
+}
+
+/** F10: refunds owed on cancelled bookings. Recording uses the same maker-checker as payments. */
+function Refunds() {
+  const list = usePendingRefunds();
+  const bookings = useFinanceBookings();
+  const [rec, setRec] = useState<Rec>();
+  return (
+    <KCard title="Refunds pending" bodyClass="divide-y divide-line">
+      {list.isPending ? (
+        <Loading rows={2} />
+      ) : list.isError ? (
+        <Empty title="Couldn't load refunds" />
+      ) : !list.data.length ? (
+        <Empty title="No refunds pending" />
+      ) : (
+        list.data.map((r) => {
+          const booking = bookings.data?.find((b) => b.bookingId === r.bookingId);
+          return (
+            <div key={r.bookingId} className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]">
+              <span className="font-mono text-[12px] w-36">{r.bookingId}</span>
+              <span className="flex-1 min-w-48">
+                Owed {inr(r.owed)}
+                <span className="block text-[12px] text-mute">
+                  Received {inr(r.received)} · Refunded {inr(r.refunded)} · Refundable {inr(r.refundable)}
+                </span>
+              </span>
+              {r.awaitingVerification > 0 && <Pill tone="hold">{inr(r.awaitingVerification)} awaiting verification</Pill>}
+              <Btn
+                variant="secondary"
+                size="sm"
+                disabled={!booking}
+                onClick={() => booking && setRec({ kind: "refunds", booking, suggested: r.owed })}
+              >
+                Record refund
+              </Btn>
+            </div>
+          );
+        })
+      )}
+      <RecordDialog rec={rec} onClose={() => setRec(undefined)} />
+    </KCard>
   );
 }
 

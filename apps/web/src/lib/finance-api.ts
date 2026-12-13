@@ -94,6 +94,34 @@ export const usePayments = (status?: PaymentStatus) =>
   });
 export const usePayables = () =>
   useQuery({ queryKey: [...K, "payables"], queryFn: () => api<PayableRow[]>("/finance/payables") });
+export type VendorBankRow = {
+  vendorId: string;
+  vendorName: string | null;
+  accountName: string;
+  accountMasked: string;
+  ifsc: string;
+  bankName: string | null;
+  verified: boolean;
+  verifiedAt: string | null;
+  updatedAt: string | null;
+};
+export const useVendorBanks = (status: "unverified" | "verified" | "all") =>
+  useQuery({
+    queryKey: [...K, "vendor-banks", status],
+    queryFn: () => api<VendorBankRow[]>(`/finance/vendor-banks?status=${status}`),
+  });
+export type PendingRefund = {
+  bookingId: string;
+  clientId: string | null;
+  received: number;
+  refunded: number;
+  refundable: number;
+  owed: number;
+  awaitingVerification: number;
+  rule: string | null;
+};
+export const usePendingRefunds = () =>
+  useQuery({ queryKey: [...K, "refunds-pending"], queryFn: () => api<PendingRefund[]>("/finance/refunds/pending") });
 export const useReconciliation = (bookingId: string | undefined) =>
   useQuery({
     queryKey: [...K, "rec", bookingId],

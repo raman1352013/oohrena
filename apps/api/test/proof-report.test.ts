@@ -90,6 +90,27 @@ describe("F-2 Campaign Completion & Digital Proof Report", () => {
     expect(doc.sha256).toBe(v2.body.data.sha256);
   });
 
+  it("GET /proof-reports: latest per campaign; staff see all, a client only their own", async () => {
+    const x = await campaign(true);
+    await gen(x.campaignId);
+    const v2 = (await gen(x.campaignId)).body.data.reportId as string;
+    const staff = await request(app).get("/api/v1/proof-reports").set(bearer(ops));
+    expect(staff.status).toBe(200);
+    const mine = staff.body.data.filter((r: { campaignId: string }) => r.campaignId === x.campaignId);
+    expect(mine.map((r: { reportId: string }) => r.reportId)).toEqual([v2]);
+    const own = await request(app).get("/api/v1/proof-reports").set(bearer(x.client.token));
+    expect(own.body.data.map((r: { campaignId: string }) => r.campaignId)).toEqual([x.campaignId]);
+    const other = await registerClient(app);
+    expect((await request(app).get("/api/v1/proof-reports").set(bearer(other.token))).body.data).toEqual([]);
+    expect((await request(app).get("/api/v1/proof-reports").set(bearer(vendor.token))).status).toBe(403);
+  });
+
+  it("health reports the running commit", async () => {
+    const r = await request(app).get("/api/v1/system/health");
+    expect(r.body.data).toHaveProperty("commit");
+    expect(r.body.data.startedAt).toMatch(/^\d{4}-/);
+  });
+
   it("permissions: another client → 404, vendor → 403, client can't generate (403), staff can't accept", async () => {
     const x = await campaign(true);
     const id = (await gen(x.campaignId)).body.data.reportId as string;

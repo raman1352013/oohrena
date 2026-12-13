@@ -16,6 +16,7 @@ import {
 import { assetUrl } from "@/lib/api";
 import { Btn, Empty, KCard, Loading, Pill, Stats, Tabs } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
+import { ProofReportList } from "@/components/app/Verification";
 import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/reports")({
@@ -25,13 +26,14 @@ export const Route = createFileRoute("/reports")({
   component: ReportsScreen,
 });
 
-type AdminTab = "funnel" | "revenue" | "exceptions" | "vendors" | "audit";
+type AdminTab = "funnel" | "revenue" | "exceptions" | "vendors" | "proofs" | "audit";
 
 const ADMIN_TABS = [
   { id: "funnel", label: "Funnel" },
   { id: "revenue", label: "Revenue" },
   { id: "exceptions", label: "Exceptions" },
   { id: "vendors", label: "Vendors" },
+  { id: "proofs", label: "Proof reports" },
   { id: "audit", label: "Audit log" },
 ] as const;
 
@@ -202,6 +204,9 @@ function ClientReportsView() {
           />
         )}
       </KCard>
+      <KCard title="Proof reports" bodyClass="px-5">
+        <ProofReportList audience="client" />
+      </KCard>
     </main>
   );
 }
@@ -267,6 +272,11 @@ function AdminReportsView() {
       {tab === "revenue" && <RevenueReportTab />}
       {tab === "exceptions" && <ExceptionsReportTab />}
       {tab === "vendors" && <VendorPerformanceTab />}
+      {tab === "proofs" && (
+        <KCard title="Proof reports" bodyClass="px-5">
+          <ProofReportList audience="staff" />
+        </KCard>
+      )}
       {tab === "audit" && <AuditSearchTab />}
     </main>
   );

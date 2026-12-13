@@ -114,6 +114,18 @@ export async function listProofReports(req: Request, campaignId: string) {
   return rows.map((r, i) => view(r, i === 0));
 }
 
+/** Latest version per campaign: staff see every campaign, a client only their own. */
+export async function listAllProofReports(req: Request) {
+  const u = req.user!;
+  const filter = isStaffRole(u.role) ? {} : { clientId: u.orgId ?? "__none__" };
+  const rows = await ProofReport.find(filter).sort({ campaignId: 1, version: -1 }).select("-snapshot").limit(2000).lean();
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => (seen.has(r.campaignId) ? false : (seen.add(r.campaignId), true)))
+    .map((r) => view(r, true))
+    .sort((a, b) => b.generatedAt.localeCompare(a.generatedAt));
+}
+
 /** Only the campaign's client and staff; another client gets 404. Every download is audited. */
 async function loadReportFor(req: Request, id: string) {
   const r = await ProofReport.findById(id).lean();

@@ -20,6 +20,17 @@ export function SystemOverview() {
         ]}
       />
 
+      <KCard title="Running" bodyClass="px-5 divide-y divide-line">
+        <Row k="API commit" v={<span className="font-mono">{data.running.commit ?? "Unknown"}</span>} />
+        <Row k="API started" v={fmtDate(data.running.startedAt)} />
+        <Row k="Web commit" v={<span className="font-mono">{__WEB_COMMIT__ || "Unknown"}</span>} />
+        <Row k="Environment" v={data.running.environment} />
+        <Row
+          k="File storage"
+          v={<Pill tone={data.running.storage === "disk" ? "danger" : "verified"}>{data.running.storage}</Pill>}
+        />
+      </KCard>
+
       <KCard title="Deploys" bodyClass="px-5 divide-y divide-line">
         {data.deployments.length ? (
           data.deployments.map((d) => (

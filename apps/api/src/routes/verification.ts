@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { correctiveInput, finalVerificationInput, issueTriageInput, isStaffRole, proofReportAcceptanceInput, verificationConfigInput, type CorrectiveInput, type FinalVerificationInput, type IssueTriageInput, type ProofReportAcceptanceInput } from "@oohrena/shared";
-import { acceptProofReport, generateProofReport, listProofReports, proofReportPdf } from "../services/proof-report.js";
+import { acceptProofReport, generateProofReport, listAllProofReports, listProofReports, proofReportPdf } from "../services/proof-report.js";
 import { requirePermission } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
 import { campaignCloseInput, type CampaignCloseInput } from "@oohrena/shared";
@@ -46,6 +46,10 @@ export function verificationRoutes() {
   /* ---------- F-2 Digital Proof Report: versions, audited PDF download, client acceptance ---------- */
   r.post("/admin/campaigns/:id/proof-reports", requirePermission("proofreports.generate"), async (req, res) => {
     res.status(201).json({ data: await generateProofReport(req, String(req.params.id)) });
+  });
+
+  r.get("/proof-reports", requirePermission("proofreports.read"), async (req, res) => {
+    res.json({ data: await listAllProofReports(req) });
   });
 
   r.get("/campaigns/:id/proof-reports", requirePermission("proofreports.read"), async (req, res) => {

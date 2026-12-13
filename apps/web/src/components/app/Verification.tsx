@@ -14,7 +14,7 @@ import {
 } from "@oohrena/shared";
 import { fmtDate, selectCls } from "@/lib/format";
 import { useActivePartnersFor } from "@/lib/service-orders-api";
-import { useCampaignClosure, useCampaignVerification, useCloseCampaign, useProofReportActions, useProofReports, useVerificationActions } from "@/lib/verification-api";
+import { useAllProofReports, useCampaignClosure, useCampaignVerification, useCloseCampaign, useProofReportActions, useProofReports, useVerificationActions } from "@/lib/verification-api";
 import { assetUrl } from "@/lib/api";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Btn, Empty, Loading, Pill } from "@/components/app/kit";
@@ -246,6 +246,46 @@ function CorrectiveForm({ issueId, inventoryId, onDone }: { issueId: string; inv
         </Btn>
       </div>
     </div>
+  );
+}
+
+/** Latest proof report per campaign, for Reports. "Open" shows the campaign's verification with every version. */
+export function ProofReportList({ audience }: { audience: "staff" | "client" }) {
+  const q = useAllProofReports();
+  const [open, setOpen] = useState<string | null>(null);
+  if (q.isPending) return <Loading rows={2} />;
+  if (q.isError) return <Empty title="Couldn't load proof reports" />;
+  if (!q.data.length) return <Empty title="No proof reports" />;
+  return (
+    <>
+      <div className="divide-y divide-line text-[13px]">
+        {q.data.map((r) => (
+          <div key={r.reportId} className="flex flex-wrap items-center gap-2 py-2.5">
+            <span className="font-mono text-[12px] font-semibold">{r.campaignId}</span>
+            <span className="text-mute">v{r.version}</span>
+            <Pill tone={r.completeness === "COMPLETE" ? "verified" : "danger"}>{r.completeness === "COMPLETE" ? "Complete" : "Incomplete"}</Pill>
+            {r.acceptance && <Pill tone={r.acceptance.decision === "accepted" ? "verified" : "saffron"}>{r.acceptance.decision === "accepted" ? "Accepted" : "Revision requested"}</Pill>}
+            <span className="text-mute">{fmtDate(r.generatedAt)}</span>
+            <span className="ml-auto flex items-center gap-2">
+              <a className="text-navy underline text-[12px]" href={assetUrl(`/api/v1/proof-reports/${r.reportId}/pdf`)}>
+                PDF
+              </a>
+              <Btn variant="ghost" size="sm" onClick={() => setOpen(r.campaignId)}>
+                Open
+              </Btn>
+            </span>
+          </div>
+        ))}
+      </div>
+      <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{open}</DialogTitle>
+          </DialogHeader>
+          {open && <VerificationPanel campaignId={open} audience={audience} />}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

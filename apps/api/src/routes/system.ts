@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { consentInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
+import { buildInfo } from "../lib/build-info.js";
+import type { Config } from "../config.js";
 import { requireAuth, requirePermission } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
 import { Consent, SystemEvent } from "../models/foundation.js";
@@ -12,7 +14,7 @@ export function healthRoutes() {
   const r = Router();
   r.get("/health", (_req, res) => {
     const db = mongoose.connection.readyState === 1 ? "up" : "down";
-    res.status(db === "up" ? 200 : 503).json({ data: { status: db === "up" ? "ok" : "degraded", db, time: new Date().toISOString() } });
+    res.status(db === "up" ? 200 : 503).json({ data: { status: db === "up" ? "ok" : "degraded", db, time: new Date().toISOString(), ...buildInfo() } });
   });
   return r;
 }
@@ -38,7 +40,7 @@ export function consentRoutes() {
 }
 
 /** GET /api/v1/admin/system/deployments — read-only deployment history. */
-export function adminSystemRoutes() {
+export function adminSystemRoutes(cfg: Pick<Config, "fileStorage" | "NODE_ENV">) {
   const r = Router();
   r.get("/system/deployments", requirePermission("system.deployments.read"), async (_req, res) => {
     const items = await SystemEvent.find({ type: { $in: ["deploy", "backup", "restore"] } }).sort({ at: -1 }).limit(100).lean();
@@ -55,6 +57,7 @@ export function adminSystemRoutes() {
     ]);
     res.json({
       data: {
+        running: { ...buildInfo(), storage: cfg.fileStorage, environment: cfg.NODE_ENV },
         deployments,
         backups,
         errorCount,

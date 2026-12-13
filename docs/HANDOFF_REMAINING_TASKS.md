@@ -1,7 +1,30 @@
 # OOHRENA — remaining tasks (handoff for any coding agent)
 
+Status on 2026-12-13: the 13 Dec fix list (F1–F13, P2 UI) is built where it didn't wait on a decision — see the table below. Zone/Area, permit expiry, QC quantities, campaign closure and the blueprint checks (T-015/039/040/059) were merged on 11 Dec.
+
 Status on 2026-12-11: P-1 … P-10, F-1, F-2, Idempotency-Key and VBCC Basic external bookings (`XBK-`) are built, tested and merged into `main`.
 Next: run one real campaign end-to-end (AGENTS.md rule 16), then Sprint 1 inventory items (Zone/Area, permit expiry). AI Studio's Dec 10 work is on branch `aistudio/dec10-production-verification`: port pieces from it onto the existing models; never merge it as is. Cut one branch per task from `main`.
+
+## Fix list of 13 Dec 2026 (live-app test vs Blueprint v1.0) — status
+
+Built on `main` (one branch each, tests included). Live only after Render + Vercel deploy `main`.
+
+| Fix | Done in code | Still needs |
+|---|---|---|
+| F1 | `/system/health` + Admin → System show API commit, web commit, storage, environment; `GET /proof-reports` + Reports → Proof reports (Admin and client) | Confirm Render/Vercel deployed the new commit |
+| F2 | API refuses `disk` storage on Render; Admin → System → Missing files (`GET /admin/system/missing-files`) | Render: `NODE_ENV=staging` (or `S3_BUCKET`), no `FILE_STORAGE=disk`; vendors re-upload missing files |
+| F3 | — (System page already records backup/restore events) | Atlas backups + one restore drill, then record both |
+| F4 | Admin → Bookings "Approved, waiting for booking"; booking refuses past-validity quote (409); client inquiry shows "Quote approved"; PDF text fixed | D-02 (auto booking / advance), D-03 (what happens to an unbooked approved quote) |
+| F5 | Booking work orders (`WO-`) listed on Admin → Service Work Orders; issue form links to Official Partners when none is Active | Approve real Orai partners; Founder OK on WO structure |
+| F6 | — (rate cards appear once a partner is approved) | F5 partners; ch. 12 decision on versioning site rates |
+| F7 | Pilot header/banner/chips/filter read `GET /cities/rollout`; Admin → Ownership lists live sites without a declaration; `scripts/list-suspect-listings.ts` (read-only) | Mark pilot cities in Admin → Cities; decide suspend-or-keep for undeclared sites; pick test listings to remove. Listing city is still free text (VBCC — not changed) |
+| F8 | `GET /admin/settings/drift`; unknown keys removable with a reason; "Use default" through maker-checker | Founder OK on 2 before / 3 after, then approve on live |
+| F9 | Finance → Bank accounts (masked list, View logged, Verify audited) | — |
+| F10 | Finance → Refunds (list = overview count), Record refund with maker-checker | D-04 / D-12 for amounts |
+| F11 | Shared 10-digit mobile rule (+91 / 0 stripped, 6–9 start, stored `+91…`); bad old numbers flagged on the lead page | — |
+| F12 | — | List of mandatory KYC documents (Founder) |
+| F13 | Daily `start_without_install` job: one exception per booking started with nothing installed | — |
+| P2 | #13–#20, #27–#31 | Check visually at 1366 px and phone width on live |
 
 ## Rules for every task (from AGENTS.md — read it in full first)
 

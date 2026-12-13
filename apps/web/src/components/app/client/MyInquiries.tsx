@@ -27,6 +27,10 @@ const TONE: Record<LeadStatus, "neutral" | "hold" | "saffron" | "verified"> = {
   closed: "neutral",
 };
 
+function StatusPill({ l }: { l: { status: LeadStatus; quoteApproved?: boolean | undefined } }) {
+  return l.quoteApproved ? <Pill tone="verified">Quote approved</Pill> : <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>;
+}
+
 export function ClientHeading() {
   const { data: user } = useSession();
   const me = useQuery({
@@ -104,7 +108,7 @@ export function MyInquiries() {
         label: LABEL[s],
         value: s,
       })),
-      cell: (l) => <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>,
+      cell: (l) => <StatusPill l={l} />,
     },
     {
       id: "createdAt",
@@ -139,7 +143,7 @@ export function MyInquiries() {
             <div className="space-y-1.5 text-[13px]">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[12px]">{l.leadId}</span>
-                <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>
+                <StatusPill l={l} />
               </div>
               <div className="font-medium line-clamp-1">{l.requirement}</div>
               <div className="text-mute text-[12px]">

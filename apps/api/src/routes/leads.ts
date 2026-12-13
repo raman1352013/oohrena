@@ -10,6 +10,7 @@ import { Shortlist } from "../models/availability.js";
 import { Client, User } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, type InventoryDoc } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
+import { Quote } from "../models/booking.js";
 import { toPublic } from "../services/inventory.js";
 import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 import { notify } from "../services/notifications.js";
@@ -68,7 +69,16 @@ export function leadRoutes() {
   r.get("/", requirePermission("leads.read"), async (req, res) => {
     if (req.user!.role !== "client") throw forbidden();
     const items = await Lead.find({ clientId: req.user!.orgId }).sort({ createdAt: -1 }).limit(200).lean<LeadDoc[]>();
-    res.json({ data: items.map((l) => view(l)) });
+    // F4: a lead whose quote the client approved shows that until Admin books it. #27: a site inquiry takes its city from the sites.
+    const approved = new Set((await Quote.find({ leadId: { $in: items.map((l) => l._id) }, status: "approved" }).select("leadId").lean()).map((q) => q.leadId));
+    const siteCity = new Map((await Inventory.find({ _id: { $in: items.flatMap((l) => (l.city ? [] : l.inventoryIds)) } }).select("_id city").lean()).map((i) => [i._id, i.city as string]));
+    res.json({
+      data: items.map((l) => ({
+        ...view(l),
+        city: l.city ?? ([...new Set(l.inventoryIds.map((id) => siteCity.get(id)).filter(Boolean))].join(", ") || null),
+        quoteApproved: l.status === "quoted" && approved.has(l._id),
+      })),
+    });
   });
 
   /** Own lead only for clients (another client's ID → 404); Admin sees all. */

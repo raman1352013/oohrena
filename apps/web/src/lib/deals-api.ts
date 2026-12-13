@@ -236,6 +236,30 @@ export const useLeadDetail = (id: string) =>
     queryKey: ["admin", "lead", id],
     queryFn: () => api<LeadDetail>(`/admin/leads/${id}`),
   });
+export type AwaitingBooking = {
+  quoteId: string;
+  leadId: string;
+  clientId: string | null;
+  total: number;
+  validUntil: string;
+  pastValidity: boolean;
+  approvedAt: string | null;
+  sites: number;
+};
+/** F4: client-approved quotes with no booking yet. */
+export const useAwaitingBookings = () =>
+  useQuery({
+    queryKey: ["admin", "bookings", "awaiting"],
+    queryFn: () => api<AwaitingBooking[]>("/admin/bookings/awaiting"),
+  });
+export function useCreateBooking() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (quoteId: string) =>
+      api<BookingView>("/admin/bookings", { body: { quoteId }, idempotencyKey: `book-${quoteId}` }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin"] }),
+  });
+}
 export const useAdminBookings = () =>
   useQuery({
     queryKey: ["admin", "bookings"],

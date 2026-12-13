@@ -84,6 +84,8 @@ export type MyLead = {
   budget: number | null;
   requirement: string;
   createdAt: string;
+  /** Client approved the quote; Admin hasn't booked it yet. */
+  quoteApproved?: boolean;
 };
 export type ShortlistItem = { inventoryId: string; addedAt: string; listing: PublicListing | null };
 

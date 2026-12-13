@@ -338,7 +338,7 @@ export async function renderQuotePdf(q: QuoteDoc, client?: { companyName?: strin
     },
     {
       kind: "text",
-      text: "Notes & Terms: Inventory is held until the validity date specified above. Approving this quotation confirms the booking and triggers work order generation. All payments are subject to 18% GST as per Indian tax laws. OOHRENA Platform terms and conditions apply.",
+      text: "Notes & Terms: Inventory is held until the validity date specified above. After you approve this quotation, OOHRENA confirms the booking and issues the work orders; a quotation past its validity date can't be booked. All payments are subject to 18% GST as per Indian tax laws. OOHRENA Platform terms and conditions apply.",
     },
   ];
 

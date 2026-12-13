@@ -3,12 +3,13 @@ import { AdminAllClear } from "@/components/app/AllClear";
 import { AdminPermits } from "@/components/app/Permits";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
+import { toast } from "sonner";
 import { CalendarCheck, CalendarClock, Clock, FileText, Images, Inbox as InboxIcon } from "lucide-react";
 import type { LeadStatus } from "@oohrena/shared";
 import { fmtDate, inr } from "@/lib/format";
-import { useAdminBookings, useDashboard, useInbox } from "@/lib/deals-api";
+import { useAdminBookings, useAwaitingBookings, useCreateBooking, useDashboard, useInbox } from "@/lib/deals-api";
 import { cn } from "@/lib/utils";
-import { Empty, KCard, Loading, Pill, PilotBanner, type StatItem, Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, PilotBanner, type StatItem, Stats } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { IssueTracker, ProofQueue } from "@/components/app/admin/ExecutionQueues";
 import { ListingReviewQueue, VendorKycQueue } from "@/components/app/admin/ReviewQueues";
@@ -403,6 +404,8 @@ function Bookings() {
     },
   ];
   return (
+    <>
+    <AwaitingBookings />
     <KCard title="Bookings" bodyClass="p-4">
       <DataTable
         data={rows}
@@ -414,6 +417,49 @@ function Bookings() {
         exportable
         exportFilename="admin-bookings.csv"
       />
+    </KCard>
+    </>
+  );
+}
+
+/** F4: quotes the client approved that still need a booking. Past-validity quotes can't be booked. */
+function AwaitingBookings() {
+  const q = useAwaitingBookings();
+  const book = useCreateBooking();
+  if (q.isPending) return <Loading rows={1} />;
+  if (q.isError) return <Empty title="Couldn't load approved quotes" />;
+  if (!q.data.length) return null;
+  return (
+    <KCard title="Approved, waiting for booking" bodyClass="divide-y divide-line">
+      {q.data.map((x) => (
+        <div key={x.quoteId} className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]">
+          <span className="font-mono text-[12px] font-semibold">{x.quoteId}</span>
+          <Link
+            to="/admin/leads/$leadId"
+            params={{ leadId: x.leadId }}
+            className="font-mono text-[12px] text-saffron-deep hover:underline"
+          >
+            {x.leadId}
+          </Link>
+          <span className="flex-1 min-w-32">
+            {inr(x.total)} · {x.sites} {x.sites === 1 ? "site" : "sites"}
+          </span>
+          {x.pastValidity ? <Pill tone="danger">Validity ended {x.validUntil}</Pill> : <Pill>Valid until {x.validUntil}</Pill>}
+          <Btn
+            variant="dark"
+            size="sm"
+            disabled={x.pastValidity || book.isPending}
+            onClick={() =>
+              book.mutate(x.quoteId, {
+                onSuccess: (b) => toast.success(`${b.bookingId} created`),
+                onError: (e) => toast.error(e.message),
+              })
+            }
+          >
+            Create booking
+          </Btn>
+        </div>
+      ))}
     </KCard>
   );
 }

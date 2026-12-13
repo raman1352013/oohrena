@@ -19,6 +19,7 @@ import { Empty, KCard, Loading, Photo } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ListingPill } from "@/components/app/status";
 import { cn } from "@/lib/utils";
+import { usePilotCityNames } from "@/lib/cities-api";
 
 const CAT_COLORS = [
   "var(--navy)",
@@ -158,6 +159,7 @@ const FILTERS: { id: ListingStatus | undefined; label: string }[] = [
 ];
 
 function SitesTable() {
+  const pilotCities = usePilotCityNames();
   const [status, setStatus] = useState<ListingStatus | undefined>(undefined);
   const list = useAdminInventory(status);
   const rows = list.data?.items ?? [];
@@ -167,7 +169,7 @@ function SitesTable() {
     .sort()
     .map((f) => ({ label: f, value: f }));
   const cityOptions = Array.from(
-    new Set(["Orai", "Jhansi", "Gwalior", "Guna", "Shivpuri", ...rows.map((l) => l.city)]),
+    new Set([...pilotCities, ...rows.map((l) => l.city)]),
   )
     .filter(Boolean)
     .sort()

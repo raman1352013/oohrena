@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Globe, HelpCircle, MapPin, type LucideIcon } from "lucide-react";
 import { useSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
+import { usePilotCityNames } from "@/lib/cities-api";
 import { PinLogo } from "@/components/app/kit";
 import { AccountMenu, LeadQuickSearch } from "@/components/app/AppHeader";
 
@@ -42,6 +43,7 @@ export function WorkspaceShell({
   children: ReactNode;
 }) {
   const { data: user } = useSession();
+  const pilotCities = usePilotCityNames();
   const visible = groups.filter((g) => g.items.length > 0);
   const all = visible.flatMap((g) => g.items);
   const activeId = all.find((x) => x.active)?.id ?? "";
@@ -170,10 +172,12 @@ export function WorkspaceShell({
       {/* Main Content Area with Crisp White SaaS Top Bar */}
       <div className="min-w-0 flex flex-col bg-canvas">
         <header className="no-print hidden md:flex items-center gap-4 h-14 px-6 bg-card border-b border-line sticky top-0 z-30">
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-3 h-9 text-[12px] font-medium text-ink shrink-0">
-            <MapPin size={13} className="text-saffron-deep" />
-            <span>Pilot: Orai · Jhansi · Gwalior · Guna · Shivpuri</span>
-          </div>
+          {pilotCities.length > 0 && (
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-3 h-9 text-[12px] font-medium text-ink shrink-0">
+              <MapPin size={13} className="text-saffron-deep" />
+              <span>Pilot: {pilotCities.join(" · ")}</span>
+            </div>
+          )}
           {user?.role === "admin" && <LeadQuickSearch />}
           <div className="ml-auto flex items-center gap-3">
             <Link

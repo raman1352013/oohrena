@@ -44,6 +44,7 @@ import { Btn, Empty, Photo, Pill, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { MasterCitySelect } from "@/components/app/LocationFields";
 import { AvailabilityCalendar } from "@/components/app/AvailabilityCalendar";
+import { usePilotCityNames } from "@/lib/cities-api";
 
 const MapView = lazy(() => import("@/components/app/MapView"));
 
@@ -89,7 +90,6 @@ export const Route = createFileRoute("/marketplace")({
   component: Marketplace,
 });
 
-const PILOT_CITIES = ["Orai", "Jhansi", "Gwalior", "Guna", "Shivpuri"] as const;
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const plus = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
@@ -108,6 +108,7 @@ function useDebounced<T>(v: T, ms = 300) {
 }
 
 function Marketplace() {
+  const PILOT_CITIES = usePilotCityNames();
   const { data: user } = useSession();
   const isClient = user?.role === "client";
   const [query, setQuery] = useState("");

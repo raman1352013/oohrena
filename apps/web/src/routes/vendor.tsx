@@ -6,6 +6,7 @@ import { useSession } from "@/lib/auth";
 import { useMyInventory, useVendorMe } from "@/lib/inventory-api";
 import { KycPill } from "@/components/app/status";
 import { BankPanel, KycPanel } from "@/components/app/vendor/KycPanel";
+import { ProfilePanel } from "@/components/app/vendor/ProfilePanel";
 import { CsvImportCard, InventoryPanel } from "@/components/app/vendor/InventoryPanel";
 import { RequestsCard } from "@/components/app/vendor/RequestsCard";
 import { WorkOrdersCard } from "@/components/app/vendor/WorkOrdersCard";
@@ -188,7 +189,8 @@ function VendorHub() {
         {currentTab === "kyc" && (isOwner || isManager) && (
           <div className="grid lg:grid-cols-2 gap-5">
             <KycPanel me={v} />
-            {isOwner && <BankPanel me={v} />}
+            {/* The bank card lives on Finances only (test report 14 Dec); this tab carries the public profile. */}
+            <ProfilePanel vendorId={v.vendorId} legalName={v.legalName} canEdit={isOwner || isManager} />
           </div>
         )}
 

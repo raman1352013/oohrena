@@ -1,5 +1,7 @@
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
+import { LOGO_MIME, MAX_LOGO_BYTES, vendorProfileInput, type VendorProfileInput, type VendorProfileView } from "@oohrena/shared";
+import { VendorProfile } from "../models/vendor-profile.js";
 import { DOC_MIME, KYC_DOC_TYPES, MAX_DOC_BYTES, REQUIRED_KYC_DOCS, inviteVendorStaffInput, registerVendorInput, updateVendorStaffInput, vendorBankInput, type RegisterVendorInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
@@ -38,6 +40,17 @@ export async function kycDocsFor(vendorId: string) {
 export async function maskedBank(vendorId: string) {
   const b = await VendorBank.findOne({ vendorId }).lean();
   return b ? { accountName: b.accountName, accountNo: maskAccount(b.accountLast4), ifsc: b.ifsc, bankName: b.bankName, verified: !!b.verifiedAt, updatedAt: b.updatedAt } : null;
+}
+
+type ProfileDoc = { displayName?: string | null; about?: string | null; contactPhone?: string | null; contactEmail?: string | null; website?: string | null; cities?: string[]; logoFileId?: string | null; updatedAt?: Date } | null;
+/** Shared by the vendor's own screen and the public page. The logo is public, served by /public/vendors/:id/logo. */
+export function profileView(vendorId: string, p: ProfileDoc): VendorProfileView {
+  return {
+    vendorId, displayName: p?.displayName ?? null, about: p?.about ?? null, contactPhone: p?.contactPhone ?? null,
+    contactEmail: p?.contactEmail ?? null, website: p?.website ?? null, cities: p?.cities ?? [],
+    logoUrl: p?.logoFileId ? `/api/v1/public/vendors/${vendorId}/logo?v=${p.logoFileId}` : null,
+    updatedAt: p?.updatedAt ? p.updatedAt.toISOString() : null,
+  };
 }
 
 /** Module 2: vendor onboarding, KYC and bank details. Every route is scoped to the signed-in vendor. */
@@ -317,6 +330,39 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
   r.get("/me/proofs/overdue", requireVendorRole("owner", "manager", "field"), async (req, res) => {
     const v = await currentVendor(req);
     res.json({ data: (await overdueSlots({ vendorId: v._id })).map(slotView) });
+  });
+
+  /* ---------- Public profile (test report 14 Dec): what /v/<VendorID> shows ---------- */
+  r.get("/me/profile", async (req, res) => {
+    const v = await currentVendor(req);
+    res.json({ data: profileView(v._id, await VendorProfile.findById(v._id).lean()) });
+  });
+
+  r.put("/me/profile", requireVendorRole("owner", "manager"), validateBody(vendorProfileInput), async (req, res) => {
+    const v = await currentVendor(req);
+    const b = req.body as VendorProfileInput;
+    const before = await VendorProfile.findById(v._id).lean();
+    const set = {
+      displayName: b.displayName ?? null, about: b.about ?? null, contactPhone: b.contactPhone ?? null,
+      contactEmail: b.contactEmail ?? null, website: b.website ?? null, cities: [...new Set(b.cities)], updatedBy: req.user!.userId,
+    };
+    const after = await VendorProfile.findByIdAndUpdate(v._id, { $set: set }, { upsert: true, returnDocument: "after" }).lean();
+    const pick = (p: typeof before) => (p ? { displayName: p.displayName, about: p.about, contactPhone: p.contactPhone, contactEmail: p.contactEmail, website: p.website, cities: p.cities } : null);
+    await audit(req, { action: "vendor.profile.update", entity: "vendor", entityId: v._id, before: pick(before), after: pick(after) });
+    res.json({ data: profileView(v._id, after) });
+  });
+
+  r.put("/me/profile/logo", requireVendorRole("owner", "manager"), upload.single("file"), async (req, res) => {
+    const v = await currentVendor(req);
+    if (!req.file) throw badRequest("Choose an image", { fieldErrors: { file: ["Choose an image"] } });
+    const f = await saveUpload(cfg, req.file.buffer, {
+      kind: "vendor_logo", allowed: LOGO_MIME, maxBytes: MAX_LOGO_BYTES, encryptAtRest: false,
+      ownerUserId: req.user!.userId, vendorId: v._id, originalName: req.file.originalname,
+    });
+    const before = await VendorProfile.findById(v._id).select("logoFileId").lean();
+    const after = await VendorProfile.findByIdAndUpdate(v._id, { $set: { logoFileId: String(f._id), updatedBy: req.user!.userId } }, { upsert: true, returnDocument: "after" }).lean();
+    await audit(req, { action: "vendor.profile.logo", entity: "vendor", entityId: v._id, before: { logoFileId: before?.logoFileId ?? null }, after: { logoFileId: String(f._id) } });
+    res.json({ data: profileView(v._id, after) });
   });
 
   r.use("/me", (_req, _res, next) => next(notFound()));

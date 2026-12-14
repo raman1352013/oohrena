@@ -108,7 +108,7 @@ export function createApp(cfg: Config) {
   v1.use("/audit-logs", auditRoutes());
   v1.use("/admin/audit-logs", auditRoutes());
   v1.use("/inventory", inventoryRoutes(cfg));
-  v1.use("/public", publicRoutes());
+  v1.use("/public", publicRoutes(cfg));
   v1.use("/holds", holdRoutes(cfg));
   v1.use("/availability-requests", availabilityRequestRoutes());
   v1.use("/leads", leadRoutes());

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -74,6 +74,9 @@ const PAY_TONE: Record<PaymentStatus, "hold" | "verified" | "danger"> = {
 function FinancePage() {
   const ov = useFinanceOverview();
   const { tab = "queue" } = Route.useSearch();
+  const navigate = useNavigate();
+  // Each number opens the list behind it (test report 14 Dec).
+  const open = (t: Tab) => () => void navigate({ to: "/finance", search: t === "queue" ? {} : { tab: t } });
   const o = ov.data;
   const item = (t: Tab, label: string, icon: NavItem["icon"], n?: number): NavItem => ({
     id: t,
@@ -87,24 +90,28 @@ function FinancePage() {
   const kpis = [
     {
       label: "Payments to verify",
+      onClick: open("queue"),
       value: o?.toVerify ?? "—",
       icon: ShieldCheck,
       iconTone: "bg-hold-soft text-hold",
     },
     {
       label: "Bookings without invoice",
+      onClick: open("bookings"),
       value: o?.uninvoicedBookings ?? "—",
       icon: ReceiptIndianRupee,
       iconTone: "bg-navy text-white",
     },
     {
       label: "Open invoices",
+      onClick: open("bookings"),
       value: o?.invoicesOpen ?? "—",
       icon: FileText,
       iconTone: "bg-saffron/15 text-saffron-deep",
     },
     {
       label: "Overdue invoices",
+      onClick: open("bookings"),
       value: o?.overdueInvoices ?? "—",
       tone: o?.overdueInvoices ? ("danger" as const) : undefined,
       icon: AlertCircle,
@@ -112,12 +119,14 @@ function FinancePage() {
     },
     {
       label: "Vendor payables due",
+      onClick: open("payables"),
       value: o?.payablesDue ?? "—",
       icon: HandCoins,
       iconTone: "bg-verified-soft text-verified",
     },
     {
       label: "Refunds pending",
+      onClick: open("refunds"),
       value: o?.refundsPending ?? "—",
       icon: RotateCcw,
       iconTone: "bg-muted text-navy",
@@ -867,6 +876,7 @@ function Banks() {
               </span>
             </span>
             {b.duplicateFlags.length > 0 && <Pill tone="danger">{b.duplicateFlags.join(" · ")}</Pill>}
+            {!b.nameMatchesVendor && <Pill tone="hold">Holder name differs from vendor</Pill>}
             <Pill tone={b.verified ? "verified" : "hold"}>{b.verified ? "Verified" : "Awaiting verification"}</Pill>
             {!full[b.vendorId] && (
               <Btn variant="ghost" size="sm" onClick={() => void view(b.vendorId)}>

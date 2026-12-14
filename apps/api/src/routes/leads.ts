@@ -71,12 +71,16 @@ export function leadRoutes() {
     const items = await Lead.find({ clientId: req.user!.orgId }).sort({ createdAt: -1 }).limit(200).lean<LeadDoc[]>();
     // F4: a lead whose quote the client approved shows that until Admin books it. #27: a site inquiry takes its city from the sites.
     const approved = new Set((await Quote.find({ leadId: { $in: items.map((l) => l._id) }, status: "approved" }).select("leadId").lean()).map((q) => q.leadId));
-    const siteCity = new Map((await Inventory.find({ _id: { $in: items.flatMap((l) => (l.city ? [] : l.inventoryIds)) } }).select("_id city").lean()).map((i) => [i._id, i.city as string]));
+    const siteRows = await Inventory.find({ _id: { $in: items.flatMap((l) => l.inventoryIds) } }).select("_id city title").lean();
+    const siteCity = new Map(siteRows.map((i) => [i._id, i.city as string]));
+    const siteTitle = new Map(siteRows.map((i) => [i._id, i.title as string]));
     res.json({
       data: items.map((l) => ({
         ...view(l),
         city: l.city ?? ([...new Set(l.inventoryIds.map((id) => siteCity.get(id)).filter(Boolean))].join(", ") || null),
         quoteApproved: l.status === "quoted" && approved.has(l._id),
+        // Test report 14 Dec: the client couldn't tell which site an inquiry was for.
+        sites: l.inventoryIds.map((id) => ({ inventoryId: id, title: siteTitle.get(id) ?? null })),
       })),
     });
   });

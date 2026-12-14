@@ -1,3 +1,4 @@
+import { VENDOR_CATEGORY_LABEL, type VendorCategory } from "@oohrena/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -107,7 +108,11 @@ function PublicVendorPage() {
               {v.city}
               {v.state ? `, ${v.state}` : ""}
             </span>
-            {v.categories.length > 0 && <span>· {v.categories.join(" · ")}</span>}
+            {v.categories.length > 0 && (
+              <span>
+                · {v.categories.map((c) => VENDOR_CATEGORY_LABEL[c as VendorCategory] ?? c).join(" · ")}
+              </span>
+            )}
             {since && <span>· Member since {since}</span>}
           </div>
         </div>
@@ -132,7 +137,7 @@ function PublicVendorPage() {
               <Link
                 key={x.inventoryId}
                 to="/marketplace"
-                search={{ category: x.category, city: x.city }}
+                search={{ listing: x.inventoryId }}
                 className="bg-card border border-line rounded-xl overflow-hidden hover:border-saffron transition min-w-0 flex flex-col"
               >
                 <Photo src={x.photos[0]} alt={x.title} className="h-44 w-full" />

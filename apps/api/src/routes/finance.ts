@@ -18,7 +18,7 @@ import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Booking } from "../models/booking.js";
 import { StoredFile } from "../models/files.js";
 import { CreditNote, Invoice, Payment, PaymentHistory, VendorPayable } from "../models/finance.js";
-import { Vendor } from "../models/foundation.js";
+import { User, Vendor } from "../models/foundation.js";
 import { VendorBank } from "../models/vendor-kyc.js";
 import { createInvoice, decidePayment, editPayment, paymentView, reconcile, reconciliationCsv, recordPayment, renderCreditNotePdf, renderInvoicePdf, syncPayables } from "../services/finance.js";
 import { logReportExport } from "../services/reports.js";
@@ -224,14 +224,27 @@ export function financeRoutes(cfg: Config) {
     const q = parseQuery(z.object({ status: z.enum(["unverified", "verified", "all"]).default("unverified") }), req);
     const filter = q.status === "all" ? {} : { verifiedAt: q.status === "verified" ? { $ne: null } : null };
     const banks = await VendorBank.find(filter).sort({ updatedAt: -1 }).limit(500).lean();
-    const vendors = await Vendor.find({ _id: { $in: banks.map((b) => b.vendorId) } }).select("_id legalName").lean();
+    const vendors = await Vendor.find({ _id: { $in: banks.map((b) => b.vendorId) } }).select("_id legalName userId business").lean();
+    const owners = await User.find({ _id: { $in: vendors.map((v) => v.userId) } }).select("_id fullName").lean();
     const dups = await bankDuplicates();
+    // Test report 14 Dec: nothing compared the holder name with the vendor. A word in common with the
+    // legal name, trade name or owner's name counts as a match; anything else is shown to Finance.
+    const STOP = new Set(["pvt", "private", "ltd", "limited", "llp", "and", "the", "media", "outdoor", "advertising", "ads", "co", "company", "india", "enterprises", "mr", "mrs", "ms"]);
+    const words = (s: string | null | undefined) => new Set((s ?? "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w)));
+    const nameMatch = (vendorId: string, holder: string) => {
+      const v = vendors.find((x) => x._id === vendorId);
+      if (!v) return false;
+      const h = words(holder);
+      const ref = new Set([...words(v.legalName), ...words((v.business as { tradeName?: string } | null)?.tradeName), ...words(owners.find((u) => u._id === v.userId)?.fullName)]);
+      return [...h].some((w) => ref.has(w));
+    };
     res.json({
       data: banks.map((b) => ({
         vendorId: b.vendorId, vendorName: vendors.find((v) => v._id === b.vendorId)?.legalName ?? null,
         accountName: b.accountName, accountMasked: `XXXX${b.accountLast4}`, ifsc: b.ifsc, bankName: b.bankName ?? null,
         verified: !!b.verifiedAt, verifiedAt: b.verifiedAt ?? null, updatedAt: (b as { updatedAt?: Date }).updatedAt ?? null,
         duplicateFlags: dups.get(b.vendorId) ?? [],
+        nameMatchesVendor: nameMatch(b.vendorId, b.accountName),
       })),
     });
   });

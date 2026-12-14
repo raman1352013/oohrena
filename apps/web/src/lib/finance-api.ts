@@ -101,6 +101,8 @@ export type VendorBankRow = {
   accountMasked: string;
   /** Another vendor has the same account number, or the same holder name at the same IFSC. */
   duplicateFlags: string[];
+  /** The holder name shares a word with the vendor's legal / trade name or owner's name. */
+  nameMatchesVendor: boolean;
   ifsc: string;
   bankName: string | null;
   verified: boolean;

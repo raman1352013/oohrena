@@ -1,4 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -56,11 +58,14 @@ export const Route = createFileRoute("/marketplace")({
     city?: string | undefined;
     from?: string | undefined;
     to?: string | undefined;
+    /** Opens this listing: a link to one site can be shared (test report 14 Dec). */
+    listing?: string | undefined;
   } => {
     const city = typeof s["city"] === "string" ? s["city"].trim().slice(0, 80) : "";
     const dateRe = /^\d{4}-\d{2}-\d{2}$/;
     const from = typeof s["from"] === "string" && dateRe.test(s["from"]) ? s["from"] : "";
     const to = typeof s["to"] === "string" && dateRe.test(s["to"]) ? s["to"] : "";
+    const listing = typeof s["listing"] === "string" && /^INV-[A-Z]+-\d{6}$/.test(s["listing"]) ? s["listing"] : "";
     return {
       ...(CATEGORY_IDS.includes(s["category"] as CategoryId)
         ? { category: s["category"] as CategoryId }
@@ -68,6 +73,7 @@ export const Route = createFileRoute("/marketplace")({
       ...(city ? { city } : {}),
       ...(from ? { from } : {}),
       ...(to ? { to } : {}),
+      ...(listing ? { listing } : {}),
     };
   },
   head: () => ({
@@ -125,7 +131,23 @@ function Marketplace() {
   const hideOnPhone = moreFilters ? "" : "hidden md:flex";
   const [radius, setRadius] = useState(10);
   const [view, setView] = useState<"grid" | "map">("grid");
-  const [open, setOpen] = useState<SearchItem>();
+  const [open, setOpenState] = useState<SearchItem>();
+  const navigate = useNavigate({ from: "/marketplace" });
+  // The open listing lives in the URL, so it can be copied and shared.
+  const setOpen = (x: SearchItem | undefined) => {
+    setOpenState(x);
+    void navigate({ search: (p) => ({ ...p, listing: x?.inventoryId }), replace: true });
+  };
+  const linked = useQuery({
+    queryKey: ["listing", initial.listing],
+    enabled: !!initial.listing,
+    queryFn: () => api<SearchItem>(`/inventory/${initial.listing}`),
+  });
+  useEffect(() => {
+    if (linked.data && !open) setOpenState(linked.data);
+    if (linked.isError) toast.error("This listing isn't available");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked.data, linked.isError]);
   const [compare, setCompare] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
 

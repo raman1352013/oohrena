@@ -40,7 +40,7 @@ const hold = (inv: string, from: string, to: string) =>
 describe("Permit declaration (Blueprint §5.4)", () => {
   it("vendor declares a permit with a document; other vendors get 404; required fields and file enforced", async () => {
     const inv = await liveListing(app, vendor.token, admin.token);
-    expect((await request(app).get(`/api/v1/vendors/me/inventory/${inv}/permit`).set(bearer(vendor.token))).body.data.state).toBe("not_declared");
+    expect((await request(app).get(`/api/v1/vendors/me/inventory/${inv}/permit`).set(bearer(vendor.token))).body.data.state).toBe("not_required");
 
     expect((await putPermit(vendor.token, inv, { required: true, authority: "Nagar Nigam Orai", validTo: dayPlus(200) })).status).toBe(400); // number missing
     expect((await putPermit(vendor.token, inv, { required: true, permitNumber: "NN/ORAI/2026/14", authority: "Nagar Nigam Orai", validTo: dayPlus(200) }, false)).status).toBe(400); // file missing
@@ -61,7 +61,7 @@ describe("Permit declaration (Blueprint §5.4)", () => {
     expect((await request(app).get(`/api/v1/files/${fileId}`).set(bearer(other.token))).status).toBe(404);
     expect((await request(app).get(`/api/v1/files/${fileId}`).set(bearer(admin.token))).status).toBe(200);
     expect(await AuditLog.countDocuments({ action: "permit.document.view", entityId: fileId })).toBe(1);
-    expect(await AuditLog.countDocuments({ action: { $in: ["permit.declare", "permit.update"] }, entityId: inv })).toBe(2);
+    expect(await AuditLog.countDocuments({ action: { $in: ["permit.declare", "permit.update"] }, entityId: inv })).toBe(3);
 
     expect((await request(app).get(`/api/v1/admin/inventory/${inv}/permit`).set(bearer(admin.token))).body.data.permitNumber).toBe("NN/ORAI/2026/14");
   });

@@ -483,7 +483,12 @@ function Bookings() {
               <span className="font-mono">{v.vendorId}:</span>
               <span>{inr(v.payable)}</span>
               <span className="text-mute">({v.status.replace("_", " ")})</span>
-              {(v.status === "due" || v.status === "partially_paid") && (
+              {(v.status === "due" || v.status === "partially_paid") && v.payoutBlockers.length > 0 && (
+                <span className="text-[11px] text-destructive" title={v.payoutBlockers.join(" · ")}>
+                  {v.payoutBlockers.join(" · ")}
+                </span>
+              )}
+              {(v.status === "due" || v.status === "partially_paid") && v.payoutBlockers.length === 0 && (
                 <button
                   className="text-saffron-deep font-semibold hover:underline"
                   onClick={() =>
@@ -861,6 +866,7 @@ function Banks() {
                 {b.bankName ? ` · ${b.bankName}` : ""}
               </span>
             </span>
+            {b.duplicateFlags.length > 0 && <Pill tone="danger">{b.duplicateFlags.join(" · ")}</Pill>}
             <Pill tone={b.verified ? "verified" : "hold"}>{b.verified ? "Verified" : "Awaiting verification"}</Pill>
             {!full[b.vendorId] && (
               <Btn variant="ghost" size="sm" onClick={() => void view(b.vendorId)}>
@@ -872,12 +878,27 @@ function Banks() {
                 variant="dark"
                 size="sm"
                 disabled={act.verifyBank.isPending}
-                onClick={() =>
-                  act.verifyBank.mutate(b.vendorId, {
-                    onSuccess: () => toast.success(`${b.vendorId} bank verified`),
-                    onError: (e) => toast.error(e.message),
-                  })
-                }
+                onClick={async () => {
+                  let duplicateReviewNote: string | undefined;
+                  if (b.duplicateFlags.length) {
+                    const r = await ask({
+                      title: "Same bank as another vendor",
+                      action: "Verify anyway",
+                      danger: true,
+                      body: b.duplicateFlags.join(" · "),
+                      label: "What you checked",
+                    });
+                    if (!r) return;
+                    duplicateReviewNote = r.reason;
+                  }
+                  act.verifyBank.mutate(
+                    { vendorId: b.vendorId, duplicateReviewNote },
+                    {
+                      onSuccess: () => toast.success(`${b.vendorId} bank verified`),
+                      onError: (e) => toast.error(e.message),
+                    },
+                  );
+                }}
               >
                 Verify
               </Btn>
@@ -991,12 +1012,17 @@ function Payables() {
               <button
                 className="text-[12px] text-ink font-semibold"
                 onClick={() =>
-                  act.verifyBank.mutate(p.vendorId, {
-                    onSuccess: () => {
-                      toast.success("Bank details verified");
-                      void show(p);
+                  act.verifyBank.mutate(
+                    { vendorId: p.vendorId },
+                    {
+                      onSuccess: () => {
+                        toast.success("Bank details verified");
+                        void show(p);
+                      },
+                      // A duplicate account is refused here; Finance → Bank accounts takes the review note.
+                      onError: (e) => toast.error(e.message),
                     },
-                  })
+                  )
                 }
               >
                 Mark bank verified

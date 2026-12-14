@@ -10,7 +10,7 @@ import {
 } from "@oohrena/shared";
 import { ApiError, assetUrl } from "@/lib/api";
 import { useResubmitKyc, useSaveBank, useUploadKycDoc, type VendorMe } from "@/lib/inventory-api";
-import { Btn, Empty, KCard, Pill } from "@/components/app/kit";
+import { Btn, Empty, KCard, Notice, Pill } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { KycPill } from "@/components/app/status";
 import { fmtDate, selectCls } from "@/lib/format";
@@ -177,6 +177,7 @@ export function BankPanel({ me }: { me: VendorMe }) {
   const [f, setF] = useState({
     accountName: me.bank?.accountName ?? "",
     accountNo: "",
+    accountNoConfirm: "",
     ifsc: me.bank?.ifsc ?? "",
     bankName: me.bank?.bankName ?? "",
   });
@@ -198,7 +199,7 @@ export function BankPanel({ me }: { me: VendorMe }) {
       onSuccess: () => {
         toast.success("Bank details saved");
         setEdit(false);
-        setF((x) => ({ ...x, accountNo: "" }));
+        setF((x) => ({ ...x, accountNo: "", accountNoConfirm: "" }));
       },
       onError: (err) =>
         err instanceof ApiError && Object.keys(err.fieldErrors).length
@@ -245,6 +246,11 @@ export function BankPanel({ me }: { me: VendorMe }) {
               <FormError message={formError} />
             </div>
           )}
+          {me.bank && (
+            <div className="sm:col-span-2">
+              <Notice tone="hold">Payouts pause until finance verifies the new account. You will be asked for your password.</Notice>
+            </div>
+          )}
           <Field
             id="accountName"
             label="Account holder name"
@@ -266,6 +272,16 @@ export function BankPanel({ me }: { me: VendorMe }) {
             value={f.accountNo}
             error={errors["accountNo"]}
             onChange={(e) => setF({ ...f, accountNo: e.target.value.replace(/\s/g, "") })}
+          />
+          <Field
+            id="accountNoConfirm"
+            label="Account number again"
+            inputMode="numeric"
+            autoComplete="off"
+            value={f.accountNoConfirm}
+            error={errors["accountNoConfirm"]}
+            onPaste={(e) => e.preventDefault()}
+            onChange={(e) => setF({ ...f, accountNoConfirm: e.target.value.replace(/\s/g, "") })}
           />
           <Field
             id="ifsc"

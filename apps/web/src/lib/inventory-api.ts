@@ -189,6 +189,7 @@ export function useSaveBank() {
     mutationFn: (b: {
       accountName: string;
       accountNo: string;
+      accountNoConfirm: string;
       ifsc: string;
       bankName?: string | undefined;
     }) => api<MaskedBank>("/vendors/me/bank", { method: "PUT", body: b }),

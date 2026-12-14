@@ -117,15 +117,22 @@ export function requireVendorRole(...allowed: VendorRole[]) {
  */
 export function requireRecentAuth(maxMinutes = 10) {
   return async (req: Request, _res: Response, next: NextFunction) => {
-    if (!req.user || !req.sessionId) return next(unauthenticated());
-    const s = await Session.findById(req.sessionId).lean();
-    if (!s || !s.reauthAt) return next(new AppError(401, "REAUTH_REQUIRED", "Recent authentication is required for this action"));
-    const ageMinutes = (Date.now() - new Date(s.reauthAt).getTime()) / 60_000;
-    if (ageMinutes > maxMinutes) {
-      return next(new AppError(401, "REAUTH_REQUIRED", `Please re-authenticate to perform this action (requires re-auth within ${maxMinutes} minutes)`));
+    try {
+      await assertRecentAuth(req, maxMinutes);
+      next();
+    } catch (e) {
+      next(e);
     }
-    next();
   };
+}
+
+/** Same check as requireRecentAuth, for routes where only some cases need it (e.g. changing, not adding, a bank account). */
+export async function assertRecentAuth(req: Request, maxMinutes = 10) {
+  if (!req.user || !req.sessionId) throw unauthenticated();
+  const s = await Session.findById(req.sessionId).lean();
+  if (!s || !s.reauthAt) throw new AppError(401, "REAUTH_REQUIRED", "Recent authentication is required for this action");
+  const ageMinutes = (Date.now() - new Date(s.reauthAt).getTime()) / 60_000;
+  if (ageMinutes > maxMinutes) throw new AppError(401, "REAUTH_REQUIRED", `Please re-authenticate to perform this action (requires re-auth within ${maxMinutes} minutes)`);
 }
 
 /**

@@ -99,6 +99,8 @@ export type VendorBankRow = {
   vendorName: string | null;
   accountName: string;
   accountMasked: string;
+  /** Another vendor has the same account number, or the same holder name at the same IFSC. */
+  duplicateFlags: string[];
   ifsc: string;
   bankName: string | null;
   verified: boolean;
@@ -202,8 +204,8 @@ export function useFinanceActions() {
       onSuccess: done,
     }),
     verifyBank: useMutation({
-      mutationFn: (vendorId: string) =>
-        api(`/finance/vendors/${vendorId}/bank/verify`, { body: {} }),
+      mutationFn: ({ vendorId, duplicateReviewNote }: { vendorId: string; duplicateReviewNote?: string | undefined }) =>
+        api(`/finance/vendors/${vendorId}/bank/verify`, { body: duplicateReviewNote ? { duplicateReviewNote } : {} }),
       onSuccess: done,
     }),
   };

@@ -141,12 +141,21 @@ export function SiteOwnership() {
   );
 }
 
+/** Site owner inside the listing editor: a listing can't be submitted until this is declared. */
+export function ListingOwnership({ inventoryId }: { inventoryId: string }) {
+  const q = useMyAssetOwnership();
+  if (q.isPending) return <Loading />;
+  const r = q.data?.find((x) => x.inventoryId === inventoryId);
+  return r ? <OwnershipCard r={r} /> : null;
+}
+
 function OwnershipCard({ r }: { r: MyAssetRow }) {
   const o = r.ownership;
   const declare = useDeclareOwnership();
   const [editing, setEditing] = useState(!o);
   const [f, setF] = useState({
-    ownerType: (o?.ownerType ?? "self") as OwnerType,
+    // Starts on "Select" so an undeclared site never looks done (test report 14 Dec).
+    ownerType: (o?.ownerType ?? "") as OwnerType | "",
     ownerName: o?.ownerName ?? "",
     ownerVendorId: o?.ownerVendorId ?? "",
     ownerContact: o?.ownerContact ?? "",
@@ -159,6 +168,7 @@ function OwnershipCard({ r }: { r: MyAssetRow }) {
   function save(e: React.FormEvent) {
     e.preventDefault();
     setErr(undefined);
+    if (!f.ownerType) return setErr("Choose who owns the site");
     const body =
       f.ownerType === "self"
         ? { ownerType: "self" as const }
@@ -214,6 +224,7 @@ function OwnershipCard({ r }: { r: MyAssetRow }) {
           <div className="space-y-1.5">
             <Label htmlFor={`${r.inventoryId}-type`} className="text-[13px] text-ink">Ownership</Label>
             <select id={`${r.inventoryId}-type`} className={selectCls} value={f.ownerType} onChange={(e) => setF({ ...f, ownerType: e.target.value as OwnerType })}>
+              <option value="">Select</option>
               {(Object.keys(OWNER_TYPE_LABEL) as OwnerType[]).map((t) => (
                 <option key={t} value={t}>{OWNER_TYPE_LABEL[t]}</option>
               ))}

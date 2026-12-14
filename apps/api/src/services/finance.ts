@@ -14,6 +14,7 @@ import { Booking } from "../models/booking.js";
 import { Proof } from "../models/execution.js";
 import { Invoice, Payment, PaymentHistory, VendorPayable } from "../models/finance.js";
 import { Client, User, Vendor } from "../models/foundation.js";
+import { VendorBank } from "../models/vendor-kyc.js";
 import { notify } from "./notifications.js";
 
 type BookingDoc = { _id: string; clientId?: string | null; status: string; items: { inventoryId: string; title: string; vendorId: string; lineTotal: number; vendorCost: number; from: Date; to: Date }[]; services?: { cost: number }[]; subtotal: number; serviceFee: number; gst: number; total: number; end: Date; cancellation?: { fee: number; feePct: number; refundable: number; rule: string } | null };
@@ -114,6 +115,28 @@ async function assertReferenceFree(direction: string, reference: string, exceptI
   if (dup) throw new AppError(409, "DUPLICATE_REFERENCE", `Reference ${reference.trim()} is already recorded on ${dup._id}`);
 }
 
+/**
+ * Test report 14 Dec: a payout could be recorded while the client had paid only the advance and the vendor's
+ * bank was unverified. Money only goes out against money already in (verified receipts less verified refunds),
+ * and only to a bank account Finance has verified.
+ */
+export async function payoutGuard(bookingId: string, vendorId: string) {
+  const [bank, rows] = await Promise.all([
+    VendorBank.findOne({ vendorId }).select("verifiedAt").lean(),
+    Payment.find({ bookingId, status: { $in: ["unverified", "verified"] } }).select("direction status amount").lean(),
+  ]);
+  const total = (f: (p: (typeof rows)[number]) => boolean) => sum(rows.filter(f).map((p) => p.amount));
+  const netReceived = total((p) => p.direction === "client_receipt" && p.status === "verified") - total((p) => p.direction === "refund" && p.status === "verified");
+  const payoutsRecorded = total((p) => p.direction === "vendor_payout");
+  const room = Math.max(0, round2(netReceived - payoutsRecorded));
+  const bankVerified = !!bank?.verifiedAt;
+  const blockers = [
+    ...(bank ? (bankVerified ? [] : ["Vendor's bank account is not verified"]) : ["Vendor has no bank account on file"]),
+    ...(room > 0 ? [] : ["Client payments received don't cover a payout yet"]),
+  ];
+  return { bankVerified, netReceived, payoutsRecorded, room, blockers };
+}
+
 type Meta = { bookingId: string; amount: number; mode: string; reference: string; paidOn: string; note?: string | undefined; vendorId?: string | undefined; reason?: string | undefined };
 
 /** Records a payment as Unverified. A proof file (UTR screenshot / receipt / bank advice) is mandatory. */
@@ -138,6 +161,9 @@ export async function recordPayment(cfg: Config, req: Request, direction: Paymen
     if (pay.status === "pending" || pay.status === "cancelled") throw new AppError(409, "CONFLICT", pay.status === "pending" ? "The payable isn't due yet — it becomes due once proof of display is verified" : "This payable was cancelled");
     const left = pay.amount - (await pending({ vendorId: meta.vendorId }));
     if (meta.amount > left + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the ₹${Math.round(left)} still payable`);
+    const guard = await payoutGuard(b._id, meta.vendorId!);
+    if (!guard.bankVerified) throw new AppError(409, "CONFLICT", "Verify the vendor's bank account before recording a payout");
+    if (meta.amount > guard.room + 0.5) throw new AppError(409, "CONFLICT", `The client has paid ₹${Math.round(guard.netReceived)} (verified) on this booking and ₹${Math.round(guard.payoutsRecorded)} is already paid out; at most ₹${Math.round(guard.room)} can go to vendors now`);
   } else {
     if (b.status !== "cancelled" || !b.cancellation) throw new AppError(409, "CONFLICT", "Refunds are recorded against a cancelled booking");
     const received = sum((await Payment.find({ bookingId: b._id, direction: "client_receipt", status: "verified" }).lean()).map((p) => p.amount));
@@ -232,13 +258,19 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
   const servicesCost = sum((b.services ?? []).map((l) => l.cost));
   const inputGst = sum(payables.map((p) => p.gst));
   const outputGst = inv?.gst ?? 0;
-  const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus }));
+  const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus, payoutBlockers: [] as string[] }));
+  for (const v of vendors) {
+    v.payoutBlockers = v.balance > 0 && (v.status === "due" || v.status === "partially_paid") ? (await payoutGuard(bookingId, v.vendorId)).blockers : [];
+  }
+  const verifiedBanks = new Set((await VendorBank.find({ vendorId: { $in: vendors.map((v) => v.vendorId) }, verifiedAt: { $ne: null } }).select("vendorId").lean()).map((x) => x.vendorId));
   const checks = [
     { name: "Invoice total equals booking total", ok: !inv || inv.total === b.total, detail: inv ? `invoice ${inv.total} vs booking ${b.total}` : "No invoice yet" },
     { name: "Subtotal + fee + GST equals total", ok: b.subtotal + b.serviceFee + b.gst === b.total, detail: `${b.subtotal} + ${b.serviceFee} + ${b.gst} = ${b.total}` },
     { name: "Client not over-collected", ok: received - refunded <= Math.max(billed, inv?.total ?? 0) + 1, detail: `net received ${received - refunded} vs billable ${billed}` },
     { name: "Refunds within the cancellation rule", ok: refunded <= (b.cancellation?.refundable ?? 0) + 1, detail: `refunded ${refunded} vs refundable ${b.cancellation?.refundable ?? 0}` },
     { name: "No vendor overpaid", ok: vendors.every((v) => v.paid <= v.payable + 1), detail: vendors.map((v) => `${v.vendorId}: ${v.paid}/${v.payable}`).join(", ") || "No payables" },
+    { name: "Vendor payouts covered by client receipts", ok: sum(vendors.map((v) => v.paid)) <= received - refunded + 1, detail: `paid out ${sum(vendors.map((v) => v.paid))} vs net received ${received - refunded}` },
+    { name: "Vendor bank verified before payout", ok: vendors.every((v) => v.paid <= 0 || verifiedBanks.has(v.vendorId)), detail: vendors.map((v) => `${v.vendorId}: ${verifiedBanks.has(v.vendorId) ? "verified" : "not verified"}`).join(", ") || "No payables" },
     { name: "Vendor payables match vendor cost", ok: sum(payables.map((p) => p.base)) === Math.round(vendorCost), detail: `${sum(payables.map((p) => p.base))} vs ${Math.round(vendorCost)}` },
   ];
   const advanceDue = inv?.advanceAmount ?? 0;

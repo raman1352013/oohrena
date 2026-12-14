@@ -9,7 +9,7 @@ import { nextId } from "../lib/ids.js";
 import { saveUpload } from "../lib/storage.js";
 import { withTransaction } from "../lib/tx.js";
 import { newReferralCode, resolveReferredBy } from "../lib/referral-code.js";
-import { requirePermission, requireVendorRole } from "../middleware/auth.js";
+import { assertRecentAuth, requirePermission, requireVendorRole } from "../middleware/auth.js";
 import { currentVendor, upload } from "../middleware/upload.js";
 import { validateBody } from "../middleware/validate.js";
 import { Consent, User, Vendor, VendorUser } from "../models/foundation.js";
@@ -264,6 +264,8 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
     const v = await currentVendor(req);
     const b = req.body as z.infer<typeof vendorBankInput>;
     const before = await maskedBank(v._id);
+    // Changing where payouts go needs the password again (test report 14 Dec); the first account doesn't.
+    if (before) await assertRecentAuth(req);
     await VendorBank.updateOne(
       { vendorId: v._id },
       {

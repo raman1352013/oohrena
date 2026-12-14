@@ -1,5 +1,18 @@
 # OOHRENA — remaining tasks (handoff for any coding agent)
 
+Status on 2026-12-14 (evening): P0 items from the live app test report (vendor / client / finance / partner / admin, 14 Dec) are built on branch `fix/test-report-dec14-p0` where no decision was needed:
+
+| P0 from the report | Done in code |
+|---|---|
+| Listing submitted with permit "Not declared" and no site owner, then stuck at Approve | Submit refuses until the permit is declared (or marked not required) and the site owner is declared; the listing editor shows the owner form and lists problems beside Submit. Owner dropdown starts on "Select". |
+| Finance Pay shown with client at 50% and vendor bank unverified | `payoutGuard`: payout needs a verified bank and verified client receipts (less refunds) covering all payouts; Pay is replaced by the reason; two new reconciliation checks |
+| Three vendors share holder name + IFSC | Finance → Bank accounts flags same account number, or same holder name at the same IFSC; Verify needs a review note (audited) |
+| Bank change without confirm / re-check | Account number typed twice; changing an existing account needs the password again (`REAUTH_REQUIRED`); notice that payouts pause |
+| Re-auth never asked in the web app | `api()` asks for the password in the app dialog on `REAUTH_REQUIRED` and retries once (bank change, payment verify, bank verify) |
+| Lists stale after save until reload | All `/api` responses `Cache-Control: no-store`; fetch uses `cache: "no-store"` (hooks already invalidated correctly) — re-check on live |
+
+Still open from the report (decision or ops): one pricing model shown to client and vendor (5% fee vs ~33% commission) · partner commission rules · offline bookings only on live listings (conflicts with the standalone vendor workspace — owner to decide) · approved-but-expired quote → booking (D-03) · junk/test listings shown as Verified (data clean-up with `scripts/list-suspect-listings.ts`) · daily backups + object storage (F2/F3) · admin "waiting for ownership" badge for old pending listings · all P1/P2 items.
+
 Status on 2026-12-13: the 13 Dec fix list (F1–F13, P2 UI) is built where it didn't wait on a decision — see the table below. Zone/Area, permit expiry, QC quantities, campaign closure and the blueprint checks (T-015/039/040/059) were merged on 11 Dec.
 
 Status on 2026-12-11: P-1 … P-10, F-1, F-2, Idempotency-Key and VBCC Basic external bookings (`XBK-`) are built, tested and merged into `main`.

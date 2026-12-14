@@ -27,14 +27,20 @@ export const listingBody = (o: Record<string, unknown> = {}) => ({
   attributes: { widthFt: 40, heightFt: 20 }, ...o,
 });
 
+/** The two declarations a listing needs before it can leave Draft: permit (not required) and owner (self). */
+export async function declareSite(app: Express, vendorToken: string, id: string) {
+  expect((await request(app).put(`/api/v1/vendors/me/inventory/${id}/permit`).set(bearer(vendorToken)).field("required", "false")).status).toBe(200);
+  expect((await request(app).put(`/api/v1/asset-ownership/me/${id}`).set(bearer(vendorToken)).send({ ownerType: "self" })).status).toBe(200);
+}
+
 /** Creates, photographs, submits and approves a listing; returns its Inventory ID. */
 export async function liveListing(app: Express, vendorToken: string, adminToken: string, o: Record<string, unknown> = {}, price = 50000) {
   const c = await request(app).post("/api/v1/vendors/me/inventory").set(bearer(vendorToken)).send(listingBody(o));
   expect(c.status, JSON.stringify(c.body)).toBe(201);
   const id = c.body.data.inventoryId as string;
   expect((await request(app).post(`/api/v1/vendors/me/inventory/${id}/photos`).set(bearer(vendorToken)).attach("photos", png(Math.random()), { filename: "s.png", contentType: "image/png" })).status).toBe(201);
+  await declareSite(app, vendorToken, id);
   expect((await request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendorToken))).status).toBe(200);
-  expect((await request(app).put(`/api/v1/asset-ownership/me/${id}`).set(bearer(vendorToken)).send({ ownerType: "self" })).status).toBe(200);
   const d = await request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(adminToken)).send({ decision: "approve", indicativePrice: price });
   expect(d.status, JSON.stringify(d.body)).toBe(200);
   return id;

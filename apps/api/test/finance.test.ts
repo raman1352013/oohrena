@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Booking } from "../src/models/booking.js";
+import { Session } from "../src/models/foundation.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { PDF, approvedVendor, bookedWorkOrder, png } from "./fixtures.js";
 import { approveInstallation, installationProof } from "./fixtures.js";
@@ -102,11 +103,29 @@ describe("Vendor payable, commission and reconciliation", () => {
     pv = (await request(app).get("/api/v1/vendors/me/payables").set(bearer(vendor.token))).body.data.payables.find((p: { bookingId: string }) => p.bookingId === x.bookingId);
     expect(pv.status).toBe("due");
 
-    const out = await pay("vendor-payments", fin1.token, { bookingId: x.bookingId, vendorId: vendor.vendorId, amount: x.vendorCost });
+    // Test report 14 Dec: no payout to an unverified bank, and none beyond what the client has paid.
+    const payout = () => pay("vendor-payments", fin1.token, { bookingId: x.bookingId, vendorId: vendor.vendorId, amount: x.vendorCost });
+    await request(app).put("/api/v1/vendors/me/bank").set(bearer(vendor.token)).send({ accountName: "Vendor A", accountNo: "123456789012", accountNoConfirm: "123456789012", ifsc: "HDFC0001234" });
+    let rec0 = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
+    expect(rec0.vendors[0].payoutBlockers).toEqual(["Vendor's bank account is not verified", "Client payments received don't cover a payout yet"]);
+    let blocked = await payout();
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.message).toMatch(/bank account/);
+    expect((await request(app).post(`/api/v1/finance/vendors/${vendor.vendorId}/bank/verify`).set(bearer(fin2.token)).send({})).status).toBe(200);
+    blocked = await payout();
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.message).toMatch(/client has paid/);
+    const advance = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: x.vendorCost - 1 });
+    await verify(advance.body.data.paymentId, fin2.token);
+    expect((await payout()).status).toBe(409); // one rupee short
+    const full = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: x.total - (x.vendorCost - 1) });
+    await verify(full.body.data.paymentId, fin2.token);
+    rec0 = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
+    expect(rec0.vendors[0].payoutBlockers).toEqual([]);
+
+    const out = await payout();
     expect(out.status, JSON.stringify(out.body)).toBe(201);
     await verify(out.body.data.paymentId, fin2.token);
-    const full = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: x.total });
-    await verify(full.body.data.paymentId, fin2.token);
 
     const rec = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
     expect(rec.vendors[0]).toMatchObject({ payable: x.vendorCost, paid: x.vendorCost, balance: 0, status: "paid" });
@@ -186,7 +205,7 @@ describe("Payment edits are fully logged; no edits after verification", () => {
 
 describe("Bank details", () => {
   it("full account number only for Finance, every view logged", async () => {
-    await request(app).put("/api/v1/vendors/me/bank").set(bearer(vendor.token)).send({ accountName: "Vendor A", accountNo: "123456789012", ifsc: "HDFC0001234" });
+    await request(app).put("/api/v1/vendors/me/bank").set(bearer(vendor.token)).send({ accountName: "Vendor A", accountNo: "123456789012", accountNoConfirm: "123456789012", ifsc: "HDFC0001234" });
     const f = await request(app).get(`/api/v1/finance/vendors/${vendor.vendorId}/bank`).set(bearer(fin1.token));
     expect(f.body.data.accountNo).toBe("123456789012");
     expect(await AuditLog.countDocuments({ action: "vendor.bank.view", entityId: vendor.vendorId })).toBe(1);
@@ -196,7 +215,7 @@ describe("Bank details", () => {
   });
 
   it("F9: Finance lists unverified bank accounts (masked), verifies one, and it moves to verified", async () => {
-    await request(app).put("/api/v1/vendors/me/bank").set(bearer(vendor.token)).send({ accountName: "Vendor A", accountNo: "123456789012", ifsc: "HDFC0001234" });
+    await request(app).put("/api/v1/vendors/me/bank").set(bearer(vendor.token)).send({ accountName: "Vendor A", accountNo: "123456789012", accountNoConfirm: "123456789012", ifsc: "HDFC0001234" });
     const list = async (status: string) => (await request(app).get(`/api/v1/finance/vendor-banks?status=${status}`).set(bearer(fin1.token))).body.data as { vendorId: string; accountMasked: string; verified: boolean }[];
     const row = (await list("unverified")).find((b) => b.vendorId === vendor.vendorId);
     expect(row).toMatchObject({ accountMasked: "XXXX9012", verified: false });
@@ -206,6 +225,53 @@ describe("Bank details", () => {
     expect((await list("unverified")).some((b) => b.vendorId === vendor.vendorId)).toBe(false);
     expect((await list("verified")).find((b) => b.vendorId === vendor.vendorId)?.verified).toBe(true);
     expect((await request(app).get("/api/v1/finance/vendor-banks").set(bearer(vendor.token))).status).toBe(403);
+  });
+});
+
+describe("Bank change and duplicate accounts (test report 14 Dec)", () => {
+  const bank = (token: string, o: Record<string, string> = {}) =>
+    request(app).put("/api/v1/vendors/me/bank").set(bearer(token)).send({ accountName: "Raman Kumar", accountNo: "555566667777", accountNoConfirm: "555566667777", ifsc: "SBIN0004321", ...o });
+
+  it("needs the account number twice, and the password again to change an existing account", async () => {
+    const v = await approvedVendor(app, admin.token);
+    const typo = await bank(v.token, { accountNoConfirm: "555566667778" });
+    expect(typo.status).toBe(400);
+    expect(typo.body.error.details.fieldErrors.accountNoConfirm).toEqual(["Account numbers don't match"]);
+    expect((await bank(v.token)).status).toBe(200); // first account: no re-check
+
+    await Session.updateMany({}, { $set: { reauthAt: new Date(Date.now() - 60 * 60_000) } });
+    try {
+      const stale = await bank(v.token, { accountNo: "999988887777", accountNoConfirm: "999988887777" });
+      expect(stale.status).toBe(401);
+      expect(stale.body.error.code).toBe("REAUTH_REQUIRED");
+      expect((await request(app).get("/api/v1/vendors/me/bank").set(bearer(v.token))).body.data.accountNo).toMatch(/7777$/);
+    } finally {
+      await Session.updateMany({}, { $set: { reauthAt: new Date() } });
+    }
+    const changed = await bank(v.token, { accountNo: "999988887766", accountNoConfirm: "999988887766" });
+    expect(changed.status).toBe(200);
+    expect(changed.body.data).toMatchObject({ verified: false });
+  });
+
+  it("flags the same holder name + IFSC across vendors and needs a review note to verify", async () => {
+    const a = await approvedVendor(app, admin.token);
+    const b = await approvedVendor(app, admin.token);
+    await bank(a.token, { accountName: "Shared Holder", accountNo: "111122223333", accountNoConfirm: "111122223333", ifsc: "HDFC0009999" });
+    await bank(b.token, { accountName: "shared  holder", accountNo: "444455556666", accountNoConfirm: "444455556666", ifsc: "HDFC0009999" });
+    const list = (await request(app).get("/api/v1/finance/vendor-banks?status=all").set(bearer(fin1.token))).body.data as { vendorId: string; duplicateFlags: string[] }[];
+    expect(list.find((r) => r.vendorId === a.vendorId)?.duplicateFlags).toEqual([`Same holder name and IFSC as ${b.vendorId}`]);
+
+    const noNote = await request(app).post(`/api/v1/finance/vendors/${a.vendorId}/bank/verify`).set(bearer(fin1.token)).send({});
+    expect(noNote.status).toBe(409);
+    expect(noNote.body.error.details.duplicateFlags).toHaveLength(1);
+    const ok = await request(app).post(`/api/v1/finance/vendors/${a.vendorId}/bank/verify`).set(bearer(fin1.token)).send({ duplicateReviewNote: "Called both; family business, two firms" });
+    expect(ok.status).toBe(200);
+    expect(await AuditLog.countDocuments({ action: "vendor.bank.verify", entityId: a.vendorId, reason: "Called both; family business, two firms" })).toBe(1);
+
+    // The same account number under another vendor is flagged too.
+    await bank(b.token, { accountName: "Other Name", accountNo: "111122223333", accountNoConfirm: "111122223333", ifsc: "ICIC0001111" });
+    const again = (await request(app).get("/api/v1/finance/vendor-banks?status=all").set(bearer(fin1.token))).body.data as { vendorId: string; duplicateFlags: string[] }[];
+    expect(again.find((r) => r.vendorId === b.vendorId)?.duplicateFlags).toEqual([`Same account number as ${a.vendorId}`]);
   });
 });
 

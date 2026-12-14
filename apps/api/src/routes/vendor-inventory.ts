@@ -21,6 +21,8 @@ import { activeFilter, addBlock, blocksFor, computeDays, removeBlock, toHoldView
 import { AvailabilityBlock } from "../models/availability.js";
 import { permitInput } from "@oohrena/shared";
 import { getPermitView, savePermit } from "../services/permit.js";
+import { AssetPermit } from "../models/asset-permit.js";
+import { AssetOwnership } from "../models/partner-network.js";
 import { detectDuplicates, diff, flatten, nextInventoryId, submitProblems, toOwnerView, writeHistory } from "../services/inventory.js";
 
 const listQuery = z.object({
@@ -302,6 +304,11 @@ export function vendorInventoryRoutes(cfg: Config) {
     const i = await ownListing(v._id, String(req.params.id));
     if (i.status !== "draft") throw new AppError(409, "INVALID_TRANSITION", `Only draft listings can be submitted (this one is ${i.status})`);
     const problems = submitProblems(i);
+    // Test report 14 Dec: a listing reached review with "Permit: Not declared" and no owner, and then
+    // could never be approved. Both declarations are asked for before it leaves Draft.
+    const [permit, owner] = await Promise.all([AssetPermit.exists({ _id: i._id }), AssetOwnership.exists({ _id: i._id })]);
+    if (!permit) problems.push("Declare the permit, or mark it not required");
+    if (!owner) problems.push("Declare who owns the site");
     if (problems.length) throw badRequest("Complete the listing before submitting", { problems });
     const updated = await Inventory.findOneAndUpdate(
       { _id: i._id, status: "draft" },

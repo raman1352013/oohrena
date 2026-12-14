@@ -27,7 +27,7 @@ import {
   type QuoteView,
 } from "@/lib/deals-api";
 import { useRateCards } from "@/lib/partner-network-api";
-import { Btn, Empty, KCard, Loading, Pill, Row } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Notice, Pill, Row } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { QuoteBreakdown, QuotePill } from "@/components/app/QuoteBreakdown";
 import { Field } from "@/components/app/AuthShell";
@@ -66,7 +66,7 @@ function LeadPage() {
     return (
       <div className="p-16 text-center text-[13px]">
         <div className="text-destructive">{lead.error.message}</div>
-        <Link to="/admin" className="text-saffron-deep">
+        <Link to="/admin" search={{ tab: "inbox" }} className="text-saffron-deep">
           Inbox
         </Link>
       </div>
@@ -90,7 +90,7 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
 
   return (
     <div className="max-w-[1216px] mx-auto p-4 md:p-8 space-y-5">
-      <Link to="/admin" className="text-[13px] text-mute flex items-center gap-1 hover:text-ink">
+      <Link to="/admin" search={{ tab: "inbox" }} className="text-[13px] text-mute flex items-center gap-1 hover:text-ink">
         <ArrowLeft size={14} />
         Inbox
       </Link>
@@ -419,7 +419,12 @@ function QuoteSection({ l, latest }: { l: LeadDetail; latest: QuoteView | undefi
       {!latest ? (
         canStart ? (
           <div className="text-[13px] space-y-3">
-            <Btn onClick={() => setEditing(true)}>Build quotation</Btn>
+            {/* Saving a draft needs an assigned vendor; ask for that first (test report 14 Dec). */}
+            {l.assignments.some((a) => a.status === "active") ? (
+              <Btn onClick={() => setEditing(true)}>Build quotation</Btn>
+            ) : (
+              <Notice tone="hold">Assign a vendor before building the quotation</Notice>
+            )}
           </div>
         ) : (
           <Empty title={l.status === "new" ? "No quotation" : "No media to quote"} />
@@ -715,7 +720,7 @@ function QuoteEditor({
           />
           <Field
             id="valid"
-            label="Valid until (default 7 days)"
+            label="Valid until"
             type="date"
             min={todayIST()}
             value={validUntil}
@@ -746,6 +751,11 @@ function QuoteEditor({
             </div>
           </div>
         </div>
+        {!!l.budget && preview.total > l.budget && (
+          <Notice tone="hold">
+            Total {inr(preview.total)} is {inr(preview.total - l.budget)} above the client's budget of {inr(l.budget)}
+          </Notice>
+        )}
         <div className="space-y-1.5">
           <label htmlFor="terms" className="font-medium">
             Terms for the client

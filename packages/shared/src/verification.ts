@@ -58,7 +58,17 @@ export const FINAL_VERIFICATION_LABEL: Record<FinalVerificationStatus, string> =
   verified_with_override: "Verified with override",
 };
 
-export type Layer1State = "missing" | "scheduled" | "under_review" | "correction_required" | "approved" | "cancelled";
+/**
+ * Client campaign tracker (Inquiry · Quotation · Booking · Execution · Report): index of the current stage.
+ * A booking exists, so the first three are done. 5 = everything done (final verification + a COMPLETE proof report).
+ */
+export function campaignProgressStep(p: { bookingStatus: string; finalVerified: boolean; reportComplete: boolean }): number {
+  if (p.finalVerified && p.reportComplete) return 5;
+  if (p.finalVerified || p.bookingStatus === "completed") return 4;
+  return 3;
+}
+
+export type Layer1State ="missing" | "scheduled" | "under_review" | "correction_required" | "approved" | "cancelled";
 
 export type SiteVerification = {
   inventoryId: string;

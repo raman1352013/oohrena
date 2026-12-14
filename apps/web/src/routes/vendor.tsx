@@ -69,7 +69,8 @@ function VendorHub() {
     );
 
   const v = me.data;
-  const isSubmitted = !!v.onboarding?.submittedAt;
+  // Vendors approved before the onboarding wizard existed have no submittedAt; KYC approval means they're done.
+  const isSubmitted = !!v.onboarding?.submittedAt || v.kycStatus === "approved";
 
   if (!isSubmitted) {
     // Next step after the profile is the vendor's sites, so open Inventory straight away.

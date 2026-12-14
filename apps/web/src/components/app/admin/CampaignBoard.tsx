@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { WO_STATUS_LABEL } from "@oohrena/shared";
+import { FINAL_VERIFICATION_LABEL, WO_STATUS_LABEL } from "@oohrena/shared";
 import { Btn, KCard, Pill } from "@/components/app/kit";
 import { VerificationDialog } from "@/components/app/Verification";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
@@ -128,9 +128,14 @@ export function CampaignBoard() {
       id: "verification",
       header: "Verification",
       cell: (c) => (
-        <Btn variant="ghost" size="sm" onClick={() => setVerify(c.campaignId)}>
-          Open
-        </Btn>
+        <div className="flex items-center gap-2">
+          <Pill tone={c.finalVerification === "pending" ? "neutral" : "verified"}>
+            {FINAL_VERIFICATION_LABEL[c.finalVerification]}
+          </Pill>
+          <Btn variant="ghost" size="sm" onClick={() => setVerify(c.campaignId)}>
+            Open
+          </Btn>
+        </div>
       ),
     },
   ];

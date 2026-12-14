@@ -68,9 +68,14 @@ describe("F-2 Campaign Completion & Digital Proof Report", () => {
 
   it("after final verification: COMPLETE version 2 (v1 kept); client downloads (audited) and accepts once", async () => {
     const x = await campaign(true);
+    const step = async () =>
+      ((await request(app).get("/api/v1/bookings").set(bearer(x.client.token))).body.data as { bookingId: string; progressStep: number }[])
+        .find((b) => b.bookingId === x.bookingId)!.progressStep;
+    expect(await step()).toBe(4); // verified, no report yet → Report stage
     await gen(x.campaignId);
     const v2 = await gen(x.campaignId);
     expect(v2.body.data).toMatchObject({ version: 2, completeness: "COMPLETE" });
+    expect(await step()).toBe(5); // client tracker: every stage done
     const rows = (await list(x.campaignId, x.client.token)).body.data;
     expect(rows.map((r: { version: number; latest: boolean }) => [r.version, r.latest])).toEqual([[2, true], [1, false]]);
 

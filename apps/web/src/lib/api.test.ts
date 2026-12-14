@@ -42,3 +42,17 @@ describe("api(): T-059 retry on a poor network", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("withFieldProblems(): name the fields the server refused", () => {
+  it("lists each field with its first message, labels acronyms, and leaves plain errors alone", async () => {
+    const { withFieldProblems, fieldLabel } = await import("./api");
+    expect(fieldLabel("accountNoConfirm")).toBe("Account no confirm");
+    expect(fieldLabel("gstin")).toBe("GSTIN");
+    expect(
+      withFieldProblems("Please check the highlighted fields", {
+        fieldErrors: { gstin: ["Enter a valid GSTIN"], mobile: ["Enter a 10-digit mobile", "x"], pin: [] },
+      }),
+    ).toBe("Please check the highlighted fields — GSTIN: Enter a valid GSTIN; Mobile: Enter a 10-digit mobile");
+    expect(withFieldProblems("Not found", undefined)).toBe("Not found");
+  });
+});

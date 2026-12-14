@@ -23,6 +23,27 @@ export class ApiError extends Error {
   }
 }
 
+const ACRONYMS: Record<string, string> = { gstin: "GSTIN", pan: "PAN", ifsc: "IFSC", pin: "PIN", upi: "UPI", gst: "GST", url: "URL", id: "ID" };
+/** "accountNoConfirm" → "Account no confirm", "gstin" → "GSTIN". */
+export function fieldLabel(key: string) {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_.]/g, " ").toLowerCase().split(" ").filter(Boolean);
+  const out = words.map((w) => ACRONYMS[w] ?? w).join(" ");
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+/**
+ * Test report 14 Dec: many forms said "Please check the highlighted fields" with nothing highlighted.
+ * The message now names every field the server refused and why, so even a form that doesn't map
+ * field errors shows what to fix; forms that do map them still get `fieldErrors`.
+ */
+export function withFieldProblems(message: string, details: unknown) {
+  const fe = (details as { fieldErrors?: Record<string, string[] | undefined> } | undefined)?.fieldErrors;
+  const parts = Object.entries(fe ?? {})
+    .filter(([, v]) => v?.length)
+    .map(([k, v]) => `${fieldLabel(k)}: ${v![0]}`);
+  return parts.length ? `${message.replace(/\.?$/, "")} — ${parts.join("; ")}` : message;
+}
+
 /** Turns an API-relative URL from a response (e.g. /api/v1/files/…) into one the browser can load. */
 export const assetUrl = (u: string) =>
   u.startsWith("/api/v1") ? `${BASE}${u.slice("/api/v1".length)}` : u;
@@ -104,7 +125,7 @@ async function apiOnce<T>(path: string, init: ApiInit): Promise<T> {
     throw new ApiError(
       res.status,
       e?.code ?? "INTERNAL_ERROR",
-      e?.message ?? `Request failed (${res.status})`,
+      withFieldProblems(e?.message ?? `Request failed (${res.status})`, e?.details),
       e?.details,
     );
   }

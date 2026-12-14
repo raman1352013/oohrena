@@ -65,6 +65,11 @@ export function Field({
     <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={id} className="text-[13px] text-ink">
         {label}
+        {input.required && (
+          <span aria-hidden className="text-destructive">
+            {" "}*
+          </span>
+        )}
       </Label>
       <div className="relative">
         <Input

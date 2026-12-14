@@ -179,6 +179,9 @@ export function VendorKycQueue() {
           <div className="text-[12px] text-mute">
             {v.contactName ?? "—"} · PAN <span className="font-mono">{v.pan}</span>
           </div>
+          {v.duplicateFlags.length > 0 && (
+            <div className="text-destructive text-[11px] mt-0.5">{v.duplicateFlags.join(" · ")}</div>
+          )}
           {v.missingDocuments.length > 0 && (
             <div className="text-hold text-[11px] mt-0.5">
               Missing: {v.missingDocuments.map((t) => KYC_DOC_LABEL[t]).join(", ")}
@@ -287,8 +290,14 @@ export function VendorKycQueue() {
               <Btn
                 variant="dark"
                 className="h-8 px-2.5 text-[12px]"
-                disabled={v.missingDocuments.length > 0}
-                title={v.missingDocuments.length ? "Required documents missing" : undefined}
+                disabled={v.missingDocuments.length > 0 || !v.hasPan}
+                title={
+                  !v.hasPan
+                    ? "No PAN yet"
+                    : v.missingDocuments.length
+                      ? "Required documents missing"
+                      : undefined
+                }
                 onClick={() =>
                   setDlg({ id: v.vendorId, name: v.legalName, decision: "approve" })
                 }

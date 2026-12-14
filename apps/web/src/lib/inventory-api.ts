@@ -122,6 +122,9 @@ export type AdminVendorRow = {
   approvedAt: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
+  hasPan: boolean;
+  /** Another vendor with the same PAN, owner mobile or owner name. */
+  duplicateFlags: string[];
 };
 export type AdminVendorDetail = {
   vendorId: string;

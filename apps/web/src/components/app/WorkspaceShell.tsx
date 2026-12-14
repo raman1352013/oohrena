@@ -93,6 +93,8 @@ export function WorkspaceShell({
       {x.label}
       {!!x.n && (
         <span
+          title={`${x.n} waiting`}
+          aria-label={`${x.n} waiting`}
           className={cn(
             "ml-auto pl-2 text-[11px] font-semibold tabular-nums rounded-full px-1.5 py-0.5",
             compact

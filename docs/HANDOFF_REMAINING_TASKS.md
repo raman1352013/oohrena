@@ -38,7 +38,9 @@ P1 items from the same report, built on branch `feat/test-report-dec14-p1` (merg
 
 Not changed, by design: bookings/campaigns go Live when the first site is installed, not on the start date; a booking past its start with nothing installed raises a `start_without_install` exception (F13). Payables list only OOHRENA bookings — offline `XBK-` bookings are the vendor's own money.
 
-P1 still open: vendor profile editing (name, logo, about, contact, cities), photo upload inside the create form, intros for Work Orders / All Clear / Site Ownership / Partner (AGENTS §5a limits helper text — owner to confirm wording), pending-coin release rules (owner), partner payout bank + withdraw (money flow — owner), input GST always 0 (vendors have no GSTIN on file — check with Finance), proof photo minimums and the 14 undeclared live sites (F7/F8 owner decisions).
+Also built (branch `feat/vendor-profile`): editable public vendor profile — display name, logo, about, contact, cities (`VendorProfile` beside the Vendor record; `GET/PUT /vendors/me/profile`, `PUT /vendors/me/profile/logo`, shown on `/v/<VendorID>`; the KYC tab shows it instead of a second bank card) · photos can be chosen in the create form and upload right after the draft is saved.
+
+P1 still open (owner decisions): intros for Work Orders / All Clear / Site Ownership / Partner (AGENTS §5a limits helper text — owner to confirm wording), pending-coin release rules (owner), partner payout bank + withdraw (money flow — owner), input GST always 0 (vendors have no GSTIN on file — check with Finance), proof photo minimums and the 14 undeclared live sites (F7/F8 owner decisions).
 
 Status on 2026-12-13: the 13 Dec fix list (F1–F13, P2 UI) is built where it didn't wait on a decision — see the table below. Zone/Area, permit expiry, QC quantities, campaign closure and the blueprint checks (T-015/039/040/059) were merged on 11 Dec.
 

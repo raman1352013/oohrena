@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { BadgeCheck, MapPin, Share2 } from "lucide-react";
-import { PRICING_UNIT_LABEL, type PublicListing } from "@oohrena/shared";
-import { api, ApiError } from "@/lib/api";
+import { PRICING_UNIT_LABEL, type PublicListing, type VendorProfileView } from "@oohrena/shared";
+import { api, ApiError, assetUrl } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { SHARE_COPY } from "@/lib/share-text";
 import { Btn, Empty, Loading, Photo, Pill } from "@/components/app/kit";
@@ -19,6 +19,7 @@ type PublicVendorProfile = {
   memberSince: string | null;
   verified: true;
   listings: PublicListing[];
+  profile?: VendorProfileView | undefined;
 };
 
 export const Route = createFileRoute("/v/$vendorId")({
@@ -91,12 +92,16 @@ function PublicVendorPage() {
   return (
     <main className="max-w-[1216px] mx-auto px-4 md:px-8 py-8 space-y-8">
       <section className="rounded-2xl border border-line bg-card p-6 flex flex-wrap items-start gap-5">
-        <div className="size-16 rounded-2xl bg-navy text-navy-foreground grid place-items-center text-xl font-bold shrink-0">
-          {initials || "V"}
-        </div>
+        {v.profile?.logoUrl ? (
+          <img src={assetUrl(v.profile.logoUrl)} alt={`${v.name} logo`} className="size-16 rounded-2xl border border-line object-cover shrink-0" />
+        ) : (
+          <div className="size-16 rounded-2xl bg-navy text-navy-foreground grid place-items-center text-xl font-bold shrink-0">
+            {initials || "V"}
+          </div>
+        )}
         <div className="flex-1 min-w-56 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-semibold">{v.name}</h1>
+            <h1 className="text-2xl font-semibold">{v.profile?.displayName ?? v.name}</h1>
             <Pill tone="verified">
               <BadgeCheck size={13} />
               Verified
@@ -115,6 +120,17 @@ function PublicVendorPage() {
             )}
             {since && <span>· Member since {since}</span>}
           </div>
+          {v.profile?.about && <p className="text-[14px] text-ink max-w-2xl whitespace-pre-line">{v.profile.about}</p>}
+          {!!v.profile?.cities.length && (
+            <div className="text-[13px] text-mute">Operates in {v.profile.cities.join(", ")}</div>
+          )}
+          {(v.profile?.contactPhone || v.profile?.contactEmail || v.profile?.website) && (
+            <div className="text-[13px] flex flex-wrap gap-x-4 gap-y-1">
+              {v.profile.contactPhone && <a className="text-navy hover:underline" href={`tel:${v.profile.contactPhone}`}>{v.profile.contactPhone}</a>}
+              {v.profile.contactEmail && <a className="text-navy hover:underline" href={`mailto:${v.profile.contactEmail}`}>{v.profile.contactEmail}</a>}
+              {v.profile.website && <a className="text-navy hover:underline" href={v.profile.website} target="_blank" rel="noreferrer noopener">{v.profile.website.replace(/^https?:\/\//, "")}</a>}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           <Btn variant="secondary" size="sm" onClick={() => void share()}>

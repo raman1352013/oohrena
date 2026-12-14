@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  VendorProfileInput,
+  VendorProfileView,
   CATEGORY_DEFS,
   DataType,
   InventoryCreateInput,
@@ -243,6 +245,29 @@ export const useSubmitListing = () =>
   useInventoryMutation((id: string) =>
     api<Listing>(`/vendors/me/inventory/${id}/submit`, { body: {} }),
   );
+/* ---------- Public profile (what /v/<VendorID> shows) ---------- */
+export function useVendorProfile() {
+  return useQuery({ queryKey: ["vendor", "profile"], queryFn: () => api<VendorProfileView>("/vendors/me/profile") });
+}
+export function useSaveVendorProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: VendorProfileInput) => api<VendorProfileView>("/vendors/me/profile", { method: "PUT", body: b }),
+    onSuccess: (p) => qc.setQueryData(["vendor", "profile"], p),
+  });
+}
+export function useUploadVendorLogo() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return api<VendorProfileView>("/vendors/me/profile/logo", { method: "PUT", form });
+    },
+    onSuccess: (p) => qc.setQueryData(["vendor", "profile"], p),
+  });
+}
+
 export const useWithdrawListing = () =>
   useInventoryMutation((id: string) =>
     api<Listing>(`/vendors/me/inventory/${id}/withdraw`, { body: {} }),

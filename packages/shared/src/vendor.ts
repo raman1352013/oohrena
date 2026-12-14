@@ -84,3 +84,30 @@ export const VENDOR_CATEGORY_LABEL: Record<VendorCategory, string> = {
   other: "Other",
 };
 
+
+/* ---------- Public vendor profile (test report 14 Dec: the public page stayed bare) ---------- */
+/** What the vendor shows on /v/<VendorID>. Kept beside the Vendor record; legal name and KYC never change here. */
+export const vendorProfileInput = z
+  .object({
+    displayName: z.string().trim().min(2, "Enter at least 2 characters").max(120).optional(),
+    about: z.string().trim().max(1000, "Keep it under 1000 characters").optional(),
+    contactPhone: z.string().trim().regex(/^(\+91|0)?[6-9]\d{9}$/, "Enter a 10-digit mobile").optional(),
+    contactEmail: z.string().trim().toLowerCase().email("Enter a valid email").max(160).optional(),
+    website: z.string().trim().url("Enter a full link starting with https://").max(300).optional(),
+    cities: z.array(z.string().trim().min(2).max(80)).max(50, "Up to 50 cities").default([]),
+  })
+  .strict();
+export type VendorProfileInput = z.infer<typeof vendorProfileInput>;
+export type VendorProfileView = {
+  vendorId: string;
+  displayName: string | null;
+  about: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  website: string | null;
+  cities: string[];
+  logoUrl: string | null;
+  updatedAt: string | null;
+};
+export const LOGO_MIME = ["image/jpeg", "image/png", "image/webp"] as const;
+export const MAX_LOGO_BYTES = 1024 * 1024;

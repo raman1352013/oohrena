@@ -1,4 +1,9 @@
 import { Router } from "express";
+import type { Config } from "../config.js";
+import { readUpload } from "../lib/storage.js";
+import { StoredFile } from "../models/files.js";
+import { VendorProfile } from "../models/vendor-profile.js";
+import { profileView } from "./vendors.js";
 import { notFound } from "../lib/errors.js";
 import { Vendor } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
@@ -6,8 +11,21 @@ import { toPublic } from "../services/inventory.js";
 import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 
 /** Public routes: /api/v1/public */
-export function publicRoutes() {
+export function publicRoutes(cfg: Config) {
   const r = Router();
+
+  /** Logo of an approved vendor; public like listing photos. */
+  r.get("/vendors/:vendorId/logo", async (req, res) => {
+    const vendorId = String(req.params.vendorId);
+    if (!(await Vendor.exists({ _id: vendorId, kycStatus: "approved" }))) throw notFound("Logo not found");
+    const p = await VendorProfile.findById(vendorId).select("logoFileId").lean();
+    const f = p?.logoFileId ? await StoredFile.findById(p.logoFileId).lean() : null;
+    if (!f || f.kind !== "vendor_logo") throw notFound("Logo not found");
+    res.setHeader("Content-Type", f.mime);
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(await readUpload(cfg, f));
+  });
 
   /** GET /public/vendors/:vendorId — approved vendor profile + verified, non-DEMO listings only. */
   r.get("/vendors/:vendorId", async (req, res) => {
@@ -33,6 +51,7 @@ export function publicRoutes() {
         categories: v.categories ?? [],
         memberSince: (v as { createdAt?: Date }).createdAt?.toISOString() ?? null,
         verified: true as const,
+        profile: profileView(v._id, await VendorProfile.findById(v._id).lean()),
         listings: listings.map(toPublic),
       },
     });

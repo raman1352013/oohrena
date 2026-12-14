@@ -368,7 +368,7 @@ export function MyBookings() {
           {x.status !== "cancelled" && (
             <div className="max-w-md pt-0.5">
               <CampaignStepper
-                step={x.status === "completed" ? 4 : x.status === "live" ? 3 : 2}
+                step={x.progressStep ?? (x.status === "completed" ? 4 : 3)}
               />
             </div>
           )}
@@ -450,7 +450,7 @@ export function MyBookings() {
             </div>
             {x.status !== "cancelled" && (
               <CampaignStepper
-                step={x.status === "completed" ? 4 : x.status === "live" ? 3 : 2}
+                step={x.progressStep ?? (x.status === "completed" ? 4 : 3)}
               />
             )}
             <div className="flex flex-wrap gap-2 pt-1">

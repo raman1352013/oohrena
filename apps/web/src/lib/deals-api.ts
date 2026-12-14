@@ -96,6 +96,8 @@ export type BookingView = {
   total: number;
   createdAt: string;
   campaignId?: string | null;
+  /** Client tracker stage (3 Execution, 4 Report, 5 all done); computed by the API. */
+  progressStep?: number | undefined;
   cancellation: {
     at: string;
     reason: string;

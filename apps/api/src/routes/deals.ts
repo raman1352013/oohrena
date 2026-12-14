@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { z } from "zod";
-import { BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, cancellationFor, fromDay, quoteDecisionInput, todayIST, type BookingStatus } from "@oohrena/shared";
+import { BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, cancellationFor, fromDay, quoteDecisionInput, todayIST, type BookingStatus } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -9,6 +9,7 @@ import { currentVendor } from "../middleware/upload.js";
 import { validateBody } from "../middleware/validate.js";
 import { Booking, BookingHistory, Quote, WorkOrder } from "../models/booking.js";
 import { Campaign } from "../models/execution.js";
+import { ProofReport } from "../models/proof-report.js";
 import { CreditNote, Invoice } from "../models/finance.js";
 import { Client, VendorUser } from "../models/foundation.js";
 import { nextId } from "../lib/ids.js";
@@ -95,9 +96,19 @@ export function dealRoutes() {
   r.get("/bookings", requireAuth, async (req, res) => {
     if (req.user!.role !== "client") throw forbidden();
     const items = await Booking.find({ clientId: req.user!.orgId }).sort({ createdAt: -1 }).lean<BookingDoc[]>();
-    const campaigns = await Campaign.find({ bookingId: { $in: items.map((b) => b._id) } }).select("_id bookingId").lean();
-    const cmpMap = new Map(campaigns.map((c) => [c.bookingId, c._id]));
-    res.json({ data: items.map((b) => ({ ...bookingView(b, "client"), campaignId: cmpMap.get(b._id) ?? null })) });
+    const campaigns = await Campaign.find({ bookingId: { $in: items.map((b) => b._id) } }).select("_id bookingId finalVerification.status").lean();
+    const cmpMap = new Map(campaigns.map((c) => [c.bookingId, c]));
+    const complete = new Set(
+      await ProofReport.distinct("campaignId", { campaignId: { $in: campaigns.map((c) => c._id) }, completeness: "COMPLETE" }),
+    );
+    res.json({
+      data: items.map((b) => {
+        const c = cmpMap.get(b._id);
+        const finalVerified = !!c && (c.finalVerification?.status ?? "pending") !== "pending";
+        const progressStep = campaignProgressStep({ bookingStatus: b.status, finalVerified, reportComplete: !!c && complete.has(c._id) });
+        return { ...bookingView(b, "client"), campaignId: c?._id ?? null, progressStep };
+      }),
+    });
   });
   /** Status and timeline, role-scoped: Admin all, client own; anyone else 404. */
   r.get("/bookings/:id", requireAuth, async (req, res) => {

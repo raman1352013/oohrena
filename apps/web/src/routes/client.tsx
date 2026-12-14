@@ -171,7 +171,7 @@ function ClientOverview() {
                   </div>
                 </div>
                 <CampaignStepper
-                  step={b.status === "completed" ? 4 : b.status === "live" ? 3 : 2}
+                  step={b.progressStep ?? (b.status === "completed" ? 4 : 3)}
                 />
               </div>
             ))

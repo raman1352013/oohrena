@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  FinalVerificationStatus,
   InstallationPhase,
   IssueStatus,
   Layer1Status,
@@ -326,6 +327,7 @@ export type CampaignBoardRow = {
   workOrders: { workOrderId: string; vendor: string; status: WorkOrderStatus }[];
   proofs: { verified: number; toReview: number; overdue: number };
   openIssues: number;
+  finalVerification: FinalVerificationStatus;
 };
 
 /** Module 3 campaign monitoring board (admin). */

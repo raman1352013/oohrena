@@ -219,6 +219,7 @@ export function executionRoutes(cfg: Config) {
           overdue: overdue.filter((s) => s.campaignId === c._id).length,
         },
         openIssues: issues.find((i) => i._id === c._id)?.n ?? 0,
+        finalVerification: c.finalVerification?.status ?? "pending",
       })),
     });
   });

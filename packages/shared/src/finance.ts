@@ -32,7 +32,8 @@ export function payableFor(vendorCost: number, vendorHasGstin: boolean) {
 export type Reconciliation = {
   bookingId: string; status: string; currency: "INR";
   client: { billed: number; billedGst: number; received: number; refunded: number; balanceDue: number; advanceDue: number; advanceReceived: boolean };
-  vendors: { vendorId: string; payable: number; payableGst: number; paid: number; balance: number; status: PayableStatus }[];
+  /** payoutBlockers: why Finance can't pay this vendor yet (unverified bank, client hasn't paid enough); empty = can pay. */
+  vendors: { vendorId: string; payable: number; payableGst: number; paid: number; balance: number; status: PayableStatus; payoutBlockers: string[] }[];
   platform: { commission: number; serviceFee: number; outputGst: number; inputGst: number; netGst: number; grossMargin: number };
   cancellation: { feePct: number; fee: number; refundable: number; rule: string } | null;
   checks: { name: string; ok: boolean; detail: string }[];
@@ -59,6 +60,10 @@ export const paymentEditInput = z.object({
   note: z.string().trim().max(1000).optional(),
   reason: z.string().trim().min(3, "Say why you're editing this payment").max(1000),
 });
+/** Verifying a bank account that matches another vendor's needs a note on what was checked (test report 14 Dec). */
+export const bankVerifyInput = z.object({ duplicateReviewNote: z.string().trim().min(3, "Say what you checked").max(500).optional() }).strict();
+export type BankVerifyInput = z.infer<typeof bankVerifyInput>;
+
 export const paymentDecisionInput = z.object({ decision: z.enum(["verify", "reject"]), reason: z.string().trim().max(1000).optional() })
   .refine((v) => v.decision === "verify" || (v.reason && v.reason.length >= 3), { path: ["reason"], message: "Give a reason to reject" });
 export const invoiceCreateInput = z.object({ bookingId: z.string().trim().min(1), dueDate: isoDate.optional(), advancePct: z.coerce.number().min(0).max(100).default(DEFAULT_ADVANCE_PCT) });

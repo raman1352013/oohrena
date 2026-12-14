@@ -86,6 +86,12 @@ export function createApp(cfg: Config) {
       })
     : undefined;
 
+  // API answers are per-user and change on every save: never let a browser or CDN reuse one
+  // (test report 14 Dec: lists showed old rows until a full reload). Routes that serve files set their own header.
+  app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  });
   app.use("/api", rateLimit({ store, ...limitHandler, windowMs: 60_000, limit: cfg.RATE_LIMIT_PER_MINUTE }));
   // Stricter limiter for credential endpoints (login/register), per IP.
   const authLimiter = rateLimit({ store, ...limitHandler, windowMs: 60_000, limit: cfg.AUTH_RATE_LIMIT_PER_MINUTE });

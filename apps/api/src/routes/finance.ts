@@ -2,14 +2,14 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import {
-  MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, refundMetaInput, vendorPayoutMetaInput,
-  type PaymentDirection,
+  MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, refundMetaInput, vendorPayoutMetaInput,
+  type BankVerifyInput, type PaymentDirection,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { withIdempotency } from "../lib/idempotency.js";
 import { audit } from "../lib/audit.js";
 import { decryptString } from "../lib/crypto.js";
-import { badRequest, notFound } from "../lib/errors.js";
+import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { renderPdf, pdfMoney } from "../lib/pdf.js";
 import { readUpload } from "../lib/storage.js";
 import { requireAuth, requirePermission, requireRecentAuth } from "../middleware/auth.js";
@@ -198,17 +198,40 @@ export function financeRoutes(cfg: Config) {
     res.json({ data: { vendorId: b.vendorId, accountName: b.accountName, accountNo: decryptString(cfg.encryptionKey, b.accountNoEnc!), ifsc: b.ifsc, bankName: b.bankName, verified: !!b.verifiedAt } });
   });
 
+  /**
+   * Test report 14 Dec: three vendors shared one holder name and IFSC with no warning. Flags, per vendor,
+   * any other vendor with the same account number, or the same holder name at the same IFSC.
+   */
+  async function bankDuplicates() {
+    const all = await VendorBank.find({}).select("+accountNoEnc vendorId accountName ifsc").lean();
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const rows = all.map((b) => ({ vendorId: b.vendorId, acct: b.accountNoEnc ? decryptString(cfg.encryptionKey, b.accountNoEnc) : "", nameIfsc: `${norm(b.accountName)}|${b.ifsc.toUpperCase()}` }));
+    const out = new Map<string, string[]>();
+    for (const r of rows) {
+      const flags: string[] = [];
+      for (const o of rows) {
+        if (o.vendorId === r.vendorId) continue;
+        if (r.acct && o.acct === r.acct) flags.push(`Same account number as ${o.vendorId}`);
+        else if (o.nameIfsc === r.nameIfsc) flags.push(`Same holder name and IFSC as ${o.vendorId}`);
+      }
+      if (flags.length) out.set(r.vendorId, flags);
+    }
+    return out;
+  }
+
   /** F9: every vendor's bank details, masked (last 4 only). Default: the ones still waiting for Finance. */
   r.get("/vendor-banks", requirePermission("finance.manage"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(["unverified", "verified", "all"]).default("unverified") }), req);
     const filter = q.status === "all" ? {} : { verifiedAt: q.status === "verified" ? { $ne: null } : null };
     const banks = await VendorBank.find(filter).sort({ updatedAt: -1 }).limit(500).lean();
     const vendors = await Vendor.find({ _id: { $in: banks.map((b) => b.vendorId) } }).select("_id legalName").lean();
+    const dups = await bankDuplicates();
     res.json({
       data: banks.map((b) => ({
         vendorId: b.vendorId, vendorName: vendors.find((v) => v._id === b.vendorId)?.legalName ?? null,
         accountName: b.accountName, accountMasked: `XXXX${b.accountLast4}`, ifsc: b.ifsc, bankName: b.bankName ?? null,
         verified: !!b.verifiedAt, verifiedAt: b.verifiedAt ?? null, updatedAt: (b as { updatedAt?: Date }).updatedAt ?? null,
+        duplicateFlags: dups.get(b.vendorId) ?? [],
       })),
     });
   });
@@ -218,10 +241,15 @@ export function financeRoutes(cfg: Config) {
     res.json({ data: await pendingRefunds() });
   });
 
-  r.post("/vendors/:id/bank/verify", requirePermission("finance.verify"), requireRecentAuth(), async (req, res) => {
-    const b = await VendorBank.findOneAndUpdate({ vendorId: String(req.params.id) }, { $set: { verifiedBy: req.user!.userId, verifiedAt: new Date() } }, { returnDocument: "after" }).lean();
+  r.post("/vendors/:id/bank/verify", requirePermission("finance.verify"), requireRecentAuth(), validateBody(bankVerifyInput), async (req, res) => {
+    const vendorId = String(req.params.id);
+    if (!(await VendorBank.exists({ vendorId }))) throw notFound("No bank details on file for this vendor");
+    const { duplicateReviewNote } = req.body as BankVerifyInput;
+    const flags = (await bankDuplicates()).get(vendorId) ?? [];
+    if (flags.length && !duplicateReviewNote) throw new AppError(409, "CONFLICT", `This account matches another vendor's (${flags.join("; ")}). Check it, then verify with a note.`, { duplicateFlags: flags });
+    const b = await VendorBank.findOneAndUpdate({ vendorId }, { $set: { verifiedBy: req.user!.userId, verifiedAt: new Date() } }, { returnDocument: "after" }).lean();
     if (!b) throw notFound("No bank details on file for this vendor");
-    await audit(req, { action: "vendor.bank.verify", entity: "vendor", entityId: b.vendorId });
+    await audit(req, { action: "vendor.bank.verify", entity: "vendor", entityId: b.vendorId, after: { duplicateFlags: flags }, reason: duplicateReviewNote ?? null });
     res.json({ data: { vendorId: b.vendorId, verified: true } });
   });
 

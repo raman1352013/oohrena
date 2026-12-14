@@ -32,6 +32,7 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { ListingPill } from "@/components/app/status";
 import { PermitSection } from "@/components/app/Permits";
+import { ListingOwnership } from "@/components/app/vendor/PartnerNetworkVendor";
 import { selectCls } from "@/lib/format";
 
 type Form = {
@@ -305,8 +306,10 @@ export function ListingEditor({
     return undefined;
   }
 
+  const [submitProblems, setSubmitProblems] = useState<string[]>([]);
   function sendForReview() {
     if (!current) return;
+    setSubmitProblems([]);
     submit.mutate(current.inventoryId, {
       onSuccess: (l) => {
         setCurrent(l as Listing);
@@ -318,7 +321,8 @@ export function ListingEditor({
           e instanceof ApiError
             ? (e.details as { problems?: string[] } | undefined)?.problems
             : undefined;
-        setFormError(probs?.length ? `Before submitting: ${probs.join("; ")}` : e.message);
+        // Shown beside the Submit button, where the vendor is looking (test report 14 Dec).
+        setSubmitProblems(probs?.length ? probs : [e.message]);
       },
     });
   }
@@ -674,9 +678,17 @@ export function ListingEditor({
                 </Btn>
               </div>
             )}
+            {submitProblems.length > 0 && (
+              <ul role="alert" className="list-disc pl-5 text-[12px] text-destructive space-y-0.5">
+                {submitProblems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            )}
           </section>
         )}
         {current && <PermitSection inventoryId={current.inventoryId} />}
+        {current && <ListingOwnership inventoryId={current.inventoryId} />}
       </DialogContent>
     </Dialog>
   );

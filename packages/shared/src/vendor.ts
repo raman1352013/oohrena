@@ -44,12 +44,16 @@ export const kycDecisionInput = z
   .refine((v) => v.decision === "approve" || v.decision === "reinstate" || (v.reason && v.reason.length >= 3), { path: ["reason"], message: "Give a reason (at least 3 characters)" });
 
 export const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
-export const vendorBankInput = z.object({
-  accountName: z.string().trim().min(2, "Enter the account holder name").max(160),
-  accountNo: z.string().trim().regex(/^[0-9]{9,18}$/, "Account number must be 9–18 digits"),
-  ifsc: z.string().trim().toUpperCase().regex(IFSC_RE, "Enter a valid 11-character IFSC"),
-  bankName: z.string().trim().max(120).optional(),
-});
+export const vendorBankInput = z
+  .object({
+    accountName: z.string().trim().min(2, "Enter the account holder name").max(160),
+    accountNo: z.string().trim().regex(/^[0-9]{9,18}$/, "Account number must be 9–18 digits"),
+    /** Typed twice so a one-digit slip never sends payouts to someone else's account. */
+    accountNoConfirm: z.string().trim(),
+    ifsc: z.string().trim().toUpperCase().regex(IFSC_RE, "Enter a valid 11-character IFSC"),
+    bankName: z.string().trim().max(120).optional(),
+  })
+  .refine((v) => v.accountNo === v.accountNoConfirm, { path: ["accountNoConfirm"], message: "Account numbers don't match" });
 
 /** Allowed upload types, checked by file signature on the server (not by extension). */
 export const DOC_MIME = ["application/pdf", "image/jpeg", "image/png"] as const;

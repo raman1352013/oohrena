@@ -91,6 +91,7 @@ describe("T3 — Vendor Onboarding Wizard API", () => {
   const bankPayload = () => ({
     accountName: "Apex Media Pvt Ltd",
     accountNo: "12345678901234",
+    accountNoConfirm: "12345678901234",
     ifsc: "HDFC0001234",
     bankName: "HDFC Bank",
   });

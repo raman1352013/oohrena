@@ -22,16 +22,19 @@ describe("T-015 A listing can't be approved without ownership or a valid authori
     const c = await request(app).post("/api/v1/vendors/me/inventory").set(bearer(vendor.token)).send(listingBody());
     const id = c.body.data.inventoryId as string;
     await request(app).post(`/api/v1/vendors/me/inventory/${id}/photos`).set(bearer(vendor.token)).attach("photos", png(Math.random()), { filename: "s.png", contentType: "image/png" });
-    await request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendor.token));
+    await request(app).put(`/api/v1/vendors/me/inventory/${id}/permit`).set(bearer(vendor.token)).field("required", "false");
+    const submit = () => request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendor.token));
     const approve = () => request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(admin)).send({ decision: "approve", indicativePrice: 50000 });
 
-    const none = await approve();
-    expect(none.status).toBe(409);
-    expect(none.body.error.message).toMatch(/owns this site/);
+    // No owner declared: the vendor is stopped at submit, before the listing ever reaches review.
+    const none = await submit();
+    expect(none.status).toBe(400);
+    expect(none.body.error.details.problems).toContain("Declare who owns the site");
 
     // Third party whose authorisation already ended.
     const old = await request(app).put(`/api/v1/asset-ownership/me/${id}`).set(bearer(vendor.token)).send({ ownerType: "third_party", ownerName: "Sharma Estates", authorisationRef: "AUTH-1", authorisedUntil: "2026-01-01", allClearBy: "listing_vendor" });
     expect(old.status, JSON.stringify(old.body)).toBe(200);
+    expect((await submit()).status).toBe(200);
     expect((await approve()).body.error.message).toMatch(/authorisation ended/);
 
     // Rejected declaration.

@@ -219,7 +219,7 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
     billingAddress: { line1: "4th Floor, Trade Centre", line2: "Bandra Kurla Complex", city: "Mumbai", state: "Maharashtra", pin: "400051" },
     contacts: [{ name: "Priya Sharma", email: "marketing@test.oohrena.local", mobile: "+919800000011", designation: "Marketing Manager" }],
   });
-  await call(API, vendor, "PUT", "/vendors/me/bank", { accountName: "Test Vendor A Media", accountNo: "123456789012", ifsc: "HDFC0001234", bankName: "HDFC Bank" });
+  await call(API, vendor, "PUT", "/vendors/me/bank", { accountName: "Test Vendor A Media", accountNo: "123456789012", accountNoConfirm: "123456789012", ifsc: "HDFC0001234", bankName: "HDFC Bank" });
   log("  client A billing profile and vendor A bank account filled");
 
   // Vendor B (KYC pending) uploads documents, so the admin KYC review has files to check.

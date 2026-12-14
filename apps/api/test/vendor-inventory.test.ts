@@ -8,6 +8,7 @@ import { StoredFile } from "../src/models/files.js";
 import { InventoryHistory } from "../src/models/inventory.js";
 import { Vendor } from "../src/models/foundation.js";
 import { VendorBank } from "../src/models/vendor-kyc.js";
+import { declareSite } from "./fixtures.js";
 import { bearer, createStaff, panFor, registerClient, startTestDb, stopTestDb, testApp, vendorPayload } from "./helpers.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-up-"));
@@ -58,8 +59,8 @@ async function addPhoto(token: string, id: string, n = Math.random()) {
 async function liveListing(token: string, o: Record<string, unknown> = {}) {
   const l = await createListing(token, o);
   await addPhoto(token, l.inventoryId);
+  await declareSite(app, token, l.inventoryId);
   expect((await request(app).post(`/api/v1/vendors/me/inventory/${l.inventoryId}/submit`).set(bearer(token))).status).toBe(200);
-  expect((await request(app).put(`/api/v1/asset-ownership/me/${l.inventoryId}`).set(bearer(token)).send({ ownerType: "self" })).status).toBe(200);
   const d = await request(app).post(`/api/v1/admin/inventory/${l.inventoryId}/decision`).set(bearer(admin.token)).send({ decision: "approve", indicativePrice: 52000 });
   expect(d.status, JSON.stringify(d.body)).toBe(200);
   return l.inventoryId;
@@ -117,7 +118,7 @@ describe("T-01 Vendor registration & KYC approval", () => {
 
   it("stores bank details encrypted, shows them masked and audits changes", async () => {
     const v = await newVendor();
-    const put = await request(app).put("/api/v1/vendors/me/bank").set(bearer(v.token)).send({ accountName: "Test Media", accountNo: "123456789012", ifsc: "sbin0001234" });
+    const put = await request(app).put("/api/v1/vendors/me/bank").set(bearer(v.token)).send({ accountName: "Test Media", accountNo: "123456789012", accountNoConfirm: "123456789012", ifsc: "sbin0001234" });
     expect(put.status).toBe(200);
     expect(put.body.data.accountNo).toBe("XXXXXX9012");
     expect(put.body.data.ifsc).toBe("SBIN0001234");
@@ -171,8 +172,10 @@ describe("T-02 Inventory upload & admin approval", () => {
     const pub = () => request(app).get("/api/v1/inventory?pageSize=100");
     const ids = async () => (await pub()).body.data.items.map((x: { inventoryId: string }) => x.inventoryId);
 
-    expect((await request(app).post(`/api/v1/vendors/me/inventory/${l.inventoryId}/submit`).set(bearer(v.token))).body.error.details.problems).toContain("Add at least one photo of the site");
+    const missing = (await request(app).post(`/api/v1/vendors/me/inventory/${l.inventoryId}/submit`).set(bearer(v.token))).body.error.details.problems;
+    expect(missing).toEqual(expect.arrayContaining(["Add at least one photo of the site", "Declare the permit, or mark it not required", "Declare who owns the site"]));
     await addPhoto(v.token, l.inventoryId);
+    await declareSite(app, v.token, l.inventoryId);
     expect((await request(app).post(`/api/v1/vendors/me/inventory/${l.inventoryId}/submit`).set(bearer(v.token))).body.data.status).toBe("pending");
     expect(await ids()).not.toContain(l.inventoryId);
     expect((await request(app).get(`/api/v1/inventory/${l.inventoryId}`)).status).toBe(404);
@@ -182,7 +185,6 @@ describe("T-02 Inventory upload & admin approval", () => {
     await Vendor.updateOne({ _id: v.vendorId }, { $set: { pan: panFor() } });
     await uploadPan(v.token);
     await request(app).post(`/api/v1/admin/vendors/${v.vendorId}/kyc-decision`).set(bearer(admin.token)).send({ decision: "approve" });
-    await request(app).put(`/api/v1/asset-ownership/me/${l.inventoryId}`).set(bearer(v.token)).send({ ownerType: "self" });
     const ok = await request(app).post(`/api/v1/admin/inventory/${l.inventoryId}/decision`).set(bearer(admin.token)).send({ decision: "approve", indicativePrice: 50000 });
     expect(ok.body.data).toMatchObject({ status: "approved", dataType: "VERIFIED", indicativePrice: 50000 });
 
@@ -208,6 +210,7 @@ describe("T-02 Inventory upload & admin approval", () => {
     const v = await approvedVendor();
     const l = await createListing(v.token);
     await addPhoto(v.token, l.inventoryId);
+    await declareSite(app, v.token, l.inventoryId);
     await request(app).post(`/api/v1/vendors/me/inventory/${l.inventoryId}/submit`).set(bearer(v.token));
     expect((await request(app).post(`/api/v1/admin/inventory/${l.inventoryId}/decision`).set(bearer(admin.token)).send({ decision: "reject" })).status).toBe(400);
     await request(app).post(`/api/v1/admin/inventory/${l.inventoryId}/decision`).set(bearer(admin.token)).send({ decision: "reject", reason: "Photo does not show the site" });
@@ -311,6 +314,7 @@ describe("Module 3 — duplicate listing detection", () => {
     const first = await liveListing(a.token, { lat: 23.2599, lng: 77.4126 });
     const copy = await createListing(b.token, { lat: 23.25992, lng: 77.41262 });
     await addPhoto(b.token, copy.inventoryId);
+    await declareSite(app, b.token, copy.inventoryId);
     await request(app).post(`/api/v1/vendors/me/inventory/${copy.inventoryId}/submit`).set(bearer(b.token));
     const flags = await request(app).get("/api/v1/admin/duplicates").set(bearer(admin.token));
     const f = flags.body.data.find((x: { entityA: string; entityB: string }) => [x.entityA, x.entityB].sort().join() === [first, copy.inventoryId].sort().join());

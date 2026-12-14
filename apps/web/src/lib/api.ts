@@ -37,13 +37,35 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * connection drops or a gateway times out. The server applies a key once, so a retry never duplicates a record.
  */
 export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
+  for (let attempt = 0, reauthed = false; ; attempt++) {
     try {
       return await apiOnce<T>(path, init);
     } catch (e) {
+      // Sensitive actions (bank change, payment verify) need the password again: ask once, then retry.
+      if (e instanceof ApiError && e.code === "REAUTH_REQUIRED" && !reauthed && path !== "/auth/reauth") {
+        reauthed = true;
+        if (await reauthenticate()) continue;
+        throw e;
+      }
       const transient = e instanceof ApiError && (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504);
       if (!init.idempotencyKey || !transient || attempt >= RETRY_DELAYS_MS.length || init.signal?.aborted) throw e;
       await sleep(RETRY_DELAYS_MS[attempt]!);
+    }
+  }
+}
+
+/** Asks for the password in the app's dialog and refreshes the session's re-auth time. False if the user backs out. */
+async function reauthenticate(): Promise<boolean> {
+  const { ask } = await import("@/components/app/ask");
+  for (;;) {
+    const r = await ask({ title: "Confirm it's you", action: "Confirm", password: true });
+    if (!r) return false;
+    try {
+      await apiOnce("/auth/reauth", { body: { password: r.password, ...(r.code ? { code: r.code } : {}) } });
+      return true;
+    } catch (e) {
+      const { toast } = await import("sonner");
+      toast.error(e instanceof ApiError ? e.message : "Couldn't confirm your password");
     }
   }
 }
@@ -58,6 +80,7 @@ async function apiOnce<T>(path: string, init: ApiInit): Promise<T> {
     res = await fetch(`${BASE}${path}`, {
       method: init.method ?? (hasBody ? "POST" : "GET"),
       credentials: "include",
+      cache: "no-store",
       // For FormData the browser sets the multipart boundary itself.
       headers: {
         Accept: "application/json",

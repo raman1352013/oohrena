@@ -18,8 +18,10 @@ export type AskOptions = {
   required?: boolean | undefined;
   /** Also ask for a date (YYYY-MM-DD). */
   date?: { label: string; min?: string | undefined; value?: string | undefined } | undefined;
+  /** Ask for the account password (and an optional 2FA code) instead of a reason. */
+  password?: boolean | undefined;
 };
-export type AskResult = { reason: string; date: string };
+export type AskResult = { reason: string; date: string; password: string; code: string };
 
 type Pending = AskOptions & { resolve: (r: AskResult | null) => void };
 let pending: Pending | null = null;
@@ -57,10 +59,14 @@ export function AskHost() {
   );
   const [reason, setReason] = useState("");
   const [date, setDate] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     setReason("");
+    setPassword("");
+    setCode("");
     setDate(p?.date?.value ?? "");
     setError(undefined);
   }, [p]);
@@ -71,9 +77,13 @@ export function AskHost() {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!p) return;
+    if (p.password) {
+      if (!password) return setError("Enter your password");
+      return settle({ reason: "", date, password, code: code.trim() });
+    }
     if (p.date && !date) return setError("Pick a date");
     if (required && reason.trim().length < 3) return setError("Give a reason");
-    settle({ reason: reason.trim(), date });
+    settle({ reason: reason.trim(), date, password: "", code: "" });
   }
 
   return (
@@ -96,27 +106,53 @@ export function AskHost() {
               onChange={(e) => setDate(e.target.value)}
             />
           )}
-          <div className="space-y-1.5">
-            <Label htmlFor="ask-reason" className="text-[13px] text-ink">
-              {p.label ?? "Reason"}
-            </Label>
-            <Textarea
-              id="ask-reason"
-              rows={3}
-              autoFocus={!p.date}
-              value={reason}
-              aria-invalid={!!error}
-              onChange={(e) => {
-                setReason(e.target.value);
-                setError(undefined);
-              }}
-            />
-            {error && (
-              <p role="alert" className="text-[12px] text-destructive">
-                {error}
-              </p>
-            )}
-          </div>
+          {p.password ? (
+            <div className="space-y-3">
+              <Field
+                id="ask-password"
+                type="password"
+                label="Password"
+                autoComplete="current-password"
+                autoFocus
+                value={password}
+                error={error}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError(undefined);
+                }}
+              />
+              <Field
+                id="ask-code"
+                label="Authenticator code (if 2FA is on)"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <Label htmlFor="ask-reason" className="text-[13px] text-ink">
+                {p.label ?? "Reason"}
+              </Label>
+              <Textarea
+                id="ask-reason"
+                rows={3}
+                autoFocus={!p.date}
+                value={reason}
+                aria-invalid={!!error}
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  setError(undefined);
+                }}
+              />
+              {error && (
+                <p role="alert" className="text-[12px] text-destructive">
+                  {error}
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <Btn type="button" variant="secondary" onClick={() => settle(null)}>
               Back

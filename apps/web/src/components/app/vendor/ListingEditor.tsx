@@ -263,8 +263,20 @@ export function ListingEditor({
     if (!current) {
       create.mutate(p.data, {
         onSuccess: (l) => {
-          setCurrent(l as Listing);
-          toast.success(`Saved as draft ${(l as Listing).inventoryId}. Now add photos.`);
+          const created = l as Listing;
+          setCurrent(created);
+          if (!pendingPhotos.length) return void toast.success(`Saved as draft ${created.inventoryId}. Now add photos.`);
+          photos.mutate(
+            { id: created.inventoryId, files: pendingPhotos },
+            {
+              onSuccess: (withPhotos) => {
+                setCurrent(withPhotos as Listing);
+                setPendingPhotos([]);
+                toast.success(`Saved as draft ${created.inventoryId} with ${pendingPhotos.length} photo${pendingPhotos.length > 1 ? "s" : ""}`);
+              },
+              onError: (e) => toast.error(`Draft ${created.inventoryId} saved, but photos failed: ${e.message}`),
+            },
+          );
         },
         onError: onServerError,
       });
@@ -309,6 +321,8 @@ export function ListingEditor({
   }
 
   const [submitProblems, setSubmitProblems] = useState<string[]>([]);
+  // Photos picked before the first save are uploaded right after the draft is created (test report 14 Dec).
+  const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
   function sendForReview() {
     if (!current) return;
     setSubmitProblems([]);
@@ -625,8 +639,33 @@ export function ListingEditor({
               />
             </div>
           </fieldset>
+          {!current && (
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-[13px]">
+              <label className="h-9 px-3 rounded-lg border border-line bg-card text-[12px] font-semibold flex items-center gap-2 cursor-pointer">
+                <ImagePlus size={14} />
+                {pendingPhotos.length ? `${pendingPhotos.length} photo${pendingPhotos.length > 1 ? "s" : ""} chosen` : "Choose photos"}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    const files = [...(e.target.files ?? [])].slice(0, MAX_PHOTOS_PER_LISTING);
+                    const big = files.find((x) => x.size > MAX_PHOTO_BYTES);
+                    if (big) return void toast.error(`${big.name} is larger than 8 MB`);
+                    setPendingPhotos(files);
+                  }}
+                />
+              </label>
+              {pendingPhotos.length > 0 && (
+                <button type="button" className="text-mute hover:text-ink" onClick={() => setPendingPhotos([])}>
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
           {editable && (
-            <Btn type="submit" variant="dark" className="mt-4" disabled={busy}>
+            <Btn type="submit" variant="dark" className="mt-4" disabled={busy || photos.isPending}>
               {busy ? "Saving…" : current ? "Save changes" : "Save as draft"}
             </Btn>
           )}

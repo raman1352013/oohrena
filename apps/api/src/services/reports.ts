@@ -276,12 +276,12 @@ export async function buildVendorPerformanceReport(targetVendorId?: string) {
       const p = proofs.find((x) => x._id === (s.receivedProofId || s.latestProofId));
       return p ? p.uploadedAt.getTime() < s.dueDate.getTime() + 86_400_000 : false;
     }).length;
-    const proofTimelinessPct = vSlots.length ? Math.round((timelyCount / vSlots.length) * 100) : 100;
+    const proofTimelinessPct = vSlots.length ? Math.round((timelyCount / vSlots.length) * 100) : null; // nothing due yet = no data, not 100% (test report 14 Dec)
 
     // 3. Proof rejection rate
     const vProofs = proofs.filter((p) => p.vendorId === v._id && p.status !== "uploaded"); // reviewed only
     const rejectedCount = vProofs.filter((p) => p.status === "rejected").length;
-    const proofRejectionRatePct = vProofs.length ? Math.round((rejectedCount / vProofs.length) * 100) : 0;
+    const proofRejectionRatePct = vProofs.length ? Math.round((rejectedCount / vProofs.length) * 100) : null;
 
     // 4. Issues raised against them
     const vWoIds = new Set(wos.filter((w) => w.vendorId === v._id).map((w) => w._id));
@@ -339,8 +339,8 @@ export function vendorPerformanceCsv(rows: Awaited<ReturnType<typeof buildVendor
         r.legalName,
         r.city,
         r.holdResponseTimeMin ?? "N/A",
-        r.proofTimelinessPct,
-        r.proofRejectionRatePct,
+        r.proofTimelinessPct ?? "",
+        r.proofRejectionRatePct ?? "",
         r.issuesCount,
         r.workOrdersTotal,
         r.workOrdersCompleted,
@@ -363,8 +363,8 @@ export async function vendorPerformancePdf(rows: Awaited<ReturnType<typeof build
         `${r.vendorId}\n${r.legalName.slice(0, 15)}`,
         r.city,
         r.holdResponseTimeMin !== null ? `${r.holdResponseTimeMin}m` : "N/A",
-        `${r.proofTimelinessPct}%`,
-        `${r.proofRejectionRatePct}%`,
+        r.proofTimelinessPct === null ? "No data yet" : `${r.proofTimelinessPct}%`,
+        r.proofRejectionRatePct === null ? "No data yet" : `${r.proofRejectionRatePct}%`,
         r.issuesCount,
         `${r.woCompletionRatePct}%`,
       ]),

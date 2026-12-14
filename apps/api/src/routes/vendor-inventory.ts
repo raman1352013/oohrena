@@ -298,6 +298,22 @@ export function vendorInventoryRoutes(cfg: Config) {
     res.json({ data: { inventoryId: i._id, mode } });
   });
 
+  /** Pending → Draft: the vendor takes a listing back out of review to fix it (test report 14 Dec). */
+  r.post("/:id/withdraw", requireVendorRole("owner", "manager"), async (req, res) => {
+    const v = await currentVendor(req);
+    const i = await ownListing(v._id, String(req.params.id));
+    if (i.status !== "pending") throw new AppError(409, "INVALID_TRANSITION", `Only listings in review can be withdrawn (this one is ${i.status})`);
+    const updated = await Inventory.findOneAndUpdate(
+      { _id: i._id, status: "pending" },
+      { $set: { status: "draft", submittedAt: null } },
+      { returnDocument: "after" },
+    ).lean<InventoryDoc>();
+    if (!updated) throw new AppError(409, "INVALID_TRANSITION", "Listing was decided while withdrawing; refresh and try again");
+    await writeHistory(i._id, [{ field: "status", old: "pending", new: "draft" }], req.user!.userId, i.version);
+    await audit(req, { action: "inventory.withdraw", entity: "inventory", entityId: i._id, before: { status: "pending" }, after: { status: "draft" } });
+    res.json({ data: toOwnerView(updated) });
+  });
+
   /** Draft → Pending. Checks mandatory fields and runs duplicate detection. */
   r.post("/:id/submit", requireVendorRole("owner", "manager"), async (req, res) => {
     const v = await currentVendor(req);

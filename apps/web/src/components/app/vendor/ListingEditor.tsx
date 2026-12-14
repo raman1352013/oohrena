@@ -20,6 +20,7 @@ import {
   useCreateListing,
   useRemovePhoto,
   useSubmitListing,
+  useWithdrawListing,
   useUpdateListing,
   useUploadPhotos,
   type Listing,
@@ -156,6 +157,7 @@ export function ListingEditor({
   const photos = useUploadPhotos();
   const removePhoto = useRemovePhoto();
   const submit = useSubmitListing();
+  const withdraw = useWithdrawListing();
   const [current, setCurrent] = useState<Listing | undefined>(listing);
   const [f, setF] = useState<Form>(listing ? fromListing(listing) : blank());
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -351,8 +353,26 @@ export function ListingEditor({
             {current.statusReason}
           </p>
         )}
-        {status === "pending" && (
-          <p className="text-[13px] text-mute">In review. Editing is locked.</p>
+        {status === "pending" && current && (
+          <div className="flex flex-wrap items-center gap-3 text-[13px] text-mute">
+            In review. Editing is locked.
+            <Btn
+              size="sm"
+              variant="secondary"
+              disabled={withdraw.isPending}
+              onClick={() =>
+                withdraw.mutate(current.inventoryId, {
+                  onSuccess: (l) => {
+                    setCurrent(l as Listing);
+                    toast.success("Back to draft");
+                  },
+                  onError: (e) => toast.error(e.message),
+                })
+              }
+            >
+              Withdraw to edit
+            </Btn>
+          </div>
         )}
         {status === "approved" && (
           <p className="text-[12px] text-mute">

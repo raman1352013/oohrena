@@ -80,8 +80,8 @@ export function WalletPanel({ role }: { role: Role }) {
     <div className="space-y-5">
       <Stats
         items={[
-          { label: "Available", value: w.available, tone: "verified" },
-          { label: "Pending", value: w.pending, tone: w.pending > 0 ? "hold" : undefined },
+          { label: "Available coins", value: w.available, tone: "verified" },
+          { label: "Pending coins", value: w.pending, tone: w.pending > 0 ? "hold" : undefined },
         ]}
       />
 

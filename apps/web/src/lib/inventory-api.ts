@@ -243,6 +243,10 @@ export const useSubmitListing = () =>
   useInventoryMutation((id: string) =>
     api<Listing>(`/vendors/me/inventory/${id}/submit`, { body: {} }),
   );
+export const useWithdrawListing = () =>
+  useInventoryMutation((id: string) =>
+    api<Listing>(`/vendors/me/inventory/${id}/withdraw`, { body: {} }),
+  );
 export const useRemovePhoto = () =>
   useInventoryMutation(({ id, fileId }: { id: string; fileId: string }) =>
     api<Listing>(`/vendors/me/inventory/${id}/photos/${fileId}`, { method: "DELETE" }),

@@ -180,6 +180,13 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                       <span className="text-mute text-[12px]">
                         {PRICING_UNIT_LABEL[l.pricingUnit]}
                       </span>
+                      {/* The client price set at approval, so the vendor isn't surprised on the marketplace (test report 14 Dec). */}
+                      {l.indicativePrice != null && l.indicativePrice !== l.rate && (
+                        <div className="text-[11px] text-mute">
+                          Marketplace {inr(l.indicativePrice)}
+                          {l.rate > 0 && ` (${l.indicativePrice > l.rate ? "+" : ""}${Math.round(((l.indicativePrice - l.rate) / l.rate) * 100)}%)`}
+                        </div>
+                      )}
                     </>
                   ),
                 },

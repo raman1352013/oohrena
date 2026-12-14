@@ -152,7 +152,8 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
       };
     });
     // #31: the account owner who registered the vendor may have no team row; show them as Owner.
-    const owners = await User.find({ orgId: v._id, role: "vendor", vendorRole: "owner", _id: { $nin: userIds } }).lean();
+    // The vendor record's own user is the owner even when older accounts lack vendorRole (test report 14 Dec).
+    const owners = await User.find({ _id: { $nin: userIds }, $or: [{ orgId: v._id, role: "vendor", vendorRole: "owner" }, ...(v.userId ? [{ _id: v.userId }] : [])] }).lean();
     const ownerRows = owners.map((u) => ({
       vendorUserId: `owner-${u._id}`, userId: u._id, role: "owner", status: "active",
       name: u.fullName, fullName: u.fullName, email: u.email, mobile: u.mobile ?? "", createdAt: (u as { createdAt?: Date }).createdAt ?? null,

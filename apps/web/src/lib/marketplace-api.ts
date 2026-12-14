@@ -86,6 +86,7 @@ export type MyLead = {
   createdAt: string;
   /** Client approved the quote; Admin hasn't booked it yet. */
   quoteApproved?: boolean;
+  sites?: { inventoryId: string; title: string | null }[];
 };
 export type ShortlistItem = { inventoryId: string; addedAt: string; listing: PublicListing | null };
 

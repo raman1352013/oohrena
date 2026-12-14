@@ -4,7 +4,7 @@ import type { LeadStatus } from "@oohrena/shared";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { dayRange, fmtDate, inr } from "@/lib/format";
-import { useMyLeads } from "@/lib/marketplace-api";
+import { useMyLeads, type MyLead } from "@/lib/marketplace-api";
 import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 
@@ -30,6 +30,14 @@ const TONE: Record<LeadStatus, "neutral" | "hold" | "saffron" | "verified"> = {
 function StatusPill({ l }: { l: { status: LeadStatus; quoteApproved?: boolean | undefined } }) {
   return l.quoteApproved ? <Pill tone="verified">Quote approved</Pill> : <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>;
 }
+
+/** "Phoolbagh Chowk · INV-HRD-000001" (+ "and 2 more"), or null for a city-wide inquiry. */
+const siteLine = (l: MyLead) => {
+  const first = l.sites?.[0];
+  if (!first) return null;
+  const more = (l.sites?.length ?? 0) - 1;
+  return `${first.title ?? "Site"} · ${first.inventoryId}${more > 0 ? ` and ${more} more` : ""}`;
+};
 
 export function ClientHeading() {
   const { data: user } = useSession();
@@ -68,7 +76,8 @@ export function MyInquiries() {
       sortable: true,
       cell: (l) => (
         <div>
-          <div className="font-medium line-clamp-1">{l.requirement}</div>
+          <div className="font-medium line-clamp-1">{siteLine(l) ?? l.requirement}</div>
+              {siteLine(l) && <div className="text-mute text-[12px] line-clamp-1">{l.requirement}</div>}
           <div className="text-mute text-[12px]">
             {l.inventoryIds.length
               ? `${l.inventoryIds.length} ${l.inventoryIds.length === 1 ? "site" : "sites"}`
@@ -145,7 +154,8 @@ export function MyInquiries() {
                 <span className="font-mono text-[12px]">{l.leadId}</span>
                 <StatusPill l={l} />
               </div>
-              <div className="font-medium line-clamp-1">{l.requirement}</div>
+              <div className="font-medium line-clamp-1">{siteLine(l) ?? l.requirement}</div>
+              {siteLine(l) && <div className="text-mute text-[12px] line-clamp-1">{l.requirement}</div>}
               <div className="text-mute text-[12px]">
                 {l.inventoryIds.length
                   ? `${l.inventoryIds.length} ${l.inventoryIds.length === 1 ? "site" : "sites"}`

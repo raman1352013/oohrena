@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { LEAD_STATUSES } from "@oohrena/shared";
+import { LEAD_STATUSES, partnerLeadInput } from "@oohrena/shared";
+import { ApiError } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { Btn, KCard, Notice, Pill, Stats } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
@@ -50,20 +51,31 @@ function Partner() {
   });
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSuccessMsg(null);
     setErrorMsg(null);
+    const body = {
+      clientName: form.clientName,
+      clientMobile: form.clientMobile,
+      city: form.city,
+      ...(form.clientEmail ? { clientEmail: form.clientEmail } : {}),
+      ...(form.budget ? { budget: Number(form.budget) } : {}),
+      requirement: form.requirement,
+    };
+    // All problems at once, on their fields (test report 14 Dec: browser pop-ups one at a time).
+    const p = partnerLeadInput.safeParse(body);
+    if (!p.success) {
+      const fe = p.error.flatten().fieldErrors as Record<string, string[] | undefined>;
+      setFieldErr(Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v?.[0] ?? ""])));
+      if (fe["city"]?.length) setErrorMsg(`City: ${fe["city"][0]}`);
+      return;
+    }
+    setFieldErr({});
     try {
-      const res = await createLead.mutateAsync({
-        clientName: form.clientName,
-        clientMobile: form.clientMobile,
-        city: form.city,
-        ...(form.clientEmail ? { clientEmail: form.clientEmail } : {}),
-        ...(form.budget ? { budget: Number(form.budget) } : {}),
-        requirement: form.requirement,
-      });
+      const res = await createLead.mutateAsync(body);
       setSuccessMsg(`Referred as ${res.leadId}`);
       setForm({
         clientName: "",
@@ -74,6 +86,8 @@ function Partner() {
         requirement: "",
       });
     } catch (err: unknown) {
+      if (err instanceof ApiError && Object.keys(err.fieldErrors).length)
+        setFieldErr(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v[0] ?? ""])));
       setErrorMsg(err instanceof Error ? err.message : String(err));
     }
   };
@@ -97,7 +111,9 @@ function Partner() {
       ]}
     >
       <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-6">
-        <h1 className="text-[22px] font-semibold">Referrals</h1>
+        <h1 className="text-[22px] font-semibold">
+          {{ refer: "New referral", referrals: "Referrals", commission: "Commission", wallet: "Wallet" }[tab]}
+        </h1>
 
         <Stats
           items={[
@@ -132,12 +148,13 @@ function Partner() {
 
         {tab === "refer" && (
           <KCard title="New referral">
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               {successMsg && <Notice>{successMsg}</Notice>}
               <FormError message={errorMsg ?? undefined} />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Field
                   id="ref-name"
+                  error={fieldErr["clientName"]}
                   label="Advertiser"
                   required
                   value={form.clientName}
@@ -145,6 +162,7 @@ function Partner() {
                 />
                 <Field
                   id="ref-mobile"
+                  error={fieldErr["clientMobile"]}
                   label="Mobile"
                   type="tel"
                   required
@@ -153,6 +171,7 @@ function Partner() {
                 />
                 <Field
                   id="ref-email"
+                  error={fieldErr["clientEmail"]}
                   label="Email"
                   type="email"
                   value={form.clientEmail}
@@ -168,6 +187,7 @@ function Partner() {
                 </div>
                 <Field
                   id="ref-budget"
+                  error={fieldErr["budget"]}
                   label="Budget (₹)"
                   type="number"
                   min={0}
@@ -184,7 +204,9 @@ function Partner() {
                     rows={3}
                     value={form.requirement}
                     onChange={set("requirement")}
+                    aria-invalid={!!fieldErr["requirement"]}
                   />
+                  {fieldErr["requirement"] && <p className="text-[12px] text-destructive">{fieldErr["requirement"]}</p>}
                 </div>
               </div>
               <div className="flex justify-end pt-2">

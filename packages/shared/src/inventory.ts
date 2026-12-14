@@ -48,7 +48,7 @@ export const LISTING_STATUSES = ["draft", "pending", "approved", "rejected", "su
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 export const LISTING_TRANSITIONS: Record<ListingStatus, readonly ListingStatus[]> = {
   draft: ["pending"],
-  pending: ["approved", "rejected"],
+  pending: ["approved", "rejected", "draft"], // → draft when the vendor withdraws it to fix something
   approved: ["suspended", "pending"], // → pending when a critical field is edited
   suspended: ["approved"],
   rejected: ["draft"],

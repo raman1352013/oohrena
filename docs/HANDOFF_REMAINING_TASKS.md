@@ -15,6 +15,31 @@ Decided (owner, 14 Dec): offline bookings (`XBK-`) stay allowed on any of the ve
 
 Still open from the report (decision or ops): one pricing model shown to client and vendor (5% fee vs ~33% commission) · partner commission rules · approved-but-expired quote → booking (D-03) · junk/test listings shown as Verified (data clean-up with `scripts/list-suspect-listings.ts`) · daily backups + object storage (F2/F3) · admin "waiting for ownership" badge for old pending listings · all P1/P2 items.
 
+P1 items from the same report, built on branch `feat/test-report-dec14-p1` (merged into `main`):
+
+| P1 | Done in code |
+|---|---|
+| "Check the highlighted fields" with nothing highlighted | Every API validation message names each refused field; client profile and partner referral validate with the shared schema and mark all fields at once; required fields show `*` |
+| Vendor rate vs marketplace price | Inventory table shows "Marketplace ₹14,400 (+20%)" under the vendor's rate |
+| No edit while in review | `POST /vendors/me/inventory/:id/withdraw` (pending → draft, audited) + "Withdraw to edit" |
+| Owner missing from Team | The vendor record's own user is listed as Owner |
+| Wallet without a unit | "Available coins" / "Pending coins" |
+| Vendor Reports "100%" with no proofs | Proof on-time / rejection rate are `null` → "No data yet" |
+| Client can't tell which site an inquiry is for | `GET /leads` returns `sites` (title + ID); list shows it, note as sub-line |
+| Partner form: browser pop-ups, 12345 accepted | Shared schema check (10-digit mobile), all errors on fields; heading follows the tab |
+| Finance top cards not linked | Each card opens its tab |
+| Bank holder name never compared | Finance → Bank accounts shows "Holder name differs from vendor" |
+| Admin: quote over budget, vendor assigned late, "default 7 days", back link | Budget warning in builder; "Assign a vendor" before Build; label "Valid until" (server default from settings); back link opens Inbox |
+| Admin: waiting proof not counted | Installation sets waiting 2+ days show "Waiting N days"; "Overdue" card renamed "Uploads overdue" |
+| Admin: duplicate vendors, PAN before KYC | Vendor list flags same PAN / owner mobile / owner name; Approve KYC disabled without PAN (server already refused) |
+| Sidebar badge unlabelled | Badge has "N waiting" title |
+| Listing has no URL; cards go to a filtered page | `/marketplace?listing=INV-…` opens the listing; home and vendor-profile cards link there; "View Details" is one link, not a button in a link |
+| Vendor profile shows "media_owner" | Category labels |
+
+Not changed, by design: bookings/campaigns go Live when the first site is installed, not on the start date; a booking past its start with nothing installed raises a `start_without_install` exception (F13). Payables list only OOHRENA bookings — offline `XBK-` bookings are the vendor's own money.
+
+P1 still open: vendor profile editing (name, logo, about, contact, cities), photo upload inside the create form, intros for Work Orders / All Clear / Site Ownership / Partner (AGENTS §5a limits helper text — owner to confirm wording), pending-coin release rules (owner), partner payout bank + withdraw (money flow — owner), input GST always 0 (vendors have no GSTIN on file — check with Finance), proof photo minimums and the 14 undeclared live sites (F7/F8 owner decisions).
+
 Status on 2026-12-13: the 13 Dec fix list (F1–F13, P2 UI) is built where it didn't wait on a decision — see the table below. Zone/Area, permit expiry, QC quantities, campaign closure and the blueprint checks (T-015/039/040/059) were merged on 11 Dec.
 
 Status on 2026-12-11: P-1 … P-10, F-1, F-2, Idempotency-Key and VBCC Basic external bookings (`XBK-`) are built, tested and merged into `main`.

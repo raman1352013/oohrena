@@ -17,6 +17,9 @@ import { ProofTile } from "@/components/app/ProofMedia";
 import { cn } from "@/lib/utils";
 import { IssueActions } from "@/components/app/Verification";
 
+/** Whole days a proof set has waited for review (test report 14 Dec: a 9-day wait showed nowhere). */
+const waitDays = (at: string | Date) => Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000);
+
 /** Admin verifies or rejects (with reason) every uploaded proof before clients can see it. */
 export function ProofQueue() {
   const q = useProofQueue("uploaded");
@@ -114,7 +117,7 @@ export function ProofQueue() {
         )}
       </KCard>
       <KCard
-        title="Overdue"
+        title="Uploads overdue"
         bodyClass="divide-y divide-line"
         right={overdue.data?.length ? <Pill tone="danger">{overdue.data.length}</Pill> : undefined}
       >
@@ -171,7 +174,13 @@ function InstallationQueue() {
     <KCard
       title="Installation proof"
       bodyClass="divide-y divide-line"
-      right={q.data?.length ? <Pill tone="saffron">{q.data.length} waiting</Pill> : undefined}
+      right={
+        q.data?.length ? (
+          <Pill tone={q.data.some((x) => waitDays(x.uploadedAt) >= 2) ? "danger" : "saffron"}>
+            {q.data.length} waiting
+          </Pill>
+        ) : undefined
+      }
     >
       {q.isPending ? (
         <Loading />
@@ -189,6 +198,9 @@ function InstallationQueue() {
                 {set.workOrderId} · {set.bookingId} · vendor {set.vendorId}
               </span>
               {set.flagged && <Pill tone="danger">Flagged</Pill>}
+              {waitDays(set.uploadedAt) >= 2 && (
+                <Pill tone="danger">Waiting {waitDays(set.uploadedAt)} days</Pill>
+              )}
             </div>
             <div>
               Installer <b>{set.installerName ?? "—"}</b>

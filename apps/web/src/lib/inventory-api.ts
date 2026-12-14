@@ -122,6 +122,9 @@ export type AdminVendorRow = {
   approvedAt: string | null;
   submittedAt: string | null;
   reviewedAt: string | null;
+  hasPan: boolean;
+  /** Another vendor with the same PAN, owner mobile or owner name. */
+  duplicateFlags: string[];
 };
 export type AdminVendorDetail = {
   vendorId: string;
@@ -239,6 +242,10 @@ export const useUpdateListing = () =>
 export const useSubmitListing = () =>
   useInventoryMutation((id: string) =>
     api<Listing>(`/vendors/me/inventory/${id}/submit`, { body: {} }),
+  );
+export const useWithdrawListing = () =>
+  useInventoryMutation((id: string) =>
+    api<Listing>(`/vendors/me/inventory/${id}/withdraw`, { body: {} }),
   );
 export const useRemovePhoto = () =>
   useInventoryMutation(({ id, fileId }: { id: string; fileId: string }) =>

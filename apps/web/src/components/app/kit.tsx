@@ -165,6 +165,8 @@ export type StatItem = {
   iconTone?: string | undefined;
   /** Only for an exception that needs action ("3 overdue"). Never an explanation. */
   alert?: string | undefined;
+  /** Opens the list behind the number. */
+  onClick?: (() => void) | undefined;
 };
 
 const COLS: Record<number, string> = {
@@ -189,7 +191,23 @@ export function Stats({ items }: { items: StatItem[] }) {
         return (
           <div
             key={x.label}
-            className="bg-card border border-line rounded-xl p-4 shadow-xs flex items-start gap-3"
+            {...(x.onClick
+              ? {
+                  role: "button",
+                  tabIndex: 0,
+                  onClick: x.onClick,
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      x.onClick?.();
+                    }
+                  },
+                }
+              : {})}
+            className={cn(
+              "bg-card border border-line rounded-xl p-4 shadow-xs flex items-start gap-3",
+              x.onClick && "cursor-pointer hover:border-navy/40 transition-colors text-left",
+            )}
           >
             {Icon && (
               <div

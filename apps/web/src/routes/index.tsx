@@ -327,7 +327,7 @@ function LiveCard({ x }: { x: SearchItem }) {
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-card shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-saffron/50 hover:shadow-lg">
-      <Link to="/marketplace" search={{ category: x.category, city: x.city }}>
+      <Link to="/marketplace" search={{ listing: x.inventoryId }}>
         <Photo
           src={x.photos[0]}
           alt={x.title}
@@ -373,10 +373,12 @@ function LiveCard({ x }: { x: SearchItem }) {
           ) : (
             <span className="text-[12px] text-mute">Price on request</span>
           )}
-          <Link to="/marketplace" search={{ category: x.category, city: x.city }}>
-            <Btn size="sm" className="bg-verified hover:bg-verified/90 text-white shadow-none">
-              View Details
-            </Btn>
+          <Link
+            to="/marketplace"
+            search={{ listing: x.inventoryId }}
+            className="inline-flex h-8 items-center rounded-lg bg-verified px-3 text-[12px] font-semibold text-white hover:bg-verified/90"
+          >
+            View Details
           </Link>
         </div>
       </div>

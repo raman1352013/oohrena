@@ -60,8 +60,9 @@ export type VendorPerformanceRow = {
   city: string;
   kycStatus: string;
   holdResponseTimeMin: number | null;
-  proofTimelinessPct: number;
-  proofRejectionRatePct: number;
+  /** null = nothing to count yet. */
+  proofTimelinessPct: number | null;
+  proofRejectionRatePct: number | null;
   issuesCount: number;
   workOrdersTotal: number;
   workOrdersCompleted: number;

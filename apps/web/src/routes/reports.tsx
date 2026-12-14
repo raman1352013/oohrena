@@ -19,6 +19,9 @@ import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ProofReportList } from "@/components/app/Verification";
 import { Input } from "@/components/ui/input";
 
+/** A percentage, or "No data yet" when there was nothing to count. */
+const pct = (n: number | null) => (n === null ? "No data yet" : `${n}%`);
+
 export const Route = createFileRoute("/reports")({
   head: () => ({
     meta: [{ title: "Reports — OOHRENA" }],
@@ -235,11 +238,11 @@ function VendorReportsView() {
       ) : (
         <Stats
           items={[
-            { label: "Proofs on time", value: `${row.proofTimelinessPct}%` },
+            { label: "Proofs on time", value: pct(row.proofTimelinessPct) },
             {
               label: "Proofs rejected",
-              value: `${row.proofRejectionRatePct}%`,
-              tone: row.proofRejectionRatePct > 10 ? "danger" : undefined,
+              value: pct(row.proofRejectionRatePct),
+              tone: (row.proofRejectionRatePct ?? 0) > 10 ? "danger" : undefined,
             },
             {
               label: "Hold response",
@@ -608,7 +611,7 @@ function VendorPerformanceTab() {
       accessorKey: "proofTimelinessPct",
       sortable: true,
       className: "font-medium tabular-nums",
-      cell: (r) => `${r.proofTimelinessPct}%`,
+      cell: (r) => pct(r.proofTimelinessPct),
     },
     {
       id: "proofRejectionRatePct",
@@ -617,8 +620,8 @@ function VendorPerformanceTab() {
       sortable: true,
       className: "tabular-nums",
       cell: (r) => (
-        <span className={r.proofRejectionRatePct > 10 ? "text-destructive font-medium" : ""}>
-          {r.proofRejectionRatePct}%
+        <span className={(r.proofRejectionRatePct ?? 0) > 10 ? "text-destructive font-medium" : ""}>
+          {pct(r.proofRejectionRatePct)}
         </span>
       ),
     },

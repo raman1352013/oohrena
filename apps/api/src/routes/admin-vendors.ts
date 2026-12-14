@@ -45,6 +45,7 @@ export function adminVendorRoutes() {
       Inventory.aggregate<{ _id: string; n: number }>([{ $match: { vendorId: { $in: ids } } }, { $group: { _id: "$vendorId", n: { $sum: 1 } } }]),
       User.find({ _id: { $in: items.map((v) => v.userId) } }).select("_id fullName email mobile").lean(),
     ]);
+    const dups = await duplicateVendorFlags(items.map((v) => ({ _id: v._id, pan: v.pan ?? null, userId: v.userId })), users);
     res.json({
       data: {
         items: items.map((v) => {
@@ -56,12 +57,40 @@ export function adminVendorRoutes() {
             missingDocuments: REQUIRED_KYC_DOCS.filter((t) => !d?.types.includes(t)),
             listingCount: invCounts.find((x) => x._id === v._id)?.n ?? 0, createdAt: v.createdAt, approvedAt: v.approvedAt,
             submittedAt: v.onboarding?.submittedAt ?? null, reviewedAt: (v.review as VendorReview | null)?.reviewedAt ?? null,
+            hasPan: !!v.pan, duplicateFlags: dups.get(v._id) ?? [],
           };
         }),
         total, page: q.page, pageSize: q.pageSize,
       },
     });
   });
+
+  /**
+   * Test report 14 Dec: two vendor accounts shared one owner with no warning. Flags, per vendor on the page,
+   * any other vendor with the same PAN, or whose owner has the same mobile or the same full name.
+   */
+  async function duplicateVendorFlags(page: { _id: string; pan: string | null; userId: string }[], owners: { _id: string; fullName?: string | null; mobile?: string | null }[]) {
+    const pans = page.map((v) => v.pan).filter((p): p is string => !!p);
+    const mobiles = owners.map((u) => u.mobile).filter((m): m is string => !!m);
+    const names = owners.map((u) => u.fullName?.trim()).filter((n): n is string => !!n);
+    const sameUsers = await User.find({ $or: [{ mobile: { $in: mobiles } }, { fullName: { $in: names.map((n) => new RegExp(`^\\s*${escapeRe(n)}\\s*$`, "i")) } }] }).select("_id fullName mobile").limit(2000).lean();
+    const others = await Vendor.find({ $or: [{ pan: { $in: pans } }, { userId: { $in: sameUsers.map((u) => u._id) } }] }).select("_id pan userId").limit(2000).lean();
+    const userOf = new Map(sameUsers.map((u) => [u._id, u]));
+    const out = new Map<string, string[]>();
+    for (const v of page) {
+      const me = owners.find((u) => u._id === v.userId);
+      const flags: string[] = [];
+      for (const o of others) {
+        if (o._id === v._id) continue;
+        const ou = userOf.get(o.userId);
+        if (v.pan && o.pan === v.pan) flags.push(`Same PAN as ${o._id}`);
+        else if (me?.mobile && ou?.mobile === me.mobile) flags.push(`Same owner mobile as ${o._id}`);
+        else if (me?.fullName && ou?.fullName && ou.fullName.trim().toLowerCase() === me.fullName.trim().toLowerCase()) flags.push(`Same owner name as ${o._id}`);
+      }
+      if (flags.length) out.set(v._id, flags);
+    }
+    return out;
+  }
 
   r.get("/:id", async (req, res) => {
     const v = await Vendor.findById(String(req.params.id)).lean();

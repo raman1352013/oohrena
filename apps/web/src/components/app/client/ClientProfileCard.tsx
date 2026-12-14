@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { clientProfileUpdate } from "@oohrena/shared";
 import { toast } from "sonner";
 import { Btn, KCard, Loading, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
@@ -41,6 +42,7 @@ export function ClientProfileCard() {
   const update = useUpdateClientProfile();
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string>();
+  const [errs, setErrs] = useState<Partial<Record<keyof Form, string>>>({});
 
   if (isLoading || !profile)
     return (
@@ -57,8 +59,7 @@ export function ClientProfileCard() {
     e.preventDefault();
     if (!form) return;
     setError(undefined);
-    update.mutate(
-      {
+    const body = {
         companyName: form.companyName.trim(),
         gstin: form.gstin.trim() || null,
         ...(form.line1.trim() && {
@@ -80,7 +81,24 @@ export function ClientProfileCard() {
               },
             ]
           : [],
-      },
+    };
+    // Every bad field is marked at once, before anything is sent (test report 14 Dec).
+    const p = clientProfileUpdate.safeParse(body);
+    if (!p.success) {
+      const next: Partial<Record<keyof Form, string>> = {};
+      for (const i of p.error.issues) {
+        const key = [...i.path].reverse().find((x) => typeof x === "string") as string | undefined;
+        const k = (key === "companyName" ? "companyName" : key) as keyof Form | undefined;
+        if (k && !next[k]) next[k] = i.message;
+      }
+      setErrs(next);
+      const unplaced = next.city ?? next.state;
+      setError(Object.keys(next).length && !unplaced ? undefined : (unplaced ?? p.error.issues[0]?.message));
+      return;
+    }
+    setErrs({});
+    update.mutate(
+      body,
       {
         onSuccess: () => {
           toast.success("Saved");
@@ -114,6 +132,7 @@ export function ClientProfileCard() {
               label="Legal name"
               required
               value={form.companyName}
+              error={errs.companyName}
               onChange={set("companyName")}
             />
             <Field
@@ -121,6 +140,7 @@ export function ClientProfileCard() {
               label="GSTIN"
               className="font-mono"
               value={form.gstin}
+              error={errs.gstin}
               onChange={set("gstin")}
             />
           </div>
@@ -130,6 +150,7 @@ export function ClientProfileCard() {
               label="Billing address"
               className="sm:col-span-2"
               value={form.line1}
+              error={errs.line1}
               onChange={set("line1")}
             />
             <Field
@@ -137,6 +158,7 @@ export function ClientProfileCard() {
               label="Address line 2"
               className="sm:col-span-2"
               value={form.line2}
+              error={errs.line2}
               onChange={set("line2")}
             />
             <div className="sm:col-span-2 grid sm:grid-cols-3 gap-3">
@@ -155,16 +177,19 @@ export function ClientProfileCard() {
               inputMode="numeric"
               required={!!form.line1}
               value={form.pin}
+              error={errs.pin}
               onChange={set("pin")}
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field id="cp-name" label="Billing contact" value={form.name} onChange={set("name")} />
+            <Field id="cp-name" label="Billing contact" value={form.name} error={errs.name}
+              onChange={set("name")} />
             <Field
               id="cp-email"
               label="Email"
               type="email"
               value={form.email}
+              error={errs.email}
               onChange={set("email")}
             />
             <Field
@@ -172,6 +197,7 @@ export function ClientProfileCard() {
               label="Mobile"
               type="tel"
               value={form.mobile}
+              error={errs.mobile}
               onChange={set("mobile")}
             />
           </div>

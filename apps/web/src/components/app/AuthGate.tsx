@@ -1,7 +1,7 @@
 import { Link, Navigate, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ROLE_HOME, ROLE_LABEL, isPublicPath, rolesFor, useSession } from "@/lib/auth";
-import { Btn, Loading } from "@/components/app/kit";
+import { Btn, Loading, btnClass } from "@/components/app/kit";
 
 /**
  * Shows a workspace only to the roles allowed on it. Signed-out visitors go to /login and
@@ -31,9 +31,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         title="Not available to your account"
         body={`Signed in as ${ROLE_LABEL[user.role]}`}
       >
-        <Link to={ROLE_HOME[user.role]}>
-          <Btn>My workspace</Btn>
-        </Link>
+        <Link to={ROLE_HOME[user.role]} className={btnClass()}>My workspace</Link>
       </GateMessage>
     );
   }

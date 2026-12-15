@@ -250,7 +250,7 @@ export function CascadingCityPicker({
   onCityChange,
   stateValue,
   onStateChange,
-  defaultState = "MP",
+  defaultState = "",
   required = false,
   disabled = false,
   cityError,
@@ -336,21 +336,24 @@ export function MasterCitySelect({
   placeholder = "All cities",
   className,
   ariaLabel = "City",
+  only,
 }: {
   value: string;
   onChange: (city: string) => void;
   placeholder?: string | undefined;
   className?: string | undefined;
   ariaLabel?: string | undefined;
+  /** When given, list just these cities (e.g. the ones that have sites) instead of the whole master. */
+  only?: string[] | undefined;
 }) {
   const { data } = useLocationMaster();
   const cities = useMemo(() => {
-    const base = allMasterCities(data?.entries);
+    const base = only?.length ? [...only].sort() : allMasterCities(data?.entries);
     if (value && !base.some((c) => c.toLowerCase() === value.toLowerCase())) {
       return [value, ...base];
     }
     return base;
-  }, [data?.entries, value]);
+  }, [data?.entries, value, only]);
 
   return (
     <select

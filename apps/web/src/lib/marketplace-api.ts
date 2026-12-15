@@ -97,6 +97,13 @@ const qs = (p: Record<string, unknown>) => {
   return u.toString();
 };
 
+/** Cities with at least one public listing (for the marketplace city filter). */
+export const useSiteCities = () =>
+  useQuery({
+    queryKey: ["inventory", "cities"],
+    queryFn: () => api<{ city: string; count: number }[]>("/inventory/cities"),
+    staleTime: 5 * 60_000,
+  });
 export const useSearch = (p: SearchParams) =>
   useQuery({
     queryKey: ["search", p],

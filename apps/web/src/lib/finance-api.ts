@@ -87,10 +87,16 @@ export const useFinanceBookings = () =>
     queryKey: [...K, "bookings"],
     queryFn: () => api<FinanceBooking[]>("/finance/bookings"),
   });
-export const usePayments = (status?: PaymentStatus) =>
+export const usePayments = (status?: PaymentStatus, direction?: PaymentDirection) =>
   useQuery({
-    queryKey: [...K, "payments", status ?? "all"],
-    queryFn: () => api<PaymentRow[]>(`/finance/payments${status ? `?status=${status}` : ""}`),
+    queryKey: [...K, "payments", status ?? "all", direction ?? "any"],
+    queryFn: () => {
+      const q = new URLSearchParams();
+      if (status) q.set("status", status);
+      if (direction) q.set("direction", direction);
+      const qs = q.toString();
+      return api<PaymentRow[]>(`/finance/payments${qs ? `?${qs}` : ""}`);
+    },
   });
 export const usePayables = () =>
   useQuery({ queryKey: [...K, "payables"], queryFn: () => api<PayableRow[]>("/finance/payables") });

@@ -8,7 +8,7 @@ import { PRICING_UNIT_LABEL, type PublicListing, type VendorProfileView } from "
 import { api, ApiError, assetUrl } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { SHARE_COPY } from "@/lib/share-text";
-import { Btn, Empty, Loading, Photo, Pill } from "@/components/app/kit";
+import { Btn, Empty, Loading, Photo, Pill, btnClass } from "@/components/app/kit";
 
 type PublicVendorProfile = {
   vendorId: string;
@@ -53,9 +53,7 @@ function PublicVendorPage() {
     return (
       <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-20 text-center space-y-4">
         <h1 className="text-2xl font-semibold">Vendor not found</h1>
-        <Link to="/marketplace">
-          <Btn variant="secondary">Browse media</Btn>
-        </Link>
+        <Link to="/marketplace" className={btnClass({ variant: "secondary" })}>Browse media</Link>
       </div>
     );
   }
@@ -137,9 +135,7 @@ function PublicVendorPage() {
             <Share2 size={14} />
             Share
           </Btn>
-          <Link to="/marketplace" search={{ city: v.city }}>
-            <Btn size="sm">Request a quote</Btn>
-          </Link>
+          <Link to="/marketplace" search={{ city: v.city }} className={btnClass({ size: "sm" })}>Request a quote</Link>
         </div>
       </section>
 

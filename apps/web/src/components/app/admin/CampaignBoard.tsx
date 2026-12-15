@@ -6,6 +6,7 @@ import { VerificationDialog } from "@/components/app/Verification";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { useCampaignBoard } from "@/lib/execution-api";
 import { cn } from "@/lib/utils";
+import { dayRange } from "@/lib/format";
 
 const STATUS_TONE = {
   scheduled: "hold",
@@ -55,7 +56,7 @@ export function CampaignBoard() {
       accessorKey: "start",
       sortable: true,
       className: "whitespace-nowrap tabular-nums",
-      cell: (c) => `${c.start} → ${c.end}`,
+      cell: (c) => dayRange(c.start, c.end),
     },
     {
       id: "status",

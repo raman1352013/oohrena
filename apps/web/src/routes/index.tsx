@@ -30,9 +30,9 @@ import {
 } from "@oohrena/shared";
 import { ROLE_HOME, useSession } from "@/lib/auth";
 import { inr, selectCls } from "@/lib/format";
-import { useSearch, type SearchItem } from "@/lib/marketplace-api";
+import { useSearch, useSiteCities, type SearchItem } from "@/lib/marketplace-api";
 import { cn } from "@/lib/utils";
-import { Btn, Photo, Pill, PinLogo, Tabs } from "@/components/app/kit";
+import { Btn, Photo, Pill, PinLogo, Tabs, btnClass } from "@/components/app/kit";
 import { HeroParticles } from "@/components/app/HeroParticles";
 import { MasterCitySelect } from "@/components/app/LocationFields";
 
@@ -189,6 +189,7 @@ function Hero({ signedIn, homeHref }: { signedIn: boolean; homeHref: string | un
 function HeroSearch() {
   const nav = useNavigate();
   const [city, setCity] = useState("");
+  const siteCities = useSiteCities();
   const [category, setCategory] = useState<CategoryId | "">("");
   const [from, setFrom] = useState("");
 
@@ -224,6 +225,7 @@ function HeroSearch() {
           <MasterCitySelect
             value={city}
             onChange={setCity}
+            only={siteCities.data?.map((c) => c.city)}
             placeholder="All cities (Orai, Jhansi, Gwalior…)"
             ariaLabel="City"
             className="h-8 w-full border-0 bg-transparent px-0 text-[14px] font-medium shadow-none focus:ring-0"
@@ -428,19 +430,11 @@ function HowItWorks({ signedIn, homeHref }: { signedIn: boolean; homeHref: strin
         </ol>
 
         <div className="flex flex-wrap gap-3 pt-2">
-          <Link to="/marketplace">
-            <Btn>
-              Explore Media <ArrowRight size={15} />
-            </Btn>
-          </Link>
+          <Link to="/marketplace" className={btnClass()}>Explore Media <ArrowRight size={15} /></Link>
           {signedIn && homeHref ? (
-            <Link to={homeHref}>
-              <Btn variant="secondary">Open Workspace</Btn>
-            </Link>
+            <Link to={homeHref} className={btnClass({ variant: "secondary" })}>Open Workspace</Link>
           ) : (
-            <Link to="/register" search={{ as: "vendor" }}>
-              <Btn variant="dark">List Your Media (Free)</Btn>
-            </Link>
+            <Link to="/register" search={{ as: "vendor" }} className={btnClass({ variant: "dark" })}>List Your Media (Free)</Link>
           )}
         </div>
       </div>

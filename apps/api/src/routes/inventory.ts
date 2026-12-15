@@ -37,6 +37,17 @@ export function inventoryRoutes(cfg: Config) {
     res.json({ data: CATEGORY_DEFS.map((c) => ({ ...c, unitLabels: c.units.map((u) => ({ unit: u, label: PRICING_UNIT_LABEL[u] })) })) });
   });
 
+  /** Cities that have at least one public (approved, verified) listing, for the city filter. */
+  r.get("/cities", async (req, res) => {
+    const scoped = withCityFilter({ status: "approved", dataType: "VERIFIED" }, await cityVisibilityFilter(req.user?.role));
+    const rows = await Inventory.aggregate<{ _id: string; n: number }>([
+      { $match: scoped },
+      { $group: { _id: "$city", n: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]);
+    res.json({ data: rows.filter((x) => x._id).map((x) => ({ city: x._id, count: x.n })) });
+  });
+
   r.get("/", async (req, res) => {
     const q = parseQuery(catalogueQuery, req);
     const filter: Record<string, unknown> = { status: "approved", dataType: q.includeDemo === "true" ? { $in: ["VERIFIED", "DEMO"] } : "VERIFIED" };

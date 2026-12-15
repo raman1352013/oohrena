@@ -9,7 +9,6 @@ import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { fmtDate, selectCls } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import {
   useAdminUsers,
   useAssignUserRole,
@@ -44,9 +43,8 @@ const statusTone = (s: AdminUserItem["status"]) =>
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function UserManagement() {
-  const [role, setRole] = useState<Role | undefined>();
   const [search, setSearch] = useState("");
-  const { data, isLoading } = useAdminUsers({ role, q: search || undefined });
+  const { data, isLoading } = useAdminUsers({ q: search || undefined });
   const suspend = useSuspendUser();
   const reactivate = useReactivateUser();
   const approveAction = useApproveStaffAction();
@@ -199,33 +197,6 @@ export function UserManagement() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="search"
-          aria-label="Search users"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search API users"
-          className={cn(selectCls, "sm:w-64")}
-        />
-        <select
-          aria-label="Role"
-          value={role ?? ""}
-          onChange={(e) => setRole(e.target.value ? (e.target.value as Role) : undefined)}
-          className={cn(selectCls, "sm:w-48")}
-        >
-          <option value="">All roles</option>
-          {ROLES.map((r) => (
-            <option key={r} value={r}>
-              {ROLE_LABELS[r]}
-            </option>
-          ))}
-        </select>
-        <Btn className="sm:ml-auto" onClick={() => setCreating(true)}>
-          Add staff
-        </Btn>
-      </div>
-
       <KCard
         title={`Users · ${data?.total ?? 0}${data && data.total > rows.length ? ` (showing ${rows.length})` : ""}`}
         bodyClass="p-4"
@@ -236,7 +207,9 @@ export function UserManagement() {
           keyExtractor={(u) => u.userId}
           loading={isLoading}
           emptyTitle="No users"
-          searchPlaceholder="Filter users..."
+          searchPlaceholder="Search name, email, mobile..."
+          onSearchChange={setSearch}
+          actions={<Btn onClick={() => setCreating(true)}>Add staff</Btn>}
           exportable
           exportFilename="users.csv"
         />

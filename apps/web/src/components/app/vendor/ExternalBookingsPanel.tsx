@@ -17,8 +17,8 @@ import {
   useExternalBookings,
   useUpdateExternalBooking,
 } from "@/lib/external-bookings-api";
-import { fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
-import { Btn, Empty, KCard, Loading, Notice, Pill, Stats } from "@/components/app/kit";
+import { dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
+import { Btn, Empty, KCard, Loading, Notice, Pill, Stats, btnClass } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { ask } from "@/components/app/ask";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -96,12 +96,10 @@ export function ExternalBookingsPanel({ canWrite }: { canWrite: boolean }) {
         title="My bookings"
         right={
           <div className="flex gap-2">
-            <a href={externalBookingsCsvUrl()} download>
-              <Btn size="sm" variant="secondary" type="button" tabIndex={-1}>
+            <a href={externalBookingsCsvUrl()} download className={btnClass({ variant: "secondary", size: "sm" })}>
                 <Download size={15} />
                 Export CSV
-              </Btn>
-            </a>
+              </a>
             {canWrite && (
               <Btn size="sm" onClick={() => setEditing("new")}>
                 <Plus size={15} />
@@ -157,7 +155,7 @@ export function ExternalBookingsPanel({ canWrite }: { canWrite: boolean }) {
                 </div>
                 <div className="text-[13px] tabular-nums">
                   <div>
-                    {fmtDay(b.from)} → {fmtDay(b.to)}
+                    {dayRange(b.from, b.to)}
                   </div>
                   <div className="text-[12px] text-mute">
                     {daysInclusive(b.from, b.to)} days{b.qty > 1 ? ` · ${b.qty} units` : ""}

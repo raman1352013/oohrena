@@ -7,7 +7,8 @@ import { ApiError } from "@/lib/api";
 import { useRegisterClient, useSession } from "@/lib/auth";
 import { useCreateLead } from "@/lib/marketplace-api";
 import { getSavedReferralCode } from "@/lib/referral-capture";
-import { Btn, ChipGroup } from "@/components/app/kit";
+import { Btn, ChipGroup, btnClass } from "@/components/app/kit";
+import { inr } from "@/lib/format";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,11 +54,14 @@ const firstErrors = (issues: { path: PropertyKey[]; message: string }[]) =>
  */
 export function QuickQuote({
   sites,
+  monthlyPrice,
   defaultFrom,
   onDone,
   onSubmitted,
 }: {
   sites: QuoteSite[];
+  /** Listed price per month for all sites together, when known; only used for the budget warning. */
+  monthlyPrice?: number | undefined;
   defaultFrom?: string | undefined;
   onDone: () => void;
   onSubmitted?: (() => void) | undefined;
@@ -82,6 +86,11 @@ export function QuickQuote({
 
   const to = length === "custom" ? customTo : plus(from, Number(length) * 30 - 1);
   const single = sites.length === 1 ? sites[0]! : undefined;
+  const months = (Date.parse(to) - Date.parse(from) + DAY) / (30 * DAY);
+  const listedTotal =
+    monthlyPrice && months > 0
+      ? Math.round(monthlyPrice * months * (single && single.quantity > 1 ? Number(qty) || 1 : 1))
+      : undefined;
   const busy = create.isPending || register.isPending;
 
   if (user && user.role !== "client")
@@ -99,11 +108,9 @@ export function QuickQuote({
           <Btn variant="secondary" className="h-9" onClick={onDone}>
             Keep browsing
           </Btn>
-          <Link to="/client">
-            <Btn className="h-9" tabIndex={-1}>
+          <Link to="/client" search={{ tab: "inquiries" }} className={btnClass({ className: "h-9" })}>
               Track it
-            </Btn>
-          </Link>
+            </Link>
         </div>
       </div>
     );
@@ -326,6 +333,11 @@ export function QuickQuote({
         />
       )}
       <ChipGroup label="Budget" options={BUDGETS} value={budget} onChange={setBudget} />
+      {listedTotal && budget !== "none" && budget !== "500000" && Number(budget) < listedTotal && (
+        <p className="text-[12px] text-hold -mt-2">
+          Below the listed price ({inr(listedTotal)} for these dates)
+        </p>
+      )}
       <div className="space-y-1.5">
         <label htmlFor="qq-note" className="font-medium">
           Note (optional)

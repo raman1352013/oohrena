@@ -76,6 +76,8 @@ function LoginPage() {
         if (r.status === "2FA_SETUP_REQUIRED" && r.challengeToken) setEnrolToken(r.challengeToken);
       },
       onError: (err) => {
+        // Keep the email; clear only the password.
+        setForm((x) => ({ ...x, password: "" }));
         if (err instanceof ApiError && err.code === "ACCOUNT_LOCKED") {
           const mins = Math.ceil(
             ((err.details as { retryAfterSec?: number })?.retryAfterSec ?? 900) / 60,

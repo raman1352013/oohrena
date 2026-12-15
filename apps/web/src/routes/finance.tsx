@@ -14,10 +14,10 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
-import { MAX_DOC_BYTES, PAYMENT_MODES, todayIST, type PaymentStatus } from "@oohrena/shared";
+import { MAX_DOC_BYTES, PAYMENT_MODES, todayIST, type PaymentDirection, type PaymentStatus } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { useSession } from "@/lib/auth";
-import { fmtDate, inr, selectCls } from "@/lib/format";
+import { dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
 import {
   fetchVendorBank,
   useFinanceActions,
@@ -39,7 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Btn, Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, Row, Stats, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { ask } from "@/components/app/ask";
@@ -149,21 +149,43 @@ function FinancePage() {
       ]}
     >
       <main className="max-w-[1280px] mx-auto p-4 md:p-6 space-y-5">
-        <h1 className="text-[22px] font-semibold">Payments</h1>
+        <h1 className="text-[22px] font-semibold">{TAB_TITLE[tab]}</h1>
         <Stats items={kpis} />
         {tab === "queue" && <PaymentList status="unverified" />}
         {tab === "bookings" && <Bookings />}
         {tab === "payables" && <Payables />}
         {tab === "banks" && <Banks />}
-        {tab === "refunds" && <Refunds />}
+        {tab === "refunds" && (
+          <>
+            <Refunds />
+            <PaymentList direction="refund" title="Refund history" />
+          </>
+        )}
         {tab === "all" && <PaymentList />}
       </main>
     </WorkspaceShell>
   );
 }
 
-function PaymentList({ status }: { status?: PaymentStatus }) {
-  const list = usePayments(status);
+const TAB_TITLE: Record<Tab, string> = {
+  queue: "To verify",
+  bookings: "Bookings",
+  payables: "Vendor payables",
+  banks: "Bank accounts",
+  refunds: "Refunds",
+  all: "All payments",
+};
+
+function PaymentList({
+  status,
+  direction,
+  title,
+}: {
+  status?: PaymentStatus;
+  direction?: PaymentDirection;
+  title?: string;
+}) {
+  const list = usePayments(status, direction);
   const act = useFinanceActions();
   const { data: me } = useSession();
   const [hist, setHist] = useState<string>();
@@ -247,6 +269,7 @@ function PaymentList({ status }: { status?: PaymentStatus }) {
       accessorKey: "paidOn",
       sortable: true,
       className: "text-[12px] text-mute whitespace-nowrap",
+      cell: (p) => fmtDay(p.paidOn),
     },
         {
       id: "status",
@@ -313,7 +336,7 @@ function PaymentList({ status }: { status?: PaymentStatus }) {
   ];
   return (
     <KCard
-      title={status === "unverified" ? "Waiting for a checker" : "All payments"}
+      title={title ?? (status === "unverified" ? "Waiting for a checker" : "All payments")}
       bodyClass="p-4"
     >
       <DataTable
@@ -321,7 +344,7 @@ function PaymentList({ status }: { status?: PaymentStatus }) {
         columns={columns}
         keyExtractor={(p) => p.paymentId}
         loading={list.isPending}
-        emptyTitle={status ? "Nothing to verify" : "No payments yet"}
+        emptyTitle={direction === "refund" ? "No refunds yet" : status ? "Nothing to verify" : "No payments yet"}
         searchPlaceholder="Search payment, booking, reference..."
         exportable
         exportFilename="payments.csv"
@@ -421,7 +444,7 @@ function Bookings() {
         <div>
           <div className="font-mono text-[12px] font-semibold">{b.bookingId}</div>
           <div className="text-[11px] text-mute">
-            {b.start} → {b.end}
+            {dayRange(b.start, b.end)}
           </div>
         </div>
       ),
@@ -817,18 +840,10 @@ function ReconciliationDialog({
               ))}
             </div>
             <div className="flex gap-2">
-              <a href={link("csv")}>
-                <Btn variant="secondary" className="h-9">
-                  <Download size={14} />
-                  CSV
-                </Btn>
-              </a>
-              <a href={link("pdf")}>
-                <Btn variant="dark" className="h-9">
-                  <Download size={14} />
-                  PDF
-                </Btn>
-              </a>
+              <a href={link("csv")} className={btnClass({ variant: "secondary", className: "h-9" })}><Download size={14} />
+                  CSV</a>
+              <a href={link("pdf")} className={btnClass({ variant: "dark", className: "h-9" })}><Download size={14} />
+                  PDF</a>
             </div>
           </div>
         )}
@@ -1000,7 +1015,7 @@ function Payables() {
                 <span className="text-mute text-[12px]"> (incl. GST {inr(p.gst)})</span>
               ) : null}
             </span>
-            <span className="text-[12px] text-mute">due {p.dueDate}</span>
+            <span className="text-[12px] text-mute">due {fmtDay(p.dueDate)}</span>
             <Pill
               tone={
                 p.status === "paid"

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  BarChart3,
   CalendarCheck,
   FileText,
   Inbox,
@@ -79,6 +80,7 @@ function ClientPortal() {
           items: [
             item("wallet", "Wallet", Wallet),
             item("profile", "Profile", UserRound),
+            { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
           ],
         },
       ]}
@@ -233,7 +235,9 @@ function ClientSummary() {
           label: "Open inquiries",
           value: n(
             !!leads.data,
-            (leads.data ?? []).filter((l) => !["won", "lost", "closed"].includes(l.status)).length,
+            (leads.data ?? []).filter(
+              (l) => !l.quoteApproved && !["won", "lost", "closed"].includes(l.status),
+            ).length,
           ),
           icon: Inbox,
           iconTone: "bg-navy text-white",

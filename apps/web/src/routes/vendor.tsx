@@ -14,7 +14,7 @@ import { TeamPanel } from "@/components/app/vendor/TeamPanel";
 import { PartnerApplications } from "@/components/app/vendor/PartnerApplications";
 import { SiteOwnership } from "@/components/app/vendor/PartnerNetworkVendor";
 import { VendorShell, VENDOR_TABS, type VendorTab } from "@/components/app/vendor/VendorShell";
-import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
+import { Btn, KCard, Loading, Pill, btnClass } from "@/components/app/kit";
 import { VendorPayables } from "@/components/app/FinanceCards";
 import { VENDOR_ROLE_LABELS, type OnboardingReward, type VendorRole } from "@oohrena/shared";
 import { OnboardingWizard } from "@/components/app/vendor/OnboardingWizard";
@@ -135,11 +135,7 @@ function VendorHub() {
                       : "Your documents are submitted and under review by OOHRENA admin."}
                   </div>
                 </div>
-                <Link to="/vendor" search={{ tab: "kyc" }}>
-                  <Btn size="sm" variant="secondary" type="button">
-                    Complete KYC
-                  </Btn>
-                </Link>
+                <Link to="/vendor" search={{ tab: "kyc" }} className={btnClass({ variant: "secondary", size: "sm" })}>Complete KYC</Link>
               </KCard>
             )}
 
@@ -222,12 +218,10 @@ function FirstSiteCard() {
   return (
     <KCard className="p-5 flex flex-wrap items-center justify-between gap-3">
       <div className="font-semibold text-navy text-[15px]">Add your first site</div>
-      <Link to="/vendor" search={{ tab: "inventory" }}>
-        <Btn type="button" tabIndex={-1}>
+      <Link to="/vendor" search={{ tab: "inventory" }} className={btnClass()}>
           <Plus size={16} />
           Add site
-        </Btn>
-      </Link>
+        </Link>
     </KCard>
   );
 }

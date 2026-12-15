@@ -112,10 +112,40 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
 
 /* ---------- Read-only onboarding sections ---------- */
 
+/** Plain labels for stored onboarding keys whose split name reads badly ("Response Time H"). */
+const KEY_LABEL: Record<string, string> = {
+  responseTimeH: "Response time (hours)",
+  emergencyResponseH: "Emergency response (hours)",
+  maxHoldH: "Longest hold (hours)",
+  proofTimeH: "Proof upload time (hours)",
+  proofWithinSla: "Proof within agreed time",
+  canHold: "Can hold sites",
+  approxSites: "Approx. sites",
+  networkSize: "Network size",
+  dailyCapacity: "Daily capacity",
+  teamSize: "Team size",
+  gstin: "GSTIN",
+  udyam: "Udyam no.",
+  statesServed: "States served",
+  citiesCovered: "Cities covered",
+  otherCities: "Other cities",
+  otherCategory: "Other category",
+  primaryCity: "Primary city",
+  primaryDistrict: "Primary district",
+  outsideCity: "Works outside the city",
+  usesSubcontractors: "Uses subcontractors",
+  subcontractedServices: "Subcontracted services",
+  updateFrequency: "Availability updates",
+  blackoutDates: "Blackout dates",
+  escalationContact: "Escalation contact",
+  executionContact: "Execution contact",
+};
 const humanize = (k: string) =>
+  KEY_LABEL[k] ??
   k
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/_/g, " ")
+    .toLowerCase()
     .replace(/^./, (c) => c.toUpperCase());
 
 function show(v: unknown): ReactNode {

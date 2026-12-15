@@ -5,7 +5,7 @@ import {
   type QuoteStatus,
   type RateUnit,
 } from "@oohrena/shared";
-import { inr, inrRate } from "@/lib/format";
+import { dayRange, inr, inrRate } from "@/lib/format";
 import type { QuoteView } from "@/lib/deals-api";
 import { Pill } from "@/components/app/kit";
 
@@ -66,7 +66,7 @@ export function QuoteBreakdown({ q, showCost }: { q: QuoteView; showCost?: boole
                   </div>
                 </td>
                 <td className="py-2 pr-3 whitespace-nowrap">
-                  {i.from} → {i.to}
+                  {dayRange(i.from, i.to)}
                 </td>
                 <td className="py-2 pr-3 whitespace-nowrap">
                   {inr(i.rate)} {PRICING_UNIT_LABEL[i.pricingUnit]} × {i.qty} × {i.billableUnits}

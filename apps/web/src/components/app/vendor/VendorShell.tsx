@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import {
   BadgeCheck,
+  BarChart3,
   BookOpenCheck,
   CalendarCheck,
   CreditCard,
@@ -93,6 +94,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
               ? [to("finance", "Finances", CreditCard, counts?.payables)]
               : []),
             to("wallet", "Wallet", Wallet),
+            { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
             ...(can("owner", "manager")
               ? [
                   to("kyc", "KYC & Profile", FileCheck),

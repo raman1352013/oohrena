@@ -3,7 +3,7 @@ import { useRespond, useVendorRequests, type VendorRequest } from "@/lib/marketp
 import { Btn, KCard, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
-import { left } from "@/lib/format";
+import { dayRange, left } from "@/lib/format";
 
 /** Holds waiting for this vendor's confirmation (listings in on-request mode). */
 export function RequestsCard() {
@@ -27,7 +27,7 @@ export function RequestsCard() {
       accessorKey: "from",
       sortable: true,
       className: "font-semibold whitespace-nowrap",
-      cell: (r) => `${r.from} → ${r.to}`,
+      cell: (r) => dayRange(r.from, r.to),
     },
     {
       id: "qty",

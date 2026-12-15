@@ -2,7 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Issue } from "../src/models/execution.js";
-import { approvedVendor, bookedWorkOrder, installationProof, listingBody, png } from "./fixtures.js";
+import { approvedVendor, bookedWorkOrder, installationProof, listingBody, png, captureGps } from "./fixtures.js";
 import { bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 const { app, cfg } = testApp();
@@ -23,6 +23,7 @@ describe("T-015 A listing can't be approved without ownership or a valid authori
     const id = c.body.data.inventoryId as string;
     await request(app).post(`/api/v1/vendors/me/inventory/${id}/photos`).set(bearer(vendor.token)).attach("photos", png(Math.random()), { filename: "s.png", contentType: "image/png" });
     await request(app).put(`/api/v1/vendors/me/inventory/${id}/permit`).set(bearer(vendor.token)).field("required", "false");
+    await captureGps(app, vendor.token, id);
     const submit = () => request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendor.token));
     const approve = () => request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(admin)).send({ decision: "approve", indicativePrice: 50000 });
 

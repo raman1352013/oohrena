@@ -33,6 +33,7 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { ListingPill } from "@/components/app/status";
 import { PermitSection } from "@/components/app/Permits";
+import { SiteGpsSection } from "@/components/app/SiteGps";
 import { ListingOwnership } from "@/components/app/vendor/PartnerNetworkVendor";
 import { selectCls } from "@/lib/format";
 
@@ -747,6 +748,7 @@ export function ListingEditor({
           </section>
         )}
         {current && <PermitSection inventoryId={current.inventoryId} />}
+        {current && <SiteGpsSection inventoryId={current.inventoryId} />}
         {current && <ListingOwnership inventoryId={current.inventoryId} />}
       </DialogContent>
     </Dialog>

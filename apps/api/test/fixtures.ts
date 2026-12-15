@@ -27,10 +27,20 @@ export const listingBody = (o: Record<string, unknown> = {}) => ({
   attributes: { widthFt: 40, heightFt: 20 }, ...o,
 });
 
-/** The two declarations a listing needs before it can leave Draft: permit (not required) and owner (self). */
+/** The declarations a listing needs before it can leave Draft: permit (not required) and owner (self). */
 export async function declareSite(app: Express, vendorToken: string, id: string) {
   expect((await request(app).put(`/api/v1/vendors/me/inventory/${id}/permit`).set(bearer(vendorToken)).field("required", "false")).status).toBe(200);
   expect((await request(app).put(`/api/v1/asset-ownership/me/${id}`).set(bearer(vendorToken)).send({ ownerType: "self" })).status).toBe(200);
+  await captureGps(app, vendorToken, id);
+}
+
+/** Vendor captures the site GPS on a device standing at the pin (V1.9), so no field check is needed. */
+export async function captureGps(app: Express, vendorToken: string, id: string, o: Record<string, unknown> = {}) {
+  const l = await request(app).get(`/api/v1/vendors/me/inventory/${id}`).set(bearer(vendorToken));
+  expect(l.status).toBe(200);
+  const g = await request(app).put(`/api/v1/vendors/me/inventory/${id}/gps`).set(bearer(vendorToken)).send({ source: "device", lat: l.body.data.lat, lng: l.body.data.lng, accuracyM: 8, ...o });
+  expect(g.status, JSON.stringify(g.body)).toBe(200);
+  return g.body.data;
 }
 
 /** Creates, photographs, submits and approves a listing; returns its Inventory ID. */

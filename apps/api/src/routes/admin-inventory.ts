@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, fromDay, listingDecisionInput, permitListQuery, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
+import { CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, gpsFieldCheckInput, fromDay, listingDecisionInput, permitListQuery, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
 import { AvailabilityBlock } from "../models/availability.js";
 import { addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import type { Config } from "../config.js";
@@ -13,6 +13,7 @@ import { User, Vendor } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { toOwnerView, writeHistory } from "../services/inventory.js";
 import { assertPermitValidToday, getPermitView, listPermits } from "../services/permit.js";
+import { assertGpsReady, fieldCheckSiteGps, getSiteGpsView, siteGpsViews } from "../services/site-gps.js";
 import { AssetOwnership } from "../models/partner-network.js";
 import { notify } from "../services/notifications.js";
 
@@ -42,6 +43,18 @@ export function adminInventoryRoutes(cfg: Config) {
     res.json({ data: await getPermitView(i._id) });
   });
 
+  /** Site GPS capture + field check (V1.9). The note says what was checked; audited. */
+  r.get("/inventory/:id/gps", async (req, res) => {
+    const i = await Inventory.findById(String(req.params.id)).select("_id vendorId location").lean<InventoryDoc>();
+    if (!i) throw notFound("Listing not found");
+    res.json({ data: await getSiteGpsView(i) });
+  });
+  r.post("/inventory/:id/gps/field-check", validateBody(gpsFieldCheckInput), async (req, res) => {
+    const i = await Inventory.findById(String(req.params.id)).select("_id vendorId location").lean<InventoryDoc>();
+    if (!i) throw notFound("Listing not found");
+    res.json({ data: await fieldCheckSiteGps(req, i, (req.body as { note: string }).note) });
+  });
+
   r.get("/inventory", async (req, res) => {
     const q = parseQuery(listQuery, req);
     const filter: Record<string, unknown> = {};
@@ -54,6 +67,7 @@ export function adminInventoryRoutes(cfg: Config) {
     ]);
     const vendors = await Vendor.find({ _id: { $in: [...new Set(items.map((i) => i.vendorId))] } }).select("_id legalName kycStatus").lean();
     const ids = items.map((i) => i._id);
+    const gps = await siteGpsViews(items);
     const dups = await DuplicateFlag.find({ entityType: "inventory", resolution: "open", $or: [{ entityA: { $in: ids } }, { entityB: { $in: ids } }] }).lean();
     res.json({
       data: {
@@ -62,6 +76,7 @@ export function adminInventoryRoutes(cfg: Config) {
           return {
             ...toOwnerView(i),
             vendor: v ? { vendorId: v._id, legalName: v.legalName, kycStatus: v.kycStatus } : null,
+            gps: gps.get(i._id) ?? null,
             suggestedPrice: roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100)),
             openDuplicates: dups.filter((d) => d.entityA === i._id || d.entityB === i._id).map((d) => ({ flagId: String(d._id), other: d.entityA === i._id ? d.entityB : d.entityA, score: d.score, reasons: d.reasons })),
           };
@@ -146,6 +161,8 @@ export function adminInventoryRoutes(cfg: Config) {
         const v = await Vendor.findById(i.vendorId).session(session).lean();
         if (v?.kycStatus !== "approved") throw new AppError(409, "CONFLICT", "Approve the vendor's KYC before approving their listings");
         await assertPermitValidToday(i._id, session);
+        // V1.9: a new listing needs its GPS captured, and a typed or far pin needs a field check first.
+        if (decision === "approve") await assertGpsReady(i, session);
         // T-015: ownership or a valid owner authorisation must be on record (P-2), never rejected.
         const own = await AssetOwnership.findById(i._id).session(session).lean();
         if (!own) throw new AppError(409, "CONFLICT", "Declare who owns this site (Site ownership) before approving it");

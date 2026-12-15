@@ -1,5 +1,7 @@
 # OOHRENA — remaining tasks (handoff for any coding agent)
 
+Status on 2026-12-15: Sprint 1 started. **V1.9 Site GPS** built (branch `feat/site-gps-location`, `site-gps.test.ts`): device capture within `gps.max_accuracy_m`, or a typed pin; a typed or far pin blocks approval until Admin records a field check. **V1.14** checked — already enforced. **V1.7 / V1.8 / V1.11 wait on decision D8** in `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` (the Master MVP Blueprint keeps one Asset ID and different status / photo names). Next without a decision: V1.13 verification rounds + verifier console, V1.17 re-verification.
+
 Status on 2026-12-14 (evening): P0 items from the live app test report (vendor / client / finance / partner / admin, 14 Dec) are built on branch `fix/test-report-dec14-p0` where no decision was needed:
 
 | P0 from the report | Done in code |

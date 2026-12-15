@@ -8,6 +8,7 @@ import {
   type KycStatus,
   type ListingStatus,
   tidyName,
+  SITE_GPS_STATE_LABEL,
 } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { inr } from "@/lib/format";
@@ -26,6 +27,8 @@ import {
 import { Btn, KCard, Loading, Photo, Pill, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
+import { SiteGpsPill, gpsDetail } from "@/components/app/SiteGps";
+import { useGpsFieldCheck } from "@/lib/site-gps-api";
 import { KycPill, ListingPill } from "@/components/app/status";
 import { fmtDate } from "@/lib/format";
 import {
@@ -549,6 +552,20 @@ export function ListingReviewQueue({
   const list = useAdminInventory(filter);
   const decide = useListingDecision();
   const setType = useSetDataType();
+  const gpsCheck = useGpsFieldCheck();
+  async function fieldCheck(l: AdminListing) {
+    const r = await ask({
+      title: `GPS field check · ${l.inventoryId}`,
+      action: "Pin checked",
+      label: "What was checked",
+      body: l.gps ? `${gpsDetail(l.gps)} · Pin ${l.lat}, ${l.lng}` : undefined,
+    });
+    if (!r) return;
+    gpsCheck.mutate(
+      { inventoryId: l.inventoryId, note: r.reason },
+      { onSuccess: () => toast.success("Field check recorded"), onError: (e) => toast.error(e.message) },
+    );
+  }
   const resolve = useResolveDuplicate();
   const [dlg, setDlg] = useState<{ l: AdminListing; decision: Decision }>();
   const [histId, setHistId] = useState<string>();
@@ -735,6 +752,11 @@ export function ListingReviewQueue({
       cell: (l) => (
         <div className="flex flex-col gap-1 items-start">
           <ListingPill status={l.status} />
+          {l.gps && l.gps.state !== "captured" && (
+            <span title={gpsDetail(l.gps)}>
+              <SiteGpsPill g={l.gps} />
+            </span>
+          )}
           {l.dataType && (
             <Pill tone={l.dataType === "DEMO" ? "hold" : "verified"}>{l.dataType}</Pill>
           )}
@@ -748,6 +770,7 @@ export function ListingReviewQueue({
       className: "text-right min-w-[180px] max-w-[260px]",
       cell: (l) => {
         const vendorBlocked = l.vendor?.kycStatus !== "approved";
+        const gpsBlocked = l.gps?.state === "field_check_pending" || l.gps?.state === "not_declared";
         return (
           <div className="flex flex-wrap justify-end gap-1.5">
             <Btn
@@ -767,11 +790,21 @@ export function ListingReviewQueue({
                 >
                   Reject
                 </Btn>
+                {l.gps?.state === "field_check_pending" && (
+                  <Btn
+                    variant="secondary"
+                    className="h-8 px-2.5 text-[12px]"
+                    disabled={gpsCheck.isPending}
+                    onClick={() => void fieldCheck(l)}
+                  >
+                    GPS field check
+                  </Btn>
+                )}
                 <Btn
                   variant="dark"
                   className="h-8 px-2.5 text-[12px]"
-                  disabled={vendorBlocked}
-                  title={vendorBlocked ? "Approve the vendor's KYC first" : undefined}
+                  disabled={vendorBlocked || gpsBlocked}
+                  title={vendorBlocked ? "Approve the vendor's KYC first" : gpsBlocked && l.gps ? SITE_GPS_STATE_LABEL[l.gps.state] : undefined}
                   onClick={() => setDlg({ l, decision: "approve" })}
                 >
                   Approve & list

@@ -9,7 +9,17 @@ import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useCreatePartnerLead, usePartnerEarnings, usePartnerLeads } from "@/lib/partner-api";
-import { CalendarCheck, CheckCircle2, Clock, HandCoins, ListChecks, UserPlus, Users, Wallet } from "lucide-react";
+import {
+  BarChart3,
+  CalendarCheck,
+  CheckCircle2,
+  Clock,
+  HandCoins,
+  ListChecks,
+  UserPlus,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { DataTable } from "@/components/app/DataTable";
@@ -106,6 +116,7 @@ function Partner() {
             item("referrals", "Referrals", ListChecks, leads?.length),
             item("commission", "Commission", HandCoins),
             item("wallet", "Wallet", Wallet),
+            { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
           ],
         },
       ]}

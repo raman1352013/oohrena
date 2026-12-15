@@ -115,6 +115,7 @@ function TwoFactorCard({ enabled }: { enabled: boolean }) {
 function PasswordCard() {
   const change = useChangePassword();
   const [f, setF] = useState({ currentPassword: "", newPassword: "" });
+  const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string>();
 
@@ -133,11 +134,13 @@ function PasswordCard() {
               Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v?.[0] ?? ""])),
             );
           }
+          if (confirm !== f.newPassword) return setErrors({ confirm: "Passwords don't match" });
           setErrors({});
           change.mutate(p.data, {
             onSuccess: () => {
               toast.success("Password changed. Other devices are signed out.");
               setF({ currentPassword: "", newPassword: "" });
+              setConfirm("");
             },
             onError: (err) => setFormError(err.message),
           });
@@ -156,12 +159,21 @@ function PasswordCard() {
         />
         <Field
           id="pw-new"
-          label="New password"
+          label="New password (10+ characters: A–Z, a–z, 0–9, symbol)"
           type="password"
           autoComplete="new-password"
           value={f.newPassword}
           error={errors["newPassword"]}
           onChange={(e) => setF({ ...f, newPassword: e.target.value })}
+        />
+        <Field
+          id="pw-confirm"
+          label="Confirm new password"
+          type="password"
+          autoComplete="new-password"
+          value={confirm}
+          error={errors["confirm"]}
+          onChange={(e) => setConfirm(e.target.value)}
         />
         <div className="flex justify-end">
           <Btn type="submit" disabled={change.isPending}>

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { inr } from "@/lib/format";
+import { dayRange, inr } from "@/lib/format";
 import { useCurrentUser } from "@/lib/auth";
 import { AdminShell } from "@/components/app/admin/AdminShell";
 import { useMyBookings } from "@/lib/deals-api";
@@ -127,7 +127,7 @@ function ClientReportsView() {
         <div>
           <div className="line-clamp-1 font-medium">{b.items.map((i) => i.title).join(", ")}</div>
           <div className="text-[12px] text-mute">
-            {b.start} → {b.end}
+            {dayRange(b.start, b.end)}
           </div>
         </div>
       ),

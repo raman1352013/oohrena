@@ -8,7 +8,7 @@ import { Btn, Pill } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { Field } from "@/components/app/AuthShell";
 import { Label } from "@/components/ui/label";
-import { selectCls } from "@/lib/format";
+import { dayRange, selectCls } from "@/lib/format";
 import { AvailabilityCalendar } from "@/components/app/AvailabilityCalendar";
 
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -283,7 +283,7 @@ function EntryRow({
         {label}
       </Pill>
       <span className="font-mono text-[12px]">
-        {e.from} → {e.to}
+        {dayRange(e.from, e.to)}
       </span>
       {e.qty > 1 && <span className="text-mute">{e.qty} units</span>}
       {e.leadId && <span className="font-mono text-[12px] text-mute">{e.leadId}</span>}

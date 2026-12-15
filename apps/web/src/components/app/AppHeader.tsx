@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Menu, Search } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ROLE_HOME, ROLE_LABEL, isPublicPath, useLogout, useSession } from "@/lib/auth";
 import { ApiError } from "@/lib/api";
-import { Btn, PinLogo } from "@/components/app/kit";
+import { Btn, PinLogo, btnClass } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 
 const initials = (name: string) =>
@@ -132,6 +132,29 @@ export function AccountMenu({ dark = false }: { dark?: boolean | undefined }) {
   );
 }
 
+/** Phones: the primary links in a menu, since the inline nav is hidden below md. */
+function PublicMenu({ signedIn }: { signedIn: boolean }) {
+  const nav = useNavigate();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Menu"
+        className="md:hidden h-8 w-8 inline-flex items-center justify-center rounded-lg text-navy-foreground/80 hover:text-navy-foreground"
+      >
+        <Menu size={18} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        <DropdownMenuItem onClick={() => nav({ to: "/marketplace" })}>Explore Media</DropdownMenuItem>
+        {!signedIn && (
+          <DropdownMenuItem onClick={() => nav({ to: "/register", search: { as: "vendor" } })}>
+            For Vendors
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function AppHeader() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { data: user, isPending } = useSession();
@@ -144,6 +167,7 @@ export function AppHeader() {
 
   return (
     <header className="app-top-header no-print bg-navy text-navy-foreground h-14 px-4 md:px-6 flex items-center gap-3 md:gap-6 sticky top-0 z-40">
+      <PublicMenu signedIn={!!user} />
       <Link to="/" className="flex items-center gap-2 shrink-0">
         <PinLogo size={26} />
         <span className="font-bold tracking-wide hidden sm:inline">OOHRENA</span>
@@ -192,9 +216,7 @@ export function AppHeader() {
               >
                 Sign in
               </Link>
-              <Link to="/register">
-                <Btn className="h-8 px-3 text-[12px]">Create account</Btn>
-              </Link>
+              <Link to="/register" className={btnClass({ className: "h-8 px-3 text-[12px]" })}>Create account</Link>
             </>
           )
         )}

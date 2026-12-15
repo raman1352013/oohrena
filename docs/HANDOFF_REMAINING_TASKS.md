@@ -13,7 +13,7 @@ Status on 2026-12-14 (evening): P0 items from the live app test report (vendor /
 
 Decided (owner, 14 Dec): offline bookings (`XBK-`) stay allowed on any of the vendor's own listings, live or not — the vendor workspace must work without OOHRENA. Don't add a live-only guard.
 
-Still open from the report (decision or ops): one pricing model shown to client and vendor (5% fee vs ~33% commission) · partner commission rules · approved-but-expired quote → booking (D-03) · junk/test listings shown as Verified (data clean-up with `scripts/list-suspect-listings.ts`) · daily backups + object storage (F2/F3) · admin "waiting for ownership" badge for old pending listings · all P1/P2 items.
+Still open from the report (decision or ops): one pricing model shown to client and vendor (5% fee vs ~33% commission) · partner commission rules · approved-but-expired quote → booking (D-03) · junk/test listings shown as Verified (data clean-up with `scripts/list-suspect-listings.ts`) · daily backups + object storage (F2/F3) · admin "waiting for ownership" badge for old pending listings · P1/P2 items listed as open below.
 
 P1 items from the same report, built on branch `feat/test-report-dec14-p1` (merged into `main`):
 
@@ -41,6 +41,30 @@ Not changed, by design: bookings/campaigns go Live when the first site is instal
 Also built (branch `feat/vendor-profile`): editable public vendor profile — display name, logo, about, contact, cities (`VendorProfile` beside the Vendor record; `GET/PUT /vendors/me/profile`, `PUT /vendors/me/profile/logo`, shown on `/v/<VendorID>`; the KYC tab shows it instead of a second bank card) · photos can be chosen in the create form and upload right after the draft is saved.
 
 P1 still open (owner decisions): intros for Work Orders / All Clear / Site Ownership / Partner (AGENTS §5a limits helper text — owner to confirm wording), pending-coin release rules (owner), partner payout bank + withdraw (money flow — owner), input GST always 0 (vendors have no GSTIN on file — check with Finance), proof photo minimums and the 14 undeclared live sites (F7/F8 owner decisions).
+
+P2 items from the same report, built on branch `feat/test-report-dec14-p2`:
+
+| P2 | Done in code |
+|---|---|
+| Budget below the site's price, no hint | Quote form warns "Below the listed price (₹X for these dates)" for per-month sites |
+| "Track it" opens the overview | Opens the Inquiries tab |
+| "Quote approved" missing from the inquiry filter; still counted as open | Filter has "Quote approved"; such inquiries no longer count as open |
+| Reports only in the account menu | Reports in the client, vendor and partner sidebars |
+| Logo shows as a dot | Each logo gets its own gradient id (a shared id broke every copy once the first was hidden) |
+| Buttons inside links (View Details, Export CSV, Track it, Review…) | One element per control: links styled with `btnClass()` from `kit.tsx` |
+| Finance: every tab headed "Payments"; raw dates | Heading is the tab name; dates show as "20 Jan 2027" across finance, quotes, bookings, work orders, requests, reports |
+| Refunds: no history | Refunds tab lists past refunds (`GET /finance/payments?direction=refund`) |
+| State starts on Madhya Pradesh | City pickers start on "Select state" |
+| Admin vendor page: "Response Time H", "Proof Within Sla" | Plain labels ("Response time (hours)", "Proof within agreed time", …) |
+| Admin Users: two filter rows | One toolbar; its search also searches the server |
+| Sign-in clears the email on failure | Keeps the email, clears only the password |
+| Change password: no confirm, rules unknown | Confirm field; rules in the label |
+| HTML in names | Names (sign-up, client, company, vendor display name, offline-booking client) refuse `<` and `>` |
+| City list shows every master city | Home and marketplace list only cities with public listings (`GET /inventory/cities`) |
+| Browser "Please fill out this field" in onboarding | Onboarding forms use the app's own errors (`noValidate`) |
+| No menu on phones | Public header has a menu button below `md` |
+
+P2 still open: what a coin is worth (owner) · user names instead of IDs and readable History in finance/admin · title-casing names and cities typed by users · skeleton flashes / reserved image space · sidebar on `/account` · removing test vendors and listings from live data (ops, with `scripts/list-suspect-listings.ts`) · Active bookings KPI "–" (not reproduced locally; shows "–" only while loading or on a failed request).
 
 Status on 2026-12-13: the 13 Dec fix list (F1–F13, P2 UI) is built where it didn't wait on a decision — see the table below. Zone/Area, permit expiry, QC quantities, campaign closure and the blueprint checks (T-015/039/040/059) were merged on 11 Dec.
 

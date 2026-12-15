@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { dayRange, fmtDate, inr } from "@/lib/format";
 import { useMyLeads, type MyLead } from "@/lib/marketplace-api";
-import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
+import { Btn, KCard, Loading, Pill, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 
 const LABEL: Record<LeadStatus, string> = {
@@ -50,9 +50,7 @@ export function ClientHeading() {
       <h1 className="text-[22px] md:text-[26px] font-semibold tracking-tight text-navy">
         {me.data ? (me.data.companyName ?? user?.fullName ?? "") : "…"}
       </h1>
-      <Link to="/marketplace" className="ml-auto">
-        <Btn variant="secondary">Browse media</Btn>
-      </Link>
+      <Link to="/marketplace" className={btnClass({ variant: "secondary", className: "ml-auto" })}>Browse media</Link>
     </div>
   );
 }
@@ -110,13 +108,13 @@ export function MyInquiries() {
     {
       id: "status",
       header: "Status",
-      accessorKey: "status",
+      accessorFn: (l) => (l.quoteApproved ? "quote_approved" : l.status),
       sortable: true,
       filterable: true,
-      filterOptions: (Object.keys(LABEL) as LeadStatus[]).map((s) => ({
-        label: LABEL[s],
-        value: s,
-      })),
+      filterOptions: [
+        ...(Object.keys(LABEL) as LeadStatus[]).map((s) => ({ label: LABEL[s], value: s })),
+        { label: "Quote approved", value: "quote_approved" },
+      ],
       cell: (l) => <StatusPill l={l} />,
     },
     {
@@ -133,9 +131,7 @@ export function MyInquiries() {
       title="Inquiries"
       bodyClass="p-4"
       right={
-        <Link to="/marketplace">
-          <Btn className="h-8 px-3 text-[12px]">New inquiry</Btn>
-        </Link>
+        <Link to="/marketplace" className={btnClass({ className: "h-8 px-3 text-[12px]" })}>New inquiry</Link>
       }
     >
       {leads.isError ? (

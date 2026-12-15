@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Download } from "lucide-react";
-import { inr } from "@/lib/format";
+import { dayRange, inr } from "@/lib/format";
 import { assetUrl } from "@/lib/api";
 import { useCampaignReport } from "@/lib/reports-api";
 import { Btn, Empty, Loading, PinLogo, Pill } from "@/components/app/kit";
@@ -76,7 +76,7 @@ function Dossier() {
           <Pill tone={d.status === "completed" ? "verified" : "neutral"}>{d.status}</Pill>
         </div>
         <p className="text-mute mt-1">
-          Campaign {d.campaignId} · Booking {d.bookingId} · {d.start} → {d.end}
+          Campaign {d.campaignId} · Booking {d.bookingId} · {dayRange(d.start, d.end)}
         </p>
       </div>
 

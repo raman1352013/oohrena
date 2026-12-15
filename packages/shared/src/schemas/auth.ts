@@ -18,6 +18,10 @@ export function normalizeMobile(v: string): string | null {
 const trimmed = (max: number) =>
   z.string({ error: "This field is required" }).trim().min(1, "This field is required").max(max, `Use ${max} characters or fewer`);
 
+/** Names (people, companies): no "<" or ">", so markup can never be stored as a name. */
+export const NO_MARKUP_RE = /^[^<>]*$/;
+const nameText = (max: number) => trimmed(max).regex(NO_MARKUP_RE, "Remove < and > from the name");
+
 export const email = z.string({ error: "Enter your email address" }).trim().toLowerCase().email("Enter a valid email address").max(254);
 /** One rule for every form (lead, client, vendor, installer); stored as +91XXXXXXXXXX. */
 export const mobile = z
@@ -73,12 +77,12 @@ export const signupRef = z
 
 /** POST /api/v1/auth/register — role is fixed server-side to client. */
 export const registerClientInput = z.object({
-  fullName: trimmed(120),
+  fullName: nameText(120),
   email,
   mobile,
   password,
   /** Optional at sign-up: asked when it is needed (quote approval / invoice), not before the first quote. */
-  companyName: trimmed(160).optional(),
+  companyName: nameText(160).optional(),
   gstin: gstin.optional(),
   ref: signupRef,
   acceptTerms,
@@ -89,7 +93,7 @@ export const registerClientInput = z.object({
  * PAN and GSTIN are asked after sign-in (onboarding step "business"); KYC can't be approved without PAN.
  */
 export const registerVendorInput = z.object({
-  fullName: trimmed(120),
+  fullName: nameText(120),
   email,
   mobile,
   password,
@@ -108,7 +112,7 @@ export const loginInput = z.object({ email, password: z.string().min(1).max(128)
 
 export const clientProfileUpdate = z
   .object({
-    companyName: trimmed(160),
+    companyName: nameText(160),
     gstin: gstin.nullable(),
     billingAddress: address,
     contacts: z.array(contactPerson).max(10),
@@ -164,7 +168,7 @@ export const reauthInput = z.object({
 });
 
 export const createStaffUserInput = z.object({
-  fullName: trimmed(120),
+  fullName: nameText(120),
   email,
   mobile,
   role: z.enum(["admin", "finance", "growth_partner", "verifier", "ops", "auditor"]),
@@ -193,7 +197,7 @@ export const verifyMobileInput = z.object({
 });
 
 export const partnerLeadInput = z.object({
-  clientName: trimmed(120),
+  clientName: nameText(120),
   clientEmail: email.optional(),
   clientMobile: mobile,
   requirement: trimmed(500),
@@ -212,7 +216,7 @@ export type PartnerLeadInput = z.infer<typeof partnerLeadInput>;
 
 export const inviteVendorStaffInput = z
   .object({
-    fullName: trimmed(120).optional(),
+    fullName: nameText(120).optional(),
     name: trimmed(120).optional(),
     email,
     mobile,

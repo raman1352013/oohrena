@@ -40,6 +40,7 @@ import {
   useShortlist,
   useToggleShortlist,
   type SearchItem,
+  useSiteCities,
 } from "@/lib/marketplace-api";
 import { cn } from "@/lib/utils";
 import { Btn, Empty, Photo, Pill, Row } from "@/components/app/kit";
@@ -120,6 +121,7 @@ function Marketplace() {
   const [query, setQuery] = useState("");
   const initial = Route.useSearch();
   const [city, setCity] = useState(initial.city ?? "");
+  const siteCities = useSiteCities();
   const [cat, setCat] = useState<string>(initial.category ?? "");
   const [budget, setBudget] = useState("");
   const [from, setFrom] = useState(initial.from ?? "");
@@ -181,6 +183,17 @@ function Marketplace() {
     }
     return hasPrice ? sum : 0;
   }, [quotable, search.data?.items]);
+  /** Monthly list price of the shortlist, only when every site is priced per month. */
+  const quotableMonthly = useMemo(() => {
+    const byId = new Map((search.data?.items ?? []).map((x) => [x.inventoryId, x]));
+    let sum = 0;
+    for (const s of quotable) {
+      const x = byId.get(s.inventoryId);
+      if (!x || x.pricingUnit !== "per_month" || !x.indicativePrice) return undefined;
+      sum += x.indicativePrice;
+    }
+    return sum || undefined;
+  }, [quotable, search.data?.items]);
   const [quoting, setQuoting] = useState(false);
   const items = (search.data?.items ?? []).filter((x) => !savedOnly || savedIds.has(x.inventoryId));
 
@@ -226,6 +239,7 @@ function Marketplace() {
             placeholder="All cities"
             value={city}
             onChange={setCity}
+            only={siteCities.data?.map((c) => c.city)}
           />
           <Input
             className={hideOnPhone}
@@ -500,6 +514,7 @@ function Marketplace() {
           {quoting && (
             <QuickQuote
               sites={quotable}
+              monthlyPrice={quotableMonthly}
               defaultFrom={datesOk ? from : undefined}
               onDone={() => setQuoting(false)}
               onSubmitted={cart.clearLocal}
@@ -738,7 +753,12 @@ function ListingDialog({
           </section>
 
           {ask ? (
-            <QuickQuote sites={[toCartSite(item)]} defaultFrom={from} onDone={onClose} />
+            <QuickQuote
+              sites={[toCartSite(item)]}
+              monthlyPrice={item.pricingUnit === "per_month" ? (item.indicativePrice ?? undefined) : undefined}
+              defaultFrom={from}
+              onDone={onClose}
+            />
           ) : (
             <div className="sticky bottom-0 -mx-6 -mb-6 px-6 py-4 flex gap-2 bg-card/95 backdrop-blur border-t border-line">
               <Btn className="flex-1" disabled={!item.bookable} onClick={() => setAsk(true)}>

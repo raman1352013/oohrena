@@ -6,7 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { CalendarCheck, CalendarClock, Clock, FileText, Images, Inbox as InboxIcon } from "lucide-react";
 import type { LeadStatus } from "@oohrena/shared";
-import { fmtDate, inr } from "@/lib/format";
+import { dayRange, fmtDate, inr } from "@/lib/format";
 import { useAdminBookings, useAwaitingBookings, useCreateBooking, useDashboard, useInbox } from "@/lib/deals-api";
 import { cn } from "@/lib/utils";
 import { Btn, Empty, KCard, Loading, Pill, PilotBanner, type StatItem, Stats } from "@/components/app/kit";
@@ -358,7 +358,7 @@ function Bookings() {
       accessorKey: "start",
       sortable: true,
       className: "text-mute whitespace-nowrap",
-      cell: (x) => `${x.start} → ${x.end}`,
+      cell: (x) => dayRange(x.start, x.end),
     },
     {
       id: "total",

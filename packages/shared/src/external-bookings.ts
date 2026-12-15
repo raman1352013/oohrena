@@ -44,7 +44,7 @@ const dates = (v: { from: string; to: string }, ctx: z.RefinementCtx) => {
 };
 
 const details = {
-  clientName: z.string().trim().min(2, "Enter the client name").max(120),
+  clientName: z.string().trim().min(2, "Enter the client name").max(120).regex(/^[^<>]*$/, "Remove < and > from the name"),
   campaignName: z.string().trim().max(120).optional(),
   /** Total booking value agreed with the client (₹). Private to the vendor. */
   amount: z.coerce.number().min(0).max(1_000_000_000).optional(),

@@ -311,7 +311,7 @@ function BusinessStepForm({
 
   return (
     <KCard title="Step 1 — Business Details">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
 
         <div className="grid md:grid-cols-2 gap-4">
@@ -588,7 +588,7 @@ function CategoryStepForm({
 
   return (
     <KCard title="Step 2 — Business Category">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
         <p className="text-[13px] text-mute mb-2">
           Select all categories that apply to your outdoor media operations:
@@ -705,7 +705,7 @@ function TerritoryStepForm({
 
   return (
     <KCard title="Step 3 — Operational Territory">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
 
         <div className="grid md:grid-cols-3 gap-4">
@@ -885,7 +885,7 @@ function ExecutionStepForm({
 
   return (
     <KCard title="Step 4 — Execution & Field Operations">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
 
         <div>
@@ -1037,7 +1037,7 @@ function SlaStepForm({
 
   return (
     <KCard title="Step 5 — Availability & Proof SLA">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
 
         <div className="grid md:grid-cols-2 gap-4">
@@ -1180,7 +1180,7 @@ function DeclarationStepForm({
 
   return (
     <KCard title="Step 8 — Legal Declaration & Submission">
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
 
         {hasPrereqsMissing && (

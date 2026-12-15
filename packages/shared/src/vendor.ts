@@ -89,7 +89,7 @@ export const VENDOR_CATEGORY_LABEL: Record<VendorCategory, string> = {
 /** What the vendor shows on /v/<VendorID>. Kept beside the Vendor record; legal name and KYC never change here. */
 export const vendorProfileInput = z
   .object({
-    displayName: z.string().trim().min(2, "Enter at least 2 characters").max(120).optional(),
+    displayName: z.string().trim().min(2, "Enter at least 2 characters").max(120).regex(/^[^<>]*$/, "Remove < and > from the name").optional(),
     about: z.string().trim().max(1000, "Keep it under 1000 characters").optional(),
     contactPhone: z.string().trim().regex(/^(\+91|0)?[6-9]\d{9}$/, "Enter a 10-digit mobile").optional(),
     contactEmail: z.string().trim().toLowerCase().email("Enter a valid email").max(160).optional(),

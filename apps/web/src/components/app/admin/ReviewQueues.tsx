@@ -22,7 +22,7 @@ import {
   type AdminListing,
   type AdminVendorRow,
 } from "@/lib/inventory-api";
-import { Btn, KCard, Loading, Photo, Pill } from "@/components/app/kit";
+import { Btn, KCard, Loading, Photo, Pill, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { KycPill, ListingPill } from "@/components/app/status";
@@ -263,18 +263,13 @@ export function VendorKycQueue() {
           <Link
             to="/admin/vendors/$vendorId"
             params={{ vendorId: v.vendorId }}
-            search={{ tab: "vendors" }}
-          >
-            <Btn variant="secondary" className="h-8 px-2.5 text-[12px]" tabIndex={-1}>
+            search={{ tab: "vendors" }} className={btnClass({ variant: "secondary", className: "h-8 px-2.5 text-[12px]" })}>
               Review
-            </Btn>
-          </Link>
-          {v.kycStatus === "approved" && (
-            <Link to="/v/$vendorId" params={{ vendorId: v.vendorId }}>
-              <Btn variant="ghost" className="h-8 px-2 text-[12px]" tabIndex={-1} title="Public profile">
-                <ExternalLink size={13} />
-              </Btn>
             </Link>
+          {v.kycStatus === "approved" && (
+            <Link to="/v/$vendorId" params={{ vendorId: v.vendorId }} className={btnClass({ variant: "ghost", className: "h-8 px-2 text-[12px]" })} title="Public profile">
+                <ExternalLink size={13} />
+              </Link>
           )}
           {v.kycStatus === "pending" && (
             <>
@@ -393,21 +388,15 @@ export function VendorKycQueue() {
                 </Btn>
                 <Link
                   to="/admin"
-                  search={{ tab: "listings", vendor: v.vendorId }}
-                >
-                  <Btn variant="secondary" size="sm" tabIndex={-1}>
+                  search={{ tab: "listings", vendor: v.vendorId }} className={btnClass({ variant: "secondary", size: "sm" })}>
                     Listings ({v.listingCount})
-                  </Btn>
-                </Link>
+                  </Link>
                 <Link
                   to="/admin/vendors/$vendorId"
                   params={{ vendorId: v.vendorId }}
-                  search={{ tab: "vendors" }}
-                >
-                  <Btn variant="dark" size="sm" tabIndex={-1}>
+                  search={{ tab: "vendors" }} className={btnClass({ variant: "dark", size: "sm" })}>
                     Review
-                  </Btn>
-                </Link>
+                  </Link>
               </div>
             </div>
           )}
@@ -516,22 +505,16 @@ function VendorDetailDialog({ id, onClose }: { id: string | undefined; onClose: 
               <Link
                 to="/admin"
                 search={{ tab: "listings", vendor: v.vendorId }}
-                onClick={onClose}
-              >
-                <Btn variant="secondary" size="sm" tabIndex={-1}>
+                onClick={onClose} className={btnClass({ variant: "secondary", size: "sm" })}>
                   View vendor listings →
-                </Btn>
-              </Link>
+                </Link>
               <Link
                 to="/admin/vendors/$vendorId"
                 params={{ vendorId: v.vendorId }}
                 search={{ tab: "vendors" }}
-                onClick={onClose}
-              >
-                <Btn variant="dark" size="sm" tabIndex={-1}>
+                onClick={onClose} className={btnClass({ variant: "dark", size: "sm" })}>
                   Open full KYC review
-                </Btn>
-              </Link>
+                </Link>
             </div>
           </div>
         )}

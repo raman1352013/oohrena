@@ -17,7 +17,7 @@ import {
   type WorkOrderStatus,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
-import { fmtDate, inr, inrRate } from "@/lib/format";
+import { dayRange, fmtDate, inr, inrRate } from "@/lib/format";
 import {
   useLeadActions,
   useLeadDetail,
@@ -159,7 +159,7 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
           <Row k="GSTIN" v={l.client?.gstin ?? "—"} />
         </KCard>
         <KCard title="Requirement">
-          <Row k="Dates" v={`${l.from} → ${l.to}`} />
+          <Row k="Dates" v={dayRange(l.from, l.to)} />
           <Row k="Quantity" v={l.qty} />
           <Row k="Budget" v={l.budget ? inr(l.budget) : "—"} />
           <Row k="City" v={l.city ?? l.items[0]?.city ?? "—"} />
@@ -889,7 +889,7 @@ function BookingSection({ l }: { l: LeadDetail }) {
     >
       <div className="space-y-4 text-[13px]">
         <div className="grid sm:grid-cols-4 gap-3">
-          <Row k="Campaign" v={`${b.start} → ${b.end}`} />
+          <Row k="Campaign" v={dayRange(b.start, b.end)} />
           <Row k="Total" v={inr(b.total)} />
           <Row k="From quote" v={<span className="font-mono">{b.quoteId}</span>} />
           <Row k="Created" v={fmtDate(b.createdAt)} />

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { ImageOff, Inbox, LoaderCircle, MapPin, type LucideIcon } from "lucide-react";
 import { assetUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -75,6 +75,33 @@ export function Pill({
   );
 }
 
+const BTN_VARIANT = {
+  primary:
+    "bg-saffron text-primary-foreground hover:bg-saffron-deep shadow-[0_1px_2px_rgba(234,88,12,0.25)]",
+  secondary: "border border-line bg-card text-ink hover:bg-canvas hover:border-ink/15",
+  dark: "bg-navy text-navy-foreground hover:bg-navy/90",
+  ghost: "text-mute hover:text-ink",
+  danger: "border border-destructive/30 bg-card text-destructive hover:bg-destructive/5",
+};
+
+/** Btn's look for a link (a Link or <a> styled as a button, never a button inside a link). */
+export function btnClass({
+  variant = "primary",
+  size = "md",
+  className,
+}: {
+  variant?: keyof typeof BTN_VARIANT | undefined;
+  size?: "md" | "sm" | undefined;
+  className?: string | undefined;
+} = {}) {
+  return cn(
+    "relative rounded-lg text-[13px] font-semibold transition-[background-color,border-color,transform,box-shadow] duration-150 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-saffron/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+    size === "sm" ? "h-9 px-3" : "h-11 px-5",
+    BTN_VARIANT[variant],
+    className,
+  );
+}
+
 export function Btn({
   variant = "primary",
   size = "md",
@@ -89,26 +116,12 @@ export function Btn({
   /** Shows a spinner and blocks clicks while a request is in flight. The width stays the same. */
   loading?: boolean | undefined;
 }) {
-  const v = {
-    primary:
-      "bg-saffron text-primary-foreground hover:bg-saffron-deep shadow-[0_1px_2px_rgba(234,88,12,0.25)]",
-    secondary: "border border-line bg-card text-ink hover:bg-canvas hover:border-ink/15",
-    dark: "bg-navy text-navy-foreground hover:bg-navy/90",
-    ghost: "text-mute hover:text-ink",
-    danger: "border border-destructive/30 bg-card text-destructive hover:bg-destructive/5",
-  }[variant];
   return (
     <button
       {...p}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cn(
-        "relative rounded-lg text-[13px] font-semibold transition-[background-color,border-color,transform,box-shadow] duration-150 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none inline-flex items-center justify-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-saffron/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        size === "sm" ? "h-9 px-3" : "h-11 px-5",
-        loading && "disabled:opacity-80",
-        v,
-        className,
-      )}
+      className={btnClass({ variant, size, className: cn(loading && "disabled:opacity-80", className) })}
     >
       {loading ? (
         <>
@@ -313,17 +326,19 @@ export function Row({ k, v }: { k: ReactNode; v: ReactNode }) {
 }
 
 export function PinLogo({ size = 28 }: { size?: number }) {
+  // One gradient id per logo: a shared id breaks every logo once the first copy is hidden.
+  const gid = `pg-${useId().replace(/:/g, "")}`;
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
       <defs>
-        <linearGradient id="pg" x1="0" y1="0" x2="1" y2="1">
+        <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="var(--saffron)" />
           <stop offset="1" stopColor="var(--saffron-deep)" />
         </linearGradient>
       </defs>
       <path
         d="M16 2c-6.6 0-12 5.2-12 11.6C4 22 16 30 16 30s12-8 12-16.4C28 7.2 22.6 2 16 2Z"
-        fill="url(#pg)"
+        fill={`url(#${gid})`}
       />
       <circle cx="16" cy="13" r="5" fill="var(--navy)" />
       <circle cx="16" cy="13" r="2" fill="var(--card)" />

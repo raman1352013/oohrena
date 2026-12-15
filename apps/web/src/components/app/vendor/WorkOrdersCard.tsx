@@ -12,7 +12,7 @@ import {
   todayIST,
   type WorkOrderStatus,
 } from "@oohrena/shared";
-import { fmtDate } from "@/lib/format";
+import { dayRange, fmtDate } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Creatives } from "@/components/app/Creatives";
@@ -130,8 +130,7 @@ function WorkOrderBlock({ w }: { w: WorkOrderView }) {
       </div>
       {w.items.map((i) => (
         <div key={i.inventoryId} className="text-[12px]">
-          <span className="font-mono">{i.inventoryId}</span> · <b>{i.title}</b>, {i.city} · {i.from}{" "}
-          → {i.to}
+          <span className="font-mono">{i.inventoryId}</span> · <b>{i.title}</b>, {i.city} · {dayRange(i.from, i.to)}
         </div>
       ))}
       <p className="rounded-lg bg-muted px-3 py-2 whitespace-pre-line">{w.instructions}</p>

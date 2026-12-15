@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { resetPasswordInput } from "@oohrena/shared";
 import { api } from "@/lib/api";
 import { AuthShell, Field, FormError } from "@/components/app/AuthShell";
-import { Btn } from "@/components/app/kit";
+import { Btn, btnClass } from "@/components/app/kit";
 
 /** Opened from the password-reset email and from staff invite emails (`?token=…`). */
 export const Route = createFileRoute("/reset-password")({
@@ -36,9 +36,7 @@ function ResetPasswordPage() {
         sub="This link is incomplete. Open it from your email again."
         footer={signIn}
       >
-        <Link to="/forgot-password">
-          <Btn className="w-full">Request a new link</Btn>
-        </Link>
+        <Link to="/forgot-password" className={btnClass({ className: "w-full" })}>Request a new link</Link>
       </AuthShell>
     );
   }

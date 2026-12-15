@@ -44,6 +44,8 @@ export type DataTableProps<T> = {
   loading?: boolean | undefined;
   searchPlaceholder?: string | undefined;
   searchFilterFn?: ((row: T, query: string) => boolean) | undefined;
+  /** Also tells the page what was typed, for a server-side search over rows not yet loaded. */
+  onSearchChange?: ((query: string) => void) | undefined;
   actions?: ReactNode | undefined;
   emptyTitle?: string | undefined;
   emptyDescription?: string | undefined;
@@ -83,6 +85,7 @@ export function DataTable<T>({
   keyExtractor,
   loading = false,
   searchPlaceholder = "Search...",
+  onSearchChange,
   searchFilterFn,
   actions,
   emptyTitle = "No records found",
@@ -340,6 +343,7 @@ export function DataTable<T>({
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
+                  onSearchChange?.(e.target.value);
                   setPage(1);
                 }}
                 placeholder={searchPlaceholder}
@@ -350,6 +354,7 @@ export function DataTable<T>({
                   type="button"
                   onClick={() => {
                     setSearch("");
+                    onSearchChange?.("");
                     setPage(1);
                   }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-mute hover:text-ink"

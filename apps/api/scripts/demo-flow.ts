@@ -142,8 +142,13 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
     const [sky, face, accent] = PALETTES[i % PALETTES.length]!;
     fd.append("photos", file(sitePhoto(sky, face, accent), "image/png"), "site.png");
     await call(API, vendor, "POST", `/vendors/me/inventory/${id}/photos`, fd);
-    await call(API, vendor, "POST", `/vendors/me/inventory/${id}/submit`);
+    // A listing leaves Draft only with permit, owner and site GPS declared (14–15 Dec rules).
+    const permit = new FormData();
+    permit.append("required", "false");
+    await call(API, vendor, "PUT", `/vendors/me/inventory/${id}/permit`, permit);
     await call(API, vendor, "PUT", `/asset-ownership/me/${id}`, { ownerType: "self" });
+    await call(API, vendor, "PUT", `/vendors/me/inventory/${id}/gps`, { source: "device", lat: l.lat, lng: l.lng, accuracyM: 8 });
+    await call(API, vendor, "POST", `/vendors/me/inventory/${id}/submit`);
     await call(API, admin, "POST", `/admin/inventory/${id}/decision`, { decision: "approve", indicativePrice: l.price });
     await call(API, vendor, "PATCH", `/vendors/me/inventory/${id}/availability-mode`, { mode: "managed" });
     inventory.push(id);

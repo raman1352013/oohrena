@@ -34,7 +34,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
   const counts = {
     live: items.filter((i) => i.status === "approved").length,
     review: items.filter((i) => i.status === "pending").length,
-    draft: items.filter((i) => i.status === "draft" || i.status === "rejected").length,
+    draft: items.filter((i) => i.status === "draft" || i.status === "rejected" || i.status === "correction_requested" || i.status === "expired").length,
   };
 
   return (
@@ -202,6 +202,8 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                     { label: "Draft", value: "draft" },
                     { label: "Rejected", value: "rejected" },
                     { label: "Suspended", value: "suspended" },
+                    { label: "Correction requested", value: "correction_requested" },
+                    { label: "Expired", value: "expired" },
                   ],
                   cell: (l) => (
                     <div className="flex flex-col gap-1">
@@ -247,7 +249,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                       >
                         {l.status === "pending" || l.status === "suspended" ? "View" : "Edit"}
                       </Btn>
-                      {l.status === "draft" && (
+                      {(l.status === "draft" || l.status === "correction_requested" || l.status === "expired") && (
                         <Btn
                           variant="dark"
                           className="h-8 px-3 text-[12px]"

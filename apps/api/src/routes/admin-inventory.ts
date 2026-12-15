@@ -24,7 +24,7 @@ const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
-const NEXT: Record<"approve" | "reject" | "suspend" | "reinstate", ListingStatus> = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "approved" };
+const NEXT: Record<"approve" | "reject" | "suspend" | "reinstate" | "correction", ListingStatus> = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "approved", correction: "correction_requested" };
 const roundTo100 = (n: number) => Math.round(n / 100) * 100;
 
 /** Module 3/4: listing verification, data-type control and duplicate review. */

@@ -339,7 +339,7 @@ export function useKycDecision() {
       reason,
     }: {
       id: string;
-      decision: "approve" | "reject" | "suspend" | "reinstate";
+      decision: "approve" | "reject" | "suspend" | "reinstate" | "correction";
       reason?: string;
     }) =>
       api<{ kycStatus: KycStatus }>(`/admin/vendors/${id}/kyc-decision`, {
@@ -380,7 +380,7 @@ export function useListingDecision() {
       ...body
     }: {
       id: string;
-      decision: "approve" | "reject" | "suspend" | "reinstate";
+      decision: "approve" | "reject" | "suspend" | "reinstate" | "correction";
       reason?: string;
       indicativePrice?: number;
     }) => api<Listing>(`/admin/inventory/${id}/decision`, { body }),

@@ -159,6 +159,8 @@ const FILTERS: { id: ListingStatus | undefined; label: string }[] = [
   { id: "draft", label: "Draft" },
   { id: "rejected", label: "Rejected" },
   { id: "suspended", label: "Suspended" },
+  { id: "correction_requested", label: "Correction" },
+  { id: "expired", label: "Expired" },
 ];
 
 function SitesTable() {

@@ -17,6 +17,8 @@ import { nextId } from "../lib/ids.js";
 import { saveUpload } from "../lib/storage.js";
 import { withTransaction } from "../lib/tx.js";
 import { AssetPermit } from "../models/asset-permit.js";
+import { Inventory } from "../models/inventory.js";
+import { writeHistory } from "./inventory.js";
 import { Booking } from "../models/booking.js";
 import { Campaign, Issue } from "../models/execution.js";
 import { User } from "../models/foundation.js";
@@ -176,8 +178,21 @@ export async function runPermitExpiry(now = new Date()) {
       });
       issueIds.push(iid);
     }
+    // D8: an approved listing whose permit lapsed leaves the marketplace as Expired (Master Blueprint §5.2).
+    // Running bookings stay; they were raised above for Admin review.
+    const listingExpired = await withTransaction(async (session) => {
+      const inv = await Inventory.findOneAndUpdate(
+        { _id: p._id, status: "approved" },
+        { $set: { status: "expired", statusReason: `Permit expired on ${p.validTo}` } },
+        { session },
+      ).lean<{ version: number }>();
+      if (!inv) return false;
+      await writeHistory(p._id, [{ field: "status", old: "approved", new: "expired" }], "SYSTEM", inv.version, session);
+      await audit(null, { action: "inventory.expired", entity: "inventory", entityId: p._id, before: { status: "approved" }, after: { status: "expired" }, reason: `Permit expired on ${p.validTo}`, userId: null, role: "system" }, session);
+      return true;
+    });
     await notify("permit.expired", [...(await vendorRecipients(p.vendorId)), ...(await staffRecipients())], { ...ctxBase, issues: issueIds.length ? issueIds.join(", ") : "none" });
-    await audit(null, { action: "permit.expired", entity: "inventory", entityId: p._id, after: { validTo: p.validTo, issues: issueIds }, userId: null, role: "system" });
+    await audit(null, { action: "permit.expired", entity: "inventory", entityId: p._id, after: { validTo: p.validTo, issues: issueIds, listingExpired }, userId: null, role: "system" });
     processed++;
   }
   return { processedCount: processed };

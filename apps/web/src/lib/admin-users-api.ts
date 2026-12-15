@@ -192,3 +192,15 @@ export function useSystemOverview() {
     queryFn: () => api<SystemOverviewData>("/admin/system/overview"),
   });
 }
+
+/** A user's name for admin screens; falls back to the ID while loading or if not found. */
+export const useUserName = (id: string | null | undefined) =>
+  useQuery({
+    queryKey: ["admin", "user-name", id],
+    enabled: !!id && /^USR-\d+$/.test(id),
+    staleTime: 10 * 60_000,
+    queryFn: () =>
+      api<Record<string, { name: string; role: string }>>(`/admin/users/names?ids=${encodeURIComponent(id!)}`).then(
+        (m) => m[id!]?.name ?? null,
+      ),
+  });

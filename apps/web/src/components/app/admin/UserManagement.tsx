@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import type { Role } from "@oohrena/shared";
-import { ROLE_LABELS } from "@oohrena/shared";
+import { ROLE_LABELS, tidyName } from "@oohrena/shared";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Btn, Empty, KCard, Loading, Notice, Pill } from "@/components/app/kit";
@@ -64,7 +64,7 @@ export function UserManagement() {
       cell: (u) => (
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold">{u.fullName}</span>
+            <span className="font-semibold">{tidyName(u.fullName)}</span>
             {u.twoFactorEnabled && <Pill tone="verified">2FA</Pill>}
           </div>
           <div className="text-[12px] text-mute mt-0.5 truncate">

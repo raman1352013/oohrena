@@ -27,6 +27,8 @@ export type PaymentRow = {
   recordedBy?: string;
   recordedByRole?: string;
   verifiedBy?: string | null;
+  recordedByName?: string | null;
+  verifiedByName?: string | null;
   rejectReason?: string | null;
   createdAt?: string | null;
 };
@@ -149,6 +151,7 @@ export const usePaymentHistory = (id: string | undefined) =>
           old: unknown;
           new: unknown;
           changedBy: string;
+          changedByName?: string | null;
           reason: string | null;
           at: string;
         }[]

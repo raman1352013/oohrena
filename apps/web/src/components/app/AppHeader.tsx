@@ -14,6 +14,7 @@ import { ROLE_HOME, ROLE_LABEL, isPublicPath, useLogout, useSession } from "@/li
 import { ApiError } from "@/lib/api";
 import { Btn, PinLogo, btnClass } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
+import { tidyName } from "@oohrena/shared";
 
 const initials = (name: string) =>
   name
@@ -101,7 +102,7 @@ export function AccountMenu({ dark = false }: { dark?: boolean | undefined }) {
           {initials(user.fullName)}
         </span>
         <span className="hidden lg:block text-left leading-tight">
-          <span className="block text-[12px] font-semibold max-w-28 truncate">{user.fullName}</span>
+          <span className="block text-[12px] font-semibold max-w-28 truncate">{tidyName(user.fullName)}</span>
           <span className={cn("block text-[10px]", dark ? "text-navy-foreground/65" : "text-mute")}>
             {ROLE_LABEL[user.role]}
           </span>
@@ -110,7 +111,7 @@ export function AccountMenu({ dark = false }: { dark?: boolean | undefined }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel>
-          <div className="font-semibold text-ink truncate">{user.fullName}</div>
+          <div className="font-semibold text-ink truncate">{tidyName(user.fullName)}</div>
           <div className="text-mute text-[12px] font-normal truncate">{user.email}</div>
           <div className="text-mute text-[12px] font-normal">
             {ROLE_LABEL[user.role]} · {user.userId}

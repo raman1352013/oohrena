@@ -27,6 +27,7 @@ import {
   PRICING_UNIT_LABEL,
   SUBJECT_TO_VENDOR,
   type CategoryId,
+  tidyName,
 } from "@oohrena/shared";
 import { ROLE_HOME, useSession } from "@/lib/auth";
 import { inr, selectCls } from "@/lib/format";
@@ -349,7 +350,7 @@ function LiveCard({ x }: { x: SearchItem }) {
           <div className="mt-0.5 flex items-center gap-1 text-[12px] text-mute">
             <MapPin size={12} aria-hidden />
             <span className="truncate">
-              {x.locality}, {x.city}
+              {tidyName(x.locality)}, {tidyName(x.city)}
             </span>
           </div>
         </div>

@@ -55,6 +55,13 @@ async function pendingRefunds() {
 }
 
 /** Module 8: Finance / Audit workspace. Admin may record (maker) but only Finance verifies (checker) and sees amounts/evidence. */
+/** userId → full name, so screens show who did something by name. */
+async function userNames(ids: string[]) {
+  const uniq = [...new Set(ids.filter(Boolean))];
+  const rows = uniq.length ? await User.find({ _id: { $in: uniq } }).select("fullName").lean() : [];
+  return new Map(rows.map((u) => [String(u._id), String((u as { fullName?: string }).fullName ?? "")]));
+}
+
 export function financeRoutes(cfg: Config) {
   const r = Router();
 
@@ -149,7 +156,14 @@ export function financeRoutes(cfg: Config) {
     if (q.direction) filter.direction = q.direction;
     if (q.bookingId) filter.bookingId = q.bookingId;
     const items = await Payment.find(filter).sort({ createdAt: -1 }).limit(300).lean();
-    res.json({ data: items.map((p) => paymentView(p as never, req.user!.role === "finance" ? "finance" : "admin")) });
+    const audience = req.user!.role === "finance" ? "finance" : "admin";
+    const names = audience === "finance" ? await userNames(items.flatMap((p) => [p.recordedBy, p.verifiedBy ?? ""])) : new Map<string, string>();
+    res.json({
+      data: items.map((p) => {
+        const v = paymentView(p as never, audience);
+        return audience === "finance" ? { ...v, recordedByName: names.get(p.recordedBy) ?? null, verifiedByName: p.verifiedBy ? (names.get(p.verifiedBy) ?? null) : null } : v;
+      }),
+    });
   });
 
   r.patch("/payments/:id", requirePermission("finance.record"), validateBody(paymentEditInput), async (req, res) => {
@@ -162,8 +176,13 @@ export function financeRoutes(cfg: Config) {
   });
 
   r.get("/payments/:id/history", requirePermission("finance.manage"), async (req, res) => {
-    const rows = await PaymentHistory.find({ paymentId: String(req.params.id) }).sort({ at: 1 }).lean();
-    res.json({ data: rows.map(({ _id, ...h }) => h) });
+    const p = await Payment.findById(String(req.params.id)).lean();
+    if (!p) throw notFound("Payment not found");
+    const rows = await PaymentHistory.find({ paymentId: p._id }).sort({ at: 1 }).lean();
+    const names = await userNames([p.recordedBy, ...rows.map((h) => h.changedBy)]);
+    // The record itself is the first entry, so History reads from creation onwards.
+    const created = { paymentId: p._id, field: "created", old: null, new: p.amount, changedBy: p.recordedBy, reason: null, at: (p as { createdAt?: Date }).createdAt ?? null };
+    res.json({ data: [created, ...rows.map(({ _id, ...h }) => h)].map((h) => ({ ...h, changedByName: names.get(h.changedBy) ?? null })) });
   });
 
   /** Payment evidence (encrypted at rest). Viewing it is logged. */

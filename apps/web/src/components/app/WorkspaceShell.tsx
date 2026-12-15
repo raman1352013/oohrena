@@ -12,7 +12,7 @@ export type NavItem = {
   id: string;
   label: string;
   icon: LucideIcon;
-  to: "/admin" | "/reports" | "/vendor" | "/client" | "/finance" | "/partner";
+  to: "/admin" | "/reports" | "/vendor" | "/client" | "/finance" | "/partner" | "/account";
   search?: Record<string, string> | undefined;
   active: boolean;
   /** Count of things waiting; shown only when above zero. */

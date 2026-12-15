@@ -196,8 +196,13 @@ describe("Payment edits are fully logged; no edits after verification", () => {
     expect((await request(app).patch(`/api/v1/finance/payments/${p.paymentId}`).set(bearer(fin1.token)).send({ reference: "UTR-NEW-1" })).status).toBe(400); // reason required
     await request(app).patch(`/api/v1/finance/payments/${p.paymentId}`).set(bearer(fin1.token)).send({ reference: "UTR-NEW-1", reason: "Typo in UTR" });
     const h = (await request(app).get(`/api/v1/finance/payments/${p.paymentId}/history`).set(bearer(fin2.token))).body.data;
-    expect(h[0]).toMatchObject({ field: "reference", old: "UTR-OLD-1", new: "UTR-NEW-1", changedBy: fin1.userId, reason: "Typo in UTR" });
-    expect(h[0].at).toBeTruthy();
+    // History starts with the record itself, and names who did each step.
+    expect(h[0]).toMatchObject({ field: "created", new: 2000, changedBy: fin1.userId });
+    expect(h[0].changedByName).toBeTruthy();
+    expect(h[1]).toMatchObject({ field: "reference", old: "UTR-OLD-1", new: "UTR-NEW-1", changedBy: fin1.userId, reason: "Typo in UTR" });
+    expect(h[1].at).toBeTruthy();
+    const list = (await request(app).get(`/api/v1/finance/payments?bookingId=${x.bookingId}`).set(bearer(fin2.token))).body.data;
+    expect(list.find((r: { paymentId: string }) => r.paymentId === p.paymentId).recordedByName).toBeTruthy();
     await verify(p.paymentId, fin2.token);
     expect((await request(app).patch(`/api/v1/finance/payments/${p.paymentId}`).set(bearer(fin1.token)).send({ amount: 1, reason: "change after verify" })).status).toBe(409);
   });

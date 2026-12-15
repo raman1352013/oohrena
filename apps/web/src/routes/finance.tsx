@@ -237,8 +237,8 @@ function PaymentList({
           <div className="text-[12px] text-mute">
             {p.bookingId}
             {p.vendorId ? ` · ${p.vendorId}` : ""}
-            {p.invoiceId ? ` · ${p.invoiceId}` : ""} · recorded by {p.recordedByRole} {p.recordedBy}
-            {p.verifiedBy ? ` · checked by ${p.verifiedBy}` : ""}
+            {p.invoiceId ? ` · ${p.invoiceId}` : ""} · recorded by {p.recordedByName ?? p.recordedBy}
+            {p.verifiedBy ? ` · checked by ${p.verifiedByName ?? p.verifiedBy}` : ""}
           </div>
           {p.ruleApplied && <div className="text-[12px] text-mute">Rule: {p.ruleApplied}</div>}
           {p.rejectReason && (
@@ -354,6 +354,25 @@ function PaymentList({
   );
 }
 
+const HISTORY_FIELD: Record<string, string> = {
+  created: "Recorded",
+  status: "Status",
+  amount: "Amount",
+  mode: "Mode",
+  reference: "Reference",
+  paidOn: "Paid on",
+  note: "Note",
+  invoiceId: "Invoice",
+};
+function historyValue(field: string, v: unknown) {
+  if (v === null || v === undefined || v === "") return "—";
+  if (field === "amount" || field === "created") return typeof v === "number" ? inr(v) : String(v);
+  if (field === "mode") return String(v).toUpperCase();
+  if (field === "paidOn") return fmtDay(String(v));
+  if (field === "status") return String(v).charAt(0).toUpperCase() + String(v).slice(1);
+  return String(v);
+}
+
 function HistoryDialog({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   const h = usePaymentHistory(id);
   const rows = h.data ?? [];
@@ -384,29 +403,29 @@ function HistoryDialog({ id, onClose }: { id: string | undefined; onClose: () =>
             {
               id: "field",
               header: "Field",
-              accessorKey: "field",
+              accessorFn: (r) => HISTORY_FIELD[r.field] ?? r.field,
               sortable: true,
               filterable: true,
-              className: "font-mono text-[12px]",
+              className: "text-[12px]",
             },
             {
               id: "old",
               header: "Old",
-              accessorFn: (r) => String(r.old ?? "—"),
+              accessorFn: (r) => historyValue(r.field, r.old),
               className: "text-mute text-[12px]",
             },
             {
               id: "new",
               header: "New",
-              accessorFn: (r) => String(r.new ?? "—"),
+              accessorFn: (r) => historyValue(r.field, r.new),
               className: "text-[12px]",
             },
             {
               id: "changedBy",
               header: "Changed by",
-              accessorKey: "changedBy",
+              accessorFn: (r) => r.changedByName || r.changedBy,
               sortable: true,
-              className: "font-mono text-mute text-[12px]",
+              className: "text-mute text-[12px]",
             },
             {
               id: "reason",

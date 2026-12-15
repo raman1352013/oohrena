@@ -154,7 +154,7 @@ export function Skeleton({ className }: { className?: string | undefined }) {
 /** Placeholder rows in the shape of a list, so the page doesn't jump when data arrives. */
 export function Loading({ rows = 3 }: { rows?: number | undefined }) {
   return (
-    <div role="status" aria-label="Loading" className="py-4 space-y-3">
+    <div role="status" aria-label="Loading" className="loading-delayed py-4 space-y-3">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex items-center gap-4" style={{ opacity: 1 - i * 0.22 }}>
           <Skeleton className="h-4 w-24 shrink-0" />

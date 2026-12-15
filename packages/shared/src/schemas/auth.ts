@@ -20,7 +20,11 @@ const trimmed = (max: number) =>
 
 /** Names (people, companies): no "<" or ">", so markup can never be stored as a name. */
 export const NO_MARKUP_RE = /^[^<>]*$/;
-const nameText = (max: number) => trimmed(max).regex(NO_MARKUP_RE, "Remove < and > from the name");
+/** "ramesh kumar" → "Ramesh Kumar". Only all-lowercase text changes, so "ABC Media" or "McDonald" stay as typed. */
+export function tidyName(v: string): string {
+  return /[a-z]/.test(v) && v === v.toLowerCase() ? v.replace(/(^|[\s.\-'(])([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase()) : v;
+}
+const nameText = (max: number) => trimmed(max).regex(NO_MARKUP_RE, "Remove < and > from the name").transform(tidyName);
 
 export const email = z.string({ error: "Enter your email address" }).trim().toLowerCase().email("Enter a valid email address").max(254);
 /** One rule for every form (lead, client, vendor, installer); stored as +91XXXXXXXXXX. */

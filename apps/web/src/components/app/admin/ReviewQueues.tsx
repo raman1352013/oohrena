@@ -7,6 +7,7 @@ import {
   PRICING_UNIT_LABEL,
   type KycStatus,
   type ListingStatus,
+  tidyName,
 } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { inr } from "@/lib/format";
@@ -38,6 +39,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/app/AuthShell";
 import { OwnerAvailabilityDialog } from "@/components/app/OwnerAvailabilityDialog";
 import { cn } from "@/lib/utils";
+import { UserName } from "@/components/app/admin/UserName";
 
 type Decision = "approve" | "reject" | "suspend" | "reinstate";
 const VERB: Record<Decision, string> = {
@@ -374,7 +376,7 @@ export function VendorKycQueue() {
                 <div>
                   <div className="font-semibold">{v.legalName}</div>
                   <div className="font-mono text-[11px] text-mute">
-                    {v.vendorId} · {v.city}
+                    {v.vendorId} · {tidyName(v.city ?? "")}
                   </div>
                 </div>
                 <KycPill status={v.kycStatus} />
@@ -600,7 +602,7 @@ export function ListingReviewQueue({
               <span className="font-mono text-[11px] font-normal text-mute">{l.inventoryId}</span>
             </div>
             <div className="text-mute text-[12px]">
-              {l.categoryName} · {l.locality}, {l.city} {l.pin}
+              {l.categoryName} · {tidyName(l.locality)}, {tidyName(l.city)} {l.pin}
             </div>
             {l.statusReason && <div className="text-[11px] text-hold">{l.statusReason}</div>}
             {l.openDuplicates.map((d) => (
@@ -975,7 +977,8 @@ function ListingHistoryModal({ id, onClose }: { id: string | undefined; onClose:
               header: "Changed by",
               accessorKey: "changedBy",
               sortable: true,
-              className: "font-mono text-mute text-[12px]",
+              className: "text-mute text-[12px]",
+              cell: (h) => <UserName id={h.changedBy} />,
             },
           ]}
         />

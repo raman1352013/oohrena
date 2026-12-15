@@ -1,7 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approvedVendor, liveListing } from "./fixtures.js";
-import { createStaff, startTestDb, stopTestDb, testApp, clientPayload } from "./helpers.js";
+import { bearer, createStaff, startTestDb, stopTestDb, testApp, clientPayload } from "./helpers.js";
 
 /** P2 items from the live app test report of 14 Dec 2026. */
 const { app, cfg } = testApp();
@@ -35,5 +35,16 @@ describe("Names can't carry markup", () => {
       .send(clientPayload({ fullName: "<b>Bold</b>" }));
     expect(r.status).toBe(400);
     expect(JSON.stringify(r.body)).toContain("fullName");
+  });
+});
+
+describe("Admin screens show user names", () => {
+  it("looks up names for USR- IDs; admin only", async () => {
+    const fin = await createStaff(app, cfg, "finance");
+    const r = await request(app).get(`/api/v1/admin/users/names?ids=${fin.userId},USR-999999,junk`).set(bearer(admin));
+    expect(r.status).toBe(200);
+    expect(r.body.data[fin.userId].name).toBe("Test finance");
+    expect(r.body.data["USR-999999"]).toBeUndefined();
+    expect((await request(app).get(`/api/v1/admin/users/names?ids=${fin.userId}`).set(bearer(fin.token))).status).toBe(403);
   });
 });

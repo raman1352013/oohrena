@@ -1,6 +1,6 @@
 # OOHRENA — instructions for developers and AI coding agents
 
-Read this file completely before changing anything. Then read:
+Read this file completely before changing anything. Claude also follows [`CLAUDE.md`](CLAUDE.md) (branch / push / decision workflow). Then read:
 - `docs/OOHRENA_MVP_Compulsory_Modules_v1.0 (1).pdf` — **the base requirements source**. Every feature, rule and acceptance test comes from it.
 - `docs/OOHRENA_Vendor_Dashboard_Technical_Blueprint.pdf` — **requirements for the vendor flow** (team decision, Nov 2026). It adds to the MVP document; where the two conflict, follow the decision recorded in `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` ("Decisions needed"), and if none is recorded yet, ask the product owner — don't pick one yourself.
 - `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` — the vendor-flow tasks from that blueprint, in build order, with their acceptance tests (`AT-…`).

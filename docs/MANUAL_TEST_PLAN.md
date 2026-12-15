@@ -1,5 +1,7 @@
 # OOHRENA — Manual test plan (MVP first draft)
 
+> Superseded for live testing by [LIVE_MANUAL_TEST_FLOW.md](LIVE_MANUAL_TEST_FLOW.md) (15 Dec 2026).
+
 For a manual tester. Run each step in order; tick ✅ / ❌ and write what you saw for every ❌
 (screenshot + the ID shown on screen, e.g. `LD-2026-000003`).
 

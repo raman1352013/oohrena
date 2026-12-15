@@ -19,6 +19,8 @@ export function ListingPill({ status }: { status: ListingStatus }) {
     approved: ["verified", "Approved"],
     rejected: ["danger", "Rejected"],
     suspended: ["danger", "Suspended"],
+    correction_requested: ["hold", "Correction requested"],
+    expired: ["danger", "Expired"],
   } as const;
   const [tone, label] = m[status];
   return <Pill tone={tone}>{label}</Pill>;

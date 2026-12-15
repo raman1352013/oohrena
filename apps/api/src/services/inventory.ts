@@ -63,7 +63,7 @@ export async function detectDuplicates(item: InventoryDoc) {
   const near = await Inventory.find({
     _id: { $ne: item._id },
     category: item.category,
-    status: { $in: ["pending", "approved", "suspended"] },
+    status: { $in: ["pending", "correction_requested", "approved", "suspended", "expired"] },
     location: { $nearSphere: { $geometry: { type: "Point", coordinates: item.location!.coordinates }, $maxDistance: Math.max(maxDistanceM, 30) } },
   }).select("_id vendorId").limit(20).lean();
   for (const o of near) {

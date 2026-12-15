@@ -44,12 +44,15 @@ export const PRICING_UNIT_LABEL: Record<PricingUnit, string> = {
 };
 
 /** Listing lifecycle (MVP doc §6): Draft → Pending → Approved | Rejected; Approved ⇄ Suspended; Rejected → Draft. */
-export const LISTING_STATUSES = ["draft", "pending", "approved", "rejected", "suspended"] as const;
+/** D8 (15 Dec 2026): Master Blueprint §5.2 names — Correction Requested and Expired added; existing names kept. */
+export const LISTING_STATUSES = ["draft", "pending", "correction_requested", "approved", "rejected", "suspended", "expired"] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 export const LISTING_TRANSITIONS: Record<ListingStatus, readonly ListingStatus[]> = {
   draft: ["pending"],
-  pending: ["approved", "rejected", "draft"], // → draft when the vendor withdraws it to fix something
-  approved: ["suspended", "pending"], // → pending when a critical field is edited
+  pending: ["approved", "rejected", "draft", "correction_requested"], // → draft when the vendor withdraws it to fix something
+  correction_requested: ["pending"], // vendor fixes what Admin asked and resubmits
+  approved: ["suspended", "pending", "expired"], // → pending when a critical field is edited; → expired when its permit lapses
+  expired: ["pending"], // vendor renews the permit and resubmits
   suspended: ["approved"],
   rejected: ["draft"],
 };
@@ -154,7 +157,7 @@ export function normaliseAttributes(category: string, attrs: Record<string, unkn
 
 export const listingDecisionInput = z
   .object({
-    decision: z.enum(["approve", "reject", "suspend", "reinstate"]),
+    decision: z.enum(["approve", "reject", "suspend", "reinstate", "correction"]),
     reason: z.string().trim().max(1000).optional(),
     /** Client-facing indicative price set by admin on approval (vendor rate stays private). */
     indicativePrice: z.coerce.number().positive().max(1e10).optional(),

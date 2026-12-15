@@ -200,7 +200,7 @@ export function vendorInventoryRoutes(cfg: Config) {
   });
 
   /**
-   * Edit. Draft/Rejected: free edit (Rejected returns to Draft). Pending/Suspended: locked.
+   * Edit. Draft/Rejected/Correction requested/Expired: free edit (Rejected returns to Draft). Pending/Suspended: locked.
    * Approved: allowed, but a change to a critical field (location, address, rate, unit, size) sends it back to Pending.
    */
   r.patch("/:id", requireVendorRole("owner", "manager"), validateBody(inventoryUpdateInput), async (req, res) => {
@@ -333,7 +333,9 @@ export function vendorInventoryRoutes(cfg: Config) {
   r.post("/:id/submit", requireVendorRole("owner", "manager"), async (req, res) => {
     const v = await currentVendor(req);
     const i = await ownListing(v._id, String(req.params.id));
-    if (i.status !== "draft") throw new AppError(409, "INVALID_TRANSITION", `Only draft listings can be submitted (this one is ${i.status})`);
+    // Draft, or sent back by Admin for correction, or expired (permit renewed) → Pending.
+    const from = i.status as "draft" | "correction_requested" | "expired";
+    if (!["draft", "correction_requested", "expired"].includes(i.status)) throw new AppError(409, "INVALID_TRANSITION", `Only draft, correction-requested or expired listings can be submitted (this one is ${i.status})`);
     const problems = submitProblems(i);
     // Test report 14 Dec: a listing reached review with "Permit: Not declared" and no owner, and then
     // could never be approved. Both declarations are asked for before it leaves Draft.
@@ -341,16 +343,17 @@ export function vendorInventoryRoutes(cfg: Config) {
     if (!permit) problems.push("Declare the permit, or mark it not required");
     if (!owner) problems.push("Declare who owns the site");
     if (!gps) problems.push("Capture the site GPS, or say the pin was entered by hand");
+    if (permit && (await getPermitView(i._id)).state === "expired") problems.push("Upload the renewed permit");
     if (problems.length) throw badRequest("Complete the listing before submitting", { problems });
     const updated = await Inventory.findOneAndUpdate(
-      { _id: i._id, status: "draft" },
+      { _id: i._id, status: from },
       { $set: { status: "pending", submittedAt: new Date(), statusReason: null } },
       { returnDocument: "after" },
     ).lean<InventoryDoc>();
     if (!updated) throw new AppError(409, "INVALID_TRANSITION", "Listing changed while submitting; refresh and try again");
-    await writeHistory(i._id, [{ field: "status", old: "draft", new: "pending" }], req.user!.userId, i.version);
+    await writeHistory(i._id, [{ field: "status", old: from, new: "pending" }], req.user!.userId, i.version);
     const dups = await detectDuplicates(updated);
-    await audit(req, { action: "inventory.submit", entity: "inventory", entityId: i._id, before: { status: "draft" }, after: { status: "pending", duplicateFlags: dups.length } });
+    await audit(req, { action: "inventory.submit", entity: "inventory", entityId: i._id, before: { status: from }, after: { status: "pending", duplicateFlags: dups.length } });
     res.json({ data: toOwnerView(updated) });
   });
 

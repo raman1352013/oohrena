@@ -44,12 +44,13 @@ import { OwnerAvailabilityDialog } from "@/components/app/OwnerAvailabilityDialo
 import { cn } from "@/lib/utils";
 import { UserName } from "@/components/app/admin/UserName";
 
-type Decision = "approve" | "reject" | "suspend" | "reinstate";
+type Decision = "approve" | "reject" | "suspend" | "reinstate" | "correction";
 const VERB: Record<Decision, string> = {
   approve: "Approve",
   reject: "Reject",
   suspend: "Suspend",
   reinstate: "Reinstate",
+  correction: "Ask for correction",
 };
 
 /** Every decision except approve/reinstate needs a written reason; the API enforces the same rule. */
@@ -531,9 +532,11 @@ function VendorDetailDialog({ id, onClose }: { id: string | undefined; onClose: 
 const LISTING_FILTERS: { id: ListingStatus | undefined; label: string }[] = [
   { id: undefined, label: "All" },
   { id: "pending", label: "Pending" },
+  { id: "correction_requested", label: "Correction" },
   { id: "approved", label: "Approved" },
   { id: "rejected", label: "Rejected" },
   { id: "suspended", label: "Suspended" },
+  { id: "expired", label: "Expired" },
 ];
 
 export function ListingReviewQueue({
@@ -748,6 +751,8 @@ export function ListingReviewQueue({
         { label: "Pending", value: "pending" },
         { label: "Rejected", value: "rejected" },
         { label: "Suspended", value: "suspended" },
+        { label: "Correction", value: "correction_requested" },
+        { label: "Expired", value: "expired" },
       ],
       cell: (l) => (
         <div className="flex flex-col gap-1 items-start">
@@ -783,6 +788,13 @@ export function ListingReviewQueue({
             </Btn>
             {l.status === "pending" && (
               <>
+                <Btn
+                  variant="secondary"
+                  className="h-8 px-2.5 text-[12px]"
+                  onClick={() => setDlg({ l, decision: "correction" })}
+                >
+                  Correction
+                </Btn>
                 <Btn
                   variant="secondary"
                   className="h-8 px-2.5 text-[12px]"

@@ -175,7 +175,7 @@ export function ListingEditor({
 
   const def = categoryDef(f.category)!;
   const status = current?.status;
-  const editable = !current || status === "draft" || status === "rejected" || status === "approved";
+  const editable = !current || status === "draft" || status === "rejected" || status === "approved" || status === "correction_requested" || status === "expired";
   const set =
     (k: keyof Form) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -681,7 +681,7 @@ export function ListingEditor({
                   ({current.photos.length}/{MAX_PHOTOS_PER_LISTING} · JPG, PNG or WebP, max 8 MB)
                 </span>
               </div>
-              {(status === "draft" || status === "rejected" || status === "approved") &&
+              {(status === "draft" || status === "rejected" || status === "approved" || status === "correction_requested" || status === "expired") &&
                 current.photos.length < MAX_PHOTOS_PER_LISTING && (
                   <label className="h-9 px-3 rounded-lg border border-line bg-card text-[12px] font-semibold flex items-center gap-2 cursor-pointer">
                     <ImagePlus size={14} />
@@ -706,7 +706,7 @@ export function ListingEditor({
                       alt="Site"
                       className="h-24 w-36 object-cover rounded-md border border-line"
                     />
-                    {(status === "draft" || status === "rejected") && (
+                    {(status === "draft" || status === "rejected" || status === "correction_requested" || status === "expired") && (
                       <button
                         type="button"
                         aria-label="Remove photo"
@@ -731,7 +731,7 @@ export function ListingEditor({
               <Empty title="No photos" />
             )}
 
-            {(status === "draft" || status === "rejected") && (
+            {(status === "draft" || status === "rejected" || status === "correction_requested" || status === "expired") && (
               <div className="flex items-center gap-3 pt-2">
                 <Btn onClick={sendForReview} disabled={submit.isPending || status === "rejected"}>
                   {submit.isPending ? "Submitting…" : "Submit for admin review"}

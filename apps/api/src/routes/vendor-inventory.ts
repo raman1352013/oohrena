@@ -19,7 +19,9 @@ import { requireVendorRole } from "../middleware/auth.js";
 import { Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { activeFilter, addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import { AvailabilityBlock } from "../models/availability.js";
-import { permitInput } from "@oohrena/shared";
+import { permitInput, siteGpsInput, type SiteGpsInput } from "@oohrena/shared";
+import { getSiteGpsView, saveSiteGps } from "../services/site-gps.js";
+import { SiteGps } from "../models/site-gps.js";
 import { getPermitView, savePermit } from "../services/permit.js";
 import { AssetPermit } from "../models/asset-permit.js";
 import { AssetOwnership } from "../models/partner-network.js";
@@ -172,6 +174,19 @@ export function vendorInventoryRoutes(cfg: Config) {
     res.json({ data: await savePermit(cfg, req, { _id: i._id, vendorId: i.vendorId }, parsed.data, req.file) });
   });
 
+  /** How the pin was captured (V1.9). Another vendor's listing is 404. */
+  r.get("/:id/gps", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {
+    const v = await currentVendor(req);
+    const i = await ownListing(v._id, String(req.params.id));
+    res.json({ data: await getSiteGpsView(i) });
+  });
+
+  r.put("/:id/gps", requireVendorRole("owner", "manager"), validateBody(siteGpsInput), async (req, res) => {
+    const v = await currentVendor(req);
+    const i = await ownListing(v._id, String(req.params.id));
+    res.json({ data: await saveSiteGps(req, i, req.body as SiteGpsInput) });
+  });
+
   r.get("/:id", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {
     const v = await currentVendor(req);
     res.json({ data: toOwnerView(await ownListing(v._id, String(req.params.id))) });
@@ -322,9 +337,10 @@ export function vendorInventoryRoutes(cfg: Config) {
     const problems = submitProblems(i);
     // Test report 14 Dec: a listing reached review with "Permit: Not declared" and no owner, and then
     // could never be approved. Both declarations are asked for before it leaves Draft.
-    const [permit, owner] = await Promise.all([AssetPermit.exists({ _id: i._id }), AssetOwnership.exists({ _id: i._id })]);
+    const [permit, owner, gps] = await Promise.all([AssetPermit.exists({ _id: i._id }), AssetOwnership.exists({ _id: i._id }), SiteGps.exists({ _id: i._id })]);
     if (!permit) problems.push("Declare the permit, or mark it not required");
     if (!owner) problems.push("Declare who owns the site");
+    if (!gps) problems.push("Capture the site GPS, or say the pin was entered by hand");
     if (problems.length) throw badRequest("Complete the listing before submitting", { problems });
     const updated = await Inventory.findOneAndUpdate(
       { _id: i._id, status: "draft" },

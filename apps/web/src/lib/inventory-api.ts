@@ -1,3 +1,4 @@
+import type { SiteGpsView } from "@oohrena/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   VendorProfileInput,
@@ -107,6 +108,7 @@ export type AdminListing = Listing & {
   vendor: { vendorId: string; legalName: string; kycStatus: KycStatus } | null;
   suggestedPrice: number;
   openDuplicates: { flagId: string; other: string; score: number; reasons: string[] }[];
+  gps: SiteGpsView | null;
 };
 export type AdminVendorRow = {
   vendorId: string;

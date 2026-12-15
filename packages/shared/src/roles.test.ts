@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PERMISSIONS, ROLES, can, scopeFor } from "./roles";
 import { formatId, formatInventoryId, quoteVersionId } from "./ids";
-import { registerClientInput } from "./schemas/auth";
+import { registerClientInput, tidyName } from "./schemas/auth";
 
 describe("role-permission matrix", () => {
   it("only references the five MVP roles", () => {
@@ -31,5 +31,16 @@ describe("registration contract", () => {
     expect(r.success && r.data.email).toBe("a@b.com");
     expect(r.success && r.data.gstin).toBe("27AAPFU0939F1ZV");
     expect(registerClientInput.safeParse({ fullName: "A", email: "a@b.com", mobile: "+919876543210", password: "password", companyName: "C", acceptTerms: true }).success).toBe(false);
+  });
+});
+
+describe("names", () => {
+  it("title-cases all-lowercase names and refuses markup", () => {
+    expect(tidyName("ramesh kumar")).toBe("Ramesh Kumar");
+    expect(tidyName("ABC Media")).toBe("ABC Media");
+    expect(tidyName("o'neil d-souza")).toBe("O'Neil D-Souza");
+    const ok = registerClientInput.safeParse({ fullName: "ramesh kumar", email: "a@b.com", mobile: "+919876543210", password: "Abcdefgh1!x", companyName: "C", acceptTerms: true });
+    expect(ok.success && ok.data.fullName).toBe("Ramesh Kumar");
+    expect(registerClientInput.safeParse({ fullName: "<b>x</b>", email: "a@b.com", mobile: "+919876543210", password: "Abcdefgh1!x", companyName: "C", acceptTerms: true }).success).toBe(false);
   });
 });

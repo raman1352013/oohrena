@@ -5,7 +5,9 @@ import { changePasswordInput } from "@oohrena/shared";
 import { Btn, KCard, Loading, Pill, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { TwoFactorSetup } from "@/components/app/TwoFactorSetup";
-import { ROLE_LABEL, useChangePassword, useSession, useTwoFactor } from "@/lib/auth";
+import { ROLE_HOME, ROLE_LABEL, useChangePassword, useSession, useTwoFactor } from "@/lib/auth";
+import { WorkspaceShell } from "@/components/app/WorkspaceShell";
+import { BarChart3, LayoutDashboard, UserRound } from "lucide-react";
 
 export const Route = createFileRoute("/account")({
   head: () => ({ meta: [{ title: "Account — OOHRENA" }] }),
@@ -16,6 +18,18 @@ function AccountPage() {
   const { data: user } = useSession();
   if (!user) return <Loading />;
   return (
+    <WorkspaceShell
+      label={ROLE_LABEL[user.role]}
+      groups={[
+        {
+          items: [
+            { id: "home", label: "My workspace", icon: LayoutDashboard, to: ROLE_HOME[user.role], active: false },
+            { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
+            { id: "account", label: "Account", icon: UserRound, to: "/account", active: true },
+          ],
+        },
+      ]}
+    >
     <main className="max-w-[720px] mx-auto px-4 md:px-8 py-6 space-y-5">
       <h1 className="text-[22px] font-semibold">Account</h1>
       <KCard title="Profile" bodyClass="px-5 divide-y divide-line">
@@ -27,6 +41,7 @@ function AccountPage() {
       <TwoFactorCard enabled={!!user.twoFactorEnabled} />
       <PasswordCard />
     </main>
+    </WorkspaceShell>
   );
 }
 

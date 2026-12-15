@@ -64,7 +64,9 @@ P2 items from the same report, built on branch `feat/test-report-dec14-p2`:
 | Browser "Please fill out this field" in onboarding | Onboarding forms use the app's own errors (`noValidate`) |
 | No menu on phones | Public header has a menu button below `md` |
 
-P2 still open: what a coin is worth (owner) · user names instead of IDs and readable History in finance/admin · title-casing names and cities typed by users · skeleton flashes / reserved image space · sidebar on `/account` · removing test vendors and listings from live data (ops, with `scripts/list-suspect-listings.ts`) · Active bookings KPI "–" (not reproduced locally; shows "–" only while loading or on a failed request).
+Also built (branch `feat/test-report-dec14-p2-rest`): finance payments show who recorded / checked by name; payment History starts with a "Recorded" entry, plain field labels and names · admin shows names instead of `USR-` IDs (issue "raised by", listing history, settings requests) via `GET /admin/users/names` + `<UserName>` · names typed all in lowercase are saved title-cased (`tidyName` in shared), and old names/cities show title-cased · `/account` opens inside the workspace sidebar · loading skeletons appear only after 200 ms (no flash on fast loads); photos already have fixed sizes.
+
+P2 still open: what a coin is worth (owner) · removing test vendors and listings from live data (ops, with `scripts/list-suspect-listings.ts`) · Active bookings KPI "–" (not reproduced locally; shows "–" only while loading or on a failed request).
 
 Status on 2026-12-13: the 13 Dec fix list (F1–F13, P2 UI) is built where it didn't wait on a decision — see the table below. Zone/Area, permit expiry, QC quantities, campaign closure and the blueprint checks (T-015/039/040/059) were merged on 11 Dec.
 

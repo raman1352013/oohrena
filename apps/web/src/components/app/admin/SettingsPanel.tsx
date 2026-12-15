@@ -5,6 +5,7 @@ import { Btn, Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/k
 import { ask } from "@/components/app/ask";
 import { fmtDate } from "@/lib/format";
 import { useApproveSetting, useRemoveUnknownSetting, useSettingsDrift, useSystemSettings, useUpdateSetting } from "@/lib/settings-api";
+import { UserName } from "@/components/app/admin/UserName";
 
 function formatVal(v: unknown): string {
   if (v === null || v === undefined) return "—";
@@ -142,7 +143,7 @@ export function SettingsPanel() {
       body: (
         <div className="space-y-1 text-[12px] text-mute mb-2">
           <div>Proposed value: <code className="text-ink font-semibold">{formatVal(item.pendingValue)}</code></div>
-          <div>Requested by: <span className="font-semibold">{item.pendingChangedBy}</span></div>
+          <div>Requested by: <span className="font-semibold"><UserName id={item.pendingChangedBy} /></span></div>
           <div>Reason: <span className="italic">{item.pendingReason}</span></div>
         </div>
       ),

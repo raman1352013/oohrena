@@ -34,6 +34,14 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function adminUserRoutes(cfg: Config) {
   const r = Router();
 
+  /** Names for user IDs shown on admin screens (who raised, changed or requested something). */
+  r.get("/users/names", requirePermission("users.manage"), async (req, res) => {
+    const q = parseQuery(z.object({ ids: z.string().trim().max(2000) }), req);
+    const ids = [...new Set(q.ids.split(",").map((x) => x.trim()).filter((x) => /^USR-\d+$/.test(x)))].slice(0, 100);
+    const rows = ids.length ? await User.find({ _id: { $in: ids } }).select("fullName role").lean() : [];
+    res.json({ data: Object.fromEntries(rows.map((u) => [String(u._id), { name: u.fullName, role: u.role }])) });
+  });
+
   r.get("/users", requirePermission("users.manage"), async (req, res) => {
     const q = parseQuery(listQuery, req);
     const filter: Record<string, unknown> = {};

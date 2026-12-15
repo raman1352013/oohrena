@@ -1,4 +1,4 @@
-import { VENDOR_CATEGORY_LABEL, type VendorCategory } from "@oohrena/shared";
+import { VENDOR_CATEGORY_LABEL, type VendorCategory, tidyName } from "@oohrena/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -108,7 +108,7 @@ function PublicVendorPage() {
           <div className="text-[13px] text-mute flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1">
               <MapPin size={13} />
-              {v.city}
+              {tidyName(v.city)}
               {v.state ? `, ${v.state}` : ""}
             </span>
             {v.categories.length > 0 && (
@@ -159,7 +159,7 @@ function PublicVendorPage() {
                       <div className="font-semibold truncate">{x.title}</div>
                       <div className="text-[12px] text-mute flex items-center gap-1 mt-0.5">
                         <MapPin size={12} />
-                        {x.locality}, {x.city}
+                        {tidyName(x.locality)}, {tidyName(x.city)}
                       </div>
                     </div>
                     <Pill tone="verified">

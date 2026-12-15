@@ -24,6 +24,7 @@ import {
   type PublicListing,
   CATEGORY_IDS,
   type CategoryId,
+  tidyName,
 } from "@oohrena/shared";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -442,7 +443,7 @@ function Marketplace() {
                       lat: x.lat,
                       lng: x.lng,
                       title: x.title,
-                      subtitle: `${x.locality}, ${x.city}`,
+                      subtitle: `${tidyName(x.locality)}, ${tidyName(x.city)}`,
                       price: priceText(x),
                     }))}
                     onOpen={(id) => setOpen(items.find((x) => x.inventoryId === id))}
@@ -573,7 +574,7 @@ function ListingCard({
             <div className="font-semibold truncate">{x.title}</div>
             <div className="text-[12px] text-mute flex items-center gap-1 mt-0.5">
               <MapPin size={12} />
-              {x.locality}, {x.city}
+              {tidyName(x.locality)}, {tidyName(x.city)}
               {x.distanceKm !== undefined && ` · ${x.distanceKm} km`}
             </div>
           </div>
@@ -675,7 +676,7 @@ function ListingDialog({
             </DialogTitle>
           </DialogHeader>
           <div className="text-[13px] text-mute -mt-2">
-            {[item.landmark, item.locality, item.city, item.pin].filter(Boolean).join(", ")} ·{" "}
+            {[item.landmark, item.locality, item.city, item.pin].filter(Boolean).map((p) => tidyName(String(p))).join(", ")} ·{" "}
             <span className="font-mono">{item.inventoryId}</span>
           </div>
           {item.description && <p className="text-[13px]">{item.description}</p>}
@@ -787,7 +788,7 @@ function CompareDialog({
 }) {
   const cmp = useCompare(open ? ids : []);
   const rows: [string, (l: PublicListing) => string][] = [
-    ["City", (l) => `${l.locality}, ${l.city}`],
+    ["City", (l) => `${tidyName(l.locality)}, ${tidyName(l.city)}`],
     ["Category", (l) => l.categoryName],
     ["Indicative price", priceText],
     ["Quantity", (l) => String(l.quantity)],

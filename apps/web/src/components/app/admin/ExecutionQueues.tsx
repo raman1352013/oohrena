@@ -16,6 +16,7 @@ import { ask } from "@/components/app/ask";
 import { ProofTile } from "@/components/app/ProofMedia";
 import { cn } from "@/lib/utils";
 import { IssueActions } from "@/components/app/Verification";
+import { UserName } from "@/components/app/admin/UserName";
 
 /** Whole days a proof set has waited for review (test report 14 Dec: a 9-day wait showed nowhere). */
 const waitDays = (at: string | Date) => Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000);
@@ -316,7 +317,7 @@ function IssueRow({ i }: { i: IssueView }) {
           <span key={w} className="font-mono text-[12px] text-mute">{w}</span>
         ))}
         <span className="text-[12px] text-mute">
-          raised by {i.raisedByRole} {i.raisedBy} · {fmtDate(i.createdAt)}
+          raised by <UserName id={i.raisedBy} /> · {fmtDate(i.createdAt)}
         </span>
         <span className="font-mono text-[12px] text-mute">{i.workOrderId ?? i.bookingId}</span>
         <Pill

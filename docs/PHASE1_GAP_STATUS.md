@@ -1,0 +1,52 @@
+# Phase-1 gap status — code checked on 16 Dec 2026
+
+Checked against the Founder's Phase-1 package of 13 Dec 2026 (Master Manual, Quick Reference, Gap Register, Closure & Acceptance Checklist). That package was written from the 11 Dec developer report. This file says what the **code on `main`** does today (commit `a098eae`, live API on Render runs the same commit). It is a developer statement, not QA evidence and not Founder acceptance.
+
+**Numbering:** "D-01 … D-14" below are the **Founder's** decisions. The vendor-blueprint questions in `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` also use "D8 … D13"; they are a different list (that file's D13 is about re-verification dates, not the Founder's D-13 photo age).
+
+## Since the 11 Dec report (not in the Founder package)
+
+- 13 Dec fix list F1–F13 built (running commit on health, storage guard, approved-quote queue, past-validity booking refused, bank verification queue, refunds list, one mobile rule, start-without-install exception, settings drift).
+- 14 Dec live test report P0/P1/P2 built (payout needs verified bank + verified client receipts, duplicate bank detection, re-auth for bank change, field-level errors, …).
+- Vendor blueprint: site GPS capture with accuracy limit and Admin field check (V1.9), Correction Requested + Expired statuses, photo types day / night / near / far, verifier console with Pass/Fail checklist rounds (V1.13), re-verification cycle of live listings with reminders and expiry (V1.17), vendor public profile.
+- Automated tests: 424 (351 API, 15 web, 58 shared), all passing on GitHub CI since 16 Dec (CI had been red since 27 Nov because of lint and a library security notice; fixed).
+
+## G-01 … G-18
+
+| Gap | Founder rule | Code today | Status | Needs |
+|---|---|---|---|---|
+| G-01 (D-02) | Approved quote version → advance → Admin verifies payment → availability recheck → booking | Booking is created from an approved, unexpired quote once every site is confirmed; it does **not** wait for a verified payment. Invoices carry an advance %. | **Open** | Code: configurable payment terms (50 % proposed default, Admin special terms) and a "payment verified" gate before booking |
+| G-02 (D-07) | All Clear due 10 days after installation | Deadline, reminders, overdue, escalation, Admin override with reason are built; default `proof.layer2.window_days` = **7** (allowed 7–15) | **Open — small** | Code: default 10; set 10 on live through Settings |
+| G-03 (D-09) | 100 m radius (proposed), configurable, exceptions, GPS alone not proof | Installation proof stores GPS + distance; beyond `proof.gps_mismatch_m` (**100 m**, configurable) it is flagged; a flagged set can be approved only with a reason; 2 before + 3 after photos required. Listing GPS: accuracy ≤ 20 m or Admin field check. | **Mostly built** | Founder C-05 (radius per asset type / non-urban); then per-type setting |
+| G-04 (D-13) | Asset photos ≤ 30 days; expiry triggers re-verification | Setting `photo.max_age_days` = 30 exists but is **not enforced**; no photo capture date read. A re-verification flow now exists (V1.17, cycle 90 days) that an expired photo could trigger. | **Open** | Founder C-10 (at approval only, or continuously); then code |
+| G-05 (S-02) | Vendor ID `VND-ORI-000123` | `VND-000001` | **Open** | Founder C-07 (city codes, what to do with existing IDs); then code |
+| G-06 (D-08) | Monitoring mandatory on 4 triggers; ₹1,00,000 proposed threshold | Admin switches monitoring on per campaign with a reason; installer can never monitor own site; results Satisfactory / Issues found; final verification blocked while required monitoring is open | **Partly built** | Founder C-04 (what "campaign value" is); then automatic triggers (contract flag, value, failed All Clear) |
+| G-07 (D-11) | 16 logical roles | 8 platform roles: client, vendor, admin, growth_partner, finance, verifier, ops, auditor. Plus vendor team roles owner / manager / field / accounts, and partner categories printing / execution / monitoring. Server-side checks on every endpoint; 403/404 tests. `docs/ROLE_PERMISSIONS.md` still describes 5 roles. | **Partly built** | Founder C-01, C-02; then map 16 → roles and update the matrix |
+| G-08 | Ownership / authorisation **document** upload, verified before approval | Ownership declared beside the listing (owner type, authorisation reference, valid-until), Admin verifies it; approval refused if missing, rejected or authorisation expired. **No file upload, and a declared-but-unverified owner does not block approval.** | **Open** | Code: document upload (encrypted), verify step required before approval |
+| G-09 | WhatsApp status | Not integrated. "WhatsApp" exists only as an inbox source label for leads logged by Admin. | **State: not in Phase-1 code** | Founder to confirm out of scope |
+| G-10 | Payment gateway status | Not integrated (AGENTS rule: Phase 2). Manual payments with proof file, Finance maker-checker, duplicate UTR blocked. | **State: manual** | Founder C-12 (approve manual fallback) |
+| G-11 | API inventory with examples | `docs/openapi.yaml` covers ~13 path groups; the API has ~300 endpoints | **Open (docs)** | Generate full inventory |
+| G-12 | ERD, schema, migrations | `docs/SCHEMA.md` exists but misses 19 newer collections; MongoDB has no migrations (indexes live in the models) | **Open (docs)** | Update schema + ERD |
+| G-13 (D-04) | Six lifecycle stages, configurable, no hard-coded % | Fee by days before start, **hard-coded** 10 / 25 / 50 / 100 % in `packages/shared/src/quote.ts` | **Open** | Code: stage-based config with % marked "pending CA"; CA/Legal for values |
+| G-14 (D-10) | Eight closure conditions, 5-day window | Six checks + final verification together cover: proof verified (L1), All Clear (L2), monitoring where required (L3), exceptions, finance reconciled, report issued, client acceptance or 5-day window, Admin override with reason. Not explicit: open printing / installation service work orders. | **Mostly built** | Code: add open-work-order check; write the 6 → 8 mapping. Founder C-08 (window start) |
+| G-15 | Email / SMS provider, retry logs | Email over SMTP supported (required in production); SMS not integrated (OTP returns 503); failed sends are logged, **no retry** | **Open** | Provider choice (C-13); code: retry |
+| G-16 | Security review, restore test | Backup/restore script exists; no restore on a copy of live data yet; no written security review | **Open (ops)** | Run restore drill; security review |
+| G-17 (D-12) | Written CA approval before production finance | Finance built (invoices, credit notes, maker-checker, reconciliation); **no "production finance" switch** in code; CA review not done | **Open** | CA letter; code: activation gate |
+| G-18 | Real Orai pilot | Not started | **Open** | Founder / Operations |
+
+Other decisions:
+
+| Decision | Code today | Status |
+|---|---|---|
+| D-01 Admin-only quotation | Only Admin builds and issues quotes; versions; validity; PDF; client never sees vendor cost; vendor gets 403 | Built — evidence via UAT-03/04 |
+| D-03 48 h hold, one extension | 48 h (`hold.payment_window_h`), auto-release job every 15 min; **no extension feature** | Open — Founder C-06 (extension length) |
+| D-05 Contact visibility | Contacts never shown between client and vendor; bank-detail views logged | Built (stricter than D-05) — C-03 |
+| D-06 All Clear authorisation | Only the party from the site-ownership record (owner or authorised vendor; owner/manager role) can submit | Built — evidence via UAT-08 |
+| D-14 Inclusive dates | One shared `daysInclusive` function | Built — evidence via UAT-16 |
+| S-03 / S-04 | 2 before + 3 after photos; permit reminders 60/30/7 | Built |
+
+## What blocks Phase-1 acceptance today
+
+1. Code gaps the developer can close without new answers: **G-01, G-02, G-08, G-13 (structure), G-14, G-15 retry, G-17 gate, G-11/G-12 docs.**
+2. Code that waits on Founder answers: **G-03 (C-05), G-04 (C-10), G-05 (C-07), G-06 (C-04), G-07 (C-01/C-02), D-03 (C-06).**
+3. Not code: restore drill + security review (G-16), CA letter (G-17), Email/SMS provider (G-15), UAT-01 … UAT-20 with evidence, real Orai pilot (G-18), live data clean-up, Founder sign-off.

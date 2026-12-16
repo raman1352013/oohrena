@@ -19,6 +19,7 @@ import { VendorPayables } from "@/components/app/FinanceCards";
 import { VENDOR_ROLE_LABELS, type OnboardingReward, type VendorRole } from "@oohrena/shared";
 import { OnboardingWizard } from "@/components/app/vendor/OnboardingWizard";
 import { VendorDashboard } from "@/components/app/vendor/VendorDashboard";
+import { ReverifyCard } from "@/components/app/vendor/ReverifyCard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { GiftBox } from "@/components/app/GiftBox";
 import { ServiceWorkOrdersCard } from "@/components/app/vendor/ServiceWorkOrdersCard";
@@ -147,6 +148,8 @@ function VendorHub() {
 
             {(isOwner || isManager) && <FirstSiteCard />}
 
+            {(isOwner || isManager) && <ReverifyCard />}
+
             {(isOwner || isManager) && <VendorDashboard showRequests />}
 
             {/* Overview dashboard grid */}
@@ -161,6 +164,7 @@ function VendorHub() {
 
         {currentTab === "inventory" && (isOwner || isManager) && (
           <div className="space-y-6">
+            <ReverifyCard />
             <InventoryPanel canList={v.kycStatus === "approved"} />
             <CsvImportCard />
           </div>

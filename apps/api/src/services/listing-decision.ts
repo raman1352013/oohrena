@@ -12,6 +12,7 @@ import { toOwnerView, writeHistory } from "./inventory.js";
 import { notify } from "./notifications.js";
 import { assertPermitValidToday } from "./permit.js";
 import { assertGpsReady } from "./site-gps.js";
+import { scheduleAfterApproval } from "./reverification.js";
 
 export type ListingDecision = "approve" | "reject" | "suspend" | "reinstate" | "correction";
 const NEXT: Record<ListingDecision, ListingStatus> = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "approved", correction: "correction_requested" };
@@ -67,6 +68,8 @@ export async function decideListing(
   if (set.dataType && set.dataType !== i.dataType) changes.push({ field: "dataType", old: (i.dataType ?? null) as never, new: set.dataType as never });
   await writeHistory(i._id, changes, req.user!.userId, i.version, session);
   await audit(req, { action: `inventory.${decision}`, entity: "inventory", entityId: i._id, before: { status: from, indicativePrice: i.indicativePrice ?? null, dataType: i.dataType ?? null }, after: { status: to, indicativePrice: updated.indicativePrice ?? null, dataType: updated.dataType ?? null, roundId: fromRound ?? null }, reason }, session);
+  // V1.17: an approval (not a reinstatement) starts the re-verification cycle.
+  if (decision === "approve") await scheduleAfterApproval(i._id, i.vendorId, session, fromRound ?? null);
   if (!fromRound) {
     await AssetVerification.updateOne({ inventoryId: i._id, status: "open" }, { $set: { status: "cancelled", decidedAt: new Date(), remarks: `Listing ${to} outside the console` } }, { session });
   }

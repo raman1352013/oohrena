@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ChecklistMarkInput,
+  ReverifyItem,
+  ReverifyOverview,
   RoundDecisionInput,
   VerificationRoundView,
   VerifyCaseView,
@@ -31,6 +33,7 @@ function useVerifyMutation<A, R>(fn: (a: A) => Promise<R>) {
       void qc.invalidateQueries({ queryKey: ["verify-queue"] });
       void qc.invalidateQueries({ queryKey: ["verify-case"] });
       void qc.invalidateQueries({ queryKey: ["admin", "inventory"] });
+      void qc.invalidateQueries({ queryKey: ["reverify"] });
     },
   });
 }
@@ -56,5 +59,26 @@ export const useDecideRound = () =>
     api<{ round: VerificationRoundView }>(`/admin/verifications/rounds/${roundId}/decision`, {
       method: "POST",
       body,
+    }),
+  );
+
+/** V1.17: live listings due for re-verification, asked for, or expired because the date passed. */
+export const useReverifyQueue = () =>
+  useQuery({
+    queryKey: ["reverify", "queue"],
+    queryFn: () => api<ReverifyOverview>("/admin/verifications/reverification"),
+  });
+
+export const useAdminAskReverify = () =>
+  useVerifyMutation(({ inventoryId, reason }: { inventoryId: string; reason: string }) =>
+    api<ReverifyItem>(`/admin/verifications/listings/${inventoryId}/reverification-request`, {
+      body: { reason },
+    }),
+  );
+
+export const useStartReverifyCycle = () =>
+  useVerifyMutation((reason: string) =>
+    api<{ started: number; dueOn: string }>("/admin/verifications/reverification/start-cycle", {
+      body: { reason },
     }),
   );

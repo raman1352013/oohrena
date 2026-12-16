@@ -4,9 +4,8 @@ import {
   allItemsPass,
   dayMs,
   fromDay,
-  toDay,
-  todayIST,
   type ChecklistMarkInput,
+  type RoundKind,
   type RiskFlag,
   type RoundDecisionInput,
   type VerificationRoundView,
@@ -26,9 +25,12 @@ import { AssetVerification, type AssetVerificationDoc } from "../models/asset-ve
 import { SiteGps } from "../models/site-gps.js";
 import { toOwnerView } from "./inventory.js";
 import { decideListing } from "./listing-decision.js";
+import { notify } from "./notifications.js";
 import { getPermitView } from "./permit.js";
 import { getSetting } from "./settings.js";
 import { getSiteGpsView } from "./site-gps.js";
+import { AssetReverify } from "../models/asset-reverify.js";
+import { nextDueFromToday, reverifyItem, scheduleAfterApproval } from "./reverification.js";
 
 /** Fields an admin writes on a listing as part of deciding it — not an edit of the vendor's data. */
 const DECISION_FIELDS = ["status", "indicativePrice", "dataType"];
@@ -38,6 +40,7 @@ export function toRoundView(r: AssetVerificationDoc): VerificationRoundView {
     roundId: r._id,
     inventoryId: r.inventoryId,
     roundNo: r.roundNo,
+    kind: ((r as { kind?: string }).kind ?? "first") as RoundKind,
     method: r.method as VerifyMethod,
     verifierId: r.verifierId,
     status: r.status as VerificationRoundView["status"],
@@ -112,7 +115,7 @@ export async function verifyQueue(): Promise<VerifyQueueItem[]> {
 export async function verifyCase(inventoryId: string): Promise<VerifyCaseView> {
   const i = await Inventory.findById(inventoryId).lean<InventoryDoc>();
   if (!i) throw notFound("Listing not found");
-  const [vendor, gps, permit, owner, rounds, risk, reasons, required] = await Promise.all([
+  const [vendor, gps, permit, owner, rounds, risk, reasons, required, reverify] = await Promise.all([
     Vendor.findById(i.vendorId).select("_id legalName kycStatus").lean(),
     getSiteGpsView(i),
     getPermitView(i._id),
@@ -121,6 +124,7 @@ export async function verifyCase(inventoryId: string): Promise<VerifyCaseView> {
     riskFor([i]),
     getSetting("verifier.reject_reasons"),
     getSetting("verifier.checklist_required"),
+    reverifyItem(i._id),
   ]);
   const o = toOwnerView(i);
   return {
@@ -139,6 +143,7 @@ export async function verifyCase(inventoryId: string): Promise<VerifyCaseView> {
     rounds: rounds.map(toRoundView),
     rejectReasons: (reasons ?? []) as string[],
     checklistRequired: !!required,
+    reverify,
   };
 }
 
@@ -166,7 +171,9 @@ export async function startRound(req: Request, inventoryId: string, method: Veri
   const verifierId = req.user!.userId;
   const i = await Inventory.findById(inventoryId).lean<InventoryDoc>();
   if (!i) throw notFound("Listing not found");
-  if (i.status !== "pending") throw new AppError(409, "INVALID_TRANSITION", `Only listings waiting for review can be verified (this one is ${i.status})`);
+  // V1.17: a live listing gets a re-verification round; it stays live while the round runs.
+  if (i.status !== "pending" && i.status !== "approved") throw new AppError(409, "INVALID_TRANSITION", `Only listings waiting for review, or live listings due for re-verification, can be verified (this one is ${i.status})`);
+  const kind: RoundKind = i.status === "approved" ? "reverify" : "first";
   const coi = await conflictOfInterest(verifierId, i);
   if (coi) throw new AppError(409, "CONFLICT", coi);
   return withTransaction(async (session) => {
@@ -185,6 +192,7 @@ export async function startRound(req: Request, inventoryId: string, method: Veri
       inventoryId,
       vendorId: i.vendorId,
       roundNo: (last?.roundNo ?? 0) + 1,
+      kind,
       method,
       verifierId,
       status: "open" as const,
@@ -192,7 +200,7 @@ export async function startRound(req: Request, inventoryId: string, method: Veri
       startedAt: new Date(),
     };
     await AssetVerification.create([doc], { session });
-    await audit(req, { action: "asset_verification.start", entity: "asset_verification", entityId: doc._id, after: { inventoryId, roundNo: doc.roundNo, method } }, session);
+    await audit(req, { action: "asset_verification.start", entity: "asset_verification", entityId: doc._id, after: { inventoryId, roundNo: doc.roundNo, kind, method } }, session);
     return toRoundView((await AssetVerification.findById(doc._id).session(session).lean<AssetVerificationDoc>())!);
   });
 }
@@ -204,7 +212,11 @@ async function ownOpenRound(req: Request, roundId: string) {
   if (r.verifierId !== req.user!.userId) throw forbidden("Only the verifier who opened this round can work on it");
   if (r.status !== "open") throw new AppError(409, "INVALID_TRANSITION", "This round is already closed");
   const i = await Inventory.findById(r.inventoryId).select("status").lean();
-  if (i?.status !== "pending") throw new AppError(409, "CONFLICT", "The listing is no longer waiting for review; start a new round when it is resubmitted");
+  if ((r.kind ?? "first") === "reverify") {
+    if (i?.status !== "approved") throw new AppError(409, "CONFLICT", "The listing is no longer live; this re-verification round can't continue");
+  } else if (i?.status !== "pending") {
+    throw new AppError(409, "CONFLICT", "The listing is no longer waiting for review; start a new round when it is resubmitted");
+  }
   return r;
 }
 
@@ -233,8 +245,8 @@ export async function decideRound(req: Request, cfg: Config, roundId: string, d:
     const codes = ((await getSetting("verifier.reject_reasons")) ?? []) as string[];
     if (!codes.includes(d.reasonCode!)) throw badRequest("Pick a reason from the list", { fieldErrors: { reasonCode: ["Pick a reason from the list"] } });
   }
-  const cycle = Number(await getSetting("reverify.cycle_days"));
-  const nextDue = d.result === "approved" ? new Date(toDay(todayIST()) + cycle * dayMs) : null;
+  if ((r.kind ?? "first") === "reverify") return decideReverifyRound(req, r, d);
+  const nextDue = d.result === "approved" ? await nextDueFromToday() : null;
   return withTransaction(async (session) => {
     const decision = d.result === "approved" ? "approve" : d.result === "rejected" ? "reject" : "correction";
     const reason = d.result === "approved" ? (d.remarks ?? null) : `${d.reasonCode}: ${d.remarks}`;
@@ -247,5 +259,43 @@ export async function decideRound(req: Request, cfg: Config, roundId: string, d:
     if (!closed) throw new AppError(409, "CONFLICT", "This round changed; refresh and try again");
     await audit(req, { action: `asset_verification.${d.result}`, entity: "asset_verification", entityId: r._id, after: { inventoryId: r.inventoryId, result: d.result, reasonCode: d.reasonCode ?? null, nextDue: nextDue ? fromDay(nextDue.getTime()) : null }, reason: d.remarks ?? null }, session);
     return { round: toRoundView(closed), listing: listing.view };
+  });
+}
+
+/**
+ * V1.17: a re-verification round on a live listing. Approve (every item passed) starts a new cycle and the listing
+ * stays live; a correction keeps the due date and tells the vendor what to fix. Reject isn't offered here: a live
+ * listing that must leave the marketplace is suspended from Admin → Listings, which keeps its own reason and audit.
+ */
+async function decideReverifyRound(req: Request, r: AssetVerificationDoc, d: RoundDecisionInput) {
+  if (d.result === "rejected") throw new AppError(409, "INVALID_TRANSITION", "A re-verification can be approved or sent for correction; suspend the listing if it must leave the marketplace");
+  return withTransaction(async (session) => {
+    const nextDue = d.result === "approved" ? await scheduleAfterApproval(r.inventoryId, r.vendorId, session, r._id) : null;
+    if (d.result === "correction_requested") {
+      await AssetReverify.updateOne({ _id: r.inventoryId }, { $set: { requestedAt: null, requestedBy: null, requestSource: null, requestReason: null } }, { session });
+    }
+    const closed = await AssetVerification.findOneAndUpdate(
+      { _id: r._id, status: "open" },
+      { $set: { status: d.result, reasonCode: d.reasonCode ?? null, remarks: d.remarks ?? null, decidedAt: new Date(), nextDue } },
+      { returnDocument: "after", session },
+    ).lean<AssetVerificationDoc>();
+    if (!closed) throw new AppError(409, "CONFLICT", "This round changed; refresh and try again");
+    await audit(req, { action: `asset_verification.${d.result}`, entity: "asset_verification", entityId: r._id, after: { inventoryId: r.inventoryId, kind: "reverify", result: d.result, reasonCode: d.reasonCode ?? null, nextDue: nextDue ? fromDay(nextDue.getTime()) : null }, reason: d.remarks ?? null }, session);
+    return closed;
+  }).then(async (closed) => {
+    const [inv, vUser, sched] = await Promise.all([
+      Inventory.findById(r.inventoryId).lean<InventoryDoc>(),
+      User.findOne({ orgId: r.vendorId }).select("_id email mobile").lean(),
+      AssetReverify.findById(r.inventoryId).select("dueOn").lean(),
+    ]);
+    if (vUser && d.result === "correction_requested") {
+      await notify("reverify.correction", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], {
+        inventoryId: r.inventoryId,
+        title: inv?.title ?? "",
+        reason: `${d.reasonCode}: ${d.remarks}`,
+        dueOn: sched?.dueOn ? fromDay(sched.dueOn.getTime()) : "the due date",
+      });
+    }
+    return { round: toRoundView(closed), listing: toOwnerView(inv!) };
   });
 }

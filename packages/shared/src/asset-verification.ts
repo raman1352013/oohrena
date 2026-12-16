@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { PhotoKind } from "./inventory";
 import type { PermitView } from "./permit";
 import type { SiteGpsView } from "./site-gps";
+import type { ReverifyItem, RoundKind } from "./reverification";
 
 /**
  * V1.13 — listing verification rounds and the verifier console (Vendor Blueprint).
@@ -79,6 +80,8 @@ export type VerificationRoundView = {
   roundId: string;
   inventoryId: string;
   roundNo: number;
+  /** V1.17: "reverify" when the round re-checks a live listing (the listing stays live while it runs). */
+  kind: RoundKind;
   method: VerifyMethod;
   verifierId: string;
   status: RoundStatus;
@@ -138,6 +141,8 @@ export type VerifyCaseView = {
   rejectReasons: string[];
   /** D11: approval only through a passed round. */
   checklistRequired: boolean;
+  /** V1.17 re-verification schedule of this listing. */
+  reverify: ReverifyItem | null;
 };
 
 /** True when every checklist item is marked pass. */

@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import {
   PERMIT_STATE_LABEL,
   PHOTO_KIND_LABEL,
+  REVERIFY_STATE_LABEL,
+  ROUND_KIND_LABEL,
   RISK_FLAG_LABEL,
   ROUND_STATUS_LABEL,
   SITE_GPS_STATE_LABEL,
@@ -13,6 +15,7 @@ import {
   type AttrDef,
   type CategoryId,
   reasonLabel,
+  type ReverifyItem,
   type VerificationRoundView,
   type VerifyCaseView,
   type VerifyItem,
@@ -21,22 +24,47 @@ import {
 import { fmtDate, fmtDay, inr, latlng, selectCls } from "@/lib/format";
 import { useSession } from "@/lib/auth";
 import {
+  useAdminAskReverify,
   useDecideRound,
   useMarkItem,
+  useReverifyQueue,
+  useStartReverifyCycle,
   useStartRound,
   useVerifyCase,
   useVerifyQueue,
 } from "@/lib/verifier-api";
+import { ask } from "@/components/app/ask";
 import { FormError } from "@/components/app/AuthShell";
 import { Btn, ChipGroup, Empty, KCard, Loading, Photo, Pill, Row } from "@/components/app/kit";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-/** V1.13: pending listings by SLA, then one listing's declared data beside its evidence, with a Pass/Fail round. */
+/**
+ * V1.13: pending listings by SLA, then one listing's declared data beside its evidence, with a Pass/Fail round.
+ * V1.17: a second queue of live listings due for re-verification.
+ */
 export function VerifierConsole() {
-  const q = useVerifyQueue();
   const [open, setOpen] = useState<string>();
+  const [view, setView] = useState<"new" | "reverify">("new");
   if (open) return <VerifyCase inventoryId={open} onBack={() => setOpen(undefined)} />;
+  return (
+    <div className="space-y-4">
+      <ChipGroup
+        label="Queue"
+        value={view}
+        onChange={setView}
+        options={[
+          { id: "new", label: "New listings" },
+          { id: "reverify", label: "Re-verification" },
+        ]}
+      />
+      {view === "new" ? <NewQueue onOpen={setOpen} /> : <ReverifyQueue onOpen={setOpen} />}
+    </div>
+  );
+}
+
+function NewQueue({ onOpen: setOpen }: { onOpen: (id: string) => void }) {
+  const q = useVerifyQueue();
   return (
     <KCard
       title="Listings waiting for verification"
@@ -98,6 +126,153 @@ export function VerifierConsole() {
   );
 }
 
+function reverifyDue(i: ReverifyItem) {
+  if (i.daysLeft === null) return "No date";
+  if (i.daysLeft < 0) return `Was due ${fmtDay(i.dueOn)}`;
+  if (i.daysLeft === 0) return "Due today";
+  return `Due ${fmtDay(i.dueOn)} · ${i.daysLeft} days`;
+}
+
+function ReverifyQueue({ onOpen }: { onOpen: (id: string) => void }) {
+  const q = useReverifyQueue();
+  const role = useSession().data?.role;
+  const cycle = useStartReverifyCycle();
+
+  async function startCycle(n: number) {
+    const r = await ask({
+      title: `Start re-verification for ${n} older listing${n === 1 ? "" : "s"}`,
+      action: "Start",
+      body: `Each gets a due date ${q.data?.cycleDays ?? 90} days from today. Nothing leaves the marketplace now.`,
+    });
+    if (!r) return;
+    cycle.mutate(r.reason, {
+      onSuccess: (d) => toast.success(`${d.started} listings due ${fmtDay(d.dueOn)}`),
+      onError: (x) => toast.error(x.message),
+    });
+  }
+
+  return (
+    <KCard
+      title="Live listings to re-verify"
+      right={
+        <>
+          {q.data && <Pill tone="neutral">{q.data.items.length}</Pill>}
+          {role === "admin" && !!q.data?.withoutDate && (
+            <Btn
+              size="sm"
+              variant="secondary"
+              loading={cycle.isPending}
+              onClick={() => void startCycle(q.data.withoutDate)}
+            >
+              {q.data.withoutDate} without a date
+            </Btn>
+          )}
+        </>
+      }
+      bodyClass="p-0"
+    >
+      {q.isLoading ? (
+        <div className="p-5">
+          <Loading />
+        </div>
+      ) : q.isError ? (
+        <div className="p-5">
+          <FormError message={q.error.message} />
+        </div>
+      ) : !q.data?.items.length ? (
+        <Empty title={`Nothing due in the next ${q.data?.windowDays ?? 30} days`} />
+      ) : (
+        <ul className="divide-y divide-line">
+          {q.data.items.map((r) => (
+            <li key={r.inventoryId}>
+              <button
+                type="button"
+                onClick={() => onOpen(r.inventoryId)}
+                className="w-full text-left px-5 py-3 hover:bg-muted/50 flex flex-wrap items-center gap-x-4 gap-y-1"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium text-ink truncate">{r.title}</div>
+                  <div className="text-[12px] text-mute">
+                    {r.inventoryId} · {r.city} · {r.vendorName ?? r.vendorId}
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {r.state === "expired" && <Pill tone="danger">Expired</Pill>}
+                  {r.requestedAt && (
+                    <Pill tone="saffron">
+                      Asked by {r.requestSource === "admin" ? "Admin" : "vendor"}
+                    </Pill>
+                  )}
+                  {r.openRound && <Pill tone="saffron">In progress</Pill>}
+                </div>
+                <div
+                  className={cn(
+                    "text-[12px] w-40 text-right",
+                    r.daysLeft !== null && r.daysLeft <= 7
+                      ? "text-destructive font-medium"
+                      : "text-mute",
+                  )}
+                >
+                  {reverifyDue(r)}
+                </div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </KCard>
+  );
+}
+
+function ReverifyPanel({ c }: { c: VerifyCaseView }) {
+  const r = c.reverify;
+  const askFor = useAdminAskReverify();
+  if (!r) return null;
+  const live = c.listing.status === "approved";
+
+  async function request() {
+    const a = await ask({
+      title: `Ask for re-verification of ${c.listing.inventoryId}`,
+      action: "Ask",
+      body: "The vendor is told. The listing stays live while it is checked.",
+    });
+    if (!a) return;
+    askFor.mutate(
+      { inventoryId: c.listing.inventoryId, reason: a.reason },
+      { onError: (x) => toast.error(x.message) },
+    );
+  }
+
+  return (
+    <KCard
+      title="Re-verification"
+      right={
+        <Pill tone={r.state === "expired" ? "danger" : r.state === "due_soon" ? "hold" : "neutral"}>
+          {REVERIFY_STATE_LABEL[r.state]}
+        </Pill>
+      }
+    >
+      <Row k="Due" v={r.dueOn ? reverifyDue(r) : "No date yet"} />
+      {r.requestedAt && (
+        <Row
+          k="Asked"
+          v={`${r.requestSource === "admin" ? "Admin" : "Vendor"} · ${fmtDate(r.requestedAt)}${r.requestReason ? ` · ${r.requestReason}` : ""}`}
+        />
+      )}
+      {live && !r.requestedAt && !r.openRound && (
+        <Btn
+          size="sm"
+          variant="secondary"
+          loading={askFor.isPending}
+          onClick={() => void request()}
+        >
+          Ask for re-verification
+        </Btn>
+      )}
+    </KCard>
+  );
+}
+
 function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () => void }) {
   const q = useVerifyCase(inventoryId);
   const me = useSession().data;
@@ -123,6 +298,7 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
   const open = c.rounds.find((r) => r.status === "open");
   const mine = !!open && open.verifierId === me?.userId;
   const pending = c.listing.status === "pending";
+  const live = c.listing.status === "approved";
 
   return (
     <div className="space-y-4">
@@ -144,6 +320,8 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
         <Evidence c={c} />
       </div>
 
+      <ReverifyPanel c={c} />
+
       {open ? (
         mine ? (
           <RoundPanel round={open} reasons={c.rejectReasons} />
@@ -152,8 +330,8 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
             <p className="text-mute">Another verifier has a round open on this listing.</p>
           </KCard>
         )
-      ) : pending ? (
-        <KCard title="Start verification">
+      ) : pending || live ? (
+        <KCard title={live ? "Start re-verification" : "Start verification"}>
           <div className="space-y-3">
             <ChipGroup
               label="Method"
@@ -192,7 +370,9 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
                   key={r.roundId}
                   className="px-5 py-3 text-[13px] flex flex-wrap gap-x-3 gap-y-1"
                 >
-                  <span className="font-medium">Round {r.roundNo}</span>
+                  <span className="font-medium">
+                    {ROUND_KIND_LABEL[r.kind]} {r.roundNo}
+                  </span>
                   <Pill
                     tone={
                       r.status === "approved"
@@ -314,6 +494,7 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
   const [remarks, setRemarks] = useState("");
   const [err, setErr] = useState<string>();
   const ready = allItemsPass(round.checklist);
+  const reverify = round.kind === "reverify";
 
   function set(item: VerifyItem, r: "pass" | "fail") {
     const note = notes[item]?.trim();
@@ -340,7 +521,7 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
 
   return (
     <KCard
-      title={`Round ${round.roundNo} · ${VERIFY_METHOD_LABEL[round.method]}`}
+      title={`${ROUND_KIND_LABEL[round.kind]} round ${round.roundNo} · ${VERIFY_METHOD_LABEL[round.method]}`}
       right={<span className="text-[12px] text-mute">Started {fmtDate(round.startedAt)}</span>}
     >
       <ul className="divide-y divide-line">
@@ -384,7 +565,7 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
           options={[
             { id: "approved", label: "Approve", disabled: !ready },
             { id: "correction_requested", label: "Ask for correction" },
-            { id: "rejected", label: "Reject" },
+            ...(reverify ? [] : [{ id: "rejected" as const, label: "Reject" }]),
           ]}
         />
         {!ready && result === "approved" && (
@@ -421,7 +602,9 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
           onClick={submit}
         >
           {result === "approved"
-            ? "Approve listing"
+            ? reverify
+              ? "Confirm re-verification"
+              : "Approve listing"
             : result === "rejected"
               ? "Reject listing"
               : "Send for correction"}

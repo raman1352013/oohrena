@@ -2,14 +2,13 @@ import crypto from "node:crypto";
 import os from "node:os";
 import { JobLock, JobRun } from "../models/job-runner.js";
 import { Quote, WorkOrder } from "../models/booking.js";
-import { Inventory } from "../models/inventory.js";
 import { audit } from "../lib/audit.js";
 import { logger } from "../lib/logger.js";
 import { runAllClearSla } from "./all-clear.js";
 import { expireHolds } from "./availability.js";
 import { runPermitExpiry } from "./permit.js";
+import { runReverification } from "./reverification.js";
 import { runStartWithoutInstall } from "./start-alert.js";
-import { getSetting } from "./settings.js";
 
 export const DEFAULT_INSTANCE_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString("hex")}`;
 
@@ -180,24 +179,12 @@ export function registerDefaultJobs() {
     },
   });
 
-  // 3. reverify_reminder: daily, reminds vendors of listings approaching re-verification deadline
+  // 3. reverify_reminder: daily, V1.17 reminders before the re-verification due date, then Expired past it
   registerJob({
     name: "reverify_reminder",
     intervalMs: 24 * 60 * 60 * 1000,
     lockTtlMs: 30 * 60 * 1000,
-    handler: async () => {
-      const cycleDays = (await getSetting("reverify.cycle_days")) ?? 90;
-      const reminders = (await getSetting("reverify.reminders")) ?? [30, 14, 7, 1];
-      const now = new Date();
-      // Find verified listings that have reverifyAt or verifiedAt set
-      const thresholdDate = new Date(now.getTime() + Math.max(...reminders) * 86400_000);
-      const listings = await Inventory.find({
-        status: "approved",
-        dataType: "VERIFIED",
-        reverifyAt: { $lte: thresholdDate, $gt: now },
-      }).select("_id vendorId reverifyAt").lean();
-      return { processedCount: listings.length };
-    },
+    handler: () => runReverification(),
   });
 
   // 4. permit_expiry_check: daily, checks permits / licenses expiring soon

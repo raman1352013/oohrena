@@ -1,4 +1,4 @@
-import type { PhotoKind, SiteGpsView } from "@oohrena/shared";
+import type { PhotoKind, ReverifyItem, ReverifyOverview, SiteGpsView } from "@oohrena/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   VendorProfileInput,
@@ -254,6 +254,22 @@ export const useSubmitListing = () =>
   useInventoryMutation((id: string) =>
     api<Listing>(`/vendors/me/inventory/${id}/submit`, { body: {} }),
   );
+/* ---------- V1.17 re-verification ---------- */
+export const useMyReverification = () =>
+  useQuery({
+    queryKey: ["reverify", "mine"],
+    queryFn: () => api<ReverifyOverview>("/vendors/me/inventory/reverification"),
+  });
+export function useAskReverification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      api<ReverifyItem>(`/vendors/me/inventory/${id}/reverification-request`, {
+        body: note ? { note } : {},
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["reverify"] }),
+  });
+}
 /* ---------- Public profile (what /v/<VendorID> shows) ---------- */
 export function useVendorProfile() {
   return useQuery({

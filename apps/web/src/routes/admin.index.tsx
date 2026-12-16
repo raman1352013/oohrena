@@ -22,6 +22,7 @@ import { ServiceWorkOrders } from "@/components/app/admin/ServiceWorkOrders";
 import { OwnershipAdmin, RateCardsAdmin, ServiceCatalogueAdmin } from "@/components/app/admin/PartnerNetworkAdmin";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
+import { VerifierConsole } from "@/components/app/admin/VerifierConsole";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -37,6 +38,7 @@ const TITLES = {
   campaigns: "Campaigns",
   inventory: "Inventory",
   listings: "Listings",
+  verify: "Verify listings",
   permits: "Permits",
   proofs: "Proofs",
   allclear: "All Clear",
@@ -159,6 +161,7 @@ function AdminTower() {
       {tab === "vendors" && <VendorKycQueue />}
       {tab === "proofs" && <ProofQueue />}
       {tab === "allclear" && <AdminAllClear />}
+      {tab === "verify" && <VerifierConsole />}
       {tab === "permits" && <AdminPermits />}
       {tab === "monitoring" && <AdminMonitoring />}
       {tab === "issues" && <IssueTracker />}

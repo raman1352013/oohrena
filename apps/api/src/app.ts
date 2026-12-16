@@ -19,6 +19,7 @@ import { publicRoutes } from "./routes/public.js";
 import { fileRoutes } from "./routes/files.js";
 import { adminVendorRoutes } from "./routes/admin-vendors.js";
 import { adminInventoryRoutes } from "./routes/admin-inventory.js";
+import { adminVerificationRoutes } from "./routes/admin-verification.js";
 import { availabilityRequestRoutes, holdRoutes } from "./routes/availability.js";
 import { adminLeadRoutes, leadRoutes, shortlistRoutes } from "./routes/leads.js";
 import { adminTowerRoutes } from "./routes/admin-tower.js";
@@ -129,6 +130,7 @@ export function createApp(cfg: Config) {
   v1.use("/asset-ownership", assetOwnershipRoutes());
   v1.use("/admin", adminUserRoutes(cfg));
   v1.use("/admin", adminSystemRoutes(cfg));
+  v1.use("/admin/verifications", adminVerificationRoutes(cfg));
   v1.use("/admin", adminInventoryRoutes(cfg));
   v1.use("/admin", adminLeadRoutes());
   v1.use("/admin", adminTowerRoutes(cfg));

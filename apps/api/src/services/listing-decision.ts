@@ -1,0 +1,78 @@
+import type { Request } from "express";
+import type { ClientSession } from "mongoose";
+import { LISTING_TRANSITIONS, fromDay, todayIST, type ListingStatus } from "@oohrena/shared";
+import type { Config } from "../config.js";
+import { audit } from "../lib/audit.js";
+import { AppError, notFound } from "../lib/errors.js";
+import { User, Vendor } from "../models/foundation.js";
+import { Inventory, type InventoryDoc } from "../models/inventory.js";
+import { AssetOwnership } from "../models/partner-network.js";
+import { AssetVerification } from "../models/asset-verification.js";
+import { toOwnerView, writeHistory } from "./inventory.js";
+import { notify } from "./notifications.js";
+import { assertPermitValidToday } from "./permit.js";
+import { assertGpsReady } from "./site-gps.js";
+
+export type ListingDecision = "approve" | "reject" | "suspend" | "reinstate" | "correction";
+const NEXT: Record<ListingDecision, ListingStatus> = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "approved", correction: "correction_requested" };
+export const roundTo100 = (n: number) => Math.round(n / 100) * 100;
+
+/**
+ * Admin decision on a listing (moved here from routes/admin-inventory.ts so the V1.13 verifier console uses the
+ * same gates): approve needs approved KYC, a valid permit, ready GPS and a declared owner. Runs inside the caller's
+ * transaction. `fromRound` is set when the decision comes from a verification round; otherwise any open round
+ * for the listing is cancelled, because the listing has left the state it was being verified in.
+ */
+export async function decideListing(
+  req: Request,
+  cfg: Config,
+  inventoryId: string,
+  d: { decision: ListingDecision; reason?: string | null; indicativePrice?: number },
+  session: ClientSession,
+  fromRound?: string,
+) {
+  const { decision, indicativePrice } = d;
+  const reason = d.reason ?? null;
+  const i = await Inventory.findById(inventoryId).session(session).lean<InventoryDoc>();
+  if (!i) throw notFound("Listing not found");
+  const from = i.status as ListingStatus;
+  const to = NEXT[decision];
+  if (!LISTING_TRANSITIONS[from].includes(to)) throw new AppError(409, "INVALID_TRANSITION", `Can't ${decision} a listing that is ${from}`);
+  if (to === "approved") {
+    const v = await Vendor.findById(i.vendorId).session(session).lean();
+    if (v?.kycStatus !== "approved") throw new AppError(409, "CONFLICT", "Approve the vendor's KYC before approving their listings");
+    await assertPermitValidToday(i._id, session);
+    // V1.9: a new listing needs its GPS captured, and a typed or far pin needs a field check first.
+    if (decision === "approve") await assertGpsReady(i, session);
+    // T-015: ownership or a valid owner authorisation must be on record (P-2), never rejected.
+    const own = await AssetOwnership.findById(i._id).session(session).lean();
+    if (!own) throw new AppError(409, "CONFLICT", "Declare who owns this site (Site ownership) before approving it");
+    if (own.status === "rejected") throw new AppError(409, "CONFLICT", "The ownership declaration for this site was rejected; it can't be approved");
+    if (own.ownerType === "third_party" && own.authorisedUntil && fromDay(own.authorisedUntil.getTime()) < todayIST()) {
+      throw new AppError(409, "CONFLICT", `The owner's authorisation ended on ${fromDay(own.authorisedUntil.getTime())}`);
+    }
+  }
+  const set: Record<string, unknown> = { status: to, statusReason: reason };
+  if (to === "approved") {
+    set.approvedBy = req.user!.userId;
+    set.approvedAt = new Date();
+    set.indicativePrice = indicativePrice ?? i.indicativePrice ?? roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100));
+    // Approval verifies a real listing unless an admin has explicitly marked it as DEMO.
+    if (i.dataType !== "DEMO") set.dataType = "VERIFIED";
+  }
+  const updated = await Inventory.findOneAndUpdate({ _id: i._id, status: from }, { $set: set }, { returnDocument: "after", session }).lean<InventoryDoc>();
+  if (!updated) throw new AppError(409, "CONFLICT", "Listing changed while deciding; refresh and try again");
+  const changes = [{ field: "status", old: from, new: to }];
+  if (set.indicativePrice !== undefined && set.indicativePrice !== i.indicativePrice) changes.push({ field: "indicativePrice", old: (i.indicativePrice ?? null) as never, new: set.indicativePrice as never });
+  if (set.dataType && set.dataType !== i.dataType) changes.push({ field: "dataType", old: (i.dataType ?? null) as never, new: set.dataType as never });
+  await writeHistory(i._id, changes, req.user!.userId, i.version, session);
+  await audit(req, { action: `inventory.${decision}`, entity: "inventory", entityId: i._id, before: { status: from, indicativePrice: i.indicativePrice ?? null, dataType: i.dataType ?? null }, after: { status: to, indicativePrice: updated.indicativePrice ?? null, dataType: updated.dataType ?? null, roundId: fromRound ?? null }, reason }, session);
+  if (!fromRound) {
+    await AssetVerification.updateOne({ inventoryId: i._id, status: "open" }, { $set: { status: "cancelled", decidedAt: new Date(), remarks: `Listing ${to} outside the console` } }, { session });
+  }
+  const vUser = await User.findOne({ orgId: i.vendorId }).select("_id email mobile").session(session).lean();
+  if (vUser) {
+    await notify("inventory.decision", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], { inventoryId: i._id, status: to, reason: reason ?? "" });
+  }
+  return { before: i, updated, view: toOwnerView(updated) };
+}

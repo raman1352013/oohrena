@@ -1,5 +1,5 @@
 import { Schema, model, type InferSchemaType } from "mongoose";
-import { ROUND_STATUSES, VERIFY_ITEMS, VERIFY_ITEM_RESULTS, VERIFY_METHODS } from "@oohrena/shared";
+import { ROUND_KINDS, ROUND_STATUSES, VERIFY_ITEMS, VERIFY_ITEM_RESULTS, VERIFY_METHODS } from "@oohrena/shared";
 
 /**
  * V1.13 listing verification round (Vendor Blueprint `asset_verifications`). Keyed by inventoryId + roundNo,
@@ -21,6 +21,8 @@ const assetVerificationSchema = new Schema(
     inventoryId: { type: String, required: true },
     vendorId: { type: String, required: true, index: true },
     roundNo: { type: Number, required: true },
+    /** V1.17: "reverify" when the round re-checks a live (approved) listing. Older rounds read as "first". */
+    kind: { type: String, enum: ROUND_KINDS, default: "first" },
     method: { type: String, enum: VERIFY_METHODS, required: true },
     verifierId: { type: String, required: true },
     status: { type: String, enum: ROUND_STATUSES, required: true },

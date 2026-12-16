@@ -19,7 +19,8 @@ import { requireVendorRole } from "../middleware/auth.js";
 import { Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { activeFilter, addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import { AvailabilityBlock } from "../models/availability.js";
-import { permitInput, photoKindInput, siteGpsInput, type PhotoKind, type SiteGpsInput } from "@oohrena/shared";
+import { permitInput, photoKindInput, reverifyRequestInput, siteGpsInput, type PhotoKind, type ReverifyRequestInput, type SiteGpsInput } from "@oohrena/shared";
+import { ownLiveListing, requestReverify, reverifyOverview } from "../services/reverification.js";
 import { getSiteGpsView, saveSiteGps } from "../services/site-gps.js";
 import { SiteGps } from "../models/site-gps.js";
 import { getPermitView, savePermit } from "../services/permit.js";
@@ -140,6 +141,19 @@ export function vendorInventoryRoutes(cfg: Config) {
    * VBCC Basic dashboard: what each own site is today — booked (OOHRENA or external), maintenance or not available.
    * Declared before /:id so "status-today" is never read as a listing ID.
    */
+  /** V1.17: the vendor's live listings with their re-verification date, soonest first. */
+  r.get("/reverification", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {
+    const v = await currentVendor(req);
+    res.json({ data: await reverifyOverview(v._id) });
+  });
+
+  /** V1.17: evidence updated (photos, permit) — ask for re-verification. The listing stays live meanwhile. */
+  r.post("/:id/reverification-request", requireVendorRole("owner", "manager"), validateBody(reverifyRequestInput), async (req, res) => {
+    const v = await currentVendor(req);
+    const i = await ownLiveListing(v._id, String(req.params.id));
+    res.json({ data: await requestReverify(req, i, "vendor", (req.body as ReverifyRequestInput).note ?? null) });
+  });
+
   r.get("/status-today", requireVendorRole("owner", "manager", "accounts"), async (req, res) => {
     const v = await currentVendor(req);
     const t = todayIST();

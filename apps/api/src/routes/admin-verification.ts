@@ -1,9 +1,23 @@
 import { Router } from "express";
-import { checklistMarkInput, roundDecisionInput, startRoundInput, type ChecklistMarkInput, type RoundDecisionInput, type StartRoundInput } from "@oohrena/shared";
+import {
+  adminReverifyRequestInput,
+  checklistMarkInput,
+  roundDecisionInput,
+  startReverifyCycleInput,
+  startRoundInput,
+  type AdminReverifyRequestInput,
+  type ChecklistMarkInput,
+  type RoundDecisionInput,
+  type StartReverifyCycleInput,
+  type StartRoundInput,
+} from "@oohrena/shared";
 import type { Config } from "../config.js";
-import { requirePermission } from "../middleware/auth.js";
+import { requirePermission, requireRole } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
 import { decideRound, markItem, startRound, verifyCase, verifyQueue } from "../services/asset-verification.js";
+import { notFound } from "../lib/errors.js";
+import { Inventory, type InventoryDoc } from "../models/inventory.js";
+import { requestReverify, reverifyOverview, startCycleForUndated } from "../services/reverification.js";
 
 /** V1.13 verifier console: queue, case view, rounds with a Pass/Fail checklist. Admin and verifier roles. */
 export function adminVerificationRoutes(cfg: Config) {
@@ -12,6 +26,23 @@ export function adminVerificationRoutes(cfg: Config) {
 
   r.get("/queue", async (_req, res) => {
     res.json({ data: await verifyQueue() });
+  });
+
+  /** V1.17: live listings due for re-verification, asked for, or expired because the date passed. */
+  r.get("/reverification", async (_req, res) => {
+    res.json({ data: await reverifyOverview() });
+  });
+
+  /** V1.17: ask for re-verification now (for example after a buyer complaint); a reason is required. */
+  r.post("/listings/:id/reverification-request", validateBody(adminReverifyRequestInput), async (req, res) => {
+    const i = await Inventory.findById(String(req.params.id)).lean<InventoryDoc>();
+    if (!i) throw notFound("Listing not found");
+    res.json({ data: await requestReverify(req, i, "admin", (req.body as AdminReverifyRequestInput).reason) });
+  });
+
+  /** V1.17: give live listings approved before V1.17 their first due date (today + reverify.cycle_days). Admin only. */
+  r.post("/reverification/start-cycle", requireRole("admin"), validateBody(startReverifyCycleInput), async (req, res) => {
+    res.json({ data: await startCycleForUndated(req, (req.body as StartReverifyCycleInput).reason) });
   });
 
   r.get("/listings/:id", async (req, res) => {

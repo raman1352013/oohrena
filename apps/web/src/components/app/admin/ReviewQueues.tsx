@@ -29,6 +29,7 @@ import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { SiteGpsPill, gpsDetail } from "@/components/app/SiteGps";
 import { useGpsFieldCheck } from "@/lib/site-gps-api";
+import { useAdminAskReverify } from "@/lib/verifier-api";
 import { KycPill, ListingPill } from "@/components/app/status";
 import { fmtDate } from "@/lib/format";
 import {
@@ -574,6 +575,7 @@ export function ListingReviewQueue({
   const decide = useListingDecision();
   const setType = useSetDataType();
   const gpsCheck = useGpsFieldCheck();
+  const askReverify = useAdminAskReverify();
   async function fieldCheck(l: AdminListing) {
     const r = await ask({
       title: `GPS field check · ${l.inventoryId}`,
@@ -607,6 +609,23 @@ export function ListingReviewQueue({
   const rows = effectiveVendor
     ? allRows.filter((l) => l.vendor?.vendorId === effectiveVendor)
     : allRows;
+
+  /** V1.17: send a live listing to the re-verification queue (for example after a buyer complaint). */
+  const handleReverify = async (l: AdminListing) => {
+    const r = await ask({
+      title: `Ask for re-verification of ${l.inventoryId}`,
+      action: "Ask",
+      body: "The vendor is told. The listing stays live while it is checked.",
+    });
+    if (!r) return;
+    askReverify.mutate(
+      { inventoryId: l.inventoryId, reason: r.reason },
+      {
+        onSuccess: () => toast.success("Added to the re-verification queue"),
+        onError: (x) => toast.error(x.message),
+      },
+    );
+  };
 
   const handleDemo = async (l: AdminListing, dataType: "DEMO" | "VERIFIED") => {
     const r = await ask({
@@ -866,6 +885,13 @@ export function ListingReviewQueue({
                   onClick={() => setDlg({ l, decision: "suspend" })}
                 >
                   Suspend
+                </Btn>
+                <Btn
+                  variant="secondary"
+                  className="h-8 px-2.5 text-[12px]"
+                  onClick={() => void handleReverify(l)}
+                >
+                  Re-verify
                 </Btn>
                 <Btn
                   variant="secondary"

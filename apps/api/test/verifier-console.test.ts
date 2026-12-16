@@ -98,7 +98,10 @@ describe("V1.13 verifier console", () => {
     expect(await AuditLog.exists({ action: "inventory.approve", entityId: id })).toBeTruthy();
 
     expect((await mark(roundId, "photos", "pass")).status).toBe(409); // round closed
-    expect((await start(id)).status).toBe(409); // listing no longer pending
+    // V1.17: a live listing now gets a re-verification round instead of a second first round.
+    const again = await start(id);
+    expect(again.status, JSON.stringify(again.body)).toBe(201);
+    expect(again.body.data.kind).toBe("reverify");
   });
 
   it("reject and correction need a listed reason code + comment; the vendor sees the reason", async () => {
@@ -110,6 +113,7 @@ describe("V1.13 verifier console", () => {
     expect(d.body.data.listing.status).toBe("correction_requested");
     const mine = await request(app).get(`/api/v1/vendors/me/inventory/${id}`).set(bearer(vendor.token));
     expect(mine.body.data.statusReason).toContain("Add a clear day photo");
+    expect((await start(id)).status).toBe(409); // neither waiting for review nor live
 
     // Vendor resubmits → round 2 starts fresh.
     expect((await request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendor.token))).status).toBe(200);

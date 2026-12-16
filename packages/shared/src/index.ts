@@ -23,6 +23,7 @@ export * from "./all-clear";
 export * from "./monitoring";
 export * from "./verification";
 export * from "./asset-verification";
+export * from "./reverification";
 export * from "./proof-report";
 export * from "./permit";
 export * from "./site-gps";

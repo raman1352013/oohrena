@@ -90,7 +90,11 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
 
   return (
     <div className="max-w-[1216px] mx-auto p-4 md:p-8 space-y-5">
-      <Link to="/admin" search={{ tab: "inbox" }} className="text-[13px] text-mute flex items-center gap-1 hover:text-ink">
+      <Link
+        to="/admin"
+        search={{ tab: "inbox" }}
+        className="text-[13px] text-mute flex items-center gap-1 hover:text-ink"
+      >
         <ArrowLeft size={14} />
         Inbox
       </Link>
@@ -152,7 +156,9 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
             v={
               <span className="inline-flex items-center gap-2">
                 {l.contact?.mobile ?? "—"}
-                {l.contact?.mobile && !MOBILE_RE.test(l.contact.mobile.replace(/[\s-]/g, "")) && <Pill tone="danger">Invalid mobile</Pill>}
+                {l.contact?.mobile && !MOBILE_RE.test(l.contact.mobile.replace(/[\s-]/g, "")) && (
+                  <Pill tone="danger">Invalid mobile</Pill>
+                )}
               </span>
             }
           />
@@ -753,7 +759,8 @@ function QuoteEditor({
         </div>
         {!!l.budget && preview.total > l.budget && (
           <Notice tone="hold">
-            Total {inr(preview.total)} is {inr(preview.total - l.budget)} above the client's budget of {inr(l.budget)}
+            Total {inr(preview.total)} is {inr(preview.total - l.budget)} above the client's budget
+            of {inr(l.budget)}
           </Notice>
         )}
         <div className="space-y-1.5">

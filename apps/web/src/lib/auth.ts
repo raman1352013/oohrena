@@ -32,9 +32,15 @@ export const ROUTE_ROLES: { prefix: string; roles: readonly Role[] }[] = [
   { prefix: "/vendor", roles: ["vendor"] },
   { prefix: "/finance", roles: ["finance"] },
   { prefix: "/partner", roles: ["growth_partner"] },
-  { prefix: "/reports", roles: ["admin", "finance", "client", "vendor", "growth_partner", "verifier", "ops", "auditor"] },
+  {
+    prefix: "/reports",
+    roles: ["admin", "finance", "client", "vendor", "growth_partner", "verifier", "ops", "auditor"],
+  },
   { prefix: "/print", roles: ["admin", "finance", "client"] },
-  { prefix: "/account", roles: ["admin", "finance", "client", "vendor", "growth_partner", "verifier", "ops", "auditor"] },
+  {
+    prefix: "/account",
+    roles: ["admin", "finance", "client", "vendor", "growth_partner", "verifier", "ops", "auditor"],
+  },
 ];
 /** Only same-app paths are accepted as a post-login destination. */
 export const safeRedirect = (v: unknown) =>

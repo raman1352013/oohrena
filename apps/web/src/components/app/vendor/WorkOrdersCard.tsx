@@ -130,7 +130,8 @@ function WorkOrderBlock({ w }: { w: WorkOrderView }) {
       </div>
       {w.items.map((i) => (
         <div key={i.inventoryId} className="text-[12px]">
-          <span className="font-mono">{i.inventoryId}</span> · <b>{i.title}</b>, {i.city} · {dayRange(i.from, i.to)}
+          <span className="font-mono">{i.inventoryId}</span> · <b>{i.title}</b>, {i.city} ·{" "}
+          {dayRange(i.from, i.to)}
         </div>
       ))}
       <p className="rounded-lg bg-muted px-3 py-2 whitespace-pre-line">{w.instructions}</p>
@@ -453,8 +454,18 @@ function InstallationRow({
             />
           </div>
           <div className="grid gap-3">
-            {photos("before", "Before installation (2–10: face, surroundings)", before.length, setBefore)}
-            {photos("after", "After installation (3–10: wide, close, night if lit)", after.length, setAfter)}
+            {photos(
+              "before",
+              "Before installation (2–10: face, surroundings)",
+              before.length,
+              setBefore,
+            )}
+            {photos(
+              "after",
+              "After installation (3–10: wide, close, night if lit)",
+              after.length,
+              setAfter,
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-[12px] text-mute flex items-center gap-1">

@@ -34,12 +34,26 @@ export function VendorAllClear() {
   const rest = q.data?.filter((t) => !OPEN.includes(t.status)) ?? [];
   return (
     <>
-      <KCard title="All Clear" bodyClass="divide-y divide-line" right={open.length ? <Pill tone="saffron">{open.length} to send</Pill> : undefined}>
-        {q.isPending ? <Loading /> : q.isError ? <Empty title="Couldn't load All Clear tasks" /> : !open.length ? <Empty title="No All Clear due" /> : open.map((t) => <AllClearRow key={t.allClearId} t={t} audience="vendor" />)}
+      <KCard
+        title="All Clear"
+        bodyClass="divide-y divide-line"
+        right={open.length ? <Pill tone="saffron">{open.length} to send</Pill> : undefined}
+      >
+        {q.isPending ? (
+          <Loading />
+        ) : q.isError ? (
+          <Empty title="Couldn't load All Clear tasks" />
+        ) : !open.length ? (
+          <Empty title="No All Clear due" />
+        ) : (
+          open.map((t) => <AllClearRow key={t.allClearId} t={t} audience="vendor" />)
+        )}
       </KCard>
       {rest.length > 0 && (
         <KCard title="Sent" bodyClass="divide-y divide-line">
-          {rest.map((t) => <AllClearRow key={t.allClearId} t={t} audience="vendor" />)}
+          {rest.map((t) => (
+            <AllClearRow key={t.allClearId} t={t} audience="vendor" />
+          ))}
         </KCard>
       )}
     </>
@@ -59,15 +73,40 @@ export function AdminAllClear() {
   const [view, setView] = useState<AdminView>("submitted");
   const q = useAllClears();
   const rows = (q.data ?? []).filter((t) =>
-    view === "all" ? true : view === "late" ? t.status === "overdue" || t.status === "escalated" : view === "due" ? t.status === "due" || t.status === "rejected" : t.status === "submitted",
+    view === "all"
+      ? true
+      : view === "late"
+        ? t.status === "overdue" || t.status === "escalated"
+        : view === "due"
+          ? t.status === "due" || t.status === "rejected"
+          : t.status === "submitted",
   );
-  const n = (v: AdminView) => (q.data ?? []).filter((t) => (v === "late" ? t.status === "overdue" || t.status === "escalated" : v === "submitted" ? t.status === "submitted" : false)).length;
+  const n = (v: AdminView) =>
+    (q.data ?? []).filter((t) =>
+      v === "late"
+        ? t.status === "overdue" || t.status === "escalated"
+        : v === "submitted"
+          ? t.status === "submitted"
+          : false,
+    ).length;
   return (
     <KCard title="Reports" bodyClass="divide-y divide-line">
       <div className="px-5 py-3">
-        <Tabs value={view} onChange={setView} tabs={ADMIN_VIEWS.map((v) => ({ id: v.id, label: v.label, n: n(v.id) || undefined }))} />
+        <Tabs
+          value={view}
+          onChange={setView}
+          tabs={ADMIN_VIEWS.map((v) => ({ id: v.id, label: v.label, n: n(v.id) || undefined }))}
+        />
       </div>
-      {q.isPending ? <Loading /> : q.isError ? <Empty title="Couldn't load All Clear" /> : !rows.length ? <Empty title="No All Clear here" /> : rows.map((t) => <AllClearRow key={t.allClearId} t={t} audience="staff" />)}
+      {q.isPending ? (
+        <Loading />
+      ) : q.isError ? (
+        <Empty title="Couldn't load All Clear" />
+      ) : !rows.length ? (
+        <Empty title="No All Clear here" />
+      ) : (
+        rows.map((t) => <AllClearRow key={t.allClearId} t={t} audience="staff" />)
+      )}
     </KCard>
   );
 }
@@ -94,7 +133,10 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
     act.decide.mutate(
       { id: t.allClearId, decision, reason },
       {
-        onSuccess: () => toast.success(decision === "verify" ? `${t.allClearId} verified` : `${t.allClearId} sent back`),
+        onSuccess: () =>
+          toast.success(
+            decision === "verify" ? `${t.allClearId} verified` : `${t.allClearId} sent back`,
+          ),
         onError: (e) => toast.error(e.message),
       },
     );
@@ -110,22 +152,33 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
           {audience === "staff" ? ` · ${t.responsibleVendorId ?? "owner not on OOHRENA"}` : ""}
         </span>
         <Pill tone={tone(t.status)}>{ALL_CLEAR_STATUS_LABEL[t.status]}</Pill>
-        {t.wasLate && t.status !== "overdue" && t.status !== "escalated" && <Pill tone="danger">Late</Pill>}
+        {t.wasLate && t.status !== "overdue" && t.status !== "escalated" && (
+          <Pill tone="danger">Late</Pill>
+        )}
         <span className="text-mute">due {t.dueDate}</span>
         {t.issueId && <span className="font-mono text-[12px] text-destructive">{t.issueId}</span>}
         {canSend && !open && (
           <Btn variant="secondary" size="sm" className="ml-auto" onClick={() => setOpen(true)}>
             <Camera size={13} />
-            {audience === "staff" ? "Record for owner" : t.status === "rejected" ? "Resend" : "Send All Clear"}
+            {audience === "staff"
+              ? "Record for owner"
+              : t.status === "rejected"
+                ? "Resend"
+                : "Send All Clear"}
           </Btn>
         )}
       </div>
-      {t.status === "rejected" && t.decisionReason && <div className="text-destructive">{t.decisionReason}</div>}
+      {t.status === "rejected" && t.decisionReason && (
+        <div className="text-destructive">{t.decisionReason}</div>
+      )}
       {s && (
         <div className="space-y-2">
           <div>
             {s.declarantName}
-            {s.basis === "admin_on_behalf" ? ` · recorded by OOHRENA: ${s.onBehalfReason ?? ""}` : ""} · {fmtDate(s.submittedAt)}
+            {s.basis === "admin_on_behalf"
+              ? ` · recorded by OOHRENA: ${s.onBehalfReason ?? ""}`
+              : ""}{" "}
+            · {fmtDate(s.submittedAt)}
             {s.late ? " · late" : ""}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -145,8 +198,18 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
           <div className="flex gap-3 overflow-x-auto pb-1">
             {s.photos.map((p) =>
               p.url ? (
-                <a key={p.fileId} href={assetUrl(p.url)} target="_blank" rel="noreferrer" className="shrink-0">
-                  <img src={assetUrl(p.url)} alt="All Clear site" className="h-32 w-48 object-cover rounded-lg border border-line" />
+                <a
+                  key={p.fileId}
+                  href={assetUrl(p.url)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0"
+                >
+                  <img
+                    src={assetUrl(p.url)}
+                    alt="All Clear site"
+                    className="h-32 w-48 object-cover rounded-lg border border-line"
+                  />
                 </a>
               ) : null,
             )}
@@ -155,10 +218,20 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
       )}
       {audience === "staff" && t.status === "submitted" && (
         <div className="flex gap-2">
-          <Btn variant="secondary" size="sm" disabled={act.decide.isPending} onClick={() => void decide("reject")}>
+          <Btn
+            variant="secondary"
+            size="sm"
+            disabled={act.decide.isPending}
+            onClick={() => void decide("reject")}
+          >
             Send back…
           </Btn>
-          <Btn variant="dark" size="sm" disabled={act.decide.isPending} onClick={() => void decide("verify")}>
+          <Btn
+            variant="dark"
+            size="sm"
+            disabled={act.decide.isPending}
+            onClick={() => void decide("verify")}
+          >
             Verify
           </Btn>
         </div>
@@ -168,9 +241,19 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
   );
 }
 
-type Errs = Partial<Record<"photos" | "declarantName" | "remarks" | "onBehalfReason" | "declaration", string[]>>;
+type Errs = Partial<
+  Record<"photos" | "declarantName" | "remarks" | "onBehalfReason" | "declaration", string[]>
+>;
 
-function SendForm({ t, audience, onClose }: { t: AllClearView; audience: Audience; onClose: () => void }) {
+function SendForm({
+  t,
+  audience,
+  onClose,
+}: {
+  t: AllClearView;
+  audience: Audience;
+  onClose: () => void;
+}) {
   const act = useAllClearActions();
   const [checks, setChecks] = useState<Record<AllClearCheck, boolean>>(
     Object.fromEntries(ALL_CLEAR_CHECKS.map((k) => [k, true])) as Record<AllClearCheck, boolean>,
@@ -188,16 +271,20 @@ function SendForm({ t, audience, onClose }: { t: AllClearView; audience: Audienc
   async function send() {
     const fields: Errs = {};
     if (!photos.length) fields.photos = ["Add a photo taken at the site today"];
-    if (photos.some((p) => p.size > MAX_PROOF_BYTES)) fields.photos = ["Each photo must be 25 MB or smaller"];
+    if (photos.some((p) => p.size > MAX_PROOF_BYTES))
+      fields.photos = ["Each photo must be 25 MB or smaller"];
     if (name.trim().length < 2) fields.declarantName = ["Enter your name"];
-    if (ALL_CLEAR_CHECKS.some((k) => !checks[k]) && remarks.trim().length < 10) fields.remarks = ["Describe the problem (at least 10 characters)"];
-    if (audience === "staff" && onBehalf.trim().length < 5) fields.onBehalfReason = ["Give a reason (at least 5 characters)"];
+    if (ALL_CLEAR_CHECKS.some((k) => !checks[k]) && remarks.trim().length < 10)
+      fields.remarks = ["Describe the problem (at least 10 characters)"];
+    if (audience === "staff" && onBehalf.trim().length < 5)
+      fields.onBehalfReason = ["Give a reason (at least 5 characters)"];
     if (!declared) fields.declaration = ["Confirm the declaration"];
     if (Object.keys(fields).length) return setErr({ fields });
     setErr({ fields: {} });
     setBusy(true);
     const pos = withGps ? await getPosition() : undefined;
-    if (withGps && !pos) toast.message("Location not available — the report will say “Location not captured”.");
+    if (withGps && !pos)
+      toast.message("Location not available — the report will say “Location not captured”.");
     act.submit.mutate(
       {
         id,
@@ -213,7 +300,8 @@ function SendForm({ t, audience, onClose }: { t: AllClearView; audience: Audienc
           toast.success(`All Clear ${id} sent for review`);
           onClose();
         },
-        onError: (e) => setErr({ message: e.message, fields: e instanceof ApiError ? e.fieldErrors : {} }),
+        onError: (e) =>
+          setErr({ message: e.message, fields: e instanceof ApiError ? e.fieldErrors : {} }),
         onSettled: () => setBusy(false),
       },
     );
@@ -237,12 +325,19 @@ function SendForm({ t, audience, onClose }: { t: AllClearView; audience: Audienc
           onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, 10))}
         />
         {photos.length > 0 && <div className="text-[12px] text-mute">{photos.length} selected</div>}
-        {err.fields.photos?.[0] && <p className="text-[12px] text-destructive">{err.fields.photos[0]}</p>}
+        {err.fields.photos?.[0] && (
+          <p className="text-[12px] text-destructive">{err.fields.photos[0]}</p>
+        )}
       </div>
       <div className="grid gap-1.5">
         {ALL_CLEAR_CHECKS.map((k) => (
           <label key={k} className="flex items-center gap-2">
-            <input type="checkbox" checked={checks[k]} disabled={busy} onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={checks[k]}
+              disabled={busy}
+              onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })}
+            />
             {ALL_CLEAR_CHECK_LABEL[k]}
           </label>
         ))}
@@ -251,18 +346,44 @@ function SendForm({ t, audience, onClose }: { t: AllClearView; audience: Audienc
         <label htmlFor={`${id}-remarks`} className="text-[13px] text-ink block">
           Remarks
         </label>
-        <Textarea id={`${id}-remarks`} value={remarks} disabled={busy} onChange={(e) => setRemarks(e.target.value)} />
-        {err.fields.remarks?.[0] && <p className="text-[12px] text-destructive">{err.fields.remarks[0]}</p>}
+        <Textarea
+          id={`${id}-remarks`}
+          value={remarks}
+          disabled={busy}
+          onChange={(e) => setRemarks(e.target.value)}
+        />
+        {err.fields.remarks?.[0] && (
+          <p className="text-[12px] text-destructive">{err.fields.remarks[0]}</p>
+        )}
       </div>
-      <Field id={`${id}-name`} label={audience === "staff" ? "Owner's name" : "Your name"} value={name} error={err.fields.declarantName?.[0]} onChange={(e) => setName(e.target.value)} />
+      <Field
+        id={`${id}-name`}
+        label={audience === "staff" ? "Owner's name" : "Your name"}
+        value={name}
+        error={err.fields.declarantName?.[0]}
+        onChange={(e) => setName(e.target.value)}
+      />
       {audience === "staff" && (
-        <Field id={`${id}-behalf`} label="Reason for recording (owner not on OOHRENA)" value={onBehalf} error={err.fields.onBehalfReason?.[0]} onChange={(e) => setOnBehalf(e.target.value)} />
+        <Field
+          id={`${id}-behalf`}
+          label="Reason for recording (owner not on OOHRENA)"
+          value={onBehalf}
+          error={err.fields.onBehalfReason?.[0]}
+          onChange={(e) => setOnBehalf(e.target.value)}
+        />
       )}
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={declared} disabled={busy} onChange={(e) => setDeclared(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={declared}
+          disabled={busy}
+          onChange={(e) => setDeclared(e.target.checked)}
+        />
         These photos were taken at the site after installation and the checklist is true.
       </label>
-      {err.fields.declaration?.[0] && <p className="text-[12px] text-destructive">{err.fields.declaration[0]}</p>}
+      {err.fields.declaration?.[0] && (
+        <p className="text-[12px] text-destructive">{err.fields.declaration[0]}</p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-[12px] text-mute flex items-center gap-1">
           <input type="checkbox" checked={withGps} onChange={(e) => setWithGps(e.target.checked)} />

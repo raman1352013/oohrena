@@ -22,10 +22,13 @@ const COLUMNS: ColumnDef<Row>[] = [
 ];
 
 function setNativeValue(el: HTMLInputElement | HTMLSelectElement, value: string) {
-  const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  const proto =
+    el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
   setter?.call(el, value);
-  el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }));
+  el.dispatchEvent(
+    new Event(el instanceof HTMLSelectElement ? "change" : "input", { bubbles: true }),
+  );
 }
 
 describe("DataTable", () => {
@@ -63,19 +66,25 @@ describe("DataTable", () => {
     expect(host.querySelector('select[aria-label="Rows per page"]')).toBeTruthy();
 
     // Navigate to page 2
-    const page2Btn = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "2")!;
+    const page2Btn = Array.from(host.querySelectorAll("button")).find(
+      (b) => b.textContent === "2",
+    )!;
     act(() => page2Btn.click());
     expect(host.textContent).toContain("Airport LED");
     expect(host.textContent).not.toContain("Central Hoarding");
 
     // Change page size to 5 (resets to page 1 and shows 5 rows)
-    const rowsSelect = host.querySelector('select[aria-label="Rows per page"]') as HTMLSelectElement;
+    const rowsSelect = host.querySelector(
+      'select[aria-label="Rows per page"]',
+    ) as HTMLSelectElement;
     act(() => setNativeValue(rowsSelect, "5"));
     expect(host.textContent).toContain("Mall Hoarding");
     expect(host.textContent).not.toContain("Market Kiosk");
 
     // Sort by Rate ascending -> lowest rate row (Bus Shelter A) becomes first tbody row
-    const rateHeader = Array.from(host.querySelectorAll("th")).find((h) => h.textContent?.includes("Rate"))!;
+    const rateHeader = Array.from(host.querySelectorAll("th")).find((h) =>
+      h.textContent?.includes("Rate"),
+    )!;
     act(() => rateHeader.click());
     const firstRow = host.querySelector("tbody tr");
     expect(firstRow?.textContent).toContain("Bus Shelter A");

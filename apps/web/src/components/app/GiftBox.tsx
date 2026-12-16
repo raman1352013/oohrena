@@ -77,13 +77,9 @@ export function GiftBox({
           <div aria-live="polite" className="space-y-2">
             {opened ? (
               <>
-                <div className="text-4xl font-bold tabular-nums tracking-tight">
-                  {count} coins
-                </div>
+                <div className="text-4xl font-bold tabular-nums tracking-tight">{count} coins</div>
                 <Pill tone="hold">Pending — unlocks after KYC approval</Pill>
-                <div className="text-[13px] text-navy-foreground/75 pt-1">
-                  Saved to your wallet
-                </div>
+                <div className="text-[13px] text-navy-foreground/75 pt-1">Saved to your wallet</div>
               </>
             ) : (
               <div className="text-[14px] text-navy-foreground/80">Opening your reward…</div>

@@ -367,15 +367,12 @@ export function MyBookings() {
           </div>
           {x.status !== "cancelled" && (
             <div className="max-w-md pt-0.5">
-              <CampaignStepper
-                step={x.progressStep ?? (x.status === "completed" ? 4 : 3)}
-              />
+              <CampaignStepper step={x.progressStep ?? (x.status === "completed" ? 4 : 3)} />
             </div>
           )}
           {x.cancellation && (
             <div className="text-[12px] text-destructive">
-              Cancelled: fee {inr(x.cancellation.fee)}, refundable{" "}
-              {inr(x.cancellation.refundable)}
+              Cancelled: fee {inr(x.cancellation.fee)}, refundable {inr(x.cancellation.refundable)}
             </div>
           )}
         </div>
@@ -413,7 +410,11 @@ export function MyBookings() {
             </Btn>
           )}
           {x.status !== "cancelled" && (
-            <Btn variant="secondary" className="h-8 px-3 text-[12px]" onClick={() => setArtwork(x.bookingId)}>
+            <Btn
+              variant="secondary"
+              className="h-8 px-3 text-[12px]"
+              onClick={() => setArtwork(x.bookingId)}
+            >
               Artwork
             </Btn>
           )}
@@ -449,9 +450,7 @@ export function MyBookings() {
               {dayRange(x.start, x.end)} · {inr(x.total)}
             </div>
             {x.status !== "cancelled" && (
-              <CampaignStepper
-                step={x.progressStep ?? (x.status === "completed" ? 4 : 3)}
-              />
+              <CampaignStepper step={x.progressStep ?? (x.status === "completed" ? 4 : 3)} />
             )}
             <div className="flex flex-wrap gap-2 pt-1">
               {x.status !== "cancelled" && (

@@ -14,7 +14,13 @@ import {
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
-import { MAX_DOC_BYTES, PAYMENT_MODES, todayIST, type PaymentDirection, type PaymentStatus } from "@oohrena/shared";
+import {
+  MAX_DOC_BYTES,
+  PAYMENT_MODES,
+  todayIST,
+  type PaymentDirection,
+  type PaymentStatus,
+} from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
@@ -76,7 +82,8 @@ function FinancePage() {
   const { tab = "queue" } = Route.useSearch();
   const navigate = useNavigate();
   // Each number opens the list behind it (test report 14 Dec).
-  const open = (t: Tab) => () => void navigate({ to: "/finance", search: t === "queue" ? {} : { tab: t } });
+  const open = (t: Tab) => () =>
+    void navigate({ to: "/finance", search: t === "queue" ? {} : { tab: t } });
   const o = ov.data;
   const item = (t: Tab, label: string, icon: NavItem["icon"], n?: number): NavItem => ({
     id: t,
@@ -220,7 +227,7 @@ function PaymentList({
       sortable: true,
       className: "font-mono text-[12px] whitespace-nowrap",
     },
-        {
+    {
       id: "details",
       header: "Booking & Record",
       accessorFn: (p) =>
@@ -237,7 +244,8 @@ function PaymentList({
           <div className="text-[12px] text-mute">
             {p.bookingId}
             {p.vendorId ? ` · ${p.vendorId}` : ""}
-            {p.invoiceId ? ` · ${p.invoiceId}` : ""} · recorded by {p.recordedByName ?? p.recordedBy}
+            {p.invoiceId ? ` · ${p.invoiceId}` : ""} · recorded by{" "}
+            {p.recordedByName ?? p.recordedBy}
             {p.verifiedBy ? ` · checked by ${p.verifiedByName ?? p.verifiedBy}` : ""}
           </div>
           {p.ruleApplied && <div className="text-[12px] text-mute">Rule: {p.ruleApplied}</div>}
@@ -271,7 +279,7 @@ function PaymentList({
       className: "text-[12px] text-mute whitespace-nowrap",
       cell: (p) => fmtDay(p.paidOn),
     },
-        {
+    {
       id: "status",
       header: "Status",
       accessorKey: "status",
@@ -344,7 +352,13 @@ function PaymentList({
         columns={columns}
         keyExtractor={(p) => p.paymentId}
         loading={list.isPending}
-        emptyTitle={direction === "refund" ? "No refunds yet" : status ? "Nothing to verify" : "No payments yet"}
+        emptyTitle={
+          direction === "refund"
+            ? "No refunds yet"
+            : status
+              ? "Nothing to verify"
+              : "No payments yet"
+        }
         searchPlaceholder="Search payment, booking, reference..."
         exportable
         exportFilename="payments.csv"
@@ -462,9 +476,7 @@ function Bookings() {
       cell: (b) => (
         <div>
           <div className="font-mono text-[12px] font-semibold">{b.bookingId}</div>
-          <div className="text-[11px] text-mute">
-            {dayRange(b.start, b.end)}
-          </div>
+          <div className="text-[11px] text-mute">{dayRange(b.start, b.end)}</div>
         </div>
       ),
     },
@@ -481,7 +493,11 @@ function Bookings() {
       ],
       cell: (b) => (
         <div className="flex flex-col gap-1">
-          <Pill tone={b.status === "cancelled" ? "danger" : b.status === "live" ? "verified" : "neutral"}>
+          <Pill
+            tone={
+              b.status === "cancelled" ? "danger" : b.status === "live" ? "verified" : "neutral"
+            }
+          >
             {b.status}
           </Pill>
           {!b.checksOk && <Pill tone="danger">Check recon</Pill>}
@@ -534,26 +550,31 @@ function Bookings() {
               <span className="font-mono">{v.vendorId}:</span>
               <span>{inr(v.payable)}</span>
               <span className="text-mute">({v.status.replace("_", " ")})</span>
-              {(v.status === "due" || v.status === "partially_paid") && v.payoutBlockers.length > 0 && (
-                <span className="text-[11px] text-destructive" title={v.payoutBlockers.join(" · ")}>
-                  {v.payoutBlockers.join(" · ")}
-                </span>
-              )}
-              {(v.status === "due" || v.status === "partially_paid") && v.payoutBlockers.length === 0 && (
-                <button
-                  className="text-saffron-deep font-semibold hover:underline"
-                  onClick={() =>
-                    setRec({
-                      kind: "vendor-payments",
-                      booking: b,
-                      vendorId: v.vendorId,
-                      suggested: v.balance,
-                    })
-                  }
-                >
-                  Pay
-                </button>
-              )}
+              {(v.status === "due" || v.status === "partially_paid") &&
+                v.payoutBlockers.length > 0 && (
+                  <span
+                    className="text-[11px] text-destructive"
+                    title={v.payoutBlockers.join(" · ")}
+                  >
+                    {v.payoutBlockers.join(" · ")}
+                  </span>
+                )}
+              {(v.status === "due" || v.status === "partially_paid") &&
+                v.payoutBlockers.length === 0 && (
+                  <button
+                    className="text-saffron-deep font-semibold hover:underline"
+                    onClick={() =>
+                      setRec({
+                        kind: "vendor-payments",
+                        booking: b,
+                        vendorId: v.vendorId,
+                        suggested: v.balance,
+                      })
+                    }
+                  >
+                    Pay
+                  </button>
+                )}
             </div>
           ))}
         </div>
@@ -575,7 +596,9 @@ function Bookings() {
                   { bookingId: b.bookingId, advancePct: 50 },
                   {
                     onSuccess: (i) =>
-                      toast.success(`Invoice ${i.invoiceId} raised · advance ${inr(i.advanceAmount)}`),
+                      toast.success(
+                        `Invoice ${i.invoiceId} raised · advance ${inr(i.advanceAmount)}`,
+                      ),
                     onError: (e) => toast.error(e.message),
                   },
                 )
@@ -859,10 +882,17 @@ function ReconciliationDialog({
               ))}
             </div>
             <div className="flex gap-2">
-              <a href={link("csv")} className={btnClass({ variant: "secondary", className: "h-9" })}><Download size={14} />
-                  CSV</a>
-              <a href={link("pdf")} className={btnClass({ variant: "dark", className: "h-9" })}><Download size={14} />
-                  PDF</a>
+              <a
+                href={link("csv")}
+                className={btnClass({ variant: "secondary", className: "h-9" })}
+              >
+                <Download size={14} />
+                CSV
+              </a>
+              <a href={link("pdf")} className={btnClass({ variant: "dark", className: "h-9" })}>
+                <Download size={14} />
+                PDF
+              </a>
             </div>
           </div>
         )}
@@ -886,7 +916,12 @@ function Banks() {
       title="Vendor bank accounts"
       bodyClass="divide-y divide-line"
       right={
-        <select aria-label="Status" className={cn(selectCls, "w-auto sm:w-56")} value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+        <select
+          aria-label="Status"
+          className={cn(selectCls, "w-auto sm:w-56")}
+          value={status}
+          onChange={(e) => setStatus(e.target.value as typeof status)}
+        >
           <option value="unverified">Awaiting verification</option>
           <option value="verified">Verified</option>
           <option value="all">All</option>
@@ -898,20 +933,29 @@ function Banks() {
       ) : list.isError ? (
         <Empty title="Couldn't load bank accounts" />
       ) : !list.data.length ? (
-        <Empty title={status === "unverified" ? "No bank accounts awaiting verification" : "No bank accounts"} />
+        <Empty
+          title={
+            status === "unverified" ? "No bank accounts awaiting verification" : "No bank accounts"
+          }
+        />
       ) : (
         list.data.map((b) => (
           <div key={b.vendorId} className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]">
             <span className="flex-1 min-w-48">
-              {b.vendorName ?? b.vendorId} <span className="font-mono text-[12px] text-mute">{b.vendorId}</span>
+              {b.vendorName ?? b.vendorId}{" "}
+              <span className="font-mono text-[12px] text-mute">{b.vendorId}</span>
               <span className="block text-[12px] font-mono">
                 {b.accountName} · {full[b.vendorId] ?? b.accountMasked} · {b.ifsc}
                 {b.bankName ? ` · ${b.bankName}` : ""}
               </span>
             </span>
-            {b.duplicateFlags.length > 0 && <Pill tone="danger">{b.duplicateFlags.join(" · ")}</Pill>}
+            {b.duplicateFlags.length > 0 && (
+              <Pill tone="danger">{b.duplicateFlags.join(" · ")}</Pill>
+            )}
             {!b.nameMatchesVendor && <Pill tone="hold">Holder name differs from vendor</Pill>}
-            <Pill tone={b.verified ? "verified" : "hold"}>{b.verified ? "Verified" : "Awaiting verification"}</Pill>
+            <Pill tone={b.verified ? "verified" : "hold"}>
+              {b.verified ? "Verified" : "Awaiting verification"}
+            </Pill>
             {!full[b.vendorId] && (
               <Btn variant="ghost" size="sm" onClick={() => void view(b.vendorId)}>
                 View (logged)
@@ -971,15 +1015,21 @@ function Refunds() {
         list.data.map((r) => {
           const booking = bookings.data?.find((b) => b.bookingId === r.bookingId);
           return (
-            <div key={r.bookingId} className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]">
+            <div
+              key={r.bookingId}
+              className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
+            >
               <span className="font-mono text-[12px] w-36">{r.bookingId}</span>
               <span className="flex-1 min-w-48">
                 Owed {inr(r.owed)}
                 <span className="block text-[12px] text-mute">
-                  Received {inr(r.received)} · Refunded {inr(r.refunded)} · Refundable {inr(r.refundable)}
+                  Received {inr(r.received)} · Refunded {inr(r.refunded)} · Refundable{" "}
+                  {inr(r.refundable)}
                 </span>
               </span>
-              {r.awaitingVerification > 0 && <Pill tone="hold">{inr(r.awaitingVerification)} awaiting verification</Pill>}
+              {r.awaitingVerification > 0 && (
+                <Pill tone="hold">{inr(r.awaitingVerification)} awaiting verification</Pill>
+              )}
               <Btn
                 variant="secondary"
                 size="sm"

@@ -37,14 +37,28 @@ export function useAllClearActions() {
         for (const [k, v] of Object.entries(checks)) form.append(k, String(v));
         form.append("declaration", "true");
         form.append("capturedAt", new Date().toISOString());
-        for (const [k, v] of Object.entries(m)) if (v !== undefined && v !== "") form.append(k, String(v));
-        return api<AllClearView>(`/all-clears/${id}/submit`, { form, idempotencyKey: newIdempotencyKey("alc") });
+        for (const [k, v] of Object.entries(m))
+          if (v !== undefined && v !== "") form.append(k, String(v));
+        return api<AllClearView>(`/all-clears/${id}/submit`, {
+          form,
+          idempotencyKey: newIdempotencyKey("alc"),
+        });
       },
       onSuccess: done,
     }),
     decide: useMutation({
-      mutationFn: ({ id, decision, reason }: { id: string; decision: "verify" | "reject"; reason?: string | undefined }) =>
-        api<AllClearView>(`/all-clears/${id}/decision`, { body: reason ? { decision, reason } : { decision } }),
+      mutationFn: ({
+        id,
+        decision,
+        reason,
+      }: {
+        id: string;
+        decision: "verify" | "reject";
+        reason?: string | undefined;
+      }) =>
+        api<AllClearView>(`/all-clears/${id}/decision`, {
+          body: reason ? { decision, reason } : { decision },
+        }),
       onSuccess: done,
     }),
   };

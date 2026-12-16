@@ -20,7 +20,13 @@ import {
 } from "@oohrena/shared";
 import { fmtDate, fmtDay, inr, latlng, selectCls } from "@/lib/format";
 import { useSession } from "@/lib/auth";
-import { useDecideRound, useMarkItem, useStartRound, useVerifyCase, useVerifyQueue } from "@/lib/verifier-api";
+import {
+  useDecideRound,
+  useMarkItem,
+  useStartRound,
+  useVerifyCase,
+  useVerifyQueue,
+} from "@/lib/verifier-api";
 import { FormError } from "@/components/app/AuthShell";
 import { Btn, ChipGroup, Empty, KCard, Loading, Photo, Pill, Row } from "@/components/app/kit";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,18 +38,30 @@ export function VerifierConsole() {
   const [open, setOpen] = useState<string>();
   if (open) return <VerifyCase inventoryId={open} onBack={() => setOpen(undefined)} />;
   return (
-    <KCard title="Listings waiting for verification" right={q.data && <Pill tone="neutral">{q.data.length}</Pill>} bodyClass="p-0">
+    <KCard
+      title="Listings waiting for verification"
+      right={q.data && <Pill tone="neutral">{q.data.length}</Pill>}
+      bodyClass="p-0"
+    >
       {q.isLoading ? (
-        <div className="p-5"><Loading /></div>
+        <div className="p-5">
+          <Loading />
+        </div>
       ) : q.isError ? (
-        <div className="p-5"><FormError message={q.error.message} /></div>
+        <div className="p-5">
+          <FormError message={q.error.message} />
+        </div>
       ) : !q.data?.length ? (
         <Empty title="No listings waiting" />
       ) : (
         <ul className="divide-y divide-line">
           {q.data.map((r) => (
             <li key={r.inventoryId}>
-              <button type="button" onClick={() => setOpen(r.inventoryId)} className="w-full text-left px-5 py-3 hover:bg-muted/50 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <button
+                type="button"
+                onClick={() => setOpen(r.inventoryId)}
+                className="w-full text-left px-5 py-3 hover:bg-muted/50 flex flex-wrap items-center gap-x-4 gap-y-1"
+              >
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-ink truncate">{r.title}</div>
                   <div className="text-[12px] text-mute">
@@ -51,11 +69,25 @@ export function VerifierConsole() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {r.risk.map((f) => <Pill key={f} tone="hold">{RISK_FLAG_LABEL[f]}</Pill>)}
-                  {r.openRound && <Pill tone="saffron">In progress {r.openRound.passed + r.openRound.failed}/5</Pill>}
+                  {r.risk.map((f) => (
+                    <Pill key={f} tone="hold">
+                      {RISK_FLAG_LABEL[f]}
+                    </Pill>
+                  ))}
+                  {r.openRound && (
+                    <Pill tone="saffron">
+                      In progress {r.openRound.passed + r.openRound.failed}/5
+                    </Pill>
+                  )}
                 </div>
-                <div className={cn("text-[12px] w-36 text-right", r.overdue ? "text-destructive font-medium" : "text-mute")}>
-                  {r.overdue ? "Overdue since " : "Due "}{fmtDate(r.slaDue)}
+                <div
+                  className={cn(
+                    "text-[12px] w-36 text-right",
+                    r.overdue ? "text-destructive font-medium" : "text-mute",
+                  )}
+                >
+                  {r.overdue ? "Overdue since " : "Due "}
+                  {fmtDate(r.slaDue)}
                 </div>
               </button>
             </li>
@@ -72,8 +104,21 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
   const start = useStartRound();
   const [method, setMethod] = useState<VerifyMethod>("desk");
 
-  if (q.isLoading) return <KCard><Loading /></KCard>;
-  if (q.isError) return <KCard><FormError message={q.error.message} /><Btn variant="secondary" size="sm" onClick={onBack}>Back</Btn></KCard>;
+  if (q.isLoading)
+    return (
+      <KCard>
+        <Loading />
+      </KCard>
+    );
+  if (q.isError)
+    return (
+      <KCard>
+        <FormError message={q.error.message} />
+        <Btn variant="secondary" size="sm" onClick={onBack}>
+          Back
+        </Btn>
+      </KCard>
+    );
   const c = q.data!;
   const open = c.rounds.find((r) => r.status === "open");
   const mine = !!open && open.verifierId === me?.userId;
@@ -82,9 +127,15 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Btn variant="secondary" size="sm" onClick={onBack}>Back to queue</Btn>
+        <Btn variant="secondary" size="sm" onClick={onBack}>
+          Back to queue
+        </Btn>
         <h2 className="font-semibold text-[16px] text-ink mr-auto">{c.listing.title}</h2>
-        {c.risk.map((f) => <Pill key={f} tone="hold">{RISK_FLAG_LABEL[f]}</Pill>)}
+        {c.risk.map((f) => (
+          <Pill key={f} tone="hold">
+            {RISK_FLAG_LABEL[f]}
+          </Pill>
+        ))}
         <Pill tone={pending ? "saffron" : "neutral"}>{c.listing.status}</Pill>
       </div>
 
@@ -97,17 +148,33 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
         mine ? (
           <RoundPanel round={open} reasons={c.rejectReasons} />
         ) : (
-          <KCard><p className="text-mute">Another verifier has a round open on this listing.</p></KCard>
+          <KCard>
+            <p className="text-mute">Another verifier has a round open on this listing.</p>
+          </KCard>
         )
       ) : pending ? (
         <KCard title="Start verification">
           <div className="space-y-3">
-            <ChipGroup label="Method" value={method} onChange={setMethod} options={(["desk", "field"] as const).map((m) => ({ id: m, label: VERIFY_METHOD_LABEL[m] }))} />
-            {c.risk.length > 0 && method === "desk" && <p className="text-[12px] text-hold">Risk flags present: a field visit is suggested.</p>}
+            <ChipGroup
+              label="Method"
+              value={method}
+              onChange={setMethod}
+              options={(["desk", "field"] as const).map((m) => ({
+                id: m,
+                label: VERIFY_METHOD_LABEL[m],
+              }))}
+            />
+            {c.risk.length > 0 && method === "desk" && (
+              <p className="text-[12px] text-hold">
+                Risk flags present: a field visit is suggested.
+              </p>
+            )}
             <Btn
               size="sm"
               loading={start.isPending}
-              onClick={() => start.mutate({ inventoryId, method }, { onError: (x) => toast.error(x.message) })}
+              onClick={() =>
+                start.mutate({ inventoryId, method }, { onError: (x) => toast.error(x.message) })
+              }
             >
               Start round
             </Btn>
@@ -118,16 +185,35 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
       {c.rounds.filter((r) => r.status !== "open").length > 0 && (
         <KCard title="Earlier rounds" bodyClass="p-0">
           <ul className="divide-y divide-line">
-            {c.rounds.filter((r) => r.status !== "open").map((r) => (
-              <li key={r.roundId} className="px-5 py-3 text-[13px] flex flex-wrap gap-x-3 gap-y-1">
-                <span className="font-medium">Round {r.roundNo}</span>
-                <Pill tone={r.status === "approved" ? "verified" : r.status === "cancelled" ? "neutral" : "danger"}>{ROUND_STATUS_LABEL[r.status]}</Pill>
-                <span className="text-mute">{VERIFY_METHOD_LABEL[r.method]} · {fmtDate(r.decidedAt)}</span>
-                {r.reasonCode && <span>{reasonLabel(r.reasonCode)}</span>}
-                {r.remarks && <span className="text-mute basis-full">{r.remarks}</span>}
-                {r.nextDue && <span className="text-mute basis-full">Re-verify by {fmtDay(r.nextDue)}</span>}
-              </li>
-            ))}
+            {c.rounds
+              .filter((r) => r.status !== "open")
+              .map((r) => (
+                <li
+                  key={r.roundId}
+                  className="px-5 py-3 text-[13px] flex flex-wrap gap-x-3 gap-y-1"
+                >
+                  <span className="font-medium">Round {r.roundNo}</span>
+                  <Pill
+                    tone={
+                      r.status === "approved"
+                        ? "verified"
+                        : r.status === "cancelled"
+                          ? "neutral"
+                          : "danger"
+                    }
+                  >
+                    {ROUND_STATUS_LABEL[r.status]}
+                  </Pill>
+                  <span className="text-mute">
+                    {VERIFY_METHOD_LABEL[r.method]} · {fmtDate(r.decidedAt)}
+                  </span>
+                  {r.reasonCode && <span>{reasonLabel(r.reasonCode)}</span>}
+                  {r.remarks && <span className="text-mute basis-full">{r.remarks}</span>}
+                  {r.nextDue && (
+                    <span className="text-mute basis-full">Re-verify by {fmtDay(r.nextDue)}</span>
+                  )}
+                </li>
+              ))}
           </ul>
         </KCard>
       )}
@@ -138,15 +224,27 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
 function Declared({ c }: { c: VerifyCaseView }) {
   const l = c.listing;
   const attrs: readonly AttrDef[] = categoryDef(l.category as CategoryId)?.attributes ?? [];
-  const show = (v: unknown, unit?: string) => (v === true ? "Yes" : v === false ? "No" : v === undefined || v === null || v === "" ? "—" : `${String(v)}${unit ? ` ${unit}` : ""}`);
+  const show = (v: unknown, unit?: string) =>
+    v === true
+      ? "Yes"
+      : v === false
+        ? "No"
+        : v === undefined || v === null || v === ""
+          ? "—"
+          : `${String(v)}${unit ? ` ${unit}` : ""}`;
   return (
     <KCard title="Declared by the vendor">
       <Row k="Listing" v={`${l.inventoryId} · ${l.categoryName}`} />
-      <Row k="Vendor" v={`${c.vendor.legalName ?? c.vendor.vendorId} · KYC ${c.vendor.kycStatus ?? "—"}`} />
+      <Row
+        k="Vendor"
+        v={`${c.vendor.legalName ?? c.vendor.vendorId} · KYC ${c.vendor.kycStatus ?? "—"}`}
+      />
       <Row k="Address" v={[l.address, l.locality, l.city].filter(Boolean).join(", ")} />
       {l.landmark && <Row k="Landmark" v={l.landmark} />}
       <Row k="Pin" v={latlng(l.lat, l.lng)} />
-      {attrs.map((a) => <Row key={a.key} k={a.label} v={show(l.attributes[a.key], a.unit)} />)}
+      {attrs.map((a) => (
+        <Row key={a.key} k={a.label} v={show(l.attributes[a.key], a.unit)} />
+      ))}
       {l.faces !== null && <Row k="Faces" v={String(l.faces)} />}
       <Row k="Rate" v={`${inr(l.rate)} ${l.pricingUnit.replace(/_/g, " ")}`} />
       <Row k="Submitted" v={fmtDate(l.submittedAt)} />
@@ -163,18 +261,44 @@ function Evidence({ c }: { c: VerifyCaseView }) {
         <div className="flex flex-wrap gap-2 mb-3">
           {c.listing.photos.map((ph) => (
             <a key={ph.fileId} href={ph.url} target="_blank" rel="noreferrer" className="block">
-              <Photo src={ph.url} alt={ph.kind ? `Site, ${PHOTO_KIND_LABEL[ph.kind]}` : "Site"} className="h-20 w-28 rounded-md border border-line" />
-              <div className="text-[11px] text-mute mt-0.5">{ph.kind ? PHOTO_KIND_LABEL[ph.kind] : "No type"} · {fmtDate(ph.capturedAt ?? ph.uploadedAt)}</div>
+              <Photo
+                src={ph.url}
+                alt={ph.kind ? `Site, ${PHOTO_KIND_LABEL[ph.kind]}` : "Site"}
+                className="h-20 w-28 rounded-md border border-line"
+              />
+              <div className="text-[11px] text-mute mt-0.5">
+                {ph.kind ? PHOTO_KIND_LABEL[ph.kind] : "No type"} ·{" "}
+                {fmtDate(ph.capturedAt ?? ph.uploadedAt)}
+              </div>
             </a>
           ))}
         </div>
       ) : (
         <p className="text-mute mb-3">No photos</p>
       )}
-      <Row k="GPS" v={`${SITE_GPS_STATE_LABEL[g.state]}${g.accuracyM !== null ? ` · ±${g.accuracyM} m` : ""}${g.distanceM !== null ? ` · ${g.distanceM} m from pin` : ""}`} />
-      {g.fieldCheck && <Row k="Field check" v={`${fmtDate(g.fieldCheck.at)} · ${g.fieldCheck.note}`} />}
-      <Row k="Permit" v={p.required ? `${PERMIT_STATE_LABEL[p.state]}${p.permitNumber ? ` · ${p.permitNumber}` : ""}${p.validTo ? ` · to ${fmtDay(p.validTo)}` : ""}` : PERMIT_STATE_LABEL[p.state]} />
-      <Row k="Site owner" v={c.owner ? `${c.owner.ownerType.replace(/_/g, " ")}${c.owner.ownerName ? ` · ${c.owner.ownerName}` : ""} · ${c.owner.status}` : "Not declared"} />
+      <Row
+        k="GPS"
+        v={`${SITE_GPS_STATE_LABEL[g.state]}${g.accuracyM !== null ? ` · ±${g.accuracyM} m` : ""}${g.distanceM !== null ? ` · ${g.distanceM} m from pin` : ""}`}
+      />
+      {g.fieldCheck && (
+        <Row k="Field check" v={`${fmtDate(g.fieldCheck.at)} · ${g.fieldCheck.note}`} />
+      )}
+      <Row
+        k="Permit"
+        v={
+          p.required
+            ? `${PERMIT_STATE_LABEL[p.state]}${p.permitNumber ? ` · ${p.permitNumber}` : ""}${p.validTo ? ` · to ${fmtDay(p.validTo)}` : ""}`
+            : PERMIT_STATE_LABEL[p.state]
+        }
+      />
+      <Row
+        k="Site owner"
+        v={
+          c.owner
+            ? `${c.owner.ownerType.replace(/_/g, " ")}${c.owner.ownerName ? ` · ${c.owner.ownerName}` : ""} · ${c.owner.status}`
+            : "Not declared"
+        }
+      />
     </KCard>
   );
 }
@@ -183,7 +307,9 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
   const mark = useMarkItem();
   const decide = useDecideRound();
   const [notes, setNotes] = useState<Partial<Record<VerifyItem, string>>>({});
-  const [result, setResult] = useState<"approved" | "rejected" | "correction_requested">("approved");
+  const [result, setResult] = useState<"approved" | "rejected" | "correction_requested">(
+    "approved",
+  );
   const [reasonCode, setReason] = useState("");
   const [remarks, setRemarks] = useState("");
   const [err, setErr] = useState<string>();
@@ -191,18 +317,32 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
 
   function set(item: VerifyItem, r: "pass" | "fail") {
     const note = notes[item]?.trim();
-    mark.mutate({ roundId: round.roundId, item, result: r, ...(note ? { note } : {}) }, { onError: (x) => toast.error(x.message) });
+    mark.mutate(
+      { roundId: round.roundId, item, result: r, ...(note ? { note } : {}) },
+      { onError: (x) => toast.error(x.message) },
+    );
   }
   function submit() {
     setErr(undefined);
     decide.mutate(
-      { roundId: round.roundId, result, ...(result !== "approved" ? { reasonCode, remarks } : remarks ? { remarks } : {}) },
-      { onSuccess: () => toast.success(result === "approved" ? "Listing approved" : "Decision sent to the vendor"), onError: (x) => setErr(x.message) },
+      {
+        roundId: round.roundId,
+        result,
+        ...(result !== "approved" ? { reasonCode, remarks } : remarks ? { remarks } : {}),
+      },
+      {
+        onSuccess: () =>
+          toast.success(result === "approved" ? "Listing approved" : "Decision sent to the vendor"),
+        onError: (x) => setErr(x.message),
+      },
     );
   }
 
   return (
-    <KCard title={`Round ${round.roundNo} · ${VERIFY_METHOD_LABEL[round.method]}`} right={<span className="text-[12px] text-mute">Started {fmtDate(round.startedAt)}</span>}>
+    <KCard
+      title={`Round ${round.roundNo} · ${VERIFY_METHOD_LABEL[round.method]}`}
+      right={<span className="text-[12px] text-mute">Started {fmtDate(round.startedAt)}</span>}
+    >
       <ul className="divide-y divide-line">
         {round.checklist.map((row) => (
           <li key={row.item} className="py-2.5 flex flex-wrap items-center gap-2">
@@ -214,8 +354,24 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
               onChange={(e) => setNotes((n) => ({ ...n, [row.item]: e.target.value }))}
               className="h-9 flex-1 min-w-40 rounded-md border border-input bg-card px-3 text-[13px]"
             />
-            <Btn size="sm" variant={row.result === "pass" ? "primary" : "secondary"} disabled={mark.isPending} onClick={() => set(row.item, "pass")} aria-pressed={row.result === "pass"}>Pass</Btn>
-            <Btn size="sm" variant={row.result === "fail" ? "danger" : "secondary"} disabled={mark.isPending} onClick={() => set(row.item, "fail")} aria-pressed={row.result === "fail"}>Fail</Btn>
+            <Btn
+              size="sm"
+              variant={row.result === "pass" ? "primary" : "secondary"}
+              disabled={mark.isPending}
+              onClick={() => set(row.item, "pass")}
+              aria-pressed={row.result === "pass"}
+            >
+              Pass
+            </Btn>
+            <Btn
+              size="sm"
+              variant={row.result === "fail" ? "danger" : "secondary"}
+              disabled={mark.isPending}
+              onClick={() => set(row.item, "fail")}
+              aria-pressed={row.result === "fail"}
+            >
+              Fail
+            </Btn>
           </li>
         ))}
       </ul>
@@ -231,17 +387,44 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
             { id: "rejected", label: "Reject" },
           ]}
         />
-        {!ready && result === "approved" && <p className="text-[12px] text-hold">Every item must pass before approving.</p>}
+        {!ready && result === "approved" && (
+          <p className="text-[12px] text-hold">Every item must pass before approving.</p>
+        )}
         {result !== "approved" && (
-          <select aria-label="Reason" className={selectCls} value={reasonCode} onChange={(e) => setReason(e.target.value)}>
+          <select
+            aria-label="Reason"
+            className={selectCls}
+            value={reasonCode}
+            onChange={(e) => setReason(e.target.value)}
+          >
             <option value="">Select a reason</option>
-            {reasons.map((r) => <option key={r} value={r}>{reasonLabel(r)}</option>)}
+            {reasons.map((r) => (
+              <option key={r} value={r}>
+                {reasonLabel(r)}
+              </option>
+            ))}
           </select>
         )}
-        <Textarea aria-label="Comment for the vendor" placeholder={result === "approved" ? "Comment (optional)" : "Comment for the vendor"} value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3} />
+        <Textarea
+          aria-label="Comment for the vendor"
+          placeholder={result === "approved" ? "Comment (optional)" : "Comment for the vendor"}
+          value={remarks}
+          onChange={(e) => setRemarks(e.target.value)}
+          rows={3}
+        />
         <FormError message={err} />
-        <Btn size="sm" variant={result === "rejected" ? "danger" : "primary"} loading={decide.isPending} disabled={result === "approved" && !ready} onClick={submit}>
-          {result === "approved" ? "Approve listing" : result === "rejected" ? "Reject listing" : "Send for correction"}
+        <Btn
+          size="sm"
+          variant={result === "rejected" ? "danger" : "primary"}
+          loading={decide.isPending}
+          disabled={result === "approved" && !ready}
+          onClick={submit}
+        >
+          {result === "approved"
+            ? "Approve listing"
+            : result === "rejected"
+              ? "Reject listing"
+              : "Send for correction"}
         </Btn>
       </div>
     </KCard>

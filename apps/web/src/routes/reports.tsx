@@ -126,9 +126,7 @@ function ClientReportsView() {
       cell: (b) => (
         <div>
           <div className="line-clamp-1 font-medium">{b.items.map((i) => i.title).join(", ")}</div>
-          <div className="text-[12px] text-mute">
-            {dayRange(b.start, b.end)}
-          </div>
+          <div className="text-[12px] text-mute">{dayRange(b.start, b.end)}</div>
         </div>
       ),
     },
@@ -149,11 +147,7 @@ function ClientReportsView() {
       cell: (b) => (
         <Pill
           tone={
-            b.status === "completed"
-              ? "verified"
-              : b.status === "cancelled"
-                ? "danger"
-                : "neutral"
+            b.status === "completed" ? "verified" : b.status === "cancelled" ? "danger" : "neutral"
           }
         >
           {b.status}
@@ -330,8 +324,20 @@ function FunnelReportTab() {
                   filterable: true,
                   className: "font-semibold",
                 },
-                { id: "leads", header: "Inquiries", accessorKey: "leads", sortable: true, className: "tabular-nums" },
-                { id: "quoted", header: "Quoted", accessorKey: "quoted", sortable: true, className: "tabular-nums" },
+                {
+                  id: "leads",
+                  header: "Inquiries",
+                  accessorKey: "leads",
+                  sortable: true,
+                  className: "tabular-nums",
+                },
+                {
+                  id: "quoted",
+                  header: "Quoted",
+                  accessorKey: "quoted",
+                  sortable: true,
+                  className: "tabular-nums",
+                },
                 {
                   id: "won",
                   header: "Won",
@@ -339,7 +345,13 @@ function FunnelReportTab() {
                   sortable: true,
                   className: "text-verified font-medium tabular-nums",
                 },
-                { id: "completed", header: "Completed", accessorKey: "completed", sortable: true, className: "tabular-nums" },
+                {
+                  id: "completed",
+                  header: "Completed",
+                  accessorKey: "completed",
+                  sortable: true,
+                  className: "tabular-nums",
+                },
                 {
                   id: "conversionPct",
                   header: "Win rate",
@@ -394,7 +406,14 @@ function RevenueReportTab() {
                 emptyTitle="No bookings"
                 searchPlaceholder="Search month..."
                 columns={[
-                  { id: "month", header: "Month", accessorKey: "month", sortable: true, filterable: true, className: "font-mono" },
+                  {
+                    id: "month",
+                    header: "Month",
+                    accessorKey: "month",
+                    sortable: true,
+                    filterable: true,
+                    className: "font-mono",
+                  },
                   {
                     id: "bookingValue",
                     header: "Value",
@@ -431,8 +450,21 @@ function RevenueReportTab() {
                 emptyTitle="No bookings"
                 searchPlaceholder="Search city..."
                 columns={[
-                  { id: "city", header: "City", accessorKey: "city", sortable: true, filterable: true, className: "font-semibold" },
-                  { id: "count", header: "Sites", accessorKey: "count", sortable: true, className: "tabular-nums" },
+                  {
+                    id: "city",
+                    header: "City",
+                    accessorKey: "city",
+                    sortable: true,
+                    filterable: true,
+                    className: "font-semibold",
+                  },
+                  {
+                    id: "count",
+                    header: "Sites",
+                    accessorKey: "count",
+                    sortable: true,
+                    className: "tabular-nums",
+                  },
                   {
                     id: "bookingValue",
                     header: "Value",

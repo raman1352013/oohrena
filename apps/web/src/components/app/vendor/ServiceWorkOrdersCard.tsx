@@ -78,7 +78,9 @@ function Item({ w }: { w: SwoItem }) {
           />
           {w.creativeException && <Row k="Artwork exception" v={w.creativeException.reason} />}
           {w.type === "printing" && w.qc.result !== "pending" && <Row k="QC" v={w.qc.result} />}
-          {w.type === "monitoring" && (w.status === "in_progress" || w.status === "completed") && <MonitoringSites w={w} />}
+          {w.type === "monitoring" && (w.status === "in_progress" || w.status === "completed") && (
+            <MonitoringSites w={w} />
+          )}
           {detail.isPending ? (
             <Loading rows={1} />
           ) : (

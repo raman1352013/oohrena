@@ -74,7 +74,10 @@ export function UserManagement() {
           {u.pendingAction && (
             <div className="flex flex-wrap items-center gap-2 mt-2 pt-1.5 border-t border-line/50">
               <Pill tone="hold">
-                Pending {u.pendingAction.type === "role_change" ? `role → ${ROLE_LABELS[u.pendingAction.targetRole!]}` : u.pendingAction.type}
+                Pending{" "}
+                {u.pendingAction.type === "role_change"
+                  ? `role → ${ROLE_LABELS[u.pendingAction.targetRole!]}`
+                  : u.pendingAction.type}
               </Pill>
               <span className="text-[11px] text-mute">Reason: {u.pendingAction.reason}</span>
               <Btn
@@ -88,7 +91,11 @@ export function UserManagement() {
                     action: "Approve",
                     body: `Proposed reason: ${u.pendingAction!.reason}`,
                   });
-                  if (conf) approveAction.mutate({ userId: u.userId, reason: conf.reason || undefined }, { onError: (e) => toast.error(e.message) });
+                  if (conf)
+                    approveAction.mutate(
+                      { userId: u.userId, reason: conf.reason || undefined },
+                      { onError: (e) => toast.error(e.message) },
+                    );
                 }}
               >
                 Approve
@@ -105,7 +112,11 @@ export function UserManagement() {
                     danger: true,
                     body: "Give a reason for rejection.",
                   });
-                  if (rej) rejectAction.mutate({ userId: u.userId, reason: rej.reason }, { onError: (e) => toast.error(e.message) });
+                  if (rej)
+                    rejectAction.mutate(
+                      { userId: u.userId, reason: rej.reason },
+                      { onError: (e) => toast.error(e.message) },
+                    );
                 }}
               >
                 Reject
@@ -151,10 +162,20 @@ export function UserManagement() {
       className: "text-right whitespace-nowrap",
       cell: (u) => (
         <div className="inline-flex flex-wrap gap-1.5 justify-end">
-          <Btn size="sm" variant="secondary" className="h-8 px-2.5 text-[12px]" onClick={() => setSessionsFor(u)}>
+          <Btn
+            size="sm"
+            variant="secondary"
+            className="h-8 px-2.5 text-[12px]"
+            onClick={() => setSessionsFor(u)}
+          >
             Sessions
           </Btn>
-          <Btn size="sm" variant="secondary" className="h-8 px-2.5 text-[12px]" onClick={() => setRoleFor(u)}>
+          <Btn
+            size="sm"
+            variant="secondary"
+            className="h-8 px-2.5 text-[12px]"
+            onClick={() => setRoleFor(u)}
+          >
             Role
           </Btn>
           {u.status === "active" ? (

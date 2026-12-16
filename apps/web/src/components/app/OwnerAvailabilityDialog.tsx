@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { AVAILABILITY_STATE_LABEL, BLOCK_TYPE_LABEL, type AvailabilityState } from "@oohrena/shared";
+import {
+  AVAILABILITY_STATE_LABEL,
+  BLOCK_TYPE_LABEL,
+  type AvailabilityState,
+} from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useAvailabilityActions, useOwnerCalendar, type Entry } from "@/lib/marketplace-api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -213,11 +217,7 @@ export function OwnerAvailabilityDialog({
               <Field
                 id="ar"
                 className="sm:col-span-4"
-                label={
-                  scope === "admin"
-                    ? "Reason / note (reason required to block)"
-                    : "Reason"
-                }
+                label={scope === "admin" ? "Reason / note (reason required to block)" : "Reason"}
                 value={form.reason}
                 onChange={(e) => setForm({ ...form, reason: e.target.value })}
               />
@@ -282,9 +282,7 @@ function EntryRow({
       >
         {label}
       </Pill>
-      <span className="font-mono text-[12px]">
-        {dayRange(e.from, e.to)}
-      </span>
+      <span className="font-mono text-[12px]">{dayRange(e.from, e.to)}</span>
       {e.qty > 1 && <span className="text-mute">{e.qty} units</span>}
       {e.leadId && <span className="font-mono text-[12px] text-mute">{e.leadId}</span>}
       <span className="flex-1 text-mute text-[12px] truncate">

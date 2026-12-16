@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CampaignClosureView, CampaignVerification, CorrectiveInput, IssueTriageInput, ProofReportAcceptanceInput, ProofReportView } from "@oohrena/shared";
+import type {
+  CampaignClosureView,
+  CampaignVerification,
+  CorrectiveInput,
+  IssueTriageInput,
+  ProofReportAcceptanceInput,
+  ProofReportView,
+} from "@oohrena/shared";
 import { api } from "./api";
 
 export type { CampaignVerification };
@@ -25,17 +32,27 @@ export function useVerificationActions() {
       onSuccess: done,
     }),
     finalize: useMutation({
-      mutationFn: ({ id, ...b }: { id: string; note?: string | undefined; override?: boolean; overrideReason?: string | undefined }) =>
-        api<CampaignVerification>(`/admin/campaigns/${id}/final-verification`, { body: b }),
+      mutationFn: ({
+        id,
+        ...b
+      }: {
+        id: string;
+        note?: string | undefined;
+        override?: boolean;
+        overrideReason?: string | undefined;
+      }) => api<CampaignVerification>(`/admin/campaigns/${id}/final-verification`, { body: b }),
       onSuccess: done,
     }),
     triage: useMutation({
-      mutationFn: ({ id, ...b }: IssueTriageInput & { id: string }) => api(`/admin/issues/${id}/triage`, { body: b }),
+      mutationFn: ({ id, ...b }: IssueTriageInput & { id: string }) =>
+        api(`/admin/issues/${id}/triage`, { body: b }),
       onSuccess: done,
     }),
     corrective: useMutation({
       mutationFn: ({ id, ...b }: CorrectiveInput & { id: string }) =>
-        api<{ issueId: string; serviceWorkOrderId: string }>(`/admin/issues/${id}/corrective`, { body: b }),
+        api<{ issueId: string; serviceWorkOrderId: string }>(`/admin/issues/${id}/corrective`, {
+          body: b,
+        }),
       onSuccess: () => {
         done();
         void qc.invalidateQueries({ queryKey: ["admin", "service-work-orders"] });
@@ -64,11 +81,13 @@ export function useProofReportActions() {
   const done = () => void qc.invalidateQueries({ queryKey: ["proof-reports"] });
   return {
     generate: useMutation({
-      mutationFn: (campaignId: string) => api<ProofReportView>(`/admin/campaigns/${campaignId}/proof-reports`, { body: {} }),
+      mutationFn: (campaignId: string) =>
+        api<ProofReportView>(`/admin/campaigns/${campaignId}/proof-reports`, { body: {} }),
       onSuccess: done,
     }),
     respond: useMutation({
-      mutationFn: ({ id, ...b }: ProofReportAcceptanceInput & { id: string }) => api<ProofReportView>(`/proof-reports/${id}/acceptance`, { body: b }),
+      mutationFn: ({ id, ...b }: ProofReportAcceptanceInput & { id: string }) =>
+        api<ProofReportView>(`/proof-reports/${id}/acceptance`, { body: b }),
       onSuccess: done,
     }),
   };
@@ -85,8 +104,15 @@ export const useCampaignClosure = (campaignId: string | undefined) =>
 export function useCloseCampaign() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ campaignId, ...b }: { campaignId: string; note?: string | undefined; override?: boolean; overrideReason?: string | undefined }) =>
-      api<CampaignClosureView>(`/admin/campaigns/${campaignId}/close`, { body: b }),
+    mutationFn: ({
+      campaignId,
+      ...b
+    }: {
+      campaignId: string;
+      note?: string | undefined;
+      override?: boolean;
+      overrideReason?: string | undefined;
+    }) => api<CampaignClosureView>(`/admin/campaigns/${campaignId}/close`, { body: b }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["closure"] });
       void qc.invalidateQueries({ queryKey: ["admin"] });

@@ -24,7 +24,9 @@ import {
   Store,
   Users,
   Wrench,
-  type LucideIcon, FileBadge } from "lucide-react";
+  type LucideIcon,
+  FileBadge,
+} from "lucide-react";
 import { useDashboard } from "@/lib/deals-api";
 import { useAdminInventory, useAdminVendors } from "@/lib/inventory-api";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";

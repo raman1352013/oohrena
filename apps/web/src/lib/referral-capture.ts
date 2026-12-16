@@ -53,5 +53,7 @@ export function clearSavedReferralCode(): void {
     if (typeof window !== "undefined") {
       localStorage.removeItem(STORAGE_KEY);
     }
-  } catch {}
+  } catch {
+    // Storage blocked (private mode): nothing saved, so nothing to clear.
+  }
 }

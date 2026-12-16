@@ -121,7 +121,11 @@ export function Btn({
       {...p}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={btnClass({ variant, size, className: cn(loading && "disabled:opacity-80", className) })}
+      className={btnClass({
+        variant,
+        size,
+        className: cn(loading && "disabled:opacity-80", className),
+      })}
     >
       {loading ? (
         <>

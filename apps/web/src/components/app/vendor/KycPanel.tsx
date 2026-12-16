@@ -248,7 +248,10 @@ export function BankPanel({ me }: { me: VendorMe }) {
           )}
           {me.bank && (
             <div className="sm:col-span-2">
-              <Notice tone="hold">Payouts pause until finance verifies the new account. You will be asked for your password.</Notice>
+              <Notice tone="hold">
+                Payouts pause until finance verifies the new account. You will be asked for your
+                password.
+              </Notice>
             </div>
           )}
           <Field

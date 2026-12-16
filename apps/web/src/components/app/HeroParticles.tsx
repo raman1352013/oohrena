@@ -15,7 +15,7 @@ type Particle = {
 const PALETTE = [
   "rgba(14, 138, 130, 0.55)", // Teal
   "rgba(232, 129, 42, 0.50)", // Saffron Orange
-  "rgba(11, 37, 69, 0.42)",  // Deep Navy
+  "rgba(11, 37, 69, 0.42)", // Deep Navy
 ];
 
 /**

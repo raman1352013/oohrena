@@ -67,7 +67,10 @@ export const Route = createFileRoute("/marketplace")({
     const dateRe = /^\d{4}-\d{2}-\d{2}$/;
     const from = typeof s["from"] === "string" && dateRe.test(s["from"]) ? s["from"] : "";
     const to = typeof s["to"] === "string" && dateRe.test(s["to"]) ? s["to"] : "";
-    const listing = typeof s["listing"] === "string" && /^INV-[A-Z]+-\d{6}$/.test(s["listing"]) ? s["listing"] : "";
+    const listing =
+      typeof s["listing"] === "string" && /^INV-[A-Z]+-\d{6}$/.test(s["listing"])
+        ? s["listing"]
+        : "";
     return {
       ...(CATEGORY_IDS.includes(s["category"] as CategoryId)
         ? { category: s["category"] as CategoryId }
@@ -97,7 +100,6 @@ export const Route = createFileRoute("/marketplace")({
   }),
   component: Marketplace,
 });
-
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const plus = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
@@ -223,153 +225,153 @@ function Marketplace() {
           Media
         </h1>
         <div className="rounded-2xl border border-line bg-card p-3 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.35)] mb-3">
-        <div className="grid md:grid-cols-[1fr_160px_150px_150px_150px] gap-3">
-          <label className="relative">
-            <Search size={15} className="absolute left-3 top-3 text-mute" />
-            <Input
-              aria-label="Search"
-              placeholder="Locality, landmark, PIN code or Inventory ID"
-              className="pl-9"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <MasterCitySelect
-            className={cn(hideOnPhone, "h-10 bg-canvas")}
-            ariaLabel="City"
-            placeholder="All cities"
-            value={city}
-            onChange={setCity}
-            only={siteCities.data?.map((c) => c.city)}
-          />
-          <Input
-            className={hideOnPhone}
-            aria-label="Maximum price"
-            type="number"
-            min={0}
-            placeholder="Max price ₹"
-            value={budget}
-            onChange={(e) => setBudget(e.target.value)}
-          />
-          <Input
-            className={hideOnPhone}
-            aria-label="Campaign start"
-            type="date"
-            min={plus(0)}
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              if (!to || e.target.value > to)
-                setTo(iso(new Date(Date.parse(e.target.value) + 29 * 86_400_000)));
-            }}
-          />
-          <Input
-            className={hideOnPhone}
-            aria-label="Campaign end"
-            type="date"
-            min={from || plus(0)}
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2 mb-4 text-[12px]">
-          <Btn variant={point ? "dark" : "secondary"} className="h-9 px-3" onClick={locate}>
-            <LocateFixed size={14} />
-            Near me
-          </Btn>
-          <Btn
-            variant={moreFilters ? "dark" : "secondary"}
-            className="h-9 px-3 md:hidden"
-            aria-expanded={moreFilters}
-            onClick={() => setMoreFilters((v) => !v)}
-          >
-            <SlidersHorizontal size={14} />
-            Filters
-            {[city, budget, from].filter(Boolean).length > 0 &&
-              ` · ${[city, budget, from].filter(Boolean).length}`}
-          </Btn>
-          {point && (
-            <>
-              <select
-                aria-label="Radius"
-                value={radius}
-                onChange={(e) => setRadius(Number(e.target.value))}
-                className="h-9 bg-canvas border border-line rounded-md px-2"
-              >
-                {[2, 5, 10, 25, 50].map((km) => (
-                  <option key={km} value={km}>
-                    {km} km
-                  </option>
-                ))}
-              </select>
-              <button
-                aria-label="Clear location"
-                onClick={() => setPoint(undefined)}
-                className="text-mute"
-              >
-                <X size={15} />
-              </button>
-            </>
-          )}
-          {datesOk && (
-            <label className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-line bg-canvas cursor-pointer">
-              <input
-                type="checkbox"
-                checked={onlyAvailable}
-                onChange={(e) => setOnlyAvailable(e.target.checked)}
+          <div className="grid md:grid-cols-[1fr_160px_150px_150px_150px] gap-3">
+            <label className="relative">
+              <Search size={15} className="absolute left-3 top-3 text-mute" />
+              <Input
+                aria-label="Search"
+                placeholder="Locality, landmark, PIN code or Inventory ID"
+                className="pl-9"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
               />
-              Only free for my dates
             </label>
-          )}
-          {savedIds.size > 0 && (
-            <>
-              <Btn
-                variant={savedOnly ? "dark" : "secondary"}
-                className="h-9 px-3"
-                onClick={() => setSavedOnly(!savedOnly)}
-              >
-                <Heart size={14} />
-                Shortlist ({savedIds.size})
-              </Btn>
-              <Btn
-                variant="secondary"
-                className="h-9 px-3"
-                disabled={savedIds.size < 2}
-                onClick={() => setCompare(true)}
-              >
-                Compare
-              </Btn>
-            </>
-          )}
-          <span className="ml-auto text-mute">
-            {search.isFetching
-              ? "Searching…"
-              : `${items.length} result${items.length === 1 ? "" : "s"}`}
-            {datesOk ? ` · ${fmtDay(from)} – ${fmtDay(to)}` : ""}
-          </span>
-          <div className="flex rounded-lg border border-line bg-card p-0.5">
-            <button
-              onClick={() => setView("grid")}
-              className={cn(
-                "h-7 px-3 rounded-md flex items-center gap-1",
-                view === "grid" && "bg-navy text-navy-foreground",
-              )}
-            >
-              <LayoutGrid size={13} />
-              List
-            </button>
-            <button
-              onClick={() => setView("map")}
-              className={cn(
-                "h-7 px-3 rounded-md flex items-center gap-1",
-                view === "map" && "bg-navy text-navy-foreground",
-              )}
-            >
-              <MapIcon size={13} />
-              Map
-            </button>
+            <MasterCitySelect
+              className={cn(hideOnPhone, "h-10 bg-canvas")}
+              ariaLabel="City"
+              placeholder="All cities"
+              value={city}
+              onChange={setCity}
+              only={siteCities.data?.map((c) => c.city)}
+            />
+            <Input
+              className={hideOnPhone}
+              aria-label="Maximum price"
+              type="number"
+              min={0}
+              placeholder="Max price ₹"
+              value={budget}
+              onChange={(e) => setBudget(e.target.value)}
+            />
+            <Input
+              className={hideOnPhone}
+              aria-label="Campaign start"
+              type="date"
+              min={plus(0)}
+              value={from}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                if (!to || e.target.value > to)
+                  setTo(iso(new Date(Date.parse(e.target.value) + 29 * 86_400_000)));
+              }}
+            />
+            <Input
+              className={hideOnPhone}
+              aria-label="Campaign end"
+              type="date"
+              min={from || plus(0)}
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
           </div>
-        </div>
+          <div className="flex flex-wrap items-center gap-2 mb-4 text-[12px]">
+            <Btn variant={point ? "dark" : "secondary"} className="h-9 px-3" onClick={locate}>
+              <LocateFixed size={14} />
+              Near me
+            </Btn>
+            <Btn
+              variant={moreFilters ? "dark" : "secondary"}
+              className="h-9 px-3 md:hidden"
+              aria-expanded={moreFilters}
+              onClick={() => setMoreFilters((v) => !v)}
+            >
+              <SlidersHorizontal size={14} />
+              Filters
+              {[city, budget, from].filter(Boolean).length > 0 &&
+                ` · ${[city, budget, from].filter(Boolean).length}`}
+            </Btn>
+            {point && (
+              <>
+                <select
+                  aria-label="Radius"
+                  value={radius}
+                  onChange={(e) => setRadius(Number(e.target.value))}
+                  className="h-9 bg-canvas border border-line rounded-md px-2"
+                >
+                  {[2, 5, 10, 25, 50].map((km) => (
+                    <option key={km} value={km}>
+                      {km} km
+                    </option>
+                  ))}
+                </select>
+                <button
+                  aria-label="Clear location"
+                  onClick={() => setPoint(undefined)}
+                  className="text-mute"
+                >
+                  <X size={15} />
+                </button>
+              </>
+            )}
+            {datesOk && (
+              <label className="flex items-center gap-1.5 h-9 px-3 rounded-lg border border-line bg-canvas cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={onlyAvailable}
+                  onChange={(e) => setOnlyAvailable(e.target.checked)}
+                />
+                Only free for my dates
+              </label>
+            )}
+            {savedIds.size > 0 && (
+              <>
+                <Btn
+                  variant={savedOnly ? "dark" : "secondary"}
+                  className="h-9 px-3"
+                  onClick={() => setSavedOnly(!savedOnly)}
+                >
+                  <Heart size={14} />
+                  Shortlist ({savedIds.size})
+                </Btn>
+                <Btn
+                  variant="secondary"
+                  className="h-9 px-3"
+                  disabled={savedIds.size < 2}
+                  onClick={() => setCompare(true)}
+                >
+                  Compare
+                </Btn>
+              </>
+            )}
+            <span className="ml-auto text-mute">
+              {search.isFetching
+                ? "Searching…"
+                : `${items.length} result${items.length === 1 ? "" : "s"}`}
+              {datesOk ? ` · ${fmtDay(from)} – ${fmtDay(to)}` : ""}
+            </span>
+            <div className="flex rounded-lg border border-line bg-card p-0.5">
+              <button
+                onClick={() => setView("grid")}
+                className={cn(
+                  "h-7 px-3 rounded-md flex items-center gap-1",
+                  view === "grid" && "bg-navy text-navy-foreground",
+                )}
+              >
+                <LayoutGrid size={13} />
+                List
+              </button>
+              <button
+                onClick={() => setView("map")}
+                className={cn(
+                  "h-7 px-3 rounded-md flex items-center gap-1",
+                  view === "map" && "bg-navy text-navy-foreground",
+                )}
+              >
+                <MapIcon size={13} />
+                Map
+              </button>
+            </div>
+          </div>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2 mb-2 no-scrollbar">
           {PILOT_CITIES.map((c) => {
@@ -436,7 +438,9 @@ function Marketplace() {
                 ))}
               </div>
               <div className="lg:sticky lg:top-20">
-                <Suspense fallback={<div className="h-[560px] rounded-xl bg-muted animate-pulse" />}>
+                <Suspense
+                  fallback={<div className="h-[560px] rounded-xl bg-muted animate-pulse" />}
+                >
                   <MapView
                     points={items.map((x) => ({
                       id: x.inventoryId,
@@ -676,8 +680,11 @@ function ListingDialog({
             </DialogTitle>
           </DialogHeader>
           <div className="text-[13px] text-mute -mt-2">
-            {[item.landmark, item.locality, item.city, item.pin].filter(Boolean).map((p) => tidyName(String(p))).join(", ")} ·{" "}
-            <span className="font-mono">{item.inventoryId}</span>
+            {[item.landmark, item.locality, item.city, item.pin]
+              .filter(Boolean)
+              .map((p) => tidyName(String(p)))
+              .join(", ")}{" "}
+            · <span className="font-mono">{item.inventoryId}</span>
           </div>
           {item.description && <p className="text-[13px]">{item.description}</p>}
           <div className="grid sm:grid-cols-2 gap-x-8 divide-y sm:divide-y-0 divide-line">
@@ -756,7 +763,9 @@ function ListingDialog({
           {ask ? (
             <QuickQuote
               sites={[toCartSite(item)]}
-              monthlyPrice={item.pricingUnit === "per_month" ? (item.indicativePrice ?? undefined) : undefined}
+              monthlyPrice={
+                item.pricingUnit === "per_month" ? (item.indicativePrice ?? undefined) : undefined
+              }
               defaultFrom={from}
               onDone={onClose}
             />

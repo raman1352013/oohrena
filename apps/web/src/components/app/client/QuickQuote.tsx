@@ -108,9 +108,13 @@ export function QuickQuote({
           <Btn variant="secondary" className="h-9" onClick={onDone}>
             Keep browsing
           </Btn>
-          <Link to="/client" search={{ tab: "inquiries" }} className={btnClass({ className: "h-9" })}>
-              Track it
-            </Link>
+          <Link
+            to="/client"
+            search={{ tab: "inquiries" }}
+            className={btnClass({ className: "h-9" })}
+          >
+            Track it
+          </Link>
         </div>
       </div>
     );

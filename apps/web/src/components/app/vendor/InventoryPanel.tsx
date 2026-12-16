@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarRange, ChevronLeft, ChevronRight, History, Plus, Table2, Upload } from "lucide-react";
+import {
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  Plus,
+  Table2,
+  Upload,
+} from "lucide-react";
 import { CATEGORY_DEFS, IMPORT_COLUMNS, PRICING_UNIT_LABEL } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { inr } from "@/lib/format";
@@ -34,7 +42,13 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
   const counts = {
     live: items.filter((i) => i.status === "approved").length,
     review: items.filter((i) => i.status === "pending").length,
-    draft: items.filter((i) => i.status === "draft" || i.status === "rejected" || i.status === "correction_requested" || i.status === "expired").length,
+    draft: items.filter(
+      (i) =>
+        i.status === "draft" ||
+        i.status === "rejected" ||
+        i.status === "correction_requested" ||
+        i.status === "expired",
+    ).length,
   };
 
   return (
@@ -116,7 +130,8 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                 {
                   id: "listing",
                   header: "Listing",
-                  accessorFn: (l) => `${l.title} ${l.inventoryId} ${l.categoryName} ${l.locality} ${l.city}`,
+                  accessorFn: (l) =>
+                    `${l.title} ${l.inventoryId} ${l.categoryName} ${l.locality} ${l.city}`,
                   sortValue: (l) => l.title,
                   sortable: true,
                   cell: (l) => (
@@ -184,7 +199,8 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                       {l.indicativePrice != null && l.indicativePrice !== l.rate && (
                         <div className="text-[11px] text-mute">
                           Marketplace {inr(l.indicativePrice)}
-                          {l.rate > 0 && ` (${l.indicativePrice > l.rate ? "+" : ""}${Math.round(((l.indicativePrice - l.rate) / l.rate) * 100)}%)`}
+                          {l.rate > 0 &&
+                            ` (${l.indicativePrice > l.rate ? "+" : ""}${Math.round(((l.indicativePrice - l.rate) / l.rate) * 100)}%)`}
                         </div>
                       )}
                     </>
@@ -249,7 +265,9 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                       >
                         {l.status === "pending" || l.status === "suspended" ? "View" : "Edit"}
                       </Btn>
-                      {(l.status === "draft" || l.status === "correction_requested" || l.status === "expired") && (
+                      {(l.status === "draft" ||
+                        l.status === "correction_requested" ||
+                        l.status === "expired") && (
                         <Btn
                           variant="dark"
                           className="h-8 px-3 text-[12px]"
@@ -279,7 +297,11 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
               mobileCard={(l) => (
                 <div className="space-y-3">
                   <div className="flex gap-3">
-                    <Photo src={l.photos[0]?.url} alt={l.title} className="size-14 rounded-lg shrink-0" />
+                    <Photo
+                      src={l.photos[0]?.url}
+                      alt={l.title}
+                      className="size-14 rounded-lg shrink-0"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="font-semibold text-[13px] truncate">{l.title}</div>
@@ -297,7 +319,11 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                         Availability
                       </Btn>
                     )}
-                    <Btn variant="secondary" size="sm" onClick={() => setEditing({ open: true, listing: l })}>
+                    <Btn
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setEditing({ open: true, listing: l })}
+                    >
                       {l.status === "pending" || l.status === "suspended" ? "View" : "Edit"}
                     </Btn>
                   </div>
@@ -542,9 +568,28 @@ export function CsvImportCard() {
             emptyTitle="No problems found"
             searchPlaceholder="Filter validation issues..."
             columns={[
-              { id: "row", header: "Row", accessorKey: "row", sortable: true, className: "font-mono text-[12px]" },
-              { id: "field", header: "Field", accessorKey: "field", sortable: true, filterable: true, className: "font-mono text-[12px]" },
-              { id: "message", header: "Problem", accessorKey: "message", sortable: true, className: "text-[12px]" },
+              {
+                id: "row",
+                header: "Row",
+                accessorKey: "row",
+                sortable: true,
+                className: "font-mono text-[12px]",
+              },
+              {
+                id: "field",
+                header: "Field",
+                accessorKey: "field",
+                sortable: true,
+                filterable: true,
+                className: "font-mono text-[12px]",
+              },
+              {
+                id: "message",
+                header: "Problem",
+                accessorKey: "message",
+                sortable: true,
+                className: "text-[12px]",
+              },
             ]}
           />
         )}
@@ -685,7 +730,8 @@ function InventoryGanttTimeline({
           <div className="divide-y divide-line">
             {items.map((l) => {
               const flights = allFlights.filter(
-                (f) => f.inventoryId === l.inventoryId && f.endMs > winStartMs && f.startMs < winEndMs,
+                (f) =>
+                  f.inventoryId === l.inventoryId && f.endMs > winStartMs && f.startMs < winEndMs,
               );
               const baseTone =
                 l.status === "approved"
@@ -702,7 +748,11 @@ function InventoryGanttTimeline({
                   className="grid grid-cols-[240px_1fr_124px] items-center hover:bg-muted/30 transition-colors"
                 >
                   <div className="px-3 py-2.5 flex items-center gap-2.5 min-w-0">
-                    <Photo src={l.photos[0]?.url} alt={l.title} className="w-12 h-9 rounded-md shrink-0" />
+                    <Photo
+                      src={l.photos[0]?.url}
+                      alt={l.title}
+                      className="w-12 h-9 rounded-md shrink-0"
+                    />
                     <div className="min-w-0">
                       <div className="font-semibold text-[12px] truncate">{l.title}</div>
                       <div className="text-[11px] text-mute truncate">

@@ -60,27 +60,27 @@ export function ClientProfileCard() {
     if (!form) return;
     setError(undefined);
     const body = {
-        companyName: form.companyName.trim(),
-        gstin: form.gstin.trim() || null,
-        ...(form.line1.trim() && {
-          billingAddress: {
-            line1: form.line1.trim(),
-            ...opt("line2", form.line2),
-            city: form.city.trim(),
-            state: form.state.trim(),
-            pin: form.pin.trim(),
-          },
-        }),
-        contacts: form.name.trim()
-          ? [
-              {
-                name: form.name.trim(),
-                ...opt("email", form.email),
-                ...opt("mobile", form.mobile),
-                ...opt("designation", profile.contacts[0]?.designation ?? ""),
-              },
-            ]
-          : [],
+      companyName: form.companyName.trim(),
+      gstin: form.gstin.trim() || null,
+      ...(form.line1.trim() && {
+        billingAddress: {
+          line1: form.line1.trim(),
+          ...opt("line2", form.line2),
+          city: form.city.trim(),
+          state: form.state.trim(),
+          pin: form.pin.trim(),
+        },
+      }),
+      contacts: form.name.trim()
+        ? [
+            {
+              name: form.name.trim(),
+              ...opt("email", form.email),
+              ...opt("mobile", form.mobile),
+              ...opt("designation", profile.contacts[0]?.designation ?? ""),
+            },
+          ]
+        : [],
     };
     // Every bad field is marked at once, before anything is sent (test report 14 Dec).
     const p = clientProfileUpdate.safeParse(body);
@@ -93,20 +93,21 @@ export function ClientProfileCard() {
       }
       setErrs(next);
       const unplaced = next.city ?? next.state;
-      setError(Object.keys(next).length && !unplaced ? undefined : (unplaced ?? p.error.issues[0]?.message));
+      setError(
+        Object.keys(next).length && !unplaced
+          ? undefined
+          : (unplaced ?? p.error.issues[0]?.message),
+      );
       return;
     }
     setErrs({});
-    update.mutate(
-      body,
-      {
-        onSuccess: () => {
-          toast.success("Saved");
-          setForm(null);
-        },
-        onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+    update.mutate(body, {
+      onSuccess: () => {
+        toast.success("Saved");
+        setForm(null);
       },
-    );
+      onError: (err) => setError(err instanceof Error ? err.message : String(err)),
+    });
   };
 
   const a = profile.billingAddress;
@@ -182,8 +183,13 @@ export function ClientProfileCard() {
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Field id="cp-name" label="Billing contact" value={form.name} error={errs.name}
-              onChange={set("name")} />
+            <Field
+              id="cp-name"
+              label="Billing contact"
+              value={form.name}
+              error={errs.name}
+              onChange={set("name")}
+            />
             <Field
               id="cp-email"
               label="Email"

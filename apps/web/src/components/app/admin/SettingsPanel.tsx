@@ -4,7 +4,13 @@ import { isSensitiveSetting, type SystemSettingItem } from "@oohrena/shared";
 import { Btn, Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { fmtDate } from "@/lib/format";
-import { useApproveSetting, useRemoveUnknownSetting, useSettingsDrift, useSystemSettings, useUpdateSetting } from "@/lib/settings-api";
+import {
+  useApproveSetting,
+  useRemoveUnknownSetting,
+  useSettingsDrift,
+  useSystemSettings,
+  useUpdateSetting,
+} from "@/lib/settings-api";
 import { UserName } from "@/components/app/admin/UserName";
 
 function formatVal(v: unknown): string {
@@ -25,11 +31,30 @@ function SettingsDrift() {
 
   async function drop(key: string) {
     const r = await ask({ title: `Remove ${key}`, action: "Remove", danger: true });
-    if (r) remove.mutate({ key, reason: r.reason }, { onSuccess: () => toast.success(`${key} removed`), onError: (e) => toast.error(e.message) });
+    if (r)
+      remove.mutate(
+        { key, reason: r.reason },
+        {
+          onSuccess: () => toast.success(`${key} removed`),
+          onError: (e) => toast.error(e.message),
+        },
+      );
   }
   async function propose(key: string, value: unknown) {
-    const r = await ask({ title: `Use code default for ${key}`, action: "Propose", body: formatVal(value) });
-    if (r) update.mutate({ key, value, reason: r.reason }, { onSuccess: (s) => toast.success(s.status === "pending_approval" ? "Sent for approval" : "Updated"), onError: (e) => toast.error(e.message) });
+    const r = await ask({
+      title: `Use code default for ${key}`,
+      action: "Propose",
+      body: formatVal(value),
+    });
+    if (r)
+      update.mutate(
+        { key, value, reason: r.reason },
+        {
+          onSuccess: (s) =>
+            toast.success(s.status === "pending_approval" ? "Sent for approval" : "Updated"),
+          onError: (e) => toast.error(e.message),
+        },
+      );
   }
 
   return (
@@ -45,7 +70,12 @@ function SettingsDrift() {
             </span>
           }
           v={
-            <Btn variant="ghost" size="sm" disabled={remove.isPending} onClick={() => void drop(s.key)}>
+            <Btn
+              variant="ghost"
+              size="sm"
+              disabled={remove.isPending}
+              onClick={() => void drop(s.key)}
+            >
               Remove
             </Btn>
           }
@@ -64,7 +94,12 @@ function SettingsDrift() {
           }
           v={
             s.pendingValue === null ? (
-              <Btn variant="ghost" size="sm" disabled={update.isPending} onClick={() => void propose(s.key, s.codeDefault)}>
+              <Btn
+                variant="ghost"
+                size="sm"
+                disabled={update.isPending}
+                onClick={() => void propose(s.key, s.codeDefault)}
+              >
                 Use default
               </Btn>
             ) : null
@@ -142,9 +177,19 @@ export function SettingsPanel() {
       label: "Approval note",
       body: (
         <div className="space-y-1 text-[12px] text-mute mb-2">
-          <div>Proposed value: <code className="text-ink font-semibold">{formatVal(item.pendingValue)}</code></div>
-          <div>Requested by: <span className="font-semibold"><UserName id={item.pendingChangedBy} /></span></div>
-          <div>Reason: <span className="italic">{item.pendingReason}</span></div>
+          <div>
+            Proposed value:{" "}
+            <code className="text-ink font-semibold">{formatVal(item.pendingValue)}</code>
+          </div>
+          <div>
+            Requested by:{" "}
+            <span className="font-semibold">
+              <UserName id={item.pendingChangedBy} />
+            </span>
+          </div>
+          <div>
+            Reason: <span className="italic">{item.pendingReason}</span>
+          </div>
         </div>
       ),
       required: false,
@@ -207,11 +252,17 @@ export function SettingsPanel() {
 
                       <div className="text-[12px] text-mute flex flex-wrap items-center gap-x-4 gap-y-1">
                         <div>
-                          Value: <code className="text-ink font-semibold bg-muted px-1.5 py-0.5 rounded">{formatVal(s.value)}</code>
+                          Value:{" "}
+                          <code className="text-ink font-semibold bg-muted px-1.5 py-0.5 rounded">
+                            {formatVal(s.value)}
+                          </code>
                         </div>
                         {isPending && (
                           <div>
-                            Proposed: <code className="text-saffron-deep font-semibold bg-saffron/10 px-1.5 py-0.5 rounded">{formatVal(s.pendingValue)}</code>
+                            Proposed:{" "}
+                            <code className="text-saffron-deep font-semibold bg-saffron/10 px-1.5 py-0.5 rounded">
+                              {formatVal(s.pendingValue)}
+                            </code>
                           </div>
                         )}
                         <div>v{s.version}</div>
@@ -225,23 +276,33 @@ export function SettingsPanel() {
                           Approve
                         </Btn>
                       )}
-                      <Btn size="sm" variant="secondary" onClick={() => (isEditing ? setEditingKey(null) : startEdit(s))}>
+                      <Btn
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => (isEditing ? setEditingKey(null) : startEdit(s))}
+                      >
                         {isEditing ? "Cancel" : "Edit"}
                       </Btn>
                     </div>
                   </div>
 
                   {isEditing && (
-                    <form onSubmit={(e) => handleSaveEdit(e, s.key)} className="bg-canvas p-4 rounded-lg border border-line space-y-3 text-[13px]">
+                    <form
+                      onSubmit={(e) => handleSaveEdit(e, s.key)}
+                      className="bg-canvas p-4 rounded-lg border border-line space-y-3 text-[13px]"
+                    >
                       {editErr && <div className="text-destructive text-[12px]">{editErr}</div>}
                       {sensitive && (
                         <div className="text-[12px] text-saffron-deep font-medium">
-                          Note: This setting is sensitive. Changes require maker-checker approval by another administrator.
+                          Note: This setting is sensitive. Changes require maker-checker approval by
+                          another administrator.
                         </div>
                       )}
                       <div className="grid sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="text-[12px] text-ink font-medium block mb-1">New value</label>
+                          <label className="text-[12px] text-ink font-medium block mb-1">
+                            New value
+                          </label>
                           <input
                             required
                             value={editValue}
@@ -250,7 +311,9 @@ export function SettingsPanel() {
                           />
                         </div>
                         <div>
-                          <label className="text-[12px] text-ink font-medium block mb-1">Reason for change</label>
+                          <label className="text-[12px] text-ink font-medium block mb-1">
+                            Reason for change
+                          </label>
                           <input
                             required
                             placeholder="Reason for updating threshold"
@@ -261,7 +324,12 @@ export function SettingsPanel() {
                         </div>
                       </div>
                       <div className="flex justify-end gap-2 pt-1">
-                        <Btn size="sm" variant="secondary" type="button" onClick={() => setEditingKey(null)}>
+                        <Btn
+                          size="sm"
+                          variant="secondary"
+                          type="button"
+                          onClick={() => setEditingKey(null)}
+                        >
                           Cancel
                         </Btn>
                         <Btn size="sm" type="submit" disabled={update.isPending}>

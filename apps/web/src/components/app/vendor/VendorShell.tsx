@@ -80,7 +80,9 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
                   to("requests", "Requests", Inbox, counts?.requests),
                 ]
               : []),
-            ...(can("owner", "manager", "accounts") ? [to("bookings", "My bookings", BookOpenCheck)] : []),
+            ...(can("owner", "manager", "accounts")
+              ? [to("bookings", "My bookings", BookOpenCheck)]
+              : []),
             ...(can("owner", "manager", "field")
               ? [to("work-orders", "Work Orders", CalendarCheck, counts?.workOrders)]
               : []),

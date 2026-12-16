@@ -260,8 +260,8 @@ function BusinessStepForm({
     officeAddress: {
       line1: defaultValues?.officeAddress?.line1 ?? "",
       line2: defaultValues?.officeAddress?.line2 ?? "",
-      city: defaultValues?.officeAddress?.city ?? (fallbackGeo?.city ?? cityFallback),
-      district: defaultValues?.officeAddress?.district ?? (fallbackGeo?.district ?? ""),
+      city: defaultValues?.officeAddress?.city ?? fallbackGeo?.city ?? cityFallback,
+      district: defaultValues?.officeAddress?.district ?? fallbackGeo?.district ?? "",
       stateCode: defaultValues?.officeAddress?.stateCode ?? fallbackGeo?.stateCode ?? "MP",
       pin: defaultValues?.officeAddress?.pin ?? "",
     },
@@ -665,11 +665,13 @@ function TerritoryStepForm({
   const saveMutation = useSaveStep("territory");
   const fallbackGeo = findLocationByCity(cityFallback);
   const [form, setForm] = useState<OnboardingTerritoryInput>({
-    primaryCity: defaultValues?.primaryCity ?? (fallbackGeo?.city ?? cityFallback),
-    primaryDistrict: defaultValues?.primaryDistrict ?? (fallbackGeo?.district ?? ""),
+    primaryCity: defaultValues?.primaryCity ?? fallbackGeo?.city ?? cityFallback,
+    primaryDistrict: defaultValues?.primaryDistrict ?? fallbackGeo?.district ?? "",
     stateCode: defaultValues?.stateCode ?? fallbackGeo?.stateCode ?? "MP",
     otherCities: defaultValues?.otherCities ?? [],
-    statesServed: defaultValues?.statesServed ?? [defaultValues?.stateCode ?? fallbackGeo?.stateCode ?? "MP"],
+    statesServed: defaultValues?.statesServed ?? [
+      defaultValues?.stateCode ?? fallbackGeo?.stateCode ?? "MP",
+    ],
     networkSize: defaultValues?.networkSize ?? 10,
     approxSites: defaultValues?.approxSites ?? 15,
     outsideCity: defaultValues?.outsideCity ?? true,

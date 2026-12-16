@@ -94,7 +94,13 @@ export type Listing = {
   gstRatePct?: number | null;
   rateValidUntil?: string | null;
   minBookingValue?: number | null;
-  photos: { fileId: string; url: string; uploadedAt: string; capturedAt: string | null; kind: PhotoKind | null }[];
+  photos: {
+    fileId: string;
+    url: string;
+    uploadedAt: string;
+    capturedAt: string | null;
+    kind: PhotoKind | null;
+  }[];
   status: ListingStatus;
   statusReason: string | null;
   dataType: DataType | null;
@@ -223,9 +229,10 @@ export const useSiteStatusToday = () =>
   useQuery({
     queryKey: ["owner-calendar", "status-today"],
     queryFn: () =>
-      api<{ date: string; items: { inventoryId: string; state: "booked" | "maintenance" | "not_available" }[] }>(
-        "/vendors/me/inventory/status-today",
-      ),
+      api<{
+        date: string;
+        items: { inventoryId: string; state: "booked" | "maintenance" | "not_available" }[];
+      }>("/vendors/me/inventory/status-today"),
   });
 
 function useInventoryMutation<V, R>(fn: (v: V) => Promise<R>) {
@@ -249,12 +256,16 @@ export const useSubmitListing = () =>
   );
 /* ---------- Public profile (what /v/<VendorID> shows) ---------- */
 export function useVendorProfile() {
-  return useQuery({ queryKey: ["vendor", "profile"], queryFn: () => api<VendorProfileView>("/vendors/me/profile") });
+  return useQuery({
+    queryKey: ["vendor", "profile"],
+    queryFn: () => api<VendorProfileView>("/vendors/me/profile"),
+  });
 }
 export function useSaveVendorProfile() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (b: VendorProfileInput) => api<VendorProfileView>("/vendors/me/profile", { method: "PUT", body: b }),
+    mutationFn: (b: VendorProfileInput) =>
+      api<VendorProfileView>("/vendors/me/profile", { method: "PUT", body: b }),
     onSuccess: (p) => qc.setQueryData(["vendor", "profile"], p),
   });
 }
@@ -279,8 +290,12 @@ export const useRemovePhoto = () =>
     api<Listing>(`/vendors/me/inventory/${id}/photos/${fileId}`, { method: "DELETE" }),
   );
 export const useTagPhoto = () =>
-  useInventoryMutation(({ id, fileId, kind }: { id: string; fileId: string; kind: PhotoKind | null }) =>
-    api<Listing>(`/vendors/me/inventory/${id}/photos/${fileId}`, { method: "PATCH", body: { kind } }),
+  useInventoryMutation(
+    ({ id, fileId, kind }: { id: string; fileId: string; kind: PhotoKind | null }) =>
+      api<Listing>(`/vendors/me/inventory/${id}/photos/${fileId}`, {
+        method: "PATCH",
+        body: { kind },
+      }),
   );
 export const useUploadPhotos = () =>
   useInventoryMutation(({ id, files }: { id: string; files: File[] }) => {

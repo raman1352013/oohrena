@@ -186,7 +186,9 @@ export function VendorKycQueue() {
             {v.contactName ?? "—"} · PAN <span className="font-mono">{v.pan}</span>
           </div>
           {v.duplicateFlags.length > 0 && (
-            <div className="text-destructive text-[11px] mt-0.5">{v.duplicateFlags.join(" · ")}</div>
+            <div className="text-destructive text-[11px] mt-0.5">
+              {v.duplicateFlags.join(" · ")}
+            </div>
           )}
           {v.missingDocuments.length > 0 && (
             <div className="text-hold text-[11px] mt-0.5">
@@ -200,7 +202,14 @@ export function VendorKycQueue() {
             </div>
           )}
           {v.kycReason && (
-            <div className={cn("text-[11px]", v.kycStatus === "rejected" ? "text-destructive" : "text-mute")}>Reason: {v.kycReason}</div>
+            <div
+              className={cn(
+                "text-[11px]",
+                v.kycStatus === "rejected" ? "text-destructive" : "text-mute",
+              )}
+            >
+              Reason: {v.kycReason}
+            </div>
           )}
         </div>
       ),
@@ -269,22 +278,27 @@ export function VendorKycQueue() {
           <Link
             to="/admin/vendors/$vendorId"
             params={{ vendorId: v.vendorId }}
-            search={{ tab: "vendors" }} className={btnClass({ variant: "secondary", className: "h-8 px-2.5 text-[12px]" })}>
-              Review
-            </Link>
+            search={{ tab: "vendors" }}
+            className={btnClass({ variant: "secondary", className: "h-8 px-2.5 text-[12px]" })}
+          >
+            Review
+          </Link>
           {v.kycStatus === "approved" && (
-            <Link to="/v/$vendorId" params={{ vendorId: v.vendorId }} className={btnClass({ variant: "ghost", className: "h-8 px-2 text-[12px]" })} title="Public profile">
-                <ExternalLink size={13} />
-              </Link>
+            <Link
+              to="/v/$vendorId"
+              params={{ vendorId: v.vendorId }}
+              className={btnClass({ variant: "ghost", className: "h-8 px-2 text-[12px]" })}
+              title="Public profile"
+            >
+              <ExternalLink size={13} />
+            </Link>
           )}
           {v.kycStatus === "pending" && (
             <>
               <Btn
                 variant="secondary"
                 className="h-8 px-2.5 text-[12px]"
-                onClick={() =>
-                  setDlg({ id: v.vendorId, name: v.legalName, decision: "reject" })
-                }
+                onClick={() => setDlg({ id: v.vendorId, name: v.legalName, decision: "reject" })}
               >
                 Reject
               </Btn>
@@ -299,9 +313,7 @@ export function VendorKycQueue() {
                       ? "Required documents missing"
                       : undefined
                 }
-                onClick={() =>
-                  setDlg({ id: v.vendorId, name: v.legalName, decision: "approve" })
-                }
+                onClick={() => setDlg({ id: v.vendorId, name: v.legalName, decision: "approve" })}
               >
                 Approve KYC
               </Btn>
@@ -311,9 +323,7 @@ export function VendorKycQueue() {
             <Btn
               variant="secondary"
               className="h-8 px-2.5 text-[12px]"
-              onClick={() =>
-                setDlg({ id: v.vendorId, name: v.legalName, decision: "suspend" })
-              }
+              onClick={() => setDlg({ id: v.vendorId, name: v.legalName, decision: "suspend" })}
             >
               Suspend
             </Btn>
@@ -322,9 +332,7 @@ export function VendorKycQueue() {
             <Btn
               variant="secondary"
               className="h-8 px-2.5 text-[12px]"
-              onClick={() =>
-                setDlg({ id: v.vendorId, name: v.legalName, decision: "reinstate" })
-              }
+              onClick={() => setDlg({ id: v.vendorId, name: v.legalName, decision: "reinstate" })}
             >
               Reinstate
             </Btn>
@@ -394,15 +402,19 @@ export function VendorKycQueue() {
                 </Btn>
                 <Link
                   to="/admin"
-                  search={{ tab: "listings", vendor: v.vendorId }} className={btnClass({ variant: "secondary", size: "sm" })}>
-                    Listings ({v.listingCount})
-                  </Link>
+                  search={{ tab: "listings", vendor: v.vendorId }}
+                  className={btnClass({ variant: "secondary", size: "sm" })}
+                >
+                  Listings ({v.listingCount})
+                </Link>
                 <Link
                   to="/admin/vendors/$vendorId"
                   params={{ vendorId: v.vendorId }}
-                  search={{ tab: "vendors" }} className={btnClass({ variant: "dark", size: "sm" })}>
-                    Review
-                  </Link>
+                  search={{ tab: "vendors" }}
+                  className={btnClass({ variant: "dark", size: "sm" })}
+                >
+                  Review
+                </Link>
               </div>
             </div>
           )}
@@ -449,7 +461,9 @@ function VendorDetailDialog({ id, onClose }: { id: string | undefined; onClose: 
         {d.isPending ? (
           <Loading rows={3} />
         ) : d.isError || !v ? (
-          <div className="text-destructive text-[13px]">{d.error?.message ?? "Vendor not found"}</div>
+          <div className="text-destructive text-[13px]">
+            {d.error?.message ?? "Vendor not found"}
+          </div>
         ) : (
           <div className="grid md:grid-cols-2 gap-4 text-[13px]">
             <div className="space-y-1.5">
@@ -511,16 +525,20 @@ function VendorDetailDialog({ id, onClose }: { id: string | undefined; onClose: 
               <Link
                 to="/admin"
                 search={{ tab: "listings", vendor: v.vendorId }}
-                onClick={onClose} className={btnClass({ variant: "secondary", size: "sm" })}>
-                  View vendor listings →
-                </Link>
+                onClick={onClose}
+                className={btnClass({ variant: "secondary", size: "sm" })}
+              >
+                View vendor listings →
+              </Link>
               <Link
                 to="/admin/vendors/$vendorId"
                 params={{ vendorId: v.vendorId }}
                 search={{ tab: "vendors" }}
-                onClick={onClose} className={btnClass({ variant: "dark", size: "sm" })}>
-                  Open full KYC review
-                </Link>
+                onClick={onClose}
+                className={btnClass({ variant: "dark", size: "sm" })}
+              >
+                Open full KYC review
+              </Link>
             </div>
           </div>
         )}
@@ -566,7 +584,10 @@ export function ListingReviewQueue({
     if (!r) return;
     gpsCheck.mutate(
       { inventoryId: l.inventoryId, note: r.reason },
-      { onSuccess: () => toast.success("Field check recorded"), onError: (e) => toast.error(e.message) },
+      {
+        onSuccess: () => toast.success("Field check recorded"),
+        onError: (e) => toast.error(e.message),
+      },
     );
   }
   const resolve = useResolveDuplicate();
@@ -775,7 +796,8 @@ export function ListingReviewQueue({
       className: "text-right min-w-[180px] max-w-[260px]",
       cell: (l) => {
         const vendorBlocked = l.vendor?.kycStatus !== "approved";
-        const gpsBlocked = l.gps?.state === "field_check_pending" || l.gps?.state === "not_declared";
+        const gpsBlocked =
+          l.gps?.state === "field_check_pending" || l.gps?.state === "not_declared";
         return (
           <div className="flex flex-wrap justify-end gap-1.5">
             <Btn
@@ -816,7 +838,13 @@ export function ListingReviewQueue({
                   variant="dark"
                   className="h-8 px-2.5 text-[12px]"
                   disabled={vendorBlocked || gpsBlocked}
-                  title={vendorBlocked ? "Approve the vendor's KYC first" : gpsBlocked && l.gps ? SITE_GPS_STATE_LABEL[l.gps.state] : undefined}
+                  title={
+                    vendorBlocked
+                      ? "Approve the vendor's KYC first"
+                      : gpsBlocked && l.gps
+                        ? SITE_GPS_STATE_LABEL[l.gps.state]
+                        : undefined
+                  }
                   onClick={() => setDlg({ l, decision: "approve" })}
                 >
                   Approve & list

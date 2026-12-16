@@ -47,10 +47,7 @@ export function LocationMasters() {
     };
   }, [rows]);
 
-  const existingDistricts = useMemo(
-    () => districtsForState(stateCode, rows),
-    [stateCode, rows],
-  );
+  const existingDistricts = useMemo(() => districtsForState(stateCode, rows), [stateCode, rows]);
 
   function addLocation(e: React.FormEvent) {
     e.preventDefault();
@@ -147,9 +144,7 @@ export function LocationMasters() {
         { label: "Inactive", value: "inactive" },
       ],
       cell: (r) => (
-        <Pill tone={r.active ? "verified" : "danger"}>
-          {r.active ? "Active" : "Inactive"}
-        </Pill>
+        <Pill tone={r.active ? "verified" : "danger"}>{r.active ? "Active" : "Inactive"}</Pill>
       ),
     },
     {
@@ -167,7 +162,9 @@ export function LocationMasters() {
                 { locationId: r.locationId!, active: !r.active },
                 {
                   onSuccess: () =>
-                    toast.success(`${r.area ? `${r.area}, ` : ""}${r.city} ${r.active ? "deactivated" : "activated"}`),
+                    toast.success(
+                      `${r.area ? `${r.area}, ` : ""}${r.city} ${r.active ? "deactivated" : "activated"}`,
+                    ),
                   onError: (e) => toast.error(e.message),
                 },
               )
@@ -185,11 +182,31 @@ export function LocationMasters() {
     <div className="space-y-5">
       <Stats
         items={[
-          { label: "States & UTs", value: stats.states, icon: Globe2, iconTone: "bg-navy text-white" },
+          {
+            label: "States & UTs",
+            value: stats.states,
+            icon: Globe2,
+            iconTone: "bg-navy text-white",
+          },
           { label: "Zones", value: stats.zones, icon: MapPin, iconTone: "bg-muted text-navy" },
-          { label: "Districts", value: stats.districts, icon: MapPin, iconTone: "bg-hold-soft text-hold" },
-          { label: "Cities & Areas", value: stats.cities, icon: MapPin, iconTone: "bg-verified-soft text-verified" },
-          { label: "Custom added", value: stats.custom, icon: Plus, iconTone: "bg-saffron/15 text-saffron-deep" },
+          {
+            label: "Districts",
+            value: stats.districts,
+            icon: MapPin,
+            iconTone: "bg-hold-soft text-hold",
+          },
+          {
+            label: "Cities & Areas",
+            value: stats.cities,
+            icon: MapPin,
+            iconTone: "bg-verified-soft text-verified",
+          },
+          {
+            label: "Custom added",
+            value: stats.custom,
+            icon: Plus,
+            iconTone: "bg-saffron/15 text-saffron-deep",
+          },
         ]}
       />
 

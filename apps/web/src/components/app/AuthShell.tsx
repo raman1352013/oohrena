@@ -67,7 +67,8 @@ export function Field({
         {label}
         {input.required && (
           <span aria-hidden className="text-destructive">
-            {" "}*
+            {" "}
+            *
           </span>
         )}
       </Label>

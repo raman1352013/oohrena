@@ -54,9 +54,7 @@ export function ClientPayments() {
       sortable: true,
       filterable: true,
       cell: (i) => (
-        <Pill tone={i.status === "paid" ? "verified" : "hold"}>
-          {i.status.replace("_", " ")}
-        </Pill>
+        <Pill tone={i.status === "paid" ? "verified" : "hold"}>{i.status.replace("_", " ")}</Pill>
       ),
     },
   ];

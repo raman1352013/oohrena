@@ -31,7 +31,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
         title="Not available to your account"
         body={`Signed in as ${ROLE_LABEL[user.role]}`}
       >
-        <Link to={ROLE_HOME[user.role]} className={btnClass()}>My workspace</Link>
+        <Link to={ROLE_HOME[user.role]} className={btnClass()}>
+          My workspace
+        </Link>
       </GateMessage>
     );
   }

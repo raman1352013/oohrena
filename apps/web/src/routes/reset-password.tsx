@@ -36,7 +36,9 @@ function ResetPasswordPage() {
         sub="This link is incomplete. Open it from your email again."
         footer={signIn}
       >
-        <Link to="/forgot-password" className={btnClass({ className: "w-full" })}>Request a new link</Link>
+        <Link to="/forgot-password" className={btnClass({ className: "w-full" })}>
+          Request a new link
+        </Link>
       </AuthShell>
     );
   }

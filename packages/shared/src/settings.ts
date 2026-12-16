@@ -16,6 +16,9 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "photo.min_long_side_px": 1600,
   "photo.max_mb": 15,
   "photo.gallery_allowed": false,
+  // D9 (owner to decide): photo kinds a listing needs before submit; none until set.
+  "photo.required_kinds": [] as string[],
+  "photo.night_required_if_lit": false as boolean,
   "rate.change_guard_pct": 25,
 
   // Verification & SLA

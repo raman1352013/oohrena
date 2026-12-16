@@ -8,17 +8,21 @@ import {
   MAX_PHOTOS_PER_LISTING,
   MAX_PHOTO_BYTES,
   OWNERSHIP_OPTS,
+  PHOTO_KINDS,
+  PHOTO_KIND_LABEL,
   PRICING_UNIT_LABEL,
   categoryDef,
   inventoryCreateInput,
   inventoryUpdateInput,
   type CategoryId,
+  type PhotoKind,
   type PricingUnit,
 } from "@oohrena/shared";
 import { ApiError, assetUrl } from "@/lib/api";
 import {
   useCreateListing,
   useRemovePhoto,
+  useTagPhoto,
   useSubmitListing,
   useWithdrawListing,
   useUpdateListing,
@@ -158,6 +162,7 @@ export function ListingEditor({
   const photos = useUploadPhotos();
   const removePhoto = useRemovePhoto();
   const submit = useSubmitListing();
+  const tagPhoto = useTagPhoto();
   const withdraw = useWithdrawListing();
   const [current, setCurrent] = useState<Listing | undefined>(listing);
   const [f, setF] = useState<Form>(listing ? fromListing(listing) : blank());
@@ -703,9 +708,26 @@ export function ListingEditor({
                   <div key={p.fileId} className="relative">
                     <img
                       src={assetUrl(p.url)}
-                      alt="Site"
+                      alt={p.kind ? `Site, ${PHOTO_KIND_LABEL[p.kind]}` : "Site"}
                       className="h-24 w-36 object-cover rounded-md border border-line"
                     />
+                    <select
+                      aria-label="Photo type"
+                      className={`${selectCls} mt-1 h-8 w-36 text-[12px]`}
+                      value={p.kind ?? ""}
+                      disabled={tagPhoto.isPending || status === "pending" || status === "suspended"}
+                      onChange={(e) =>
+                        tagPhoto.mutate(
+                          { id: current.inventoryId, fileId: p.fileId, kind: (e.target.value || null) as PhotoKind | null },
+                          { onSuccess: (l) => setCurrent(l as Listing), onError: (x) => toast.error(x.message) },
+                        )
+                      }
+                    >
+                      <option value="">Type</option>
+                      {PHOTO_KINDS.map((k) => (
+                        <option key={k} value={k}>{PHOTO_KIND_LABEL[k]}</option>
+                      ))}
+                    </select>
                     {(status === "draft" || status === "rejected" || status === "correction_requested" || status === "expired") && (
                       <button
                         type="button"

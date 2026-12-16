@@ -1,5 +1,5 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
-import { CATEGORY_IDS, DATA_TYPES, LISTING_STATUSES, PRICING_UNITS } from "@oohrena/shared";
+import { CATEGORY_IDS, DATA_TYPES, LISTING_STATUSES, PHOTO_KINDS, PRICING_UNITS } from "@oohrena/shared";
 
 const photoSchema = new Schema(
   {
@@ -10,6 +10,8 @@ const photoSchema = new Schema(
     uploadedAt: { type: Date, required: true },
     /** Device capture time if the client sent one — secondary to uploadedAt. */
     capturedAt: { type: Date, default: null },
+    /** Day / night / near / far (D8). Optional, set by the vendor. */
+    kind: { type: String, enum: [...PHOTO_KINDS, null], default: null },
   },
   { _id: false },
 );

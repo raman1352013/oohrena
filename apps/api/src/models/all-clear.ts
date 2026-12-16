@@ -1,5 +1,5 @@
 import { Schema, model } from "mongoose";
-import { ALL_CLEAR_STATUSES } from "@oohrena/shared";
+import { ALL_CLEAR_DEADLINE_KINDS, ALL_CLEAR_STATUSES } from "@oohrena/shared";
 
 /** One submitted report. Every submission is kept; a correction adds a new one and never overwrites. */
 const submissionSchema = new Schema(
@@ -37,6 +37,20 @@ const submissionSchema = new Schema(
   { _id: false },
 );
 
+/** D-07: every deadline move is kept with who, when and why (extension within the limit, or an Admin override). */
+const deadlineChangeSchema = new Schema(
+  {
+    at: { type: Date, required: true },
+    by: { type: String, required: true },
+    role: { type: String, required: true },
+    kind: { type: String, enum: ALL_CLEAR_DEADLINE_KINDS, required: true },
+    fromDue: { type: Date, required: true },
+    toDue: { type: Date, required: true },
+    reason: { type: String, required: true },
+  },
+  { _id: false },
+);
+
 /** P-9 Layer 2 All Clear, one per campaign × site (ALC-2026-000001). */
 const allClearSchema = new Schema(
   {
@@ -49,7 +63,10 @@ const allClearSchema = new Schema(
     /** From allClearVendorFor() when the task was created; null = owner not on OOHRENA, Admin follows up. */
     responsibleVendorId: { type: String, default: null },
     windowDays: { type: Number, required: true },
+    /** D-07 day 0: the day the approved installation proof was uploaded (null on tasks made before D-07). */
+    installedOn: { type: Date, default: null },
     dueDate: { type: Date, required: true },
+    deadlineChanges: { type: [deadlineChangeSchema], default: [] },
     status: { type: String, enum: ALL_CLEAR_STATUSES, default: "due" },
     wasLate: { type: Boolean, default: false },
     remindersSent: { type: [Number], default: [] },

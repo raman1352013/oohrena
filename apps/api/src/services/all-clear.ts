@@ -1,8 +1,9 @@
 import type { Request } from "express";
 import {
-  ALL_CLEAR_CHECKS, MAX_PROOF_BYTES, PROOF_MIME,
+  ALL_CLEAR_CHECKS, ALL_CLEAR_DEADLINE_OPEN, MAX_PROOF_BYTES, PROOF_MIME,
   canMoveAllClear, clampAllClearWindow, dayMs, fromDay, isStaffRole, toDay, todayIST,
-  type AllClearCheck, type AllClearDecisionInput, type AllClearStatus, type AllClearSubmitInput, type AllClearView,
+  type AllClearCheck, type AllClearDeadlineInput, type AllClearDeadlineKind, type AllClearDecisionInput, type AllClearStatus,
+  type AllClearSubmitInput, type AllClearView,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
@@ -42,22 +43,25 @@ const ctx = (a: { _id: string; campaignId: string; inventoryId: string; dueDate:
 
 /**
  * Called after Admin approves a site's Layer 1 set. One task per campaign × site; a repeat call returns the existing one.
- * The window runs from the approval day (inclusive calendar days).
+ * Founder D-07: due `proof.layer2.window_days` (10) calendar days after installation — day 0 is the day the approved
+ * installation proof was uploaded (server time). A set approved after that date still starts due today, never overdue.
  */
 export async function createAllClearTask(
   req: Request | null,
-  p: { campaignId: string; bookingId: string; workOrderId: string; inventoryId: string; submissionId: string },
+  p: { campaignId: string; bookingId: string; workOrderId: string; inventoryId: string; submissionId: string; installedAt: Date | null },
 ) {
   const existing = await AllClear.findOne({ campaignId: p.campaignId, inventoryId: p.inventoryId }).lean();
   if (existing) return existing;
   const windowDays = clampAllClearWindow(await getSetting("proof.layer2.window_days"));
-  const dueDate = new Date(toDay(todayIST()) + windowDays * dayMs);
+  const today = toDay(todayIST());
+  const installedOn = p.installedAt ? toDay(todayIST(p.installedAt.getTime())) : today;
+  const dueDate = new Date(Math.max(installedOn + windowDays * dayMs, today));
   const responsibleVendorId = await allClearVendorFor(p.inventoryId);
   const id = await nextId("ALC");
   try {
     await AllClear.create({
       _id: id, campaignId: p.campaignId, bookingId: p.bookingId, workOrderId: p.workOrderId, inventoryId: p.inventoryId,
-      installationSubmissionId: p.submissionId, responsibleVendorId, windowDays, dueDate, status: "due",
+      installationSubmissionId: p.submissionId, responsibleVendorId, windowDays, installedOn: new Date(installedOn), dueDate, status: "due",
       createdBy: req?.user?.userId ?? "SYSTEM",
     });
   } catch (e) {
@@ -68,7 +72,7 @@ export async function createAllClearTask(
   const doc = (await AllClear.findById(id).lean())!;
   await audit(req, {
     action: "allclear.create", entity: "all_clear", entityId: id,
-    after: { campaignId: p.campaignId, inventoryId: p.inventoryId, workOrderId: p.workOrderId, installationSubmissionId: p.submissionId, responsibleVendorId, windowDays, dueDate: fromDay(dueDate.getTime()) },
+    after: { campaignId: p.campaignId, inventoryId: p.inventoryId, workOrderId: p.workOrderId, installationSubmissionId: p.submissionId, responsibleVendorId, windowDays, installedOn: fromDay(installedOn), dueDate: fromDay(dueDate.getTime()) },
     ...(req ? {} : { userId: null, role: "system" }),
   });
   const to = responsibleVendorId ? await vendorRecipients(responsibleVendorId) : await opsRecipients();
@@ -172,6 +176,52 @@ export async function decideAllClear(cfg: Config, req: Request, id: string, inpu
   return allClearView(cfg, (await AllClear.findById(doc._id).lean())!, "staff");
 }
 
+/**
+ * D-07: Admin/Ops move the deadline later with a reason. Up to `proof.layer2.max_extensions` moves of at most
+ * `proof.layer2.extension_max_days` days each are extensions; anything beyond is an Admin-only override (Ops: 403).
+ * An overdue task comes back to due and its reminders start again. Every move is kept on the task and audited.
+ */
+export async function changeAllClearDeadline(cfg: Config, req: Request, id: string, input: AllClearDeadlineInput) {
+  const doc = await AllClear.findById(id).lean();
+  if (!doc) throw notFound("All Clear not found");
+  const from = doc.status as AllClearStatus;
+  if (!ALL_CLEAR_DEADLINE_OPEN.includes(from)) {
+    throw new AppError(409, "INVALID_TRANSITION", `The deadline can't change once the All Clear is ${from === "submitted" ? "under review" : from}`);
+  }
+  const oldDue = doc.dueDate.getTime();
+  const newDue = toDay(input.dueDate);
+  if (newDue <= oldDue) throw badRequest("Pick a date after the current deadline", { fieldErrors: { dueDate: [`Must be after ${fromDay(oldDue)}`] } });
+  if (newDue < toDay(todayIST())) throw badRequest("Pick today or a later date", { fieldErrors: { dueDate: ["Can't be in the past"] } });
+  const [maxExtensions, maxDays] = await Promise.all([getSetting("proof.layer2.max_extensions"), getSetting("proof.layer2.extension_max_days")]);
+  const used = (doc.deadlineChanges ?? []).filter((c) => c.kind === "extension").length;
+  const days = Math.round((newDue - oldDue) / dayMs);
+  const kind: AllClearDeadlineKind = used < maxExtensions && days <= maxDays ? "extension" : "override";
+  if (kind === "override" && req.user!.role !== "admin") {
+    throw forbidden(`Only Admin can go beyond the extension limit (${maxExtensions} extension${maxExtensions === 1 ? "" : "s"} of up to ${maxDays} days)`);
+  }
+  const to: AllClearStatus = from === "overdue" ? "due" : from;
+  if (to !== from && !canMoveAllClear(from, to)) throw new AppError(409, "INVALID_TRANSITION", `Cannot move from ${from} to ${to}`);
+  const r = await AllClear.updateOne(
+    { _id: id, status: from, dueDate: doc.dueDate },
+    {
+      $set: { dueDate: new Date(newDue), status: to, remindersSent: [], ...(from === "overdue" ? { overdueAt: null } : {}) },
+      $push: { deadlineChanges: { at: new Date(), by: req.user!.userId, role: req.user!.role, kind, fromDue: doc.dueDate, toDue: new Date(newDue), reason: input.reason } },
+    },
+  );
+  if (!r.modifiedCount) throw new AppError(409, "CONFLICT", "This All Clear changed meanwhile; refresh and try again");
+  await audit(req, {
+    action: kind === "extension" ? "allclear.extend" : "allclear.deadline_override", entity: "all_clear", entityId: id,
+    before: { status: from, dueDate: fromDay(oldDue) },
+    after: { status: to, dueDate: input.dueDate, days, kind, extensionsUsed: used + (kind === "extension" ? 1 : 0) },
+    reason: input.reason,
+  });
+  const fresh = (await findLean(id))!;
+  const vendorTo = await vendorRecipients(fresh.responsibleVendorId ?? null);
+  if (vendorTo.length) await notify("allclear.extended", vendorTo, { ...ctx(fresh), reason: input.reason });
+  const inv = await Inventory.findById(fresh.inventoryId).select("title").lean();
+  return allClearView(cfg, fresh, "staff", (inv?.title as string) ?? null);
+}
+
 export async function listAllClears(cfg: Config, req: Request, q: { status?: AllClearStatus | undefined; campaignId?: string | undefined }) {
   const u = req.user!;
   const filter: Record<string, unknown> = {};
@@ -200,7 +250,12 @@ export function allClearView(cfg: Config, d: Lean, audience: "staff" | "vendor",
   return {
     allClearId: d._id, campaignId: d.campaignId, bookingId: d.bookingId, workOrderId: d.workOrderId, inventoryId: d.inventoryId, inventoryTitle,
     installationSubmissionId: d.installationSubmissionId, responsibleVendorId: d.responsibleVendorId ?? null,
-    windowDays: d.windowDays, dueDate: fromDay(d.dueDate.getTime()), status: d.status as AllClearStatus, wasLate: !!d.wasLate,
+    windowDays: d.windowDays, installedOn: d.installedOn ? fromDay(d.installedOn.getTime()) : null, dueDate: fromDay(d.dueDate.getTime()),
+    deadlineChanges: (d.deadlineChanges ?? []).map((c) => ({
+      at: c.at.toISOString(), by: audience === "staff" ? c.by : null, kind: c.kind as AllClearDeadlineKind,
+      fromDue: fromDay(c.fromDue.getTime()), toDue: fromDay(c.toDue.getTime()), reason: c.reason,
+    })),
+    status: d.status as AllClearStatus, wasLate: !!d.wasLate,
     remindersSent: (d.remindersSent ?? []).length, escalatedAt: d.escalatedAt ? d.escalatedAt.toISOString() : null,
     issueId: audience === "staff" ? (d.issueId ?? null) : null,
     latest: s ? {

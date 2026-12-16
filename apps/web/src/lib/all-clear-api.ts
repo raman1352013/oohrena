@@ -46,6 +46,12 @@ export function useAllClearActions() {
       },
       onSuccess: done,
     }),
+    /** D-07: move the deadline later with a reason (Admin/Ops; beyond the limit Admin only). */
+    deadline: useMutation({
+      mutationFn: ({ id, dueDate, reason }: { id: string; dueDate: string; reason: string }) =>
+        api<AllClearView>(`/all-clears/${id}/deadline`, { body: { dueDate, reason } }),
+      onSuccess: done,
+    }),
     decide: useMutation({
       mutationFn: ({
         id,

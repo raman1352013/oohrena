@@ -4,9 +4,15 @@ import { Camera } from "lucide-react";
 import {
   ALL_CLEAR_CHECKS,
   ALL_CLEAR_CHECK_LABEL,
+  ALL_CLEAR_DEADLINE_KIND_LABEL,
+  ALL_CLEAR_DEADLINE_OPEN,
   ALL_CLEAR_STATUS_LABEL,
   MAX_PROOF_BYTES,
   PROOF_FLAG_LABEL,
+  dayMs,
+  fromDay,
+  toDay,
+  todayIST,
   type AllClearCheck,
   type AllClearStatus,
   type ProofFlag,
@@ -142,6 +148,25 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
     );
   };
 
+  /** D-07: Admin/Ops move the deadline later; the API decides extension vs Admin-only override. */
+  const changeDeadline = async () => {
+    const earliest = fromDay(Math.max(toDay(t.dueDate) + dayMs, toDay(todayIST())));
+    const r = await ask({
+      title: `Change deadline · ${t.allClearId}`,
+      action: "Save deadline",
+      body: "Admin or Ops can give an extension within the limit; beyond it only Admin can (an override). The vendor sees the new date and the reason.",
+      date: { label: "New due date", min: earliest, value: earliest },
+    });
+    if (!r) return;
+    act.deadline.mutate(
+      { id: t.allClearId, dueDate: r.date, reason: r.reason },
+      {
+        onSuccess: (d) => toast.success(`${t.allClearId} now due ${d.dueDate}`),
+        onError: (e) => toast.error(e.message),
+      },
+    );
+  };
+
   return (
     <div className="p-5 space-y-3 text-[13px]">
       <div className="flex flex-wrap items-center gap-3">
@@ -155,8 +180,20 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
         {t.wasLate && t.status !== "overdue" && t.status !== "escalated" && (
           <Pill tone="danger">Late</Pill>
         )}
-        <span className="text-mute">due {t.dueDate}</span>
+        <span className="text-mute">
+          {t.installedOn ? `installed ${t.installedOn} · ` : ""}due {t.dueDate}
+        </span>
         {t.issueId && <span className="font-mono text-[12px] text-destructive">{t.issueId}</span>}
+        {audience === "staff" && ALL_CLEAR_DEADLINE_OPEN.includes(t.status) && (
+          <Btn
+            variant="ghost"
+            size="sm"
+            disabled={act.deadline.isPending}
+            onClick={() => void changeDeadline()}
+          >
+            Change deadline…
+          </Btn>
+        )}
         {canSend && !open && (
           <Btn variant="secondary" size="sm" className="ml-auto" onClick={() => setOpen(true)}>
             <Camera size={13} />
@@ -170,6 +207,16 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
       </div>
       {t.status === "rejected" && t.decisionReason && (
         <div className="text-destructive">{t.decisionReason}</div>
+      )}
+      {t.deadlineChanges.length > 0 && (
+        <div className="space-y-0.5 text-[12px] text-mute">
+          {t.deadlineChanges.map((c) => (
+            <div key={c.at}>
+              {ALL_CLEAR_DEADLINE_KIND_LABEL[c.kind]}: {c.fromDue} → {c.toDue} · {c.reason}
+              {c.by ? ` · ${c.by}` : ""} · {fmtDate(c.at)}
+            </div>
+          ))}
+        </div>
       )}
       {s && (
         <div className="space-y-2">

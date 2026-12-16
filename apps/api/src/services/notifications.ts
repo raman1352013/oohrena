@@ -219,6 +219,13 @@ const DEFAULT_TEMPLATES: Array<{
       body: "All Clear {{allClearId}} for {{inventoryId}} was sent back. Reason: {{reason}}.",
     },
     {
+      templateId: "TPL-ALLCLEAR-EXTENDED-EMAIL",
+      event: "allclear.extended",
+      channel: "email",
+      subject: "All Clear {{allClearId}} now due {{dueDate}}",
+      body: "The deadline for All Clear {{allClearId}} ({{inventoryId}}) moved to {{dueDate}}. Reason: {{reason}}.",
+    },
+    {
       templateId: "TPL-PERMIT-EXPIRING-EMAIL",
       event: "permit.expiring",
       channel: "email",

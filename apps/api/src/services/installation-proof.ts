@@ -182,7 +182,9 @@ export async function decideInstallationProof(req: Request, submissionId: string
   if (decision === "approve") {
     await syncPayables(first.bookingId);
     // P-9: approving Layer 1 opens the site's Layer 2 All Clear task (never an All Clear itself).
-    await createAllClearTask(req, { campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, inventoryId: first.inventoryId, submissionId });
+    // D-07: day 0 of the All Clear window is the day this installation set was uploaded.
+    const installedAt = new Date(Math.min(...proofs.map((x) => new Date(x.uploadedAt).getTime())));
+    await createAllClearTask(req, { campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, inventoryId: first.inventoryId, submissionId, installedAt });
   }
   let corrections = 0;
   let escalationIssueId: string | null = null;

@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { AuditLog } from "../src/models/audit-log.js";
 import { AllClear } from "../src/models/all-clear.js";
-import { Issue } from "../src/models/execution.js";
+import { Issue, Proof } from "../src/models/execution.js";
 import { runAllClearSla } from "../src/services/all-clear.js";
+import { fromDay, toDay, todayIST } from "@oohrena/shared";
 import { setPhotoMinimums, bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { approveInstallation, approvedVendor, bookedWorkOrder, installationProof, png } from "./fixtures.js";
 
@@ -40,13 +41,19 @@ function submit(id: string, token: string, fields: Record<string, string> = {}, 
 }
 const decide = (id: string, body: Record<string, unknown>, token = admin.token) => request(app).post(`/api/v1/all-clears/${id}/decision`).set(bearer(token)).send(body);
 
-/** A site whose Layer 1 set was approved; returns its All Clear task. Keeps the "after" photo for reuse tests. */
-async function installedSite() {
+/**
+ * A site whose Layer 1 set was approved; returns its All Clear task. Keeps the "after" photo for reuse tests.
+ * `installedDaysAgo` back-dates the upload (server time) to test that the window counts from installation, not approval.
+ */
+async function installedSite(installedDaysAgo = 0) {
   const x = await bookedWorkOrder(app, admin.token, vendor);
   const after = png(Math.random());
   const ins = await request(app).post(`/api/v1/work-orders/${x.woId}/installation-proof`).set(bearer(vendor.token)).field("inventoryId", x.inv).field("installerName", "Ramesh Kumar")
     .attach("before", png(Math.random()), { filename: "b.png", contentType: "image/png" }).attach("after", after, { filename: "a.png", contentType: "image/png" });
   expect(ins.status, JSON.stringify(ins.body)).toBe(201);
+  if (installedDaysAgo) {
+    await Proof.collection.updateMany({ submissionId: ins.body.data.submissionId }, { $set: { uploadedAt: new Date(Date.now() - installedDaysAgo * DAY) } });
+  }
   expect((await approveInstallation(app, admin.token, ins.body.data.submissionId)).status).toBe(200);
   const task = await AllClear.findOne({ workOrderId: x.woId, inventoryId: x.inv }).lean();
   expect(task).not.toBeNull();
@@ -54,17 +61,73 @@ async function installedSite() {
 }
 
 describe("P-9 Layer 2 All Clear", () => {
-  it("approving Layer 1 creates one ALC- task for the responsible vendor, due after the configured window (default 7 days)", async () => {
+  it("approving Layer 1 creates one ALC- task for the responsible vendor, due 10 calendar days after installation (D-07)", async () => {
     const s = await installedSite();
     expect(s.alc).toMatch(/^ALC-\d{4}-\d{6}$/);
     const v = await request(app).get(`/api/v1/all-clears/${s.alc}`).set(bearer(vendor.token));
     expect(v.status).toBe(200);
-    expect(v.body.data).toMatchObject({ status: "due", responsibleVendorId: vendor.vendorId, windowDays: 7, installationSubmissionId: s.submissionId, latest: null, issueId: null });
+    const today = todayIST();
+    expect(v.body.data).toMatchObject({
+      status: "due", responsibleVendorId: vendor.vendorId, windowDays: 10, installedOn: today, dueDate: fromDay(toDay(today) + 10 * DAY),
+      installationSubmissionId: s.submissionId, latest: null, issueId: null, deadlineChanges: [],
+    });
     const mine = (await request(app).get("/api/v1/all-clears").set(bearer(vendor.token))).body.data.map((t: { allClearId: string }) => t.allClearId);
     expect(mine).toContain(s.alc);
     expect(await AuditLog.countDocuments({ action: "allclear.create", entityId: s.alc })).toBe(1);
     // Layer 1 alone is never an All Clear.
     expect(await AllClear.countDocuments({ _id: s.alc, status: "verified" })).toBe(0);
+  });
+
+  it("D-07: the window counts from the installation day, not the approval day; never starts overdue", async () => {
+    const s = await installedSite(3); // installed 3 days ago, approved today → 7 days left
+    const t = (await AllClear.findById(s.alc).lean())!;
+    const installed = toDay(todayIST(Date.now() - 3 * DAY));
+    expect(fromDay(t.installedOn!.getTime())).toBe(fromDay(installed));
+    expect(fromDay(t.dueDate.getTime())).toBe(fromDay(installed + 10 * DAY));
+    const old = await installedSite(12); // approved after its deadline: due today, not already overdue
+    const o = (await AllClear.findById(old.alc).lean())!;
+    expect(fromDay(o.dueDate.getTime())).toBe(todayIST());
+    expect(o.status).toBe("due");
+  });
+
+  it("D-07: Admin/Ops extend with a reason; beyond the limit only Admin overrides; an overdue task comes back to due", async () => {
+    const s = await installedSite();
+    const due0 = (await AllClear.findById(s.alc).lean())!.dueDate.getTime();
+    const move = (body: Record<string, unknown>, token = admin.token, id = s.alc) =>
+      request(app).post(`/api/v1/all-clears/${id}/deadline`).set(bearer(token)).send(body);
+    const day = (n: number) => fromDay(due0 + n * DAY);
+    expect((await move({ dueDate: day(2) })).status).toBe(400); // no reason
+    expect((await move({ dueDate: day(0), reason: "Heavy rain this week" })).status).toBe(400); // not later
+    expect((await move({ dueDate: day(2), reason: "Heavy rain this week", status: "verified" })).status).toBe(400); // strict body
+    expect((await move({ dueDate: day(2), reason: "Heavy rain this week" }, vendor.token)).status).toBe(403);
+    expect((await move({ dueDate: day(2), reason: "Heavy rain this week" }, admin.token, "ALC-2026-999999")).status).toBe(404);
+
+    const ext = await move({ dueDate: day(3), reason: "Heavy rain this week" }, ops.token);
+    expect(ext.status, JSON.stringify(ext.body)).toBe(200);
+    expect(ext.body.data).toMatchObject({ status: "due", dueDate: day(3) });
+    expect(ext.body.data.deadlineChanges).toEqual([expect.objectContaining({ kind: "extension", fromDue: day(0), toDue: day(3), reason: "Heavy rain this week" })]);
+    // The limit (1 extension of up to 5 days) is used: Ops can't go further; Admin can, as a recorded override.
+    expect((await move({ dueDate: day(4), reason: "Still raining" }, ops.token)).status).toBe(403);
+    const ovr = await move({ dueDate: day(20), reason: "Owner travelling; client agreed" });
+    expect(ovr.status).toBe(200);
+    expect(ovr.body.data.deadlineChanges[1]).toMatchObject({ kind: "override", fromDue: day(3), toDue: day(20) });
+    expect(await AuditLog.countDocuments({ action: "allclear.extend", entityId: s.alc, reason: "Heavy rain this week" })).toBe(1);
+    expect(await AuditLog.countDocuments({ action: "allclear.deadline_override", entityId: s.alc })).toBe(1);
+    // The vendor sees the moves and reasons, not who made them.
+    const v = await request(app).get(`/api/v1/all-clears/${s.alc}`).set(bearer(vendor.token));
+    expect(v.body.data.deadlineChanges.map((c: { by: string | null }) => c.by)).toEqual([null, null]);
+
+    // Past the new deadline the job marks it overdue; moving the deadline brings it back to due with fresh reminders.
+    await runAllClearSla(due0 + 21 * DAY);
+    expect((await AllClear.findById(s.alc).lean())!.status).toBe("overdue");
+    const back = await move({ dueDate: day(25), reason: "Owner back on site Monday" });
+    expect(back.status).toBe(200);
+    const t = (await AllClear.findById(s.alc).lean())!;
+    expect(t).toMatchObject({ status: "due", wasLate: true, remindersSent: [], overdueAt: null });
+
+    // Under review or verified: the deadline no longer moves (409).
+    await submit(s.alc, vendor.token);
+    expect((await move({ dueDate: day(30), reason: "Too late to move" })).status).toBe(409);
   });
 
   it("needs fresh photos: an installation photo is refused (409, logged), as is the same photo twice; no photo is 400", async () => {

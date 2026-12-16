@@ -48,8 +48,12 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "proof.layer1.escalate_after_corrections": 3,
   "proof.gps_mismatch_m": 100,
   "proof.near_duplicate_max_distance": 4,
-  // Layer 2 All Clear (Blueprint §15.2). Window is held to 7–15 days; Q-04 pending, so default 7.
-  "proof.layer2.window_days": 7,
+  // Layer 2 All Clear. Founder D-07 (13 Dec 2026): due 10 calendar days after installation.
+  "proof.layer2.window_days": 10,
+  // D-07 "configurable extensions"; the limit is Founder question C-09 (pending): proposed 1 extension of up to 5 days
+  // by Admin/Ops. Beyond it only Admin may move the deadline (an override), always with a reason.
+  "proof.layer2.max_extensions": 1,
+  "proof.layer2.extension_max_days": 5,
   "proof.layer2.reminder_days_before": [3, 1] as number[],
   "proof.layer2.escalate_after_days": 3,
   // Permit expiry reminders (Blueprint §5.4, proposal 60/30/7 days before).

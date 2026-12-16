@@ -43,6 +43,9 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 - [x] **Re-verification of live listings** (Vendor Blueprint V1.17 / AT-INV-11, AT-INV-12: `AssetReverify` kept beside the listing — VBCC untouched; every approval sets a due date `reverify.cycle_days` (90) ahead; the daily `reverify_reminder` job reminds the vendor at `reverify.reminders` (30/14/7/1) days, once each per due date, then moves an approved listing past its date to Expired — out of search, running bookings untouched, open round cancelled, vendor + Admin/Ops/verifiers told; the vendor asks for re-verification after updating photos / permit and the listing stays live; Admin asks with a reason (buyer complaint) from Admin → Listings; verifiers work a Re-verification queue in the console where a round approves (new cycle) or asks for correction (date kept); older listings get their first date only when Admin starts it — D13) — `reverification.test.ts`
 - [ ] 16 Admin roles (Ch. 3, Appendix B) — waits for Founder decision D-11
 
+### Founder Phase-1 gap register (13 Dec 2026) — status in `docs/PHASE1_GAP_STATUS.md`
+- [x] **G-02 All Clear deadline (Founder D-07)** (due `proof.layer2.window_days` = 10 calendar days from the day the approved installation proof was uploaded, never already overdue when approved late; `POST /all-clears/:id/deadline` with a reason: Admin/Ops extension within `proof.layer2.max_extensions` × `proof.layer2.extension_max_days`, beyond it Admin-only override (Ops 403); overdue → due again with fresh reminders; history on the case, audited `allclear.extend` / `allclear.deadline_override`; vendor notified; limit = Founder C-09, decision D14) — `all-clear.test.ts`
+
 ### Fix list of 13 Dec 2026 (live app test) — details in `docs/HANDOFF_REMAINING_TASKS.md`
 
 - [x] F1 running commit on health + Admin → System; proof reports under Reports — `proof-report.test.ts`, `foundation.test.ts`

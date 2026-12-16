@@ -211,8 +211,10 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
     pf2.append("lng", String(LISTINGS[i]!.lng + 0.0002));
     pf2.append("accuracyM", "12");
     const [sky, face, accent] = PALETTES[i]!;
-    pf2.append("before", file(sitePhoto(sky, [214, 216, 220], [190, 192, 196]), "image/png"), "before.png"); // blank board
-    pf2.append("after", file(sitePhoto(sky, face, accent), "image/png"), "installed.png");
+    // Appendix G minimums: at least 2 before (blank board, surroundings) and 3 after (wide, close, night); each a distinct photo.
+    const shade = (c: RGB, d: number): RGB => [Math.max(0, c[0] - d), Math.max(0, c[1] - d), Math.max(0, c[2] - d)];
+    for (const d of [0, 18]) pf2.append("before", file(sitePhoto(sky, shade([214, 216, 220], d), [190, 192, 196]), "image/png"), `before-${d}.png`);
+    for (const d of [0, 14, 28]) pf2.append("after", file(sitePhoto(sky, shade(face, d), accent), "image/png"), `installed-${d}.png`);
     sets.push((await call(API, vendor, "POST", `/work-orders/${woId}/installation-proof`, pf2)).submissionId as string);
   }
   await call(API, admin, "POST", `/admin/installation-proofs/${sets[0]}/decision`, { decision: "approve" });

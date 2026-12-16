@@ -1,10 +1,13 @@
 import { z } from "zod";
+import { isoDate } from "./availability";
 
 /**
  * P-9 — Layer 2 All Clear (ALC-2026-000001). Master MVP Developer Blueprint §15.2 + Appendix H.
  * Created when Admin approves the site's Layer 1 installation proof. Only the party from `allClearVendorFor()`
  * (owner, or the listing vendor with documented authority) may submit; Admin may record it for an owner who is
  * not on OOHRENA, with a reason. Silence is never an All Clear: the job only moves due → overdue → escalated.
+ * Founder D-07 (13 Dec 2026): due 10 calendar days after installation (configurable); Admin/Ops may extend it,
+ * and Admin may override beyond the extension limit — always with a recorded reason.
  */
 export const ALL_CLEAR_STATUSES = ["due", "overdue", "escalated", "submitted", "verified", "rejected"] as const;
 export type AllClearStatus = (typeof ALL_CLEAR_STATUSES)[number];
@@ -21,7 +24,8 @@ export const ALL_CLEAR_STATUS_LABEL: Record<AllClearStatus, string> = {
 /** Nothing moves to `verified` except an Admin decision on a submitted report. */
 export const ALL_CLEAR_TRANSITIONS: Record<AllClearStatus, readonly AllClearStatus[]> = {
   due: ["submitted", "overdue"],
-  overdue: ["submitted", "escalated"],
+  // An extended deadline brings an overdue task back to due (D-07).
+  overdue: ["submitted", "escalated", "due"],
   escalated: ["submitted"],
   submitted: ["verified", "rejected"],
   rejected: ["submitted", "overdue"],
@@ -29,11 +33,19 @@ export const ALL_CLEAR_TRANSITIONS: Record<AllClearStatus, readonly AllClearStat
 };
 export const canMoveAllClear = (from: AllClearStatus, to: AllClearStatus) => ALL_CLEAR_TRANSITIONS[from].includes(to);
 
-/** Policy limits for the window (Q-04 pending; default 7 days). */
-export const ALL_CLEAR_WINDOW_MIN_DAYS = 7;
-export const ALL_CLEAR_WINDOW_MAX_DAYS = 15;
+/** Founder D-07: 10 calendar days from the installation date (setting `proof.layer2.window_days`). The limits only guard a typo. */
+export const ALL_CLEAR_DEFAULT_WINDOW_DAYS = 10;
+export const ALL_CLEAR_WINDOW_MIN_DAYS = 1;
+export const ALL_CLEAR_WINDOW_MAX_DAYS = 30;
 export const clampAllClearWindow = (days: number) =>
-  Math.min(ALL_CLEAR_WINDOW_MAX_DAYS, Math.max(ALL_CLEAR_WINDOW_MIN_DAYS, Math.round(Number.isFinite(days) ? days : ALL_CLEAR_WINDOW_MIN_DAYS)));
+  Math.min(ALL_CLEAR_WINDOW_MAX_DAYS, Math.max(ALL_CLEAR_WINDOW_MIN_DAYS, Math.round(Number.isFinite(days) ? days : ALL_CLEAR_DEFAULT_WINDOW_DAYS)));
+
+/** Statuses whose deadline can still move: the report isn't in or was sent back. */
+export const ALL_CLEAR_DEADLINE_OPEN: readonly AllClearStatus[] = ["due", "overdue", "rejected"];
+/** Within the extension limit (Admin/Ops) it is an extension; beyond it only Admin may move it: an override. */
+export const ALL_CLEAR_DEADLINE_KINDS = ["extension", "override"] as const;
+export type AllClearDeadlineKind = (typeof ALL_CLEAR_DEADLINE_KINDS)[number];
+export const ALL_CLEAR_DEADLINE_KIND_LABEL: Record<AllClearDeadlineKind, string> = { extension: "Extended", override: "Admin override" };
 
 /** Appendix H. Each item is a yes/no; any "no" needs remarks and a reason from Admin to verify. */
 export const ALL_CLEAR_CHECKS = ["creativeAsAgreed", "visibleFromRoad", "noDamageOrTampering", "structureAndLighting", "noDisputePending"] as const;
@@ -80,6 +92,12 @@ export const allClearDecisionInput = z
   .refine((v) => v.decision === "verify" || (v.reason && v.reason.length >= 5), { path: ["reason"], message: "A reason is required to reject" });
 export type AllClearDecisionInput = z.infer<typeof allClearDecisionInput>;
 
+/** Admin/Ops move the deadline later, with a reason the vendor sees. */
+export const allClearDeadlineInput = z
+  .object({ dueDate: isoDate, reason: z.string().trim().min(5, "Give a reason (at least 5 characters)").max(500) })
+  .strict();
+export type AllClearDeadlineInput = z.infer<typeof allClearDeadlineInput>;
+
 export const allClearListQuery = z.object({ status: z.enum(ALL_CLEAR_STATUSES).optional(), campaignId: z.string().trim().max(30).optional() });
 
 export type AllClearView = {
@@ -92,7 +110,11 @@ export type AllClearView = {
   installationSubmissionId: string;
   responsibleVendorId: string | null;
   windowDays: number;
+  /** Day the installation proof was uploaded (day 0 of the window); null for tasks made before D-07. */
+  installedOn: string | null;
   dueDate: string;
+  /** Every extension and override, oldest first. `by` is shown to staff only. */
+  deadlineChanges: { at: string; by: string | null; kind: AllClearDeadlineKind; fromDue: string; toDue: string; reason: string }[];
   status: AllClearStatus;
   wasLate: boolean;
   remindersSent: number;

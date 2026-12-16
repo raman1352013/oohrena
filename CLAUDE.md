@@ -10,7 +10,7 @@ Read [`AGENTS.md`](AGENTS.md) first and completely. It holds every product, secu
 ## 2. Decisions belong to the owner
 - When two documents disagree, or a rule needs a number/text the documents don't give, **don't pick one**. Write it in the "Decisions needed" table of `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` (D-number, both sides, a suggested answer), ask the owner, and build only what doesn't depend on it.
 - When the owner answers, write the answer and the date into that row before coding it.
-- Decided so far: offline bookings (`XBK-`) allowed on any own listing (14 Dec 2026); **D8 — keep `INV-` as the one Asset ID, no `OHR-` code; add only Correction Requested and Expired statuses; photo kinds day / night / near / far** (15 Dec 2026).
+- Decided so far: offline bookings (`XBK-`) allowed on any own listing (14 Dec 2026); **D8 — keep `INV-` as the one Asset ID, no `OHR-` code; add only Correction Requested and Expired statuses; photo kinds day / night / near / far** (15 Dec 2026); **D13 — start re-verification for listings approved before V1.17 only after the live data clean-up** (16 Dec 2026).
 
 ## 3. Never re-shape VBCC
 - Vendor, Inventory, KYC, availability and vendor work orders are the foundation (AGENTS rule 14).

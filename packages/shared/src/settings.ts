@@ -26,6 +26,10 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "reverify.high_risk_days": 60,
   "reverify.reminders": [30, 14, 7, 1] as number[],
   "verifier.sla_days": 3,
+  // V1.13 verifier console. D10: reason codes a reject / correction must pick (owner to confirm the list).
+  "verifier.reject_reasons": ["photos_unclear", "location_mismatch", "size_mismatch", "permit_invalid", "ownership_unproven", "duplicate_site", "other"] as string[],
+  // D11: when on, a pending listing can be approved only through a passed checklist round (off until the owner decides).
+  "verifier.checklist_required": false as boolean,
   "enquiry.ack_sla_h": 24,
   "enquiry.quote_sla_h": 48,
 

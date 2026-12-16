@@ -36,6 +36,7 @@ export const ID_FORMATS = {
   MON: { yearly: true, pad: 6 }, // MON-2026-000001 (Layer 3 monitoring inspection, P-10)
   ALC: { yearly: true, pad: 6 }, // ALC-2026-000001 (Layer 2 All Clear, P-9)
   XBK: { yearly: true, pad: 6 }, // XBK-2026-000001 (vendor's own external booking, VBCC Basic)
+  AVR: { yearly: true, pad: 6 }, // AVR-2026-000001 (listing verification round, V1.13)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

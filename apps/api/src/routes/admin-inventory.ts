@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { CATEGORY_IDS, LISTING_STATUSES, LISTING_TRANSITIONS, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, gpsFieldCheckInput, fromDay, listingDecisionInput, permitListQuery, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
+import { CATEGORY_IDS, LISTING_STATUSES, availabilityQuery, blockInput, categoryDef, dataTypeInput, dayMs, gpsFieldCheckInput, fromDay, listingDecisionInput, permitListQuery, toDay, todayIST, type ListingStatus } from "@oohrena/shared";
 import { AvailabilityBlock } from "../models/availability.js";
 import { addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import type { Config } from "../config.js";
@@ -9,13 +9,13 @@ import { AppError, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
 import { requirePermission } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
-import { User, Vendor } from "../models/foundation.js";
+import { Vendor } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { toOwnerView, writeHistory } from "../services/inventory.js";
-import { assertPermitValidToday, getPermitView, listPermits } from "../services/permit.js";
-import { assertGpsReady, fieldCheckSiteGps, getSiteGpsView, siteGpsViews } from "../services/site-gps.js";
-import { AssetOwnership } from "../models/partner-network.js";
-import { notify } from "../services/notifications.js";
+import { getPermitView, listPermits } from "../services/permit.js";
+import { fieldCheckSiteGps, getSiteGpsView, siteGpsViews } from "../services/site-gps.js";
+import { decideListing, roundTo100 } from "../services/listing-decision.js";
+import { getSetting } from "../services/settings.js";
 
 const listQuery = z.object({
   status: z.enum(LISTING_STATUSES).optional(),
@@ -24,8 +24,6 @@ const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
-const NEXT: Record<"approve" | "reject" | "suspend" | "reinstate" | "correction", ListingStatus> = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "approved", correction: "correction_requested" };
-const roundTo100 = (n: number) => Math.round(n / 100) * 100;
 
 /** Module 3/4: listing verification, data-type control and duplicate review. */
 export function adminInventoryRoutes(cfg: Config) {
@@ -151,52 +149,12 @@ export function adminInventoryRoutes(cfg: Config) {
   /** Approve (vendor KYC must be approved; sets indicative price + VERIFIED), reject, suspend or reinstate — reason required except approve. */
   r.post("/inventory/:id/decision", validateBody(listingDecisionInput), async (req, res) => {
     const { decision, reason, indicativePrice } = req.body as z.infer<typeof listingDecisionInput>;
-    const out = await withTransaction(async (session) => {
-      const i = await Inventory.findById(String(req.params.id)).session(session).lean<InventoryDoc>();
-      if (!i) throw notFound("Listing not found");
-      const from = i.status as ListingStatus;
-      const to = NEXT[decision];
-      if (!LISTING_TRANSITIONS[from].includes(to)) throw new AppError(409, "INVALID_TRANSITION", `Can't ${decision} a listing that is ${from}`);
-      if (to === "approved") {
-        const v = await Vendor.findById(i.vendorId).session(session).lean();
-        if (v?.kycStatus !== "approved") throw new AppError(409, "CONFLICT", "Approve the vendor's KYC before approving their listings");
-        await assertPermitValidToday(i._id, session);
-        // V1.9: a new listing needs its GPS captured, and a typed or far pin needs a field check first.
-        if (decision === "approve") await assertGpsReady(i, session);
-        // T-015: ownership or a valid owner authorisation must be on record (P-2), never rejected.
-        const own = await AssetOwnership.findById(i._id).session(session).lean();
-        if (!own) throw new AppError(409, "CONFLICT", "Declare who owns this site (Site ownership) before approving it");
-        if (own.status === "rejected") throw new AppError(409, "CONFLICT", "The ownership declaration for this site was rejected; it can't be approved");
-        if (own.ownerType === "third_party" && own.authorisedUntil && fromDay(own.authorisedUntil.getTime()) < todayIST()) {
-          throw new AppError(409, "CONFLICT", `The owner's authorisation ended on ${fromDay(own.authorisedUntil.getTime())}`);
-        }
-      }
-      const set: Record<string, unknown> = { status: to, statusReason: reason ?? null };
-      if (to === "approved") {
-        set.approvedBy = req.user!.userId;
-        set.approvedAt = new Date();
-        set.indicativePrice = indicativePrice ?? i.indicativePrice ?? roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100));
-        // Approval verifies a real listing unless an admin has explicitly marked it as DEMO.
-        if (i.dataType !== "DEMO") set.dataType = "VERIFIED";
-      }
-      const updated = await Inventory.findOneAndUpdate({ _id: i._id, status: from }, { $set: set }, { returnDocument: "after", session }).lean<InventoryDoc>();
-      if (!updated) throw new AppError(409, "CONFLICT", "Listing changed while deciding; refresh and try again");
-      const changes = [{ field: "status", old: from, new: to }];
-      if (set.indicativePrice !== undefined && set.indicativePrice !== i.indicativePrice) changes.push({ field: "indicativePrice", old: (i.indicativePrice ?? null) as never, new: set.indicativePrice as never });
-      if (set.dataType && set.dataType !== i.dataType) changes.push({ field: "dataType", old: (i.dataType ?? null) as never, new: set.dataType as never });
-      await writeHistory(i._id, changes, req.user!.userId, i.version, session);
-      await audit(req, { action: `inventory.${decision}`, entity: "inventory", entityId: i._id, before: { status: from, indicativePrice: i.indicativePrice ?? null, dataType: i.dataType ?? null }, after: { status: to, indicativePrice: updated.indicativePrice ?? null, dataType: updated.dataType ?? null }, reason: reason ?? null }, session);
-      const vUser = await User.findOne({ orgId: i.vendorId }).select("_id email mobile").lean();
-      if (vUser) {
-        await notify("inventory.decision", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], {
-          inventoryId: i._id,
-          status: to,
-          reason: reason ?? "",
-        });
-      }
-      return toOwnerView(updated);
-    });
-    res.json({ data: out });
+    // D11: when the checklist is required, a pending listing is approved only through a verifier round.
+    if (decision === "approve" && (await getSetting("verifier.checklist_required"))) {
+      throw new AppError(409, "CONFLICT", "Approve this listing from the verifier console after every checklist item passes");
+    }
+    const out = await withTransaction((session) => decideListing(req, cfg, String(req.params.id), { decision, reason, indicativePrice }, session));
+    res.json({ data: out.view });
   });
 
   /** Mark DEMO (badged, never bookable) or VERIFIED, with reason. Admin only — vendors can't set this. */

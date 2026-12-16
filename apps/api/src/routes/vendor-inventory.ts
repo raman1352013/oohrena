@@ -19,13 +19,13 @@ import { requireVendorRole } from "../middleware/auth.js";
 import { Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { activeFilter, addBlock, blocksFor, computeDays, removeBlock, toHoldView } from "../services/availability.js";
 import { AvailabilityBlock } from "../models/availability.js";
-import { permitInput, siteGpsInput, type SiteGpsInput } from "@oohrena/shared";
+import { permitInput, photoKindInput, siteGpsInput, type PhotoKind, type SiteGpsInput } from "@oohrena/shared";
 import { getSiteGpsView, saveSiteGps } from "../services/site-gps.js";
 import { SiteGps } from "../models/site-gps.js";
 import { getPermitView, savePermit } from "../services/permit.js";
 import { AssetPermit } from "../models/asset-permit.js";
 import { AssetOwnership } from "../models/partner-network.js";
-import { detectDuplicates, diff, flatten, nextInventoryId, submitProblems, toOwnerView, writeHistory } from "../services/inventory.js";
+import { detectDuplicates, diff, flatten, nextInventoryId, photoKindProblems, submitProblems, toOwnerView, writeHistory } from "../services/inventory.js";
 
 const listQuery = z.object({
   status: z.enum(LISTING_STATUSES).optional(),
@@ -256,16 +256,35 @@ export function vendorInventoryRoutes(cfg: Config) {
     if (!files.length) throw badRequest("Attach at least one photo");
     if ((i.photos?.length ?? 0) + files.length > MAX_PHOTOS_PER_LISTING) throw badRequest(`A listing can have at most ${MAX_PHOTOS_PER_LISTING} photos`);
     const capturedAt = req.body?.capturedAt ? new Date(String(req.body.capturedAt)) : null;
+    const kindParsed = photoKindInput.safeParse({ kind: req.body?.kind ? String(req.body.kind) : null });
+    if (!kindParsed.success) throw badRequest("Pick day, night, near or far", { fieldErrors: { kind: ["Pick day, night, near or far"] } });
+    const kind = kindParsed.data.kind;
     const added = [];
     for (const f of files) {
       const s = await saveUpload(cfg, f.buffer, { kind: "inventory_photo", allowed: PHOTO_MIME, maxBytes: MAX_PHOTO_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, vendorId: v._id, originalName: f.originalname });
       const pHash = computePerceptualHash(f.buffer);
-      added.push({ fileId: s._id, sha256: s.sha256, pHash, uploadedBy: req.user!.userId, uploadedAt: s.uploadedAt, capturedAt: capturedAt && !isNaN(capturedAt.getTime()) ? capturedAt : null });
+      added.push({ fileId: s._id, sha256: s.sha256, pHash, uploadedBy: req.user!.userId, uploadedAt: s.uploadedAt, capturedAt: capturedAt && !isNaN(capturedAt.getTime()) ? capturedAt : null, kind });
     }
     const updated = await Inventory.findOneAndUpdate({ _id: i._id }, { $push: { photos: { $each: added } } }, { returnDocument: "after" }).lean<InventoryDoc>();
     await writeHistory(i._id, added.map((p) => ({ field: "photos", old: null, new: p.fileId })), req.user!.userId, i.version);
     await audit(req, { action: "inventory.photos.add", entity: "inventory", entityId: i._id, after: { fileIds: added.map((p) => p.fileId) } });
     res.status(201).json({ data: toOwnerView(updated!) });
+  });
+
+  /** Tag a photo day / night / near / far (D8); not while the listing is in review or suspended. */
+  r.patch("/:id/photos/:fileId", requireVendorRole("owner", "manager"), validateBody(photoKindInput), async (req, res) => {
+    const v = await currentVendor(req);
+    const i = await ownListing(v._id, String(req.params.id));
+    if (i.status === "pending" || i.status === "suspended") throw new AppError(409, "CONFLICT", "Photos can't be changed while the listing is under review or suspended");
+    const fileId = String(req.params.fileId);
+    const photo = i.photos?.find((p) => p.fileId === fileId);
+    if (!photo) throw notFound("Photo not found");
+    const kind = (req.body as { kind: PhotoKind | null }).kind;
+    if ((photo.kind ?? null) === kind) return void res.json({ data: toOwnerView(i) });
+    const updated = await Inventory.findOneAndUpdate({ _id: i._id, "photos.fileId": fileId }, { $set: { "photos.$.kind": kind } }, { returnDocument: "after" }).lean<InventoryDoc>();
+    await writeHistory(i._id, [{ field: `photos.${fileId}.kind`, old: photo.kind ?? null, new: kind }], req.user!.userId, i.version);
+    await audit(req, { action: "inventory.photos.kind", entity: "inventory", entityId: i._id, before: { fileId, kind: photo.kind ?? null }, after: { fileId, kind } });
+    res.json({ data: toOwnerView(updated!) });
   });
 
   r.delete("/:id/photos/:fileId", requireVendorRole("owner", "manager"), async (req, res) => {
@@ -336,7 +355,7 @@ export function vendorInventoryRoutes(cfg: Config) {
     // Draft, or sent back by Admin for correction, or expired (permit renewed) → Pending.
     const from = i.status as "draft" | "correction_requested" | "expired";
     if (!["draft", "correction_requested", "expired"].includes(i.status)) throw new AppError(409, "INVALID_TRANSITION", `Only draft, correction-requested or expired listings can be submitted (this one is ${i.status})`);
-    const problems = submitProblems(i);
+    const problems = [...submitProblems(i), ...(await photoKindProblems(i))];
     // Test report 14 Dec: a listing reached review with "Permit: Not declared" and no owner, and then
     // could never be approved. Both declarations are asked for before it leaves Draft.
     const [permit, owner, gps] = await Promise.all([AssetPermit.exists({ _id: i._id }), AssetOwnership.exists({ _id: i._id }), SiteGps.exists({ _id: i._id })]);

@@ -197,3 +197,23 @@ export type PublicListing = {
   bookable: boolean;
   updatedAt: string;
 };
+
+/**
+ * Site photo kinds (Master Blueprint §5.1 "Site photos (day, night, near, far)", decision D8, 15 Dec 2026).
+ * Each listing photo may carry one. Which kinds a listing must have before it can be submitted is a setting
+ * (`photo.required_kinds`, plus night when lit if `photo.night_required_if_lit`) — empty/off until the owner sets it (D9).
+ */
+export const PHOTO_KINDS = ["day", "night", "near", "far"] as const;
+export type PhotoKind = (typeof PHOTO_KINDS)[number];
+export const PHOTO_KIND_LABEL: Record<PhotoKind, string> = { day: "Day", night: "Night", near: "Near", far: "Far" };
+
+/** PATCH /vendors/me/inventory/:id/photos/:fileId — null clears the kind. */
+export const photoKindInput = z.object({ kind: z.enum(PHOTO_KINDS).nullable() }).strict();
+
+/** Kinds still missing for submit, in PHOTO_KINDS order. */
+export function missingPhotoKinds(photos: { kind?: string | null }[], required: readonly string[], nightIfLit: boolean, illuminated: boolean): PhotoKind[] {
+  const want = new Set(required.filter((k): k is PhotoKind => (PHOTO_KINDS as readonly string[]).includes(k)));
+  if (nightIfLit && illuminated) want.add("night");
+  const have = new Set(photos.map((p) => p.kind).filter(Boolean));
+  return PHOTO_KINDS.filter((k) => want.has(k) && !have.has(k));
+}

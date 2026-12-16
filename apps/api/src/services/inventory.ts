@@ -1,5 +1,5 @@
 import type { ClientSession } from "mongoose";
-import { categoryDef, formatInventoryId, type PublicListing } from "@oohrena/shared";
+import { PHOTO_KIND_LABEL, categoryDef, formatInventoryId, missingPhotoKinds, type PublicListing } from "@oohrena/shared";
 import { arePhotosSimilar } from "../lib/phash.js";
 import { Counter } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
@@ -39,6 +39,12 @@ export async function writeHistory(inventoryId: string, changes: { field: string
   if (!changes.length) return;
   const at = new Date();
   await InventoryHistory.insertMany(changes.map((c) => ({ inventoryId, ...c, changedBy: by, changedAt: at, version })), { session });
+}
+
+/** D9: photo kinds required by settings (none by default). */
+export async function photoKindProblems(i: InventoryDoc): Promise<string[]> {
+  const [required, nightIfLit] = await Promise.all([getSetting("photo.required_kinds"), getSetting("photo.night_required_if_lit")]);
+  return missingPhotoKinds(i.photos ?? [], required ?? [], !!nightIfLit, i.illumination === "yes").map((k) => `Add a ${PHOTO_KIND_LABEL[k].toLowerCase()} photo`);
 }
 
 /** Mandatory-field check before a listing may leave Draft. Returns human-readable problems. */
@@ -141,7 +147,7 @@ export function toOwnerView(i: InventoryDoc) {
     printingRate: i.printingRate ?? null, mountingRate: i.mountingRate ?? null,
     gstApplicable: i.gstApplicable ?? null, gstRatePct: i.gstRatePct ?? null,
     rateValidUntil: i.rateValidUntil ?? null, minBookingValue: i.minBookingValue ?? null,
-    photos: (i.photos ?? []).map((p) => ({ fileId: p.fileId, url: vendorPhotoUrl(p.fileId), uploadedAt: p.uploadedAt, capturedAt: p.capturedAt ?? null })),
+    photos: (i.photos ?? []).map((p) => ({ fileId: p.fileId, url: vendorPhotoUrl(p.fileId), uploadedAt: p.uploadedAt, capturedAt: p.capturedAt ?? null, kind: p.kind ?? null })),
     status: i.status, statusReason: i.statusReason ?? null, dataType: i.dataType ?? null, version: i.version,
     submittedAt: i.submittedAt ?? null, approvedAt: i.approvedAt ?? null, createdAt: i.createdAt, updatedAt: i.updatedAt,
   };

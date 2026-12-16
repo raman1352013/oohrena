@@ -1,4 +1,4 @@
-import type { SiteGpsView } from "@oohrena/shared";
+import type { PhotoKind, SiteGpsView } from "@oohrena/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   VendorProfileInput,
@@ -94,7 +94,7 @@ export type Listing = {
   gstRatePct?: number | null;
   rateValidUntil?: string | null;
   minBookingValue?: number | null;
-  photos: { fileId: string; url: string; uploadedAt: string; capturedAt: string | null }[];
+  photos: { fileId: string; url: string; uploadedAt: string; capturedAt: string | null; kind: PhotoKind | null }[];
   status: ListingStatus;
   statusReason: string | null;
   dataType: DataType | null;
@@ -277,6 +277,10 @@ export const useWithdrawListing = () =>
 export const useRemovePhoto = () =>
   useInventoryMutation(({ id, fileId }: { id: string; fileId: string }) =>
     api<Listing>(`/vendors/me/inventory/${id}/photos/${fileId}`, { method: "DELETE" }),
+  );
+export const useTagPhoto = () =>
+  useInventoryMutation(({ id, fileId, kind }: { id: string; fileId: string; kind: PhotoKind | null }) =>
+    api<Listing>(`/vendors/me/inventory/${id}/photos/${fileId}`, { method: "PATCH", body: { kind } }),
   );
 export const useUploadPhotos = () =>
   useInventoryMutation(({ id, files }: { id: string; files: File[] }) => {

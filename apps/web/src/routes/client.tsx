@@ -25,7 +25,15 @@ import { useMyLeads } from "@/lib/marketplace-api";
 import { useClientProfile, useMyBookings, useMyQuotes } from "@/lib/deals-api";
 import { useMyPayments } from "@/lib/finance-api";
 
-const CLIENT_TABS = ["overview", "inquiries", "quotations", "bookings", "payments", "wallet", "profile"] as const;
+const CLIENT_TABS = [
+  "overview",
+  "inquiries",
+  "quotations",
+  "bookings",
+  "payments",
+  "wallet",
+  "profile",
+] as const;
 type ClientTab = (typeof CLIENT_TABS)[number];
 
 export const Route = createFileRoute("/client")({
@@ -105,9 +113,7 @@ function ClientOverview() {
   const quotes = useMyQuotes();
   const bookings = useMyBookings();
   const pendingQuotes = (quotes.data ?? []).filter((q) => q.status === "released").slice(0, 4);
-  const activeBookings = (bookings.data ?? [])
-    .filter((b) => b.status !== "cancelled")
-    .slice(0, 4);
+  const activeBookings = (bookings.data ?? []).filter((b) => b.status !== "cancelled").slice(0, 4);
 
   return (
     <div className="space-y-5">
@@ -116,7 +122,11 @@ function ClientOverview() {
         <KCard
           title="Quotes waiting for decision"
           right={
-            <Link to="/client" search={{ tab: "quotations" }} className="text-[12px] text-saffron-deep font-medium hover:underline">
+            <Link
+              to="/client"
+              search={{ tab: "quotations" }}
+              className="text-[12px] text-saffron-deep font-medium hover:underline"
+            >
               View all
             </Link>
           }
@@ -146,7 +156,11 @@ function ClientOverview() {
         <KCard
           title="Campaign tracker"
           right={
-            <Link to="/client" search={{ tab: "bookings" }} className="text-[12px] text-saffron-deep font-medium hover:underline">
+            <Link
+              to="/client"
+              search={{ tab: "bookings" }}
+              className="text-[12px] text-saffron-deep font-medium hover:underline"
+            >
               View all
             </Link>
           }
@@ -161,20 +175,26 @@ function ClientOverview() {
               <div key={b.bookingId} className="px-5 py-3 space-y-2 text-[13px]">
                 <div className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="font-mono text-[12px] text-navy font-semibold">{b.bookingId}</div>
-                    <div className="truncate text-ink">{b.items.map((i) => i.title).join(", ")}</div>
+                    <div className="font-mono text-[12px] text-navy font-semibold">
+                      {b.bookingId}
+                    </div>
+                    <div className="truncate text-ink">
+                      {b.items.map((i) => i.title).join(", ")}
+                    </div>
                     <div className="text-[12px] text-mute">{dayRange(b.start, b.end)}</div>
                   </div>
                   <div className="text-right shrink-0 space-y-1">
                     <div className="font-semibold">{inr(b.total)}</div>
-                    <Pill tone={b.status === "live" || b.status === "confirmed" ? "verified" : "neutral"}>
+                    <Pill
+                      tone={
+                        b.status === "live" || b.status === "confirmed" ? "verified" : "neutral"
+                      }
+                    >
                       {b.status}
                     </Pill>
                   </div>
                 </div>
-                <CampaignStepper
-                  step={b.progressStep ?? (b.status === "completed" ? 4 : 3)}
-                />
+                <CampaignStepper step={b.progressStep ?? (b.status === "completed" ? 4 : 3)} />
               </div>
             ))
           )}
@@ -280,7 +300,9 @@ function BillingDetailsNotice() {
   const p = useClientProfile();
   const quotes = useMyQuotes();
   if (!p.data || !quotes.data?.length) return null;
-  const missing = [!p.data.gstin && "GSTIN", !p.data.billingAddress && "billing address"].filter(Boolean);
+  const missing = [!p.data.gstin && "GSTIN", !p.data.billingAddress && "billing address"].filter(
+    Boolean,
+  );
   if (!missing.length) return null;
   return (
     <Notice tone="hold">

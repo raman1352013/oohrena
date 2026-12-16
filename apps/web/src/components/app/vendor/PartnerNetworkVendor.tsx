@@ -35,8 +35,10 @@ export function PartnerRates({ a }: { a: PartnerApplicationItem }) {
   const cards = useRateCards();
 
   if (items.isPending || cards.isPending) return <Loading />;
-  if (items.isError) return <div className="text-destructive text-[13px]">{items.error.message}</div>;
-  if (cards.isError) return <div className="text-destructive text-[13px]">{cards.error.message}</div>;
+  if (items.isError)
+    return <div className="text-destructive text-[13px]">{items.error.message}</div>;
+  if (cards.isError)
+    return <div className="text-destructive text-[13px]">{cards.error.message}</div>;
 
   const mine = cards.data.filter((c) => c.applicationId === a.applicationId);
   return (
@@ -55,7 +57,15 @@ export function PartnerRates({ a }: { a: PartnerApplicationItem }) {
   );
 }
 
-function RateRow({ a, s, card }: { a: PartnerApplicationItem; s: ServiceItem; card: RateCardItem | undefined }) {
+function RateRow({
+  a,
+  s,
+  card,
+}: {
+  a: PartnerApplicationItem;
+  s: ServiceItem;
+  card: RateCardItem | undefined;
+}) {
   const propose = useProposeRate();
   const offer = useRateOffer();
   const [amount, setAmount] = useState("");
@@ -71,11 +81,25 @@ function RateRow({ a, s, card }: { a: PartnerApplicationItem; s: ServiceItem; ca
       return;
     }
     if (v?.status === "negotiating") {
-      offer.mutate({ id: card!.rateCardId, amount: n }, { onSuccess: () => setAmount(""), onError: (e) => toast.error(e.message) });
+      offer.mutate(
+        { id: card!.rateCardId, amount: n },
+        { onSuccess: () => setAmount(""), onError: (e) => toast.error(e.message) },
+      );
     } else {
       propose.mutate(
-        { applicationId: a.applicationId, itemId: s.itemId, partnerBase: n, gstPct: Number(gst) as 0 | 5 | 12 | 18 | 28 },
-        { onSuccess: () => { setAmount(""); toast.success("Rate sent"); }, onError: (e) => toast.error(e.message) },
+        {
+          applicationId: a.applicationId,
+          itemId: s.itemId,
+          partnerBase: n,
+          gstPct: Number(gst) as 0 | 5 | 12 | 18 | 28,
+        },
+        {
+          onSuccess: () => {
+            setAmount("");
+            toast.success("Rate sent");
+          },
+          onError: (e) => toast.error(e.message),
+        },
       );
     }
   }
@@ -85,13 +109,23 @@ function RateRow({ a, s, card }: { a: PartnerApplicationItem; s: ServiceItem; ca
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">{s.name}</span>
         <span className="text-mute">{RATE_UNIT_LABEL[s.unit]}</span>
-        {v && <Pill tone={RATE_TONE[v.status]}>{`v${v.version} ${RATE_VERSION_STATUS_LABEL[v.status]}`}</Pill>}
+        {v && (
+          <Pill
+            tone={RATE_TONE[v.status]}
+          >{`v${v.version} ${RATE_VERSION_STATUS_LABEL[v.status]}`}</Pill>
+        )}
       </div>
       <div className="text-[12px] text-mute">{s.spec}</div>
-      {current && <div className="text-[13px]">Approved: {rs(current.procurement)} · GST {current.gstPct}%</div>}
+      {current && (
+        <div className="text-[13px]">
+          Approved: {rs(current.procurement)} · GST {current.gstPct}%
+        </div>
+      )}
       {v && v.offers.length > 0 && v.status !== "approved" && (
         <div className="text-[12px] text-mute">
-          {v.offers.map((o) => `${o.side === "partner" ? "You" : "OOHRENA"} ${rs(o.amount)}`).join(" → ")}
+          {v.offers
+            .map((o) => `${o.side === "partner" ? "You" : "OOHRENA"} ${rs(o.amount)}`)
+            .join(" → ")}
           {v.reason ? ` · ${v.reason}` : ""}
         </div>
       )}
@@ -99,7 +133,15 @@ function RateRow({ a, s, card }: { a: PartnerApplicationItem; s: ServiceItem; ca
         <div className="flex flex-wrap items-end gap-2">
           <Field
             id={`${a.applicationId}-${s.itemId}-amt`}
-            label={v?.status === "negotiating" ? "Counter-offer (₹)" : open ? "Rate (₹)" : current ? "New rate (₹)" : "Your rate (₹)"}
+            label={
+              v?.status === "negotiating"
+                ? "Counter-offer (₹)"
+                : open
+                  ? "Rate (₹)"
+                  : current
+                    ? "New rate (₹)"
+                    : "Your rate (₹)"
+            }
             type="number"
             inputMode="decimal"
             value={amount}
@@ -107,15 +149,32 @@ function RateRow({ a, s, card }: { a: PartnerApplicationItem; s: ServiceItem; ca
           />
           {v?.status !== "negotiating" && (
             <div className="space-y-1.5">
-              <Label htmlFor={`${a.applicationId}-${s.itemId}-gst`} className="text-[13px] text-ink">GST %</Label>
-              <select id={`${a.applicationId}-${s.itemId}-gst`} className={selectCls} value={gst} onChange={(e) => setGst(e.target.value)}>
+              <Label
+                htmlFor={`${a.applicationId}-${s.itemId}-gst`}
+                className="text-[13px] text-ink"
+              >
+                GST %
+              </Label>
+              <select
+                id={`${a.applicationId}-${s.itemId}-gst`}
+                className={selectCls}
+                value={gst}
+                onChange={(e) => setGst(e.target.value)}
+              >
                 {["0", "5", "12", "18", "28"].map((g) => (
-                  <option key={g} value={g}>{g}</option>
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
                 ))}
               </select>
             </div>
           )}
-          <Btn size="sm" variant="secondary" loading={propose.isPending || offer.isPending} onClick={send}>
+          <Btn
+            size="sm"
+            variant="secondary"
+            loading={propose.isPending || offer.isPending}
+            onClick={send}
+          >
             {v?.status === "negotiating" ? "Send offer" : "Send rate"}
           </Btn>
         </div>
@@ -175,7 +234,9 @@ function OwnershipCard({ r }: { r: MyAssetRow }) {
         : {
             ownerType: "third_party" as const,
             ownerName: f.ownerName,
-            ...(f.ownerVendorId.trim() ? { ownerVendorId: f.ownerVendorId.trim().toUpperCase() } : {}),
+            ...(f.ownerVendorId.trim()
+              ? { ownerVendorId: f.ownerVendorId.trim().toUpperCase() }
+              : {}),
             ...(f.ownerContact.trim() ? { ownerContact: f.ownerContact.trim() } : {}),
             authorisationRef: f.authorisationRef,
             authorisedUntil: f.authorisedUntil,
@@ -185,7 +246,13 @@ function OwnershipCard({ r }: { r: MyAssetRow }) {
     if (!p.success) return setErr(p.error.issues[0]?.message);
     declare.mutate(
       { inventoryId: r.inventoryId, body: p.data },
-      { onSuccess: () => { toast.success("Ownership saved"); setEditing(false); }, onError: (e2) => setErr(e2.message) },
+      {
+        onSuccess: () => {
+          toast.success("Ownership saved");
+          setEditing(false);
+        },
+        onError: (e2) => setErr(e2.message),
+      },
     );
   }
 
@@ -194,7 +261,13 @@ function OwnershipCard({ r }: { r: MyAssetRow }) {
       title={`${r.title} · ${r.city}`}
       right={
         o ? (
-          <Pill tone={o.status === "verified" ? "verified" : o.status === "rejected" ? "danger" : "hold"}>{o.status}</Pill>
+          <Pill
+            tone={
+              o.status === "verified" ? "verified" : o.status === "rejected" ? "danger" : "hold"
+            }
+          >
+            {o.status}
+          </Pill>
         ) : (
           <Pill>Not declared</Pill>
         )
@@ -206,8 +279,14 @@ function OwnershipCard({ r }: { r: MyAssetRow }) {
           <Row k="Ownership" v={OWNER_TYPE_LABEL[o.ownerType]} />
           {o.ownerType === "third_party" && (
             <>
-              <Row k="Owner" v={`${o.ownerName ?? ""}${o.ownerVendorId ? ` · ${o.ownerVendorId}` : ""}`} />
-              <Row k="Authorisation" v={`${o.authorisationRef ?? ""} · until ${fmtDay(o.authorisedUntil)}`} />
+              <Row
+                k="Owner"
+                v={`${o.ownerName ?? ""}${o.ownerVendorId ? ` · ${o.ownerVendorId}` : ""}`}
+              />
+              <Row
+                k="Authorisation"
+                v={`${o.authorisationRef ?? ""} · until ${fmtDay(o.authorisedUntil)}`}
+              />
             </>
           )}
           <Row k="All Clear by" v={ALL_CLEAR_PARTY_LABEL[o.allClearBy]} />
@@ -222,26 +301,70 @@ function OwnershipCard({ r }: { r: MyAssetRow }) {
         <form onSubmit={save} className="space-y-3">
           <FormError message={err} />
           <div className="space-y-1.5">
-            <Label htmlFor={`${r.inventoryId}-type`} className="text-[13px] text-ink">Ownership</Label>
-            <select id={`${r.inventoryId}-type`} className={selectCls} value={f.ownerType} onChange={(e) => setF({ ...f, ownerType: e.target.value as OwnerType })}>
+            <Label htmlFor={`${r.inventoryId}-type`} className="text-[13px] text-ink">
+              Ownership
+            </Label>
+            <select
+              id={`${r.inventoryId}-type`}
+              className={selectCls}
+              value={f.ownerType}
+              onChange={(e) => setF({ ...f, ownerType: e.target.value as OwnerType })}
+            >
               <option value="">Select</option>
               {(Object.keys(OWNER_TYPE_LABEL) as OwnerType[]).map((t) => (
-                <option key={t} value={t}>{OWNER_TYPE_LABEL[t]}</option>
+                <option key={t} value={t}>
+                  {OWNER_TYPE_LABEL[t]}
+                </option>
               ))}
             </select>
           </div>
           {f.ownerType === "third_party" && (
             <div className="grid sm:grid-cols-2 gap-3">
-              <Field id={`${r.inventoryId}-on`} label="Owner name" value={f.ownerName} onChange={(e) => setF({ ...f, ownerName: e.target.value })} />
-              <Field id={`${r.inventoryId}-ov`} label="Owner's Vendor ID (if on OOHRENA)" value={f.ownerVendorId} onChange={(e) => setF({ ...f, ownerVendorId: e.target.value })} />
-              <Field id={`${r.inventoryId}-oc`} label="Owner contact" value={f.ownerContact} onChange={(e) => setF({ ...f, ownerContact: e.target.value })} />
-              <Field id={`${r.inventoryId}-ar`} label="Agreement / letter no." value={f.authorisationRef} onChange={(e) => setF({ ...f, authorisationRef: e.target.value })} />
-              <Field id={`${r.inventoryId}-au`} label="Authorised until" type="date" value={f.authorisedUntil} onChange={(e) => setF({ ...f, authorisedUntil: e.target.value })} />
+              <Field
+                id={`${r.inventoryId}-on`}
+                label="Owner name"
+                value={f.ownerName}
+                onChange={(e) => setF({ ...f, ownerName: e.target.value })}
+              />
+              <Field
+                id={`${r.inventoryId}-ov`}
+                label="Owner's Vendor ID (if on OOHRENA)"
+                value={f.ownerVendorId}
+                onChange={(e) => setF({ ...f, ownerVendorId: e.target.value })}
+              />
+              <Field
+                id={`${r.inventoryId}-oc`}
+                label="Owner contact"
+                value={f.ownerContact}
+                onChange={(e) => setF({ ...f, ownerContact: e.target.value })}
+              />
+              <Field
+                id={`${r.inventoryId}-ar`}
+                label="Agreement / letter no."
+                value={f.authorisationRef}
+                onChange={(e) => setF({ ...f, authorisationRef: e.target.value })}
+              />
+              <Field
+                id={`${r.inventoryId}-au`}
+                label="Authorised until"
+                type="date"
+                value={f.authorisedUntil}
+                onChange={(e) => setF({ ...f, authorisedUntil: e.target.value })}
+              />
               <div className="space-y-1.5">
-                <Label htmlFor={`${r.inventoryId}-ac`} className="text-[13px] text-ink">All Clear by</Label>
-                <select id={`${r.inventoryId}-ac`} className={selectCls} value={f.allClearBy} onChange={(e) => setF({ ...f, allClearBy: e.target.value as AllClearParty })}>
+                <Label htmlFor={`${r.inventoryId}-ac`} className="text-[13px] text-ink">
+                  All Clear by
+                </Label>
+                <select
+                  id={`${r.inventoryId}-ac`}
+                  className={selectCls}
+                  value={f.allClearBy}
+                  onChange={(e) => setF({ ...f, allClearBy: e.target.value as AllClearParty })}
+                >
                   {(Object.keys(ALL_CLEAR_PARTY_LABEL) as AllClearParty[]).map((t) => (
-                    <option key={t} value={t}>{ALL_CLEAR_PARTY_LABEL[t]}</option>
+                    <option key={t} value={t}>
+                      {ALL_CLEAR_PARTY_LABEL[t]}
+                    </option>
                   ))}
                 </select>
               </div>

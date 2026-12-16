@@ -33,8 +33,19 @@ const QUEUE: { id: PartnerAppStatus | "all"; label: string }[] = [
 ];
 
 /** Decisions that need a reason (rule 7). */
-const NEEDS_REASON: PartnerAppStatus[] = ["documents_required", "rejected", "suspended", "deactivated"];
-const ADMIN_ONLY: PartnerAppStatus[] = ["approved", "rejected", "active", "suspended", "deactivated"];
+const NEEDS_REASON: PartnerAppStatus[] = [
+  "documents_required",
+  "rejected",
+  "suspended",
+  "deactivated",
+];
+const ADMIN_ONLY: PartnerAppStatus[] = [
+  "approved",
+  "rejected",
+  "active",
+  "suspended",
+  "deactivated",
+];
 const ACTION_LABEL: Partial<Record<PartnerAppStatus, string>> = {
   under_review: "Start review",
   documents_required: "Ask for documents",
@@ -53,7 +64,14 @@ export function PartnerReview() {
 
   return (
     <div className="space-y-4">
-      <Tabs tabs={QUEUE} value={status} onChange={(s) => { setStatus(s); setOpen(undefined); }} />
+      <Tabs
+        tabs={QUEUE}
+        value={status}
+        onChange={(s) => {
+          setStatus(s);
+          setOpen(undefined);
+        }}
+      />
       {q.isPending ? (
         <Loading />
       ) : q.isError ? (
@@ -65,7 +83,11 @@ export function PartnerReview() {
           <KCard
             key={a.applicationId}
             title={
-              <button type="button" className="text-left" onClick={() => setOpen(open === a.applicationId ? undefined : a.applicationId)}>
+              <button
+                type="button"
+                className="text-left"
+                onClick={() => setOpen(open === a.applicationId ? undefined : a.applicationId)}
+              >
                 {a.vendorName} · {PARTNER_CATEGORY_LABEL[a.category]}
               </button>
             }
@@ -80,7 +102,12 @@ export function PartnerReview() {
             {open === a.applicationId ? (
               <Detail a={a} />
             ) : (
-              <Btn size="sm" variant="ghost" className="mt-2 -ml-3" onClick={() => setOpen(a.applicationId)}>
+              <Btn
+                size="sm"
+                variant="ghost"
+                className="mt-2 -ml-3"
+                onClick={() => setOpen(a.applicationId)}
+              >
                 Open
               </Btn>
             )}
@@ -95,7 +122,8 @@ function capabilityRows(a: PartnerApplicationItem): [string, string][] {
   const c = a.capability;
   if (!c) return [];
   const yes = (v: boolean) => (v ? "Yes" : "No");
-  const list = (v: readonly string[], labels?: Record<string, string>) => v.map((x) => labels?.[x] ?? x).join(", ");
+  const list = (v: readonly string[], labels?: Record<string, string>) =>
+    v.map((x) => labels?.[x] ?? x).join(", ");
   switch (c.category) {
     case "printing":
       return [
@@ -142,7 +170,11 @@ function Detail({ a }: { a: PartnerApplicationItem }) {
   async function record(c: PartnerCheck, result: "verified" | "rejected") {
     let note: string | undefined;
     if (result === "rejected") {
-      const r = await ask({ title: `Reject ${PARTNER_CHECK_LABEL[c]}`, action: "Reject", danger: true });
+      const r = await ask({
+        title: `Reject ${PARTNER_CHECK_LABEL[c]}`,
+        action: "Reject",
+        danger: true,
+      });
       if (!r) return;
       note = r.reason;
     }
@@ -155,7 +187,11 @@ function Detail({ a }: { a: PartnerApplicationItem }) {
   async function move(to: PartnerAppStatus) {
     let reason: string | undefined;
     if (NEEDS_REASON.includes(to)) {
-      const r = await ask({ title: `${ACTION_LABEL[to]}: ${a.vendorName}`, action: ACTION_LABEL[to] ?? "Save", danger: to !== "documents_required" });
+      const r = await ask({
+        title: `${ACTION_LABEL[to]}: ${a.vendorName}`,
+        action: ACTION_LABEL[to] ?? "Save",
+        danger: to !== "documents_required",
+      });
       if (!r) return;
       reason = r.reason;
     }
@@ -184,7 +220,11 @@ function Detail({ a }: { a: PartnerApplicationItem }) {
       <div className="space-y-1">
         <h3 className="font-semibold text-[14px] text-ink">Rate card v{a.rateCardVersion}</h3>
         {a.rateCard.map((l) => (
-          <Row key={`${l.item}-${l.unit}`} k={l.item} v={`${inr(l.rate)} ${RATE_UNIT_LABEL[l.unit]} · GST ${l.gstPct}%`} />
+          <Row
+            key={`${l.item}-${l.unit}`}
+            k={l.item}
+            v={`${inr(l.rate)} ${RATE_UNIT_LABEL[l.unit]} · GST ${l.gstPct}%`}
+          />
         ))}
       </div>
 
@@ -198,7 +238,12 @@ function Detail({ a }: { a: PartnerApplicationItem }) {
               key={d.docId}
               k={PARTNER_DOC_LABEL[d.type]}
               v={
-                <a className="text-navy underline" href={assetUrl(`/api/v1/files/${d.fileId}`)} target="_blank" rel="noreferrer">
+                <a
+                  className="text-navy underline"
+                  href={assetUrl(`/api/v1/files/${d.fileId}`)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   {fmtDate(d.uploadedAt)}
                 </a>
               }
@@ -214,14 +259,34 @@ function Detail({ a }: { a: PartnerApplicationItem }) {
           return (
             <div key={c} className="flex flex-wrap items-center gap-2">
               <span className="w-24 text-ink">{PARTNER_CHECK_LABEL[c]}</span>
-              <Pill tone={v.result === "verified" ? "verified" : v.result === "rejected" ? "danger" : "neutral"}>{v.result}</Pill>
+              <Pill
+                tone={
+                  v.result === "verified"
+                    ? "verified"
+                    : v.result === "rejected"
+                      ? "danger"
+                      : "neutral"
+                }
+              >
+                {v.result}
+              </Pill>
               {v.note && <span className="text-[12px] text-mute">{v.note}</span>}
               {canReview && a.status === "under_review" && (
                 <span className="ml-auto flex gap-1.5">
-                  <Btn size="sm" variant="secondary" disabled={check.isPending} onClick={() => void record(c, "verified")}>
+                  <Btn
+                    size="sm"
+                    variant="secondary"
+                    disabled={check.isPending}
+                    onClick={() => void record(c, "verified")}
+                  >
                     Verify
                   </Btn>
-                  <Btn size="sm" variant="danger" disabled={check.isPending} onClick={() => void record(c, "rejected")}>
+                  <Btn
+                    size="sm"
+                    variant="danger"
+                    disabled={check.isPending}
+                    onClick={() => void record(c, "rejected")}
+                  >
                     Reject
                   </Btn>
                 </span>
@@ -237,7 +302,13 @@ function Detail({ a }: { a: PartnerApplicationItem }) {
             <Btn
               key={s}
               size="sm"
-              variant={s === "approved" || s === "active" || s === "under_review" ? "primary" : s === "documents_required" ? "secondary" : "danger"}
+              variant={
+                s === "approved" || s === "active" || s === "under_review"
+                  ? "primary"
+                  : s === "documents_required"
+                    ? "secondary"
+                    : "danger"
+              }
               disabled={decide.isPending}
               onClick={() => void move(s)}
             >

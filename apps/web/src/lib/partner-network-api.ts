@@ -20,7 +20,9 @@ import { api } from "./api";
 /* ---------- service catalogue ---------- */
 const CAT = ["service-catalogue"] as const;
 
-export const useServiceCatalogue = (o: { category?: PartnerCategory | undefined; all?: boolean | undefined } = {}) =>
+export const useServiceCatalogue = (
+  o: { category?: PartnerCategory | undefined; all?: boolean | undefined } = {},
+) =>
   useQuery({
     queryKey: [...CAT, o.category ?? "any", o.all ? "all" : "active"],
     queryFn: () => {
@@ -79,21 +81,36 @@ export const useRateComparison = (itemId: string | undefined) =>
 
 function useRateMutation<T>(fn: (v: T) => Promise<RateCardItem>) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: RATES }) });
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: RATES }),
+  });
 }
 
-export const useProposeRate = () => useRateMutation((body: RateProposalInput) => api<RateCardItem>("/rate-cards", { body }));
+export const useProposeRate = () =>
+  useRateMutation((body: RateProposalInput) => api<RateCardItem>("/rate-cards", { body }));
 export const useRateOffer = () =>
-  useRateMutation(({ id, ...body }: RateOfferInput & { id: string }) => api<RateCardItem>(`/rate-cards/${id}/offers`, { body }));
+  useRateMutation(({ id, ...body }: RateOfferInput & { id: string }) =>
+    api<RateCardItem>(`/rate-cards/${id}/offers`, { body }),
+  );
 export const useSetRateLevels = () =>
-  useRateMutation(({ id, ...body }: RateSetLevelsInput & { id: string }) => api<RateCardItem>(`/rate-cards/${id}/levels`, { body }));
+  useRateMutation(({ id, ...body }: RateSetLevelsInput & { id: string }) =>
+    api<RateCardItem>(`/rate-cards/${id}/levels`, { body }),
+  );
 export const useRateDecision = () =>
-  useRateMutation(({ id, ...body }: RateDecisionInput & { id: string }) => api<RateCardItem>(`/rate-cards/${id}/decision`, { body }));
+  useRateMutation(({ id, ...body }: RateDecisionInput & { id: string }) =>
+    api<RateCardItem>(`/rate-cards/${id}/decision`, { body }),
+  );
 
 /* ---------- asset ownership ---------- */
 const OWN = ["asset-ownership"] as const;
 
-export type MyAssetRow = { inventoryId: string; title: string; city: string; ownership: AssetOwnershipItem | null };
+export type MyAssetRow = {
+  inventoryId: string;
+  title: string;
+  city: string;
+  ownership: AssetOwnershipItem | null;
+};
 export const useMyAssetOwnership = () =>
   useQuery({ queryKey: [...OWN, "me"], queryFn: () => api<MyAssetRow[]>("/asset-ownership/me") });
 
@@ -109,14 +126,18 @@ export function useDeclareOwnership() {
 export const useOwnershipQueue = (status?: "declared" | "verified" | "rejected" | undefined) =>
   useQuery({
     queryKey: [...OWN, "queue", status ?? "all"],
-    queryFn: () => api<AssetOwnershipItem[]>(`/asset-ownership${status ? `?status=${status}` : ""}`),
+    queryFn: () =>
+      api<AssetOwnershipItem[]>(`/asset-ownership${status ? `?status=${status}` : ""}`),
   });
 
 /** F7: live listings with no ownership declaration (approved before the gate). */
 export const useUndeclaredOwnership = () =>
   useQuery({
     queryKey: [...OWN, "undeclared"],
-    queryFn: () => api<{ inventoryId: string; title: string; city: string; vendorId: string }[]>("/asset-ownership/undeclared"),
+    queryFn: () =>
+      api<{ inventoryId: string; title: string; city: string; vendorId: string }[]>(
+        "/asset-ownership/undeclared",
+      ),
   });
 
 export function useVerifyOwnership() {

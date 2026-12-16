@@ -27,9 +27,13 @@ export function useSavePermit() {
   return useMutation({
     mutationFn: ({ inventoryId, file, ...fields }: PermitSave) => {
       const form = new FormData();
-      for (const [k, v] of Object.entries(fields)) if (v !== undefined && v !== "") form.append(k, String(v));
+      for (const [k, v] of Object.entries(fields))
+        if (v !== undefined && v !== "") form.append(k, String(v));
       if (file) form.append("file", file);
-      return api<PermitView>(`/vendors/me/inventory/${inventoryId}/permit`, { method: "PUT", form });
+      return api<PermitView>(`/vendors/me/inventory/${inventoryId}/permit`, {
+        method: "PUT",
+        form,
+      });
     },
     onSuccess: (p) => {
       void qc.invalidateQueries({ queryKey: ["permit", p.inventoryId] });

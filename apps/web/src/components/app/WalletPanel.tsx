@@ -42,14 +42,12 @@ export function WalletPanel({ role }: { role: Role }) {
   if (wallet.isPending || ref.isPending) return <Loading rows={4} />;
   if (wallet.isError)
     return <div className="text-destructive text-[13px]">{wallet.error.message}</div>;
-  if (ref.isError)
-    return <div className="text-destructive text-[13px]">{ref.error.message}</div>;
+  if (ref.isError) return <div className="text-destructive text-[13px]">{ref.error.message}</div>;
 
   const w = wallet.data;
   const r = ref.data;
   const code = r.code ?? "";
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://oohrena.com";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://oohrena.com";
   const vendorLink = code ? buildReferralLink(origin, code, "vendor") : "";
   const clientLink = code ? buildReferralLink(origin, code, "client") : "";
 
@@ -186,10 +184,11 @@ export function WalletPanel({ role }: { role: Role }) {
               key={row.id}
               k={
                 <div>
-                  <div className="font-medium text-ink">{REASON_LABEL[row.reason] ?? row.reason}</div>
+                  <div className="font-medium text-ink">
+                    {REASON_LABEL[row.reason] ?? row.reason}
+                  </div>
                   <div className="text-[12px] text-mute">
-                    {fmtDate(row.createdAt)} ·{" "}
-                    {row.bucket === "pending" ? "Pending" : "Available"}
+                    {fmtDate(row.createdAt)} · {row.bucket === "pending" ? "Pending" : "Available"}
                   </div>
                 </div>
               }

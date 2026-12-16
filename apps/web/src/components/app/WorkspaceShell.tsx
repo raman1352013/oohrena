@@ -113,7 +113,10 @@ export function WorkspaceShell({
   );
 
   return (
-    <div data-workspace-shell="true" className="md:grid md:grid-cols-[248px_minmax(0,1fr)] min-h-screen">
+    <div
+      data-workspace-shell="true"
+      className="md:grid md:grid-cols-[248px_minmax(0,1fr)] min-h-screen"
+    >
       {/* Full-height Deep Navy SaaS Sidebar */}
       <aside className="no-print hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto bg-navy text-navy-foreground px-3.5 py-4 gap-1 border-r border-white/10">
         <Link to="/" className="flex items-center gap-2.5 px-2 pb-4 mb-2 border-b border-white/10">

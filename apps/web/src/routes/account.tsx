@@ -23,24 +23,30 @@ function AccountPage() {
       groups={[
         {
           items: [
-            { id: "home", label: "My workspace", icon: LayoutDashboard, to: ROLE_HOME[user.role], active: false },
+            {
+              id: "home",
+              label: "My workspace",
+              icon: LayoutDashboard,
+              to: ROLE_HOME[user.role],
+              active: false,
+            },
             { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
             { id: "account", label: "Account", icon: UserRound, to: "/account", active: true },
           ],
         },
       ]}
     >
-    <main className="max-w-[720px] mx-auto px-4 md:px-8 py-6 space-y-5">
-      <h1 className="text-[22px] font-semibold">Account</h1>
-      <KCard title="Profile" bodyClass="px-5 divide-y divide-line">
-        <Row k="Name" v={user.fullName} />
-        <Row k="Email" v={user.email} />
-        <Row k="Role" v={ROLE_LABEL[user.role]} />
-        <Row k="User ID" v={<span className="font-mono">{user.userId}</span>} />
-      </KCard>
-      <TwoFactorCard enabled={!!user.twoFactorEnabled} />
-      <PasswordCard />
-    </main>
+      <main className="max-w-[720px] mx-auto px-4 md:px-8 py-6 space-y-5">
+        <h1 className="text-[22px] font-semibold">Account</h1>
+        <KCard title="Profile" bodyClass="px-5 divide-y divide-line">
+          <Row k="Name" v={user.fullName} />
+          <Row k="Email" v={user.email} />
+          <Row k="Role" v={ROLE_LABEL[user.role]} />
+          <Row k="User ID" v={<span className="font-mono">{user.userId}</span>} />
+        </KCard>
+        <TwoFactorCard enabled={!!user.twoFactorEnabled} />
+        <PasswordCard />
+      </main>
     </WorkspaceShell>
   );
 }

@@ -46,13 +46,21 @@ export function CityRollout() {
   const gating = settings.data?.find((s) => s.key === "marketplace.city_gating");
   const rows = list.data ?? [];
   const missingPilot = PILOT_CITIES.filter(
-    (p) => !rows.some((r) => r.stateCode === p.stateCode && r.city.toLowerCase() === p.city.toLowerCase()),
+    (p) =>
+      !rows.some(
+        (r) => r.stateCode === p.stateCode && r.city.toLowerCase() === p.city.toLowerCase(),
+      ),
   );
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(undefined);
-    const parsed = cityRolloutCreateInput.safeParse({ stateCode, city, status: "inactive", reason });
+    const parsed = cityRolloutCreateInput.safeParse({
+      stateCode,
+      city,
+      status: "inactive",
+      reason,
+    });
     if (!parsed.success) return setErr(parsed.error.issues[0]?.message ?? "Check the form");
     add.mutate(parsed.data, {
       onSuccess: (c) => {
@@ -73,7 +81,10 @@ export function CityRollout() {
     if (!r) return;
     change.mutate(
       { cityId: c.cityId, status: to, reason: r.reason },
-      { onSuccess: () => toast.success(`${c.city} is now ${CITY_STATUS_LABEL[to]}`), onError: (e) => toast.error(e.message) },
+      {
+        onSuccess: () => toast.success(`${c.city} is now ${CITY_STATUS_LABEL[to]}`),
+        onError: (e) => toast.error(e.message),
+      },
     );
   }
 
@@ -92,15 +103,36 @@ export function CityRollout() {
             <FormError message={err} />
             <div className="grid sm:grid-cols-3 gap-3 items-end">
               <div className="space-y-1.5">
-                <Label htmlFor="city-state" className="text-[13px] text-ink">State</Label>
-                <select id="city-state" value={stateCode} onChange={(e) => setStateCode(e.target.value as StateCode)} className={selectCls}>
+                <Label htmlFor="city-state" className="text-[13px] text-ink">
+                  State
+                </Label>
+                <select
+                  id="city-state"
+                  value={stateCode}
+                  onChange={(e) => setStateCode(e.target.value as StateCode)}
+                  className={selectCls}
+                >
                   {INDIAN_STATES.map((s) => (
-                    <option key={s.code} value={s.code}>{s.name}</option>
+                    <option key={s.code} value={s.code}>
+                      {s.name}
+                    </option>
                   ))}
                 </select>
               </div>
-              <Field id="city-name" label="City" required value={city} onChange={(e) => setCity(e.target.value)} />
-              <Field id="city-reason" label="Reason" required value={reason} onChange={(e) => setReason(e.target.value)} />
+              <Field
+                id="city-name"
+                label="City"
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+              <Field
+                id="city-reason"
+                label="Reason"
+                required
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap gap-1.5">
@@ -142,22 +174,33 @@ export function CityRollout() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-[14px]">{c.city}</span>
-                    <span className="text-[12px] text-mute">{c.stateCode} · {c.cityId}</span>
+                    <span className="text-[12px] text-mute">
+                      {c.stateCode} · {c.cityId}
+                    </span>
                     <Pill tone={TONE[c.status]}>{CITY_STATUS_LABEL[c.status]}</Pill>
                   </div>
                   {c.history.length > 0 && (
                     <div className="text-[12px] text-mute mt-0.5 truncate">
-                      {fmtDate(c.history[c.history.length - 1]!.at)} · {c.history[c.history.length - 1]!.reason}
+                      {fmtDate(c.history[c.history.length - 1]!.at)} ·{" "}
+                      {c.history[c.history.length - 1]!.reason}
                     </div>
                   )}
                 </div>
                 {manage && (
                   <div className="flex flex-wrap gap-1.5">
-                    {CITY_STATUSES.filter((s) => CITY_TRANSITIONS[c.status].includes(s)).map((s) => (
-                      <Btn key={s} size="sm" variant="secondary" disabled={change.isPending} onClick={() => void move(c, s)}>
-                        {CITY_STATUS_LABEL[s]}
-                      </Btn>
-                    ))}
+                    {CITY_STATUSES.filter((s) => CITY_TRANSITIONS[c.status].includes(s)).map(
+                      (s) => (
+                        <Btn
+                          key={s}
+                          size="sm"
+                          variant="secondary"
+                          disabled={change.isPending}
+                          onClick={() => void move(c, s)}
+                        >
+                          {CITY_STATUS_LABEL[s]}
+                        </Btn>
+                      ),
+                    )}
                   </div>
                 )}
               </li>

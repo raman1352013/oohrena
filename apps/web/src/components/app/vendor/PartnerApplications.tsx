@@ -42,7 +42,10 @@ import {
 import { cn } from "@/lib/utils";
 import { PartnerRates } from "@/components/app/vendor/PartnerNetworkVendor";
 
-export const PARTNER_TONE: Record<PartnerAppStatus, "neutral" | "hold" | "saffron" | "verified" | "danger" | "navy"> = {
+export const PARTNER_TONE: Record<
+  PartnerAppStatus,
+  "neutral" | "hold" | "saffron" | "verified" | "danger" | "navy"
+> = {
   draft: "neutral",
   submitted: "saffron",
   under_review: "saffron",
@@ -66,7 +69,9 @@ export function PartnerApplications({ kycApproved }: { kycApproved: boolean }) {
 
   return (
     <div className="space-y-5">
-      {!kycApproved && <Notice tone="hold">KYC must be approved before any category can be approved.</Notice>}
+      {!kycApproved && (
+        <Notice tone="hold">KYC must be approved before any category can be approved.</Notice>
+      )}
       {PARTNER_CATEGORIES.map((c) => {
         const a = latest(c);
         const closed = !a || a.status === "rejected" || a.status === "deactivated";
@@ -76,7 +81,9 @@ export function PartnerApplications({ kycApproved }: { kycApproved: boolean }) {
             title={PARTNER_CATEGORY_LABEL[c]}
             right={
               <>
-                {a && <Pill tone={PARTNER_TONE[a.status]}>{PARTNER_APP_STATUS_LABEL[a.status]}</Pill>}
+                {a && (
+                  <Pill tone={PARTNER_TONE[a.status]}>{PARTNER_APP_STATUS_LABEL[a.status]}</Pill>
+                )}
                 {closed && (
                   <Btn
                     size="sm"
@@ -112,14 +119,24 @@ function Application({ a }: { a: PartnerApplicationItem }) {
         {a.submittedAt && <span>Submitted {fmtDate(a.submittedAt)}</span>}
         {a.activatedAt && <span>Active since {fmtDate(a.activatedAt)}</span>}
       </div>
-      {last?.reason && (a.status === "documents_required" || a.status === "rejected" || a.status === "suspended") && (
-        <Notice tone="hold">{last.reason}</Notice>
-      )}
+      {last?.reason &&
+        (a.status === "documents_required" ||
+          a.status === "rejected" ||
+          a.status === "suspended") && <Notice tone="hold">{last.reason}</Notice>}
 
       {a.status !== "draft" && (
         <div className="flex flex-wrap gap-2">
           {PARTNER_CHECKS.map((c) => (
-            <Pill key={c} tone={a.checks[c].result === "verified" ? "verified" : a.checks[c].result === "rejected" ? "danger" : "neutral"}>
+            <Pill
+              key={c}
+              tone={
+                a.checks[c].result === "verified"
+                  ? "verified"
+                  : a.checks[c].result === "rejected"
+                    ? "danger"
+                    : "neutral"
+              }
+            >
               {PARTNER_CHECK_LABEL[c]}: {a.checks[c].result}
             </Pill>
           ))}
@@ -134,7 +151,9 @@ function Application({ a }: { a: PartnerApplicationItem }) {
 
       {editable && (
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line pt-4">
-          {gaps.length > 0 && <span className="text-[12px] text-mute">Missing: {gaps.join(", ")}</span>}
+          {gaps.length > 0 && (
+            <span className="text-[12px] text-mute">Missing: {gaps.join(", ")}</span>
+          )}
           <Btn
             disabled={gaps.length > 0}
             loading={submit.isPending}
@@ -158,7 +177,13 @@ type Spec =
   | { key: string; label: string; kind: "text" | "number" }
   | { key: string; label: string; kind: "bool" }
   | { key: string; label: string; kind: "list" }
-  | { key: string; label: string; kind: "multi"; options: readonly string[]; labels: Record<string, string> };
+  | {
+      key: string;
+      label: string;
+      kind: "multi";
+      options: readonly string[];
+      labels: Record<string, string>;
+    };
 
 const SPECS: Record<PartnerCategory, Spec[]> = {
   printing: [
@@ -169,7 +194,13 @@ const SPECS: Record<PartnerCategory, Spec[]> = {
     { key: "dailyCapacitySqft", label: "Daily capacity (sq ft)", kind: "number" },
     { key: "turnaroundH", label: "Turnaround (hours)", kind: "number" },
     { key: "citiesDelivered", label: "Cities delivered (comma-separated)", kind: "list" },
-    { key: "materials", label: "Materials", kind: "multi", options: PRINT_MATERIALS, labels: PRINT_MATERIAL_LABEL },
+    {
+      key: "materials",
+      label: "Materials",
+      kind: "multi",
+      options: PRINT_MATERIALS,
+      labels: PRINT_MATERIAL_LABEL,
+    },
     { key: "inHouseQc", label: "In-house quality check", kind: "bool" },
   ],
   execution: [
@@ -179,7 +210,13 @@ const SPECS: Record<PartnerCategory, Spec[]> = {
     { key: "turnaroundH", label: "Turnaround (hours)", kind: "number" },
     { key: "equipment", label: "Equipment", kind: "text" },
     { key: "citiesCovered", label: "Cities covered (comma-separated)", kind: "list" },
-    { key: "work", label: "Work", kind: "multi", options: EXECUTION_WORK, labels: EXECUTION_WORK_LABEL },
+    {
+      key: "work",
+      label: "Work",
+      kind: "multi",
+      options: EXECUTION_WORK,
+      labels: EXECUTION_WORK_LABEL,
+    },
     { key: "safetyGear", label: "Safety gear for every installer", kind: "bool" },
   ],
   monitoring: [
@@ -189,7 +226,11 @@ const SPECS: Record<PartnerCategory, Spec[]> = {
     { key: "citiesCovered", label: "Cities covered (comma-separated)", kind: "list" },
     { key: "gpsCamera", label: "GPS-stamped camera", kind: "bool" },
     { key: "nightChecks", label: "Night checks", kind: "bool" },
-    { key: "independenceDeclared", label: "I will not verify sites my team installed", kind: "bool" },
+    {
+      key: "independenceDeclared",
+      label: "I will not verify sites my team installed",
+      kind: "bool",
+    },
   ],
 };
 
@@ -212,7 +253,11 @@ function fromDraft(cat: PartnerCategory, d: Draft): Record<string, unknown> {
   for (const s of SPECS[cat]) {
     const v = d[s.key];
     if (s.kind === "number") out[s.key] = v === "" ? undefined : Number(v);
-    else if (s.kind === "list") out[s.key] = String(v).split(",").map((x) => x.trim()).filter(Boolean);
+    else if (s.kind === "list")
+      out[s.key] = String(v)
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean);
     else out[s.key] = v;
   }
   return out;
@@ -220,7 +265,9 @@ function fromDraft(cat: PartnerCategory, d: Draft): Record<string, unknown> {
 
 function CapabilityForm({ a, editable }: { a: PartnerApplicationItem; editable: boolean }) {
   const save = useSavePartnerApplication();
-  const [d, setD] = useState<Draft>(() => toDraft(a.category, a.capability as Record<string, unknown> | null));
+  const [d, setD] = useState<Draft>(() =>
+    toDraft(a.category, a.capability as Record<string, unknown> | null),
+  );
   const [err, setErr] = useState<string>();
   const set = (k: string, v: Draft[string]) => setD((x) => ({ ...x, [k]: v }));
 
@@ -248,8 +295,15 @@ function CapabilityForm({ a, editable }: { a: PartnerApplicationItem; editable: 
           const id = `${a.applicationId}-${s.key}`;
           if (s.kind === "bool")
             return (
-              <label key={s.key} className="flex items-center gap-2 text-[13px] text-ink sm:col-span-2">
-                <input type="checkbox" checked={d[s.key] === true} onChange={(e) => set(s.key, e.target.checked)} />
+              <label
+                key={s.key}
+                className="flex items-center gap-2 text-[13px] text-ink sm:col-span-2"
+              >
+                <input
+                  type="checkbox"
+                  checked={d[s.key] === true}
+                  onChange={(e) => set(s.key, e.target.checked)}
+                />
                 {s.label}
               </label>
             );
@@ -269,7 +323,9 @@ function CapabilityForm({ a, editable }: { a: PartnerApplicationItem; editable: 
                         onClick={() => set(s.key, on ? val.filter((x) => x !== o) : [...val, o])}
                         className={cn(
                           "h-9 px-3.5 rounded-full border text-[13px] disabled:opacity-40",
-                          on ? "border-navy bg-navy text-navy-foreground font-semibold" : "border-line bg-card text-ink",
+                          on
+                            ? "border-navy bg-navy text-navy-foreground font-semibold"
+                            : "border-line bg-card text-ink",
                         )}
                       >
                         {s.labels[o]}
@@ -312,11 +368,18 @@ function RateCardForm({ a, editable }: { a: PartnerApplicationItem; editable: bo
   const save = useSavePartnerApplication();
   const [lines, setLines] = useState<Line[]>(() =>
     a.rateCard.length
-      ? a.rateCard.map((l) => ({ item: l.item, unit: l.unit, rate: String(l.rate), gstPct: String(l.gstPct), notes: l.notes ?? "" }))
+      ? a.rateCard.map((l) => ({
+          item: l.item,
+          unit: l.unit,
+          rate: String(l.rate),
+          gstPct: String(l.gstPct),
+          notes: l.notes ?? "",
+        }))
       : [blank()],
   );
   const [err, setErr] = useState<string>();
-  const upd = (i: number, k: keyof Line, v: string) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
+  const upd = (i: number, k: keyof Line, v: string) =>
+    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
 
   function onSave() {
     setErr(undefined);
@@ -341,7 +404,12 @@ function RateCardForm({ a, editable }: { a: PartnerApplicationItem; editable: bo
   if (!editable) {
     return (
       <div className="space-y-2">
-        <h3 className="font-semibold text-[14px] text-ink">Rate card {a.rateCardVersion > 0 && <span className="text-mute font-normal">v{a.rateCardVersion}</span>}</h3>
+        <h3 className="font-semibold text-[14px] text-ink">
+          Rate card{" "}
+          {a.rateCardVersion > 0 && (
+            <span className="text-mute font-normal">v{a.rateCardVersion}</span>
+          )}
+        </h3>
         {a.rateCard.length === 0 ? (
           <Empty title="No rates" />
         ) : (
@@ -365,32 +433,78 @@ function RateCardForm({ a, editable }: { a: PartnerApplicationItem; editable: bo
       <h3 className="font-semibold text-[14px] text-ink">Rate card (₹, private, before GST)</h3>
       <FormError message={err} />
       {lines.map((l, i) => (
-        <div key={i} className="grid grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-2 items-end">
-          <Field id={`${a.applicationId}-item-${i}`} label="Item" value={l.item} onChange={(e) => upd(i, "item", e.target.value)} className="col-span-2 sm:col-span-1" />
+        <div
+          key={i}
+          className="grid grid-cols-2 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-2 items-end"
+        >
+          <Field
+            id={`${a.applicationId}-item-${i}`}
+            label="Item"
+            value={l.item}
+            onChange={(e) => upd(i, "item", e.target.value)}
+            className="col-span-2 sm:col-span-1"
+          />
           <div className="space-y-1.5">
-            <Label htmlFor={`${a.applicationId}-unit-${i}`} className="text-[13px] text-ink">Unit</Label>
-            <select id={`${a.applicationId}-unit-${i}`} className={selectCls} value={l.unit} onChange={(e) => upd(i, "unit", e.target.value)}>
+            <Label htmlFor={`${a.applicationId}-unit-${i}`} className="text-[13px] text-ink">
+              Unit
+            </Label>
+            <select
+              id={`${a.applicationId}-unit-${i}`}
+              className={selectCls}
+              value={l.unit}
+              onChange={(e) => upd(i, "unit", e.target.value)}
+            >
               {RATE_UNITS.map((u) => (
-                <option key={u} value={u}>{RATE_UNIT_LABEL[u]}</option>
+                <option key={u} value={u}>
+                  {RATE_UNIT_LABEL[u]}
+                </option>
               ))}
             </select>
           </div>
-          <Field id={`${a.applicationId}-rate-${i}`} label="Rate (₹)" type="number" inputMode="decimal" value={l.rate} onChange={(e) => upd(i, "rate", e.target.value)} />
+          <Field
+            id={`${a.applicationId}-rate-${i}`}
+            label="Rate (₹)"
+            type="number"
+            inputMode="decimal"
+            value={l.rate}
+            onChange={(e) => upd(i, "rate", e.target.value)}
+          />
           <div className="space-y-1.5">
-            <Label htmlFor={`${a.applicationId}-gst-${i}`} className="text-[13px] text-ink">GST %</Label>
-            <select id={`${a.applicationId}-gst-${i}`} className={selectCls} value={l.gstPct} onChange={(e) => upd(i, "gstPct", e.target.value)}>
+            <Label htmlFor={`${a.applicationId}-gst-${i}`} className="text-[13px] text-ink">
+              GST %
+            </Label>
+            <select
+              id={`${a.applicationId}-gst-${i}`}
+              className={selectCls}
+              value={l.gstPct}
+              onChange={(e) => upd(i, "gstPct", e.target.value)}
+            >
               {["0", "5", "12", "18", "28"].map((g) => (
-                <option key={g} value={g}>{g}</option>
+                <option key={g} value={g}>
+                  {g}
+                </option>
               ))}
             </select>
           </div>
-          <Btn type="button" size="sm" variant="ghost" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>
+          <Btn
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label="Remove line"
+            disabled={lines.length === 1}
+            onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
+          >
             <Trash2 size={15} />
           </Btn>
         </div>
       ))}
       <div className="flex justify-between">
-        <Btn type="button" size="sm" variant="ghost" onClick={() => setLines((ls) => [...ls, blank()])}>
+        <Btn
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => setLines((ls) => [...ls, blank()])}
+        >
           <Plus size={15} />
           Add line
         </Btn>
@@ -422,7 +536,12 @@ function Documents({ a, editable }: { a: PartnerApplicationItem; editable: boole
         <ul className="divide-y divide-line">
           {a.documents.map((d) => (
             <li key={d.docId} className="py-2 flex justify-between gap-3">
-              <a className="text-navy underline" href={assetUrl(`/api/v1/files/${d.fileId}`)} target="_blank" rel="noreferrer">
+              <a
+                className="text-navy underline"
+                href={assetUrl(`/api/v1/files/${d.fileId}`)}
+                target="_blank"
+                rel="noreferrer"
+              >
                 {PARTNER_DOC_LABEL[d.type]}
               </a>
               <span className="text-mute">{fmtDate(d.uploadedAt)}</span>
@@ -433,14 +552,28 @@ function Documents({ a, editable }: { a: PartnerApplicationItem; editable: boole
       {editable && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1.5">
-            <Label htmlFor={`${a.applicationId}-doctype`} className="text-[13px] text-ink">Document (PDF, JPG, PNG, 5 MB)</Label>
-            <select id={`${a.applicationId}-doctype`} className={selectCls} value={type} onChange={(e) => setType(e.target.value as PartnerDocType)}>
+            <Label htmlFor={`${a.applicationId}-doctype`} className="text-[13px] text-ink">
+              Document (PDF, JPG, PNG, 5 MB)
+            </Label>
+            <select
+              id={`${a.applicationId}-doctype`}
+              className={selectCls}
+              value={type}
+              onChange={(e) => setType(e.target.value as PartnerDocType)}
+            >
               {PARTNER_DOC_TYPES.map((t) => (
-                <option key={t} value={t}>{PARTNER_DOC_LABEL[t]}</option>
+                <option key={t} value={t}>
+                  {PARTNER_DOC_LABEL[t]}
+                </option>
               ))}
             </select>
           </div>
-          <label className={cn("h-9 px-3 rounded-lg border border-line bg-card text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer", up.isPending && "opacity-40 pointer-events-none")}>
+          <label
+            className={cn(
+              "h-9 px-3 rounded-lg border border-line bg-card text-[13px] font-semibold inline-flex items-center gap-2 cursor-pointer",
+              up.isPending && "opacity-40 pointer-events-none",
+            )}
+          >
             <Upload size={15} />
             Upload
             <input
@@ -453,7 +586,10 @@ function Documents({ a, editable }: { a: PartnerApplicationItem; editable: boole
                 if (file)
                   up.mutate(
                     { id: a.applicationId, type, file },
-                    { onSuccess: () => toast.success("Uploaded"), onError: (er) => toast.error(er.message) },
+                    {
+                      onSuccess: () => toast.success("Uploaded"),
+                      onError: (er) => toast.error(er.message),
+                    },
                   );
               }}
             />

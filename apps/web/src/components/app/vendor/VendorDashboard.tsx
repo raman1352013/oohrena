@@ -1,6 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import {
   AlertTriangle,
   CalendarClock,
@@ -58,7 +68,10 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
   for (const [id, st] of todayState) if (st === "booked") bookedNow.add(id);
   const booked = live.filter((s) => bookedNow.has(s.inventoryId)).length;
   const offline = live.filter(
-    (s) => !bookedNow.has(s.inventoryId) && (todayState.get(s.inventoryId) === "maintenance" || todayState.get(s.inventoryId) === "not_available"),
+    (s) =>
+      !bookedNow.has(s.inventoryId) &&
+      (todayState.get(s.inventoryId) === "maintenance" ||
+        todayState.get(s.inventoryId) === "not_available"),
   ).length;
   const available = live.length - booked - offline;
 
@@ -247,10 +260,15 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
                   const pct = sites.length ? Math.round((d.value / sites.length) * 100) : 0;
                   return (
                     <li key={d.name} className="flex items-center gap-2">
-                      <span className="size-2.5 rounded-full shrink-0" style={{ background: d.color }} />
+                      <span
+                        className="size-2.5 rounded-full shrink-0"
+                        style={{ background: d.color }}
+                      />
                       <span className="flex-1">{d.name}</span>
                       <span className="tabular-nums font-semibold">{d.value}</span>
-                      <span className="tabular-nums text-[12px] text-mute w-10 text-right">{pct}%</span>
+                      <span className="tabular-nums text-[12px] text-mute w-10 text-right">
+                        {pct}%
+                      </span>
                     </li>
                   );
                 })}
@@ -283,11 +301,14 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
 
       {/* City & Campaigns row */}
       <div className="grid lg:grid-cols-2 gap-5">
-
         {/* Sites by city */}
         <Panel
           title="Sites by city"
-          link={<Link to="/vendor" search={{ tab: "inventory" }}>View all</Link>}
+          link={
+            <Link to="/vendor" search={{ tab: "inventory" }}>
+              View all
+            </Link>
+          }
         >
           {cities.length === 0 ? (
             <Empty title="No verified sites" />
@@ -312,7 +333,11 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
         {/* Upcoming campaigns */}
         <Panel
           title="Campaigns"
-          link={<Link to="/vendor" search={{ tab: "work-orders" }}>View all</Link>}
+          link={
+            <Link to="/vendor" search={{ tab: "work-orders" }}>
+              View all
+            </Link>
+          }
         >
           {upcoming.length === 0 ? (
             <Empty title="No upcoming campaigns" />
@@ -333,7 +358,9 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
                     </div>
                     <div className="text-[11px] text-mute font-mono">{w.workOrderId}</div>
                   </div>
-                  <Pill tone={from <= t ? "verified" : "navy"}>{from <= t ? "Live" : "Scheduled"}</Pill>
+                  <Pill tone={from <= t ? "verified" : "navy"}>
+                    {from <= t ? "Live" : "Scheduled"}
+                  </Pill>
                 </li>
               ))}
             </ul>
@@ -398,7 +425,12 @@ function Tile({
 }) {
   return (
     <div className={cn("rounded-xl p-4 flex items-center gap-3 shadow-xs", className)}>
-      <div className={cn("size-10 rounded-lg grid place-items-center shrink-0", iconTone ?? "bg-white/15")}>
+      <div
+        className={cn(
+          "size-10 rounded-lg grid place-items-center shrink-0",
+          iconTone ?? "bg-white/15",
+        )}
+      >
         <Icon size={20} />
       </div>
       <div className="min-w-0">

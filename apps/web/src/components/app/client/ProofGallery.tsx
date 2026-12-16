@@ -66,7 +66,9 @@ export function ProofGallery({
           <p className="text-destructive">{g.error.message}</p>
         ) : (
           <div className="space-y-4 text-[13px]">
-            {g.data.campaignId && <VerificationPanel campaignId={g.data.campaignId} audience="client" />}
+            {g.data.campaignId && (
+              <VerificationPanel campaignId={g.data.campaignId} audience="client" />
+            )}
             {proofs.length > 0 && <Tabs tabs={tabList} value={tab} onChange={setTab} />}
             {filtered.length ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">

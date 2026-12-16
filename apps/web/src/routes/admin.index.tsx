@@ -4,12 +4,34 @@ import { AdminPermits } from "@/components/app/Permits";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { CalendarCheck, CalendarClock, Clock, FileText, Images, Inbox as InboxIcon } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarClock,
+  Clock,
+  FileText,
+  Images,
+  Inbox as InboxIcon,
+} from "lucide-react";
 import type { LeadStatus } from "@oohrena/shared";
 import { dayRange, fmtDate, inr } from "@/lib/format";
-import { useAdminBookings, useAwaitingBookings, useCreateBooking, useDashboard, useInbox } from "@/lib/deals-api";
+import {
+  useAdminBookings,
+  useAwaitingBookings,
+  useCreateBooking,
+  useDashboard,
+  useInbox,
+} from "@/lib/deals-api";
 import { cn } from "@/lib/utils";
-import { Btn, Empty, KCard, Loading, Pill, PilotBanner, type StatItem, Stats } from "@/components/app/kit";
+import {
+  Btn,
+  Empty,
+  KCard,
+  Loading,
+  Pill,
+  PilotBanner,
+  type StatItem,
+  Stats,
+} from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { IssueTracker, ProofQueue } from "@/components/app/admin/ExecutionQueues";
 import { ListingReviewQueue, VendorKycQueue } from "@/components/app/admin/ReviewQueues";
@@ -19,7 +41,11 @@ import { LocationMasters } from "@/components/app/admin/LocationMasters";
 import { CityRollout } from "@/components/app/admin/CityRollout";
 import { PartnerReview } from "@/components/app/admin/PartnerReview";
 import { ServiceWorkOrders } from "@/components/app/admin/ServiceWorkOrders";
-import { OwnershipAdmin, RateCardsAdmin, ServiceCatalogueAdmin } from "@/components/app/admin/PartnerNetworkAdmin";
+import {
+  OwnershipAdmin,
+  RateCardsAdmin,
+  ServiceCatalogueAdmin,
+} from "@/components/app/admin/PartnerNetworkAdmin";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 import { VerifierConsole } from "@/components/app/admin/VerifierConsole";
@@ -386,11 +412,7 @@ function Bookings() {
       cell: (x) => (
         <Pill
           tone={
-            x.status === "cancelled"
-              ? "danger"
-              : x.status === "confirmed"
-                ? "verified"
-                : "neutral"
+            x.status === "cancelled" ? "danger" : x.status === "confirmed" ? "verified" : "neutral"
           }
         >
           {x.status}
@@ -408,19 +430,19 @@ function Bookings() {
   ];
   return (
     <>
-    <AwaitingBookings />
-    <KCard title="Bookings" bodyClass="p-4">
-      <DataTable
-        data={rows}
-        columns={columns}
-        keyExtractor={(x) => x.bookingId}
-        loading={b.isPending}
-        emptyTitle="No bookings"
-        searchPlaceholder="Search booking, lead, site..."
-        exportable
-        exportFilename="admin-bookings.csv"
-      />
-    </KCard>
+      <AwaitingBookings />
+      <KCard title="Bookings" bodyClass="p-4">
+        <DataTable
+          data={rows}
+          columns={columns}
+          keyExtractor={(x) => x.bookingId}
+          loading={b.isPending}
+          emptyTitle="No bookings"
+          searchPlaceholder="Search booking, lead, site..."
+          exportable
+          exportFilename="admin-bookings.csv"
+        />
+      </KCard>
     </>
   );
 }
@@ -447,7 +469,11 @@ function AwaitingBookings() {
           <span className="flex-1 min-w-32">
             {inr(x.total)} · {x.sites} {x.sites === 1 ? "site" : "sites"}
           </span>
-          {x.pastValidity ? <Pill tone="danger">Validity ended {x.validUntil}</Pill> : <Pill>Valid until {x.validUntil}</Pill>}
+          {x.pastValidity ? (
+            <Pill tone="danger">Validity ended {x.validUntil}</Pill>
+          ) : (
+            <Pill>Valid until {x.validUntil}</Pill>
+          )}
           <Btn
             variant="dark"
             size="sm"

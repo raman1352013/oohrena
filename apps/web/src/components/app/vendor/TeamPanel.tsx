@@ -60,7 +60,10 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
     });
   }
 
-  async function handleRoleChange(member: VendorStaffItem, newRole: "manager" | "field" | "accounts") {
+  async function handleRoleChange(
+    member: VendorStaffItem,
+    newRole: "manager" | "field" | "accounts",
+  ) {
     if (member.role === newRole) return;
     update.mutate(
       { userId: member.userId, role: newRole },
@@ -102,7 +105,17 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
         value: r,
       })),
       cell: (m) => (
-        <Pill tone={m.role === "owner" ? "navy" : m.role === "manager" ? "saffron" : m.role === "field" ? "verified" : "neutral"}>
+        <Pill
+          tone={
+            m.role === "owner"
+              ? "navy"
+              : m.role === "manager"
+                ? "saffron"
+                : m.role === "field"
+                  ? "verified"
+                  : "neutral"
+          }
+        >
           {VENDOR_ROLE_LABELS[m.role as VendorRole] ?? m.role}
         </Pill>
       ),
@@ -114,7 +127,9 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
       sortable: true,
       filterable: true,
       cell: (m) => (
-        <Pill tone={m.status === "active" ? "verified" : m.status === "suspended" ? "danger" : "hold"}>
+        <Pill
+          tone={m.status === "active" ? "verified" : m.status === "suspended" ? "danger" : "hold"}
+        >
           {m.status}
         </Pill>
       ),
@@ -131,7 +146,9 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
                   <select
                     aria-label={`Role for ${m.name}`}
                     value={m.role}
-                    onChange={(e) => handleRoleChange(m, e.target.value as "manager" | "field" | "accounts")}
+                    onChange={(e) =>
+                      handleRoleChange(m, e.target.value as "manager" | "field" | "accounts")
+                    }
                     className="h-8 px-2 text-[12px] bg-card border border-line rounded-lg text-ink"
                   >
                     <option value="manager">{VENDOR_ROLE_LABELS.manager}</option>
@@ -154,7 +171,11 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
       bodyClass="p-4"
       right={
         isOwner ? (
-          <Btn size="sm" variant={showInvite ? "secondary" : "primary"} onClick={() => setShowInvite((v) => !v)}>
+          <Btn
+            size="sm"
+            variant={showInvite ? "secondary" : "primary"}
+            onClick={() => setShowInvite((v) => !v)}
+          >
             {showInvite ? "Cancel" : "Invite member"}
           </Btn>
         ) : undefined
@@ -162,7 +183,10 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
     >
       <div className="space-y-4">
         {showInvite && isOwner && (
-          <form onSubmit={handleInvite} className="bg-canvas p-4 rounded-lg border border-line space-y-3">
+          <form
+            onSubmit={handleInvite}
+            className="bg-canvas p-4 rounded-lg border border-line space-y-3"
+          >
             <h3 className="font-semibold text-ink text-[14px]">Invite team member</h3>
             {err && <FormError message={err} />}
             <div className="grid sm:grid-cols-2 gap-3">

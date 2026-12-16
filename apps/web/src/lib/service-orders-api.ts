@@ -78,7 +78,17 @@ export function useServiceWorkOrderAdmin() {
       onSuccess: done,
     }),
     delivery: useMutation({
-      mutationFn: ({ id, receivedBy, damage, photos }: { id: string; receivedBy: string; damage?: string | undefined; photos: File[] }) => {
+      mutationFn: ({
+        id,
+        receivedBy,
+        damage,
+        photos,
+      }: {
+        id: string;
+        receivedBy: string;
+        damage?: string | undefined;
+        photos: File[];
+      }) => {
         const f = new FormData();
         f.append("receivedBy", receivedBy);
         if (damage) f.append("damage", damage);

@@ -19,13 +19,19 @@ import {
 import { ApiError, assetUrl } from "@/lib/api";
 import { fmtDate, selectCls } from "@/lib/format";
 import { getPosition } from "@/lib/execution-api";
-import { useInspections, useMonitoringActions, useMyInspections, type MonitoringView } from "@/lib/monitoring-api";
+import {
+  useInspections,
+  useMonitoringActions,
+  useMyInspections,
+  type MonitoringView,
+} from "@/lib/monitoring-api";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Btn, Empty, KCard, Loading, Pill, Tabs } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { Textarea } from "@/components/ui/textarea";
 
-const tone = (s: MonitoringStatus) => (s === "verified" ? "verified" : s === "rejected" ? "danger" : "hold");
+const tone = (s: MonitoringStatus) =>
+  s === "verified" ? "verified" : s === "rejected" ? "danger" : "hold";
 
 /** One report: status, outcome, checks, findings and photos. */
 function Report({ m }: { m: MonitoringView }) {
@@ -36,7 +42,9 @@ function Report({ m }: { m: MonitoringView }) {
         <span className="font-mono text-[12px]">{m.inspectionId}</span>
         <span className="font-mono text-[12px] text-mute">{m.inventoryId}</span>
         <Pill tone={tone(m.status)}>{MONITORING_STATUS_LABEL[m.status]}</Pill>
-        <Pill tone={m.outcome === "satisfactory" ? "verified" : "danger"}>{MONITORING_OUTCOME_LABEL[m.outcome]}</Pill>
+        <Pill tone={m.outcome === "satisfactory" ? "verified" : "danger"}>
+          {MONITORING_OUTCOME_LABEL[m.outcome]}
+        </Pill>
         {s.severity !== "none" && <Pill tone="danger">Severity {s.severity}</Pill>}
         {s.reinspectionRequired && <Pill tone="saffron">Reinspection needed</Pill>}
       </div>
@@ -57,12 +65,26 @@ function Report({ m }: { m: MonitoringView }) {
         ))}
       </div>
       {s.findings && <div className="text-mute">{s.findings}</div>}
-      {s.reinspectionReason && <div className="text-mute">Reinspection: {s.reinspectionReason}</div>}
-      {m.status === "rejected" && m.decisionReason && <div className="text-destructive">{m.decisionReason}</div>}
+      {s.reinspectionReason && (
+        <div className="text-mute">Reinspection: {s.reinspectionReason}</div>
+      )}
+      {m.status === "rejected" && m.decisionReason && (
+        <div className="text-destructive">{m.decisionReason}</div>
+      )}
       <div className="flex gap-3 overflow-x-auto pb-1">
         {s.photos.map((p) => (
-          <a key={p.fileId} href={assetUrl(p.url)} target="_blank" rel="noreferrer" className="shrink-0">
-            <img src={assetUrl(p.url)} alt="Inspection" className="h-28 w-40 object-cover rounded-lg border border-line" />
+          <a
+            key={p.fileId}
+            href={assetUrl(p.url)}
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0"
+          >
+            <img
+              src={assetUrl(p.url)}
+              alt="Inspection"
+              className="h-28 w-40 object-cover rounded-lg border border-line"
+            />
           </a>
         ))}
       </div>
@@ -80,11 +102,15 @@ export function MonitoringSites({ w }: { w: SwoItem }) {
     <div className="space-y-3">
       {w.inventoryIds.map((inv) => {
         const m = by.get(inv);
-        const canSend = (w.status === "in_progress" && (!m || m.status === "rejected")) || (w.status === "completed" && m?.status === "rejected");
+        const canSend =
+          (w.status === "in_progress" && (!m || m.status === "rejected")) ||
+          (w.status === "completed" && m?.status === "rejected");
         return (
           <div key={inv} className="rounded-lg border border-line p-3 space-y-2">
             {m ? <Report m={m} /> : <div className="font-mono text-[12px]">{inv}</div>}
-            {canSend && <InspectionForm swoId={w.serviceWorkOrderId} inventoryId={inv} resend={!!m} />}
+            {canSend && (
+              <InspectionForm swoId={w.serviceWorkOrderId} inventoryId={inv} resend={!!m} />
+            )}
           </div>
         );
       })}
@@ -92,9 +118,19 @@ export function MonitoringSites({ w }: { w: SwoItem }) {
   );
 }
 
-type Errs = Partial<Record<"photos" | "findings" | "reinspectionReason" | "inspectorName", string[]>>;
+type Errs = Partial<
+  Record<"photos" | "findings" | "reinspectionReason" | "inspectorName", string[]>
+>;
 
-function InspectionForm({ swoId, inventoryId, resend }: { swoId: string; inventoryId: string; resend: boolean }) {
+function InspectionForm({
+  swoId,
+  inventoryId,
+  resend,
+}: {
+  swoId: string;
+  inventoryId: string;
+  resend: boolean;
+}) {
   const act = useMonitoringActions();
   const [open, setOpen] = useState(false);
   const [checks, setChecks] = useState<Record<MonitoringCheck, boolean>>(
@@ -121,29 +157,44 @@ function InspectionForm({ swoId, inventoryId, resend }: { swoId: string; invento
 
   async function send() {
     const fields: Errs = {};
-    if (photos.length < MIN_MONITORING_PHOTOS) fields.photos = [`Add at least ${MIN_MONITORING_PHOTOS} photos (wide and close; night if lit)`];
-    if (photos.some((p) => p.size > MAX_PROOF_BYTES)) fields.photos = ["Each photo must be 25 MB or smaller"];
+    if (photos.length < MIN_MONITORING_PHOTOS)
+      fields.photos = [
+        `Add at least ${MIN_MONITORING_PHOTOS} photos (wide and close; night if lit)`,
+      ];
+    if (photos.some((p) => p.size > MAX_PROOF_BYTES))
+      fields.photos = ["Each photo must be 25 MB or smaller"];
     const problem = severity !== "none" || MONITORING_CHECKS.some((k) => !checks[k]);
-    if (problem && findings.trim().length < 10) fields.findings = ["Describe what you found (at least 10 characters)"];
-    if (reinspect && reinspectWhy.trim().length < 5) fields.reinspectionReason = ["Say why a reinspection is needed"];
+    if (problem && findings.trim().length < 10)
+      fields.findings = ["Describe what you found (at least 10 characters)"];
+    if (reinspect && reinspectWhy.trim().length < 5)
+      fields.reinspectionReason = ["Say why a reinspection is needed"];
     if (name.trim().length < 2) fields.inspectorName = ["Enter the inspector's name"];
     if (Object.keys(fields).length) return setErr({ fields });
     setErr({ fields: {} });
     setBusy(true);
     const pos = withGps ? await getPosition() : undefined;
-    if (withGps && !pos) toast.message("Location not available — the report will say “Location not captured”.");
+    if (withGps && !pos)
+      toast.message("Location not available — the report will say “Location not captured”.");
     act.submit.mutate(
       {
-        swoId, inventoryId, photos, checks, severity, findings: findings.trim() || undefined,
-        reinspectionRequired: reinspect, reinspectionReason: reinspect ? reinspectWhy.trim() : undefined,
-        inspectorName: name.trim(), ...(pos ?? {}),
+        swoId,
+        inventoryId,
+        photos,
+        checks,
+        severity,
+        findings: findings.trim() || undefined,
+        reinspectionRequired: reinspect,
+        reinspectionReason: reinspect ? reinspectWhy.trim() : undefined,
+        inspectorName: name.trim(),
+        ...(pos ?? {}),
       },
       {
         onSuccess: (m) => {
           toast.success(`Inspection ${m.inspectionId} sent for review`);
           setOpen(false);
         },
-        onError: (e) => setErr({ message: e.message, fields: e instanceof ApiError ? e.fieldErrors : {} }),
+        onError: (e) =>
+          setErr({ message: e.message, fields: e instanceof ApiError ? e.fieldErrors : {} }),
         onSettled: () => setBusy(false),
       },
     );
@@ -157,14 +208,29 @@ function InspectionForm({ swoId, inventoryId, resend }: { swoId: string; invento
         <label htmlFor={`${key}-photos`} className="text-ink block">
           Photos: wide, close, night if lit (2–10)
         </label>
-        <input id={`${key}-photos`} type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} className="block w-full text-[12px]" onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, 10))} />
+        <input
+          id={`${key}-photos`}
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp"
+          disabled={busy}
+          className="block w-full text-[12px]"
+          onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, 10))}
+        />
         {photos.length > 0 && <div className="text-[12px] text-mute">{photos.length} selected</div>}
-        {err.fields.photos?.[0] && <p className="text-[12px] text-destructive">{err.fields.photos[0]}</p>}
+        {err.fields.photos?.[0] && (
+          <p className="text-[12px] text-destructive">{err.fields.photos[0]}</p>
+        )}
       </div>
       <div className="grid gap-1.5">
         {MONITORING_CHECKS.map((k) => (
           <label key={k} className="flex items-center gap-2">
-            <input type="checkbox" checked={checks[k]} disabled={busy} onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={checks[k]}
+              disabled={busy}
+              onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })}
+            />
             {MONITORING_CHECK_LABEL[k]}
           </label>
         ))}
@@ -173,7 +239,13 @@ function InspectionForm({ swoId, inventoryId, resend }: { swoId: string; invento
         <label htmlFor={`${key}-sev`} className="text-ink block">
           Issue severity
         </label>
-        <select id={`${key}-sev`} className={selectCls} value={severity} disabled={busy} onChange={(e) => setSeverity(e.target.value as IssueSeverity)}>
+        <select
+          id={`${key}-sev`}
+          className={selectCls}
+          value={severity}
+          disabled={busy}
+          onChange={(e) => setSeverity(e.target.value as IssueSeverity)}
+        >
           {ISSUE_SEVERITIES.map((s) => (
             <option key={s} value={s}>
               {s === "none" ? "No issue" : s.charAt(0).toUpperCase() + s.slice(1)}
@@ -185,15 +257,41 @@ function InspectionForm({ swoId, inventoryId, resend }: { swoId: string; invento
         <label htmlFor={`${key}-findings`} className="text-ink block">
           Findings
         </label>
-        <Textarea id={`${key}-findings`} value={findings} disabled={busy} onChange={(e) => setFindings(e.target.value)} />
-        {err.fields.findings?.[0] && <p className="text-[12px] text-destructive">{err.fields.findings[0]}</p>}
+        <Textarea
+          id={`${key}-findings`}
+          value={findings}
+          disabled={busy}
+          onChange={(e) => setFindings(e.target.value)}
+        />
+        {err.fields.findings?.[0] && (
+          <p className="text-[12px] text-destructive">{err.fields.findings[0]}</p>
+        )}
       </div>
       <label className="flex items-center gap-2">
-        <input type="checkbox" checked={reinspect} disabled={busy} onChange={(e) => setReinspect(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={reinspect}
+          disabled={busy}
+          onChange={(e) => setReinspect(e.target.checked)}
+        />
         Reinspection needed
       </label>
-      {reinspect && <Field id={`${key}-why`} label="Why" value={reinspectWhy} error={err.fields.reinspectionReason?.[0]} onChange={(e) => setReinspectWhy(e.target.value)} />}
-      <Field id={`${key}-name`} label="Inspector name" value={name} error={err.fields.inspectorName?.[0]} onChange={(e) => setName(e.target.value)} />
+      {reinspect && (
+        <Field
+          id={`${key}-why`}
+          label="Why"
+          value={reinspectWhy}
+          error={err.fields.reinspectionReason?.[0]}
+          onChange={(e) => setReinspectWhy(e.target.value)}
+        />
+      )}
+      <Field
+        id={`${key}-name`}
+        label="Inspector name"
+        value={name}
+        error={err.fields.inspectorName?.[0]}
+        onChange={(e) => setName(e.target.value)}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-[12px] text-mute flex items-center gap-1">
           <input type="checkbox" checked={withGps} onChange={(e) => setWithGps(e.target.checked)} />
@@ -239,7 +337,10 @@ export function AdminMonitoring() {
     act.decide.mutate(
       { id: m.inspectionId, decision, reason },
       {
-        onSuccess: () => toast.success(decision === "verify" ? `${m.inspectionId} verified` : `${m.inspectionId} sent back`),
+        onSuccess: () =>
+          toast.success(
+            decision === "verify" ? `${m.inspectionId} verified` : `${m.inspectionId} sent back`,
+          ),
         onError: (e) => toast.error(e.message),
       },
     );
@@ -265,10 +366,20 @@ export function AdminMonitoring() {
             <Report m={m} />
             {m.status === "submitted" && (
               <div className="flex gap-2">
-                <Btn variant="secondary" size="sm" disabled={act.decide.isPending} onClick={() => void decide(m, "reject")}>
+                <Btn
+                  variant="secondary"
+                  size="sm"
+                  disabled={act.decide.isPending}
+                  onClick={() => void decide(m, "reject")}
+                >
                   Send back…
                 </Btn>
-                <Btn variant="dark" size="sm" disabled={act.decide.isPending} onClick={() => void decide(m, "verify")}>
+                <Btn
+                  variant="dark"
+                  size="sm"
+                  disabled={act.decide.isPending}
+                  onClick={() => void decide(m, "verify")}
+                >
                   Verify
                 </Btn>
               </div>

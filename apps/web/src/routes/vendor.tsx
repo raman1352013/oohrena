@@ -135,7 +135,13 @@ function VendorHub() {
                       : "Your documents are submitted and under review by OOHRENA admin."}
                   </div>
                 </div>
-                <Link to="/vendor" search={{ tab: "kyc" }} className={btnClass({ variant: "secondary", size: "sm" })}>Complete KYC</Link>
+                <Link
+                  to="/vendor"
+                  search={{ tab: "kyc" }}
+                  className={btnClass({ variant: "secondary", size: "sm" })}
+                >
+                  Complete KYC
+                </Link>
               </KCard>
             )}
 
@@ -186,7 +192,11 @@ function VendorHub() {
           <div className="grid lg:grid-cols-2 gap-5">
             <KycPanel me={v} />
             {/* The bank card lives on Finances only (test report 14 Dec); this tab carries the public profile. */}
-            <ProfilePanel vendorId={v.vendorId} legalName={v.legalName} canEdit={isOwner || isManager} />
+            <ProfilePanel
+              vendorId={v.vendorId}
+              legalName={v.legalName}
+              canEdit={isOwner || isManager}
+            />
           </div>
         )}
 
@@ -219,9 +229,9 @@ function FirstSiteCard() {
     <KCard className="p-5 flex flex-wrap items-center justify-between gap-3">
       <div className="font-semibold text-navy text-[15px]">Add your first site</div>
       <Link to="/vendor" search={{ tab: "inventory" }} className={btnClass()}>
-          <Plus size={16} />
-          Add site
-        </Link>
+        <Plus size={16} />
+        Add site
+      </Link>
     </KCard>
   );
 }

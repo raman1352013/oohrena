@@ -43,7 +43,9 @@ export default defineConfig({
   vite: {
     // The web build's own commit (Vercel sets VERCEL_GIT_COMMIT_SHA at build time); shown on Admin → System.
     define: {
-      __WEB_COMMIT__: JSON.stringify((process.env["VERCEL_GIT_COMMIT_SHA"] ?? process.env["GIT_COMMIT"] ?? "").slice(0, 7)),
+      __WEB_COMMIT__: JSON.stringify(
+        (process.env["VERCEL_GIT_COMMIT_SHA"] ?? process.env["GIT_COMMIT"] ?? "").slice(0, 7),
+      ),
     },
     server: {
       // Local dev: forward API calls to the Express server so the session cookie stays same-origin.

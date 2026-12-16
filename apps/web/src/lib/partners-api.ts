@@ -14,7 +14,10 @@ import { api } from "./api";
 const MINE = ["official-partners", "me"] as const;
 
 export const useMyPartnerApplications = () =>
-  useQuery({ queryKey: MINE, queryFn: () => api<PartnerApplicationItem[]>("/official-partners/me/applications") });
+  useQuery({
+    queryKey: MINE,
+    queryFn: () => api<PartnerApplicationItem[]>("/official-partners/me/applications"),
+  });
 
 export function useStartPartnerApplication() {
   const qc = useQueryClient();
@@ -29,7 +32,10 @@ export function useSavePartnerApplication() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...body }: PartnerApplicationUpdateInput & { id: string }) =>
-      api<PartnerApplicationItem>(`/official-partners/me/applications/${id}`, { method: "PATCH", body }),
+      api<PartnerApplicationItem>(`/official-partners/me/applications/${id}`, {
+        method: "PATCH",
+        body,
+      }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: MINE }),
   });
 }
@@ -41,7 +47,9 @@ export function useUploadPartnerDoc() {
       const f = new FormData();
       f.append("type", type);
       f.append("file", file);
-      return api<PartnerApplicationItem>(`/official-partners/me/applications/${id}/documents`, { form: f });
+      return api<PartnerApplicationItem>(`/official-partners/me/applications/${id}/documents`, {
+        form: f,
+      });
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: MINE }),
   });
@@ -50,7 +58,10 @@ export function useUploadPartnerDoc() {
 export function useSubmitPartnerApplication() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api<PartnerApplicationItem>(`/official-partners/me/applications/${id}/submit`, { method: "POST" }),
+    mutationFn: (id: string) =>
+      api<PartnerApplicationItem>(`/official-partners/me/applications/${id}/submit`, {
+        method: "POST",
+      }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: MINE }),
   });
 }
@@ -61,7 +72,8 @@ const ADMIN = ["admin", "official-partners"] as const;
 export const usePartnerQueue = (status?: PartnerAppStatus | undefined) =>
   useQuery({
     queryKey: [...ADMIN, status ?? "all"],
-    queryFn: () => api<PartnerApplicationItem[]>(`/admin/official-partners${status ? `?status=${status}` : ""}`),
+    queryFn: () =>
+      api<PartnerApplicationItem[]>(`/admin/official-partners${status ? `?status=${status}` : ""}`),
   });
 
 export function usePartnerCheck() {

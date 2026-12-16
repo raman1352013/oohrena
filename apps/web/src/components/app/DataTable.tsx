@@ -295,10 +295,14 @@ export function DataTable<T>({
   const handleExportCsv = () => {
     if (!sortedData.length) return;
     const exportCols = columns.filter(
-      (c) => c.accessorKey || c.accessorFn || c.filterAccessor || typeof c.header === "string" && c.header !== "",
+      (c) =>
+        c.accessorKey ||
+        c.accessorFn ||
+        c.filterAccessor ||
+        (typeof c.header === "string" && c.header !== ""),
     );
-    const headers = exportCols.map((c) =>
-      `"${(typeof c.header === "string" ? c.header : c.id).replace(/"/g, '""')}"`,
+    const headers = exportCols.map(
+      (c) => `"${(typeof c.header === "string" ? c.header : c.id).replace(/"/g, '""')}"`,
     );
     const csvRows = [headers.join(",")];
 
@@ -383,7 +387,8 @@ export function DataTable<T>({
                     )}
                   >
                     <option value="">
-                      {col.filterPlaceholder || `All ${typeof col.header === "string" ? col.header : col.id}`}
+                      {col.filterPlaceholder ||
+                        `All ${typeof col.header === "string" ? col.header : col.id}`}
                     </option>
                     {opts.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -475,7 +480,11 @@ export function DataTable<T>({
         )}
 
         {loading ? (
-          <div className="divide-y divide-line p-4 space-y-3" role="status" aria-label="Loading table">
+          <div
+            className="divide-y divide-line p-4 space-y-3"
+            role="status"
+            aria-label="Loading table"
+          >
             {Array.from({ length: pageSize > 5 ? 5 : pageSize }, (_, i) => (
               <div key={i} className="flex items-center gap-4 pt-3 first:pt-0">
                 <Skeleton className="h-5 w-1/4" />
@@ -569,7 +578,9 @@ export function DataTable<T>({
                       {columns.map((col) => {
                         const canFilter =
                           col.filterable !== false &&
-                          Boolean(col.accessorKey || col.accessorFn || col.filterAccessor || col.filterFn);
+                          Boolean(
+                            col.accessorKey || col.accessorFn || col.filterAccessor || col.filterFn,
+                          );
                         const opts = columnOptionsMap.get(col.id);
                         return (
                           <th key={`${col.id}-filter`} className="px-3 py-2 font-normal">
@@ -641,8 +652,7 @@ export function DataTable<T>({
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-line px-4 py-3 text-[12px] text-mute">
                 <div className="flex items-center gap-2">
                   <span>
-                    Showing{" "}
-                    <strong className="font-semibold text-ink">{startIndex + 1}</strong> to{" "}
+                    Showing <strong className="font-semibold text-ink">{startIndex + 1}</strong> to{" "}
                     <strong className="font-semibold text-ink">
                       {Math.min(startIndex + pageSize, totalItems)}
                     </strong>{" "}
@@ -691,9 +701,7 @@ export function DataTable<T>({
 
                   <div className="flex items-center gap-1 px-1">
                     {Array.from({ length: totalPages }, (_, i) => i + 1)
-                      .filter(
-                        (p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1,
-                      )
+                      .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
                       .map((p, index, array) => {
                         const showEllipsis = index > 0 && p - array[index - 1]! > 1;
                         return (

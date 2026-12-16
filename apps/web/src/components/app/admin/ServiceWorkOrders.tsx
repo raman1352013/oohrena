@@ -86,7 +86,19 @@ function BookingWorkOrders() {
                 </span>
               </span>
             }
-            v={<Pill tone={w.status === "completed" ? "verified" : w.status === "issue_raised" || w.status === "cancelled" ? "danger" : "neutral"}>{w.status.replace("_", " ")}</Pill>}
+            v={
+              <Pill
+                tone={
+                  w.status === "completed"
+                    ? "verified"
+                    : w.status === "issue_raised" || w.status === "cancelled"
+                      ? "danger"
+                      : "neutral"
+                }
+              >
+                {w.status.replace("_", " ")}
+              </Pill>
+            }
           />
         ))
       )}
@@ -198,7 +210,11 @@ function IssueForm({ onDone }: { onDone: () => void }) {
                 ))}
               </select>
               {!partners.isPending && (partners.data?.length ?? 0) === 0 && (
-                <Link to="/admin" search={{ tab: "partners" }} className="text-[12px] text-saffron-deep hover:underline">
+                <Link
+                  to="/admin"
+                  search={{ tab: "partners" }}
+                  className="text-[12px] text-saffron-deep hover:underline"
+                >
                   No partner is Active for {SWO_TYPE_LABEL[type]}. Review Official Partners
                 </Link>
               )}
@@ -326,11 +342,19 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
   }
   async function dispatch() {
     const n = w.qc.acceptedQty;
-    const r = await ask({ title: n !== null ? `Dispatch ${n} pieces` : "Dispatch", action: "Dispatch", label: "Carrier / vehicle" });
+    const r = await ask({
+      title: n !== null ? `Dispatch ${n} pieces` : "Dispatch",
+      action: "Dispatch",
+      label: "Carrier / vehicle",
+    });
     if (r) a.dispatch.mutate({ id: w.serviceWorkOrderId, carrier: r.reason }, { onError: err });
   }
   async function delivered() {
-    const r = await ask({ title: "Delivery received", action: "Confirm delivery", label: "Received by" });
+    const r = await ask({
+      title: "Delivery received",
+      action: "Confirm delivery",
+      label: "Received by",
+    });
     if (!r) return;
     a.delivery.mutate(
       { id: w.serviceWorkOrderId, receivedBy: r.reason, photos: deliveryFiles },
@@ -351,7 +375,15 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
       right={
         <span className="flex flex-wrap gap-1.5">
           {isPrinting && w.qc.result !== "pending" && (
-            <Pill tone={w.qc.result === "passed" ? "verified" : w.qc.result === "partial" ? "hold" : "danger"}>
+            <Pill
+              tone={
+                w.qc.result === "passed"
+                  ? "verified"
+                  : w.qc.result === "partial"
+                    ? "hold"
+                    : "danger"
+              }
+            >
               QC {w.qc.result}
               {w.qc.acceptedQty !== null ? ` ${w.qc.acceptedQty}/${w.quantity}` : ""}
             </Pill>
@@ -424,53 +456,55 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
           {isPrinting &&
             w.status === "completed" &&
             (w.qc.result === "pending" || (w.qc.result === "failed" && w.quantity === null)) && (
-            <div className="space-y-2 border-t border-line pt-4">
-              <h3 className="font-semibold text-[14px] text-ink">Quality check</h3>
-              {w.quantity !== null && (
-                <Field
-                  id={`qc-acc-${w.serviceWorkOrderId}`}
-                  label={`Accepted pieces (of ${w.quantity})`}
-                  type="number"
-                  min={0}
-                  max={w.quantity}
-                  value={accepted}
-                  onChange={(e) => setAccepted(e.target.value)}
+              <div className="space-y-2 border-t border-line pt-4">
+                <h3 className="font-semibold text-[14px] text-ink">Quality check</h3>
+                {w.quantity !== null && (
+                  <Field
+                    id={`qc-acc-${w.serviceWorkOrderId}`}
+                    label={`Accepted pieces (of ${w.quantity})`}
+                    type="number"
+                    min={0}
+                    max={w.quantity}
+                    value={accepted}
+                    onChange={(e) => setAccepted(e.target.value)}
+                  />
+                )}
+                <input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={(e) => setQcFiles([...(e.target.files ?? [])])}
+                  className="text-[13px]"
                 />
-              )}
-              <input
-                type="file"
-                multiple
-                accept="image/*"
-                onChange={(e) => setQcFiles([...(e.target.files ?? [])])}
-                className="text-[13px]"
-              />
-              <div className="flex gap-2">
-                <Btn
-                  size="sm"
-                  disabled={!qcFiles.length}
-                  loading={a.qc.isPending}
-                  onClick={() => void qc("pass")}
-                >
-                  QC pass
-                </Btn>
-                <Btn
-                  size="sm"
-                  variant="danger"
-                  disabled={!qcFiles.length || a.qc.isPending}
-                  onClick={() => void qc("fail")}
-                >
-                  QC fail
-                </Btn>
+                <div className="flex gap-2">
+                  <Btn
+                    size="sm"
+                    disabled={!qcFiles.length}
+                    loading={a.qc.isPending}
+                    onClick={() => void qc("pass")}
+                  >
+                    QC pass
+                  </Btn>
+                  <Btn
+                    size="sm"
+                    variant="danger"
+                    disabled={!qcFiles.length || a.qc.isPending}
+                    onClick={() => void qc("fail")}
+                  >
+                    QC fail
+                  </Btn>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
-            {isPrinting && (w.qc.result === "passed" || w.qc.result === "partial") && !w.dispatch && (
-              <Btn size="sm" loading={a.dispatch.isPending} onClick={() => void dispatch()}>
-                Dispatch
-              </Btn>
-            )}
+            {isPrinting &&
+              (w.qc.result === "passed" || w.qc.result === "partial") &&
+              !w.dispatch && (
+                <Btn size="sm" loading={a.dispatch.isPending} onClick={() => void dispatch()}>
+                  Dispatch
+                </Btn>
+              )}
             {isPrinting && w.dispatch && !w.delivery && (
               <>
                 <input

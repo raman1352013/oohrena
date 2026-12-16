@@ -96,10 +96,14 @@ export function ExternalBookingsPanel({ canWrite }: { canWrite: boolean }) {
         title="My bookings"
         right={
           <div className="flex gap-2">
-            <a href={externalBookingsCsvUrl()} download className={btnClass({ variant: "secondary", size: "sm" })}>
-                <Download size={15} />
-                Export CSV
-              </a>
+            <a
+              href={externalBookingsCsvUrl()}
+              download
+              className={btnClass({ variant: "secondary", size: "sm" })}
+            >
+              <Download size={15} />
+              Export CSV
+            </a>
             {canWrite && (
               <Btn size="sm" onClick={() => setEditing("new")}>
                 <Plus size={15} />
@@ -154,9 +158,7 @@ export function ExternalBookingsPanel({ canWrite }: { canWrite: boolean }) {
                   )}
                 </div>
                 <div className="text-[13px] tabular-nums">
-                  <div>
-                    {dayRange(b.from, b.to)}
-                  </div>
+                  <div>{dayRange(b.from, b.to)}</div>
                   <div className="text-[12px] text-mute">
                     {daysInclusive(b.from, b.to)} days{b.qty > 1 ? ` · ${b.qty} units` : ""}
                   </div>

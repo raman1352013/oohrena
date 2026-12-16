@@ -1,6 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import {
   CalendarClock,
   CheckCircle2,
@@ -34,7 +44,9 @@ const CAT_COLORS = [
 ];
 
 /** Admin inventory dashboard. Counts come from GET /admin/inventory/summary (aggregated in the DB). */
-export function InventoryDashboard({ hideTiles = false }: { hideTiles?: boolean | undefined } = {}) {
+export function InventoryDashboard({
+  hideTiles = false,
+}: { hideTiles?: boolean | undefined } = {}) {
   const s = useInventorySummary();
   if (s.isPending) return <Loading rows={4} />;
   if (s.isError) return <div className="text-destructive text-[13px]">{s.error.message}</div>;
@@ -63,7 +75,12 @@ export function InventoryDashboard({ hideTiles = false }: { hideTiles?: boolean 
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <Tile icon={Layers} label="Total sites" value={d.total} tone="bg-navy" />
           <Tile icon={CheckCircle2} label="Live" value={d.live} tone="bg-verified" />
-          <Tile icon={MapPin} label="Available today" value={d.availableToday} tone="bg-[#0891b2]" />
+          <Tile
+            icon={MapPin}
+            label="Available today"
+            value={d.availableToday}
+            tone="bg-[#0891b2]"
+          />
           <Tile icon={CalendarClock} label="Booked today" value={d.bookedToday} tone="bg-saffron" />
           <Tile icon={Clock} label="On hold today" value={d.heldToday} tone="bg-hold" />
           <Tile icon={FileSearch} label="In review" value={d.status.pending} tone="bg-[#7c3aed]" />
@@ -86,7 +103,11 @@ export function InventoryDashboard({ hideTiles = false }: { hideTiles?: boolean 
             // #16: horizontal bars so every format name fits without overlapping.
             <div style={{ height: Math.max(120, d.byCategory.length * 30) }}>
               <ResponsiveContainer>
-                <BarChart data={d.byCategory} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }}>
+                <BarChart
+                  data={d.byCategory}
+                  layout="vertical"
+                  margin={{ top: 4, right: 12, left: 0, bottom: 0 }}
+                >
                   <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
                   <YAxis
                     type="category"
@@ -173,9 +194,7 @@ function SitesTable() {
   )
     .sort()
     .map((f) => ({ label: f, value: f }));
-  const cityOptions = Array.from(
-    new Set([...pilotCities, ...rows.map((l) => l.city)]),
-  )
+  const cityOptions = Array.from(new Set([...pilotCities, ...rows.map((l) => l.city)]))
     .filter(Boolean)
     .sort()
     .map((c) => ({ label: c, value: c }));
@@ -310,7 +329,13 @@ function SitesTable() {
   );
 }
 
-function AvailabilityStrip({ days, live }: { days: { date: string; booked: number }[]; live: number }) {
+function AvailabilityStrip({
+  days,
+  live,
+}: {
+  days: { date: string; booked: number }[];
+  live: number;
+}) {
   return (
     <div className="grid grid-cols-7 gap-1.5">
       {days.map((x) => {

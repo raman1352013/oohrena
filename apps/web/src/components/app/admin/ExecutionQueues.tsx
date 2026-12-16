@@ -19,7 +19,8 @@ import { IssueActions } from "@/components/app/Verification";
 import { UserName } from "@/components/app/admin/UserName";
 
 /** Whole days a proof set has waited for review (test report 14 Dec: a 9-day wait showed nowhere). */
-const waitDays = (at: string | Date) => Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000);
+const waitDays = (at: string | Date) =>
+  Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000);
 
 /** Admin verifies or rejects (with reason) every uploaded proof before clients can see it. */
 export function ProofQueue() {
@@ -314,7 +315,9 @@ function IssueRow({ i }: { i: IssueView }) {
         {i.mandatory && <Pill tone="danger">Mandatory</Pill>}
         {i.inventoryId && <span className="font-mono text-[12px]">{i.inventoryId}</span>}
         {(i.correctiveWorkOrderIds ?? []).map((w) => (
-          <span key={w} className="font-mono text-[12px] text-mute">{w}</span>
+          <span key={w} className="font-mono text-[12px] text-mute">
+            {w}
+          </span>
         ))}
         <span className="text-[12px] text-mute">
           raised by <UserName id={i.raisedBy} /> · {fmtDate(i.createdAt)}
@@ -328,7 +331,13 @@ function IssueRow({ i }: { i: IssueView }) {
         </Pill>
       </div>
       <p>{i.description}</p>
-      {i.status !== "resolved" && <IssueActions issueId={i.issueId} inventoryId={i.inventoryId ?? null} mandatory={!!i.mandatory} />}
+      {i.status !== "resolved" && (
+        <IssueActions
+          issueId={i.issueId}
+          inventoryId={i.inventoryId ?? null}
+          mandatory={!!i.mandatory}
+        />
+      )}
       {i.status === "resolved" ? (
         <p className="text-verified text-[12px]">Resolved: {i.resolutionNote}</p>
       ) : (

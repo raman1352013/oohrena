@@ -97,7 +97,9 @@ function Partner() {
       });
     } catch (err: unknown) {
       if (err instanceof ApiError && Object.keys(err.fieldErrors).length)
-        setFieldErr(Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v[0] ?? ""])));
+        setFieldErr(
+          Object.fromEntries(Object.entries(err.fieldErrors).map(([k, v]) => [k, v[0] ?? ""])),
+        );
       setErrorMsg(err instanceof Error ? err.message : String(err));
     }
   };
@@ -123,7 +125,14 @@ function Partner() {
     >
       <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-6">
         <h1 className="text-[22px] font-semibold">
-          {{ refer: "New referral", referrals: "Referrals", commission: "Commission", wallet: "Wallet" }[tab]}
+          {
+            {
+              refer: "New referral",
+              referrals: "Referrals",
+              commission: "Commission",
+              wallet: "Wallet",
+            }[tab]
+          }
         </h1>
 
         <Stats
@@ -217,7 +226,9 @@ function Partner() {
                     onChange={set("requirement")}
                     aria-invalid={!!fieldErr["requirement"]}
                   />
-                  {fieldErr["requirement"] && <p className="text-[12px] text-destructive">{fieldErr["requirement"]}</p>}
+                  {fieldErr["requirement"] && (
+                    <p className="text-[12px] text-destructive">{fieldErr["requirement"]}</p>
+                  )}
                 </div>
               </div>
               <div className="flex justify-end pt-2">
@@ -267,7 +278,8 @@ function Partner() {
                   header: "Budget",
                   accessorKey: "budget",
                   sortable: true,
-                  cell: (l) => (l.budget ? <span className="font-semibold">{inr(l.budget)}</span> : "—"),
+                  cell: (l) =>
+                    l.budget ? <span className="font-semibold">{inr(l.budget)}</span> : "—",
                 },
                 {
                   id: "status",
@@ -275,15 +287,14 @@ function Partner() {
                   accessorKey: "status",
                   sortable: true,
                   filterable: true,
-                  filterOptions: LEAD_STATUSES.map((s) => ({ label: s.replace("_", " "), value: s })),
+                  filterOptions: LEAD_STATUSES.map((s) => ({
+                    label: s.replace("_", " "),
+                    value: s,
+                  })),
                   cell: (l) => (
                     <Pill
                       tone={
-                        l.status === "won"
-                          ? "verified"
-                          : l.status === "quoted"
-                            ? "hold"
-                            : "neutral"
+                        l.status === "won" ? "verified" : l.status === "quoted" ? "hold" : "neutral"
                       }
                     >
                       {l.status.replace("_", " ")}
@@ -298,7 +309,9 @@ function Partner() {
                   cell: (l) =>
                     l.booking ? (
                       <div className="flex items-center gap-2">
-                        <span className="text-[12px] font-mono text-mute">{l.booking.bookingId}</span>
+                        <span className="text-[12px] font-mono text-mute">
+                          {l.booking.bookingId}
+                        </span>
                         <Pill tone="verified">{l.booking.status}</Pill>
                       </div>
                     ) : (

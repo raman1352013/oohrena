@@ -28,7 +28,11 @@ const TONE: Record<LeadStatus, "neutral" | "hold" | "saffron" | "verified"> = {
 };
 
 function StatusPill({ l }: { l: { status: LeadStatus; quoteApproved?: boolean | undefined } }) {
-  return l.quoteApproved ? <Pill tone="verified">Quote approved</Pill> : <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>;
+  return l.quoteApproved ? (
+    <Pill tone="verified">Quote approved</Pill>
+  ) : (
+    <Pill tone={TONE[l.status]}>{LABEL[l.status]}</Pill>
+  );
 }
 
 /** "Phoolbagh Chowk · INV-HRD-000001" (+ "and 2 more"), or null for a city-wide inquiry. */
@@ -50,7 +54,9 @@ export function ClientHeading() {
       <h1 className="text-[22px] md:text-[26px] font-semibold tracking-tight text-navy">
         {me.data ? (me.data.companyName ?? user?.fullName ?? "") : "…"}
       </h1>
-      <Link to="/marketplace" className={btnClass({ variant: "secondary", className: "ml-auto" })}>Browse media</Link>
+      <Link to="/marketplace" className={btnClass({ variant: "secondary", className: "ml-auto" })}>
+        Browse media
+      </Link>
     </div>
   );
 }
@@ -75,7 +81,7 @@ export function MyInquiries() {
       cell: (l) => (
         <div>
           <div className="font-medium line-clamp-1">{siteLine(l) ?? l.requirement}</div>
-              {siteLine(l) && <div className="text-mute text-[12px] line-clamp-1">{l.requirement}</div>}
+          {siteLine(l) && <div className="text-mute text-[12px] line-clamp-1">{l.requirement}</div>}
           <div className="text-mute text-[12px]">
             {l.inventoryIds.length
               ? `${l.inventoryIds.length} ${l.inventoryIds.length === 1 ? "site" : "sites"}`
@@ -131,7 +137,9 @@ export function MyInquiries() {
       title="Inquiries"
       bodyClass="p-4"
       right={
-        <Link to="/marketplace" className={btnClass({ className: "h-8 px-3 text-[12px]" })}>New inquiry</Link>
+        <Link to="/marketplace" className={btnClass({ className: "h-8 px-3 text-[12px]" })}>
+          New inquiry
+        </Link>
       }
     >
       {leads.isError ? (
@@ -151,7 +159,9 @@ export function MyInquiries() {
                 <StatusPill l={l} />
               </div>
               <div className="font-medium line-clamp-1">{siteLine(l) ?? l.requirement}</div>
-              {siteLine(l) && <div className="text-mute text-[12px] line-clamp-1">{l.requirement}</div>}
+              {siteLine(l) && (
+                <div className="text-mute text-[12px] line-clamp-1">{l.requirement}</div>
+              )}
               <div className="text-mute text-[12px]">
                 {l.inventoryIds.length
                   ? `${l.inventoryIds.length} ${l.inventoryIds.length === 1 ? "site" : "sites"}`

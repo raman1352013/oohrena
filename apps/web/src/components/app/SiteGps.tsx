@@ -1,6 +1,15 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ROAD_SIDES, ROAD_SIDE_LABEL, ROAD_TYPES, ROAD_TYPE_LABEL, SITE_GPS_STATE_LABEL, type RoadSide, type RoadType, type SiteGpsState } from "@oohrena/shared";
+import {
+  ROAD_SIDES,
+  ROAD_SIDE_LABEL,
+  ROAD_TYPES,
+  ROAD_TYPE_LABEL,
+  SITE_GPS_STATE_LABEL,
+  type RoadSide,
+  type RoadType,
+  type SiteGpsState,
+} from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { selectCls } from "@/lib/format";
 import { useMySiteGps, useSaveSiteGps, type SiteGpsView } from "@/lib/site-gps-api";
@@ -23,7 +32,9 @@ export function gpsDetail(g: SiteGpsView): string {
   if (g.source === "manual") return "Pin entered by hand";
   if (g.source !== "device") return "";
   const acc = g.accuracyM !== null ? ` (±${Math.round(g.accuracyM)} m)` : "";
-  return g.distanceM !== null ? `Captured by device${acc} · ${g.distanceM} m from the pin` : `Captured by device${acc}`;
+  return g.distanceM !== null
+    ? `Captured by device${acc} · ${g.distanceM} m from the pin`
+    : `Captured by device${acc}`;
 }
 
 type Errs = Partial<Record<"roadName" | "visibilityDistanceM" | "accuracyM", string>>;
@@ -49,7 +60,9 @@ export function SiteGpsSection({ inventoryId }: { inventoryId: string }) {
     setVisibility(g.visibilityDistanceM ? String(g.visibilityDistanceM) : "");
   }, [q.data]);
 
-  function send(fix: { source: "device"; lat: number; lng: number; accuracyM: number } | { source: "manual" }) {
+  function send(
+    fix: { source: "device"; lat: number; lng: number; accuracyM: number } | { source: "manual" },
+  ) {
     setErr(undefined);
     setFieldErr({});
     save.mutate(
@@ -66,7 +79,9 @@ export function SiteGpsSection({ inventoryId }: { inventoryId: string }) {
         onError: (x) => {
           setErr(x.message);
           if (x instanceof ApiError) {
-            const fe = (x.details as { fieldErrors?: Record<string, string[]> } | undefined)?.fieldErrors ?? {};
+            const fe =
+              (x.details as { fieldErrors?: Record<string, string[]> } | undefined)?.fieldErrors ??
+              {};
             setFieldErr(Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v[0] ?? ""])));
           }
         },
@@ -80,7 +95,12 @@ export function SiteGpsSection({ inventoryId }: { inventoryId: string }) {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setLocating(false);
-        send({ source: "device", lat: p.coords.latitude, lng: p.coords.longitude, accuracyM: p.coords.accuracy });
+        send({
+          source: "device",
+          lat: p.coords.latitude,
+          lng: p.coords.longitude,
+          accuracyM: p.coords.accuracy,
+        });
       },
       () => {
         setLocating(false);
@@ -106,38 +126,81 @@ export function SiteGpsSection({ inventoryId }: { inventoryId: string }) {
       ) : (
         <div className="space-y-3">
           <FormError message={err} />
-          {g && g.state !== "not_declared" && <div className="text-[12px] text-mute">{gpsDetail(g)}</div>}
+          {g && g.state !== "not_declared" && (
+            <div className="text-[12px] text-mute">{gpsDetail(g)}</div>
+          )}
           {g?.state === "field_check_pending" && g.source === "device" && (
-            <div className="text-[12px]">Device was {g.distanceM} m from the pin: field check needed before approval</div>
+            <div className="text-[12px]">
+              Device was {g.distanceM} m from the pin: field check needed before approval
+            </div>
           )}
           <div className="grid sm:grid-cols-2 gap-3">
-            <Field id="gps-road" label="Road name" value={roadName} onChange={(e) => setRoadName(e.target.value)} error={fieldErr.roadName} />
+            <Field
+              id="gps-road"
+              label="Road name"
+              value={roadName}
+              onChange={(e) => setRoadName(e.target.value)}
+              error={fieldErr.roadName}
+            />
             <div className="space-y-1">
-              <label htmlFor="gps-road-type" className="text-[13px]">Road type</label>
-              <select id="gps-road-type" className={selectCls} value={roadType} onChange={(e) => setRoadType(e.target.value as RoadType | "")}>
+              <label htmlFor="gps-road-type" className="text-[13px]">
+                Road type
+              </label>
+              <select
+                id="gps-road-type"
+                className={selectCls}
+                value={roadType}
+                onChange={(e) => setRoadType(e.target.value as RoadType | "")}
+              >
                 <option value="">Select</option>
                 {ROAD_TYPES.map((t) => (
-                  <option key={t} value={t}>{ROAD_TYPE_LABEL[t]}</option>
+                  <option key={t} value={t}>
+                    {ROAD_TYPE_LABEL[t]}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="space-y-1">
-              <label htmlFor="gps-side" className="text-[13px]">Side of road</label>
-              <select id="gps-side" className={selectCls} value={sideOfRoad} onChange={(e) => setSide(e.target.value as RoadSide | "")}>
+              <label htmlFor="gps-side" className="text-[13px]">
+                Side of road
+              </label>
+              <select
+                id="gps-side"
+                className={selectCls}
+                value={sideOfRoad}
+                onChange={(e) => setSide(e.target.value as RoadSide | "")}
+              >
                 <option value="">Select</option>
                 {ROAD_SIDES.map((s) => (
-                  <option key={s} value={s}>{ROAD_SIDE_LABEL[s]}</option>
+                  <option key={s} value={s}>
+                    {ROAD_SIDE_LABEL[s]}
+                  </option>
                 ))}
               </select>
             </div>
-            <Field id="gps-visibility" label="Visible from (m)" inputMode="numeric" value={visibility} onChange={(e) => setVisibility(e.target.value)} error={fieldErr.visibilityDistanceM} />
+            <Field
+              id="gps-visibility"
+              label="Visible from (m)"
+              inputMode="numeric"
+              value={visibility}
+              onChange={(e) => setVisibility(e.target.value)}
+              error={fieldErr.visibilityDistanceM}
+            />
           </div>
-          {fieldErr.accuracyM && <p className="text-[12px] text-destructive">{fieldErr.accuracyM}</p>}
+          {fieldErr.accuracyM && (
+            <p className="text-[12px] text-destructive">{fieldErr.accuracyM}</p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Btn type="button" size="sm" disabled={busy} onClick={captureHere}>
               {locating ? "Getting location…" : save.isPending ? "Saving…" : "Capture at site"}
             </Btn>
-            <Btn type="button" size="sm" variant="secondary" disabled={busy} onClick={() => send({ source: "manual" })}>
+            <Btn
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => send({ source: "manual" })}
+            >
               Pin entered by hand (needs field check)
             </Btn>
           </div>

@@ -102,7 +102,9 @@ export function AccountMenu({ dark = false }: { dark?: boolean | undefined }) {
           {initials(user.fullName)}
         </span>
         <span className="hidden lg:block text-left leading-tight">
-          <span className="block text-[12px] font-semibold max-w-28 truncate">{tidyName(user.fullName)}</span>
+          <span className="block text-[12px] font-semibold max-w-28 truncate">
+            {tidyName(user.fullName)}
+          </span>
           <span className={cn("block text-[10px]", dark ? "text-navy-foreground/65" : "text-mute")}>
             {ROLE_LABEL[user.role]}
           </span>
@@ -121,7 +123,9 @@ export function AccountMenu({ dark = false }: { dark?: boolean | undefined }) {
         <DropdownMenuItem onClick={() => nav({ to: ROLE_HOME[user.role] })}>
           My workspace
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => nav({ to: "/marketplace" })}>Explore media</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => nav({ to: "/marketplace" })}>
+          Explore media
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => nav({ to: "/reports" })}>Reports</DropdownMenuItem>
         <DropdownMenuItem onClick={() => nav({ to: "/account" })}>Account</DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -145,7 +149,9 @@ function PublicMenu({ signedIn }: { signedIn: boolean }) {
         <Menu size={18} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
-        <DropdownMenuItem onClick={() => nav({ to: "/marketplace" })}>Explore Media</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => nav({ to: "/marketplace" })}>
+          Explore Media
+        </DropdownMenuItem>
         {!signedIn && (
           <DropdownMenuItem onClick={() => nav({ to: "/register", search: { as: "vendor" } })}>
             For Vendors
@@ -217,7 +223,9 @@ export function AppHeader() {
               >
                 Sign in
               </Link>
-              <Link to="/register" className={btnClass({ className: "h-8 px-3 text-[12px]" })}>Create account</Link>
+              <Link to="/register" className={btnClass({ className: "h-8 px-3 text-[12px]" })}>
+                Create account
+              </Link>
             </>
           )
         )}

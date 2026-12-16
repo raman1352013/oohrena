@@ -133,7 +133,10 @@ export type PendingRefund = {
   rule: string | null;
 };
 export const usePendingRefunds = () =>
-  useQuery({ queryKey: [...K, "refunds-pending"], queryFn: () => api<PendingRefund[]>("/finance/refunds/pending") });
+  useQuery({
+    queryKey: [...K, "refunds-pending"],
+    queryFn: () => api<PendingRefund[]>("/finance/refunds/pending"),
+  });
 export const useReconciliation = (bookingId: string | undefined) =>
   useQuery({
     queryKey: [...K, "rec", bookingId],
@@ -215,8 +218,16 @@ export function useFinanceActions() {
       onSuccess: done,
     }),
     verifyBank: useMutation({
-      mutationFn: ({ vendorId, duplicateReviewNote }: { vendorId: string; duplicateReviewNote?: string | undefined }) =>
-        api(`/finance/vendors/${vendorId}/bank/verify`, { body: duplicateReviewNote ? { duplicateReviewNote } : {} }),
+      mutationFn: ({
+        vendorId,
+        duplicateReviewNote,
+      }: {
+        vendorId: string;
+        duplicateReviewNote?: string | undefined;
+      }) =>
+        api(`/finance/vendors/${vendorId}/bank/verify`, {
+          body: duplicateReviewNote ? { duplicateReviewNote } : {},
+        }),
       onSuccess: done,
     }),
   };

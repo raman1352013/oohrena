@@ -65,9 +65,7 @@ export function QuoteBreakdown({ q, showCost }: { q: QuoteView; showCost?: boole
                     {i.inventoryId} · {i.city}
                   </div>
                 </td>
-                <td className="py-2 pr-3 whitespace-nowrap">
-                  {dayRange(i.from, i.to)}
-                </td>
+                <td className="py-2 pr-3 whitespace-nowrap">{dayRange(i.from, i.to)}</td>
                 <td className="py-2 pr-3 whitespace-nowrap">
                   {inr(i.rate)} {PRICING_UNIT_LABEL[i.pricingUnit]} × {i.qty} × {i.billableUnits}
                 </td>

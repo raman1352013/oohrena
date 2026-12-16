@@ -67,11 +67,7 @@ export function RequestsCard() {
       cell: (r) => (
         <Pill
           tone={
-            r.status === "confirmed"
-              ? "verified"
-              : r.status === "pending"
-                ? "saffron"
-                : "neutral"
+            r.status === "confirmed" ? "verified" : r.status === "pending" ? "saffron" : "neutral"
           }
         >
           {r.status}

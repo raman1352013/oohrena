@@ -23,10 +23,24 @@ export class ApiError extends Error {
   }
 }
 
-const ACRONYMS: Record<string, string> = { gstin: "GSTIN", pan: "PAN", ifsc: "IFSC", pin: "PIN", upi: "UPI", gst: "GST", url: "URL", id: "ID" };
+const ACRONYMS: Record<string, string> = {
+  gstin: "GSTIN",
+  pan: "PAN",
+  ifsc: "IFSC",
+  pin: "PIN",
+  upi: "UPI",
+  gst: "GST",
+  url: "URL",
+  id: "ID",
+};
 /** "accountNoConfirm" → "Account no confirm", "gstin" → "GSTIN". */
 export function fieldLabel(key: string) {
-  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_.]/g, " ").toLowerCase().split(" ").filter(Boolean);
+  const words = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_.]/g, " ")
+    .toLowerCase()
+    .split(" ")
+    .filter(Boolean);
   const out = words.map((w) => ACRONYMS[w] ?? w).join(" ");
   return out.charAt(0).toUpperCase() + out.slice(1);
 }
@@ -37,7 +51,8 @@ export function fieldLabel(key: string) {
  * field errors shows what to fix; forms that do map them still get `fieldErrors`.
  */
 export function withFieldProblems(message: string, details: unknown) {
-  const fe = (details as { fieldErrors?: Record<string, string[] | undefined> } | undefined)?.fieldErrors;
+  const fe = (details as { fieldErrors?: Record<string, string[] | undefined> } | undefined)
+    ?.fieldErrors;
   const parts = Object.entries(fe ?? {})
     .filter(([, v]) => v?.length)
     .map(([k, v]) => `${fieldLabel(k)}: ${v![0]}`);
@@ -48,7 +63,13 @@ export function withFieldProblems(message: string, details: unknown) {
 export const assetUrl = (u: string) =>
   u.startsWith("/api/v1") ? `${BASE}${u.slice("/api/v1".length)}` : u;
 
-type ApiInit = { method?: string; body?: unknown; form?: FormData; signal?: AbortSignal; idempotencyKey?: string | undefined };
+type ApiInit = {
+  method?: string;
+  body?: unknown;
+  form?: FormData;
+  signal?: AbortSignal;
+  idempotencyKey?: string | undefined;
+};
 
 const RETRY_DELAYS_MS = [1000, 3000, 8000];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -63,13 +84,26 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
       return await apiOnce<T>(path, init);
     } catch (e) {
       // Sensitive actions (bank change, payment verify) need the password again: ask once, then retry.
-      if (e instanceof ApiError && e.code === "REAUTH_REQUIRED" && !reauthed && path !== "/auth/reauth") {
+      if (
+        e instanceof ApiError &&
+        e.code === "REAUTH_REQUIRED" &&
+        !reauthed &&
+        path !== "/auth/reauth"
+      ) {
         reauthed = true;
         if (await reauthenticate()) continue;
         throw e;
       }
-      const transient = e instanceof ApiError && (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504);
-      if (!init.idempotencyKey || !transient || attempt >= RETRY_DELAYS_MS.length || init.signal?.aborted) throw e;
+      const transient =
+        e instanceof ApiError &&
+        (e.status === 0 || e.status === 502 || e.status === 503 || e.status === 504);
+      if (
+        !init.idempotencyKey ||
+        !transient ||
+        attempt >= RETRY_DELAYS_MS.length ||
+        init.signal?.aborted
+      )
+        throw e;
       await sleep(RETRY_DELAYS_MS[attempt]!);
     }
   }
@@ -82,7 +116,9 @@ async function reauthenticate(): Promise<boolean> {
     const r = await ask({ title: "Confirm it's you", action: "Confirm", password: true });
     if (!r) return false;
     try {
-      await apiOnce("/auth/reauth", { body: { password: r.password, ...(r.code ? { code: r.code } : {}) } });
+      await apiOnce("/auth/reauth", {
+        body: { password: r.password, ...(r.code ? { code: r.code } : {}) },
+      });
       return true;
     } catch (e) {
       const { toast } = await import("sonner");

@@ -4,8 +4,7 @@ export const SHARE_COPY = {
     "List your outdoor media sites on OOHRENA and get verified inquiries from brands. Sign up with my referral link:",
   clientText:
     "Discover and book verified outdoor advertising sites across India on OOHRENA. Sign up with my referral link:",
-  profileText: (name: string) =>
-    `View ${name}'s verified outdoor media inventory on OOHRENA:`,
+  profileText: (name: string) => `View ${name}'s verified outdoor media inventory on OOHRENA:`,
 } as const;
 
 export function buildReferralLink(baseUrl: string, code: string, target?: "vendor" | "client") {

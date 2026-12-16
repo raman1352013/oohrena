@@ -37,7 +37,12 @@ export type UserSessionItem = {
 };
 
 export type SystemOverviewData = {
-  running: { commit: string | null; startedAt: string; storage: "s3" | "mongo" | "disk"; environment: string };
+  running: {
+    commit: string | null;
+    startedAt: string;
+    storage: "s3" | "mongo" | "disk";
+    environment: string;
+  };
   deployments: Array<{ _id: string; type: "deploy"; detail: Record<string, unknown>; at: string }>;
   backups: Array<{
     _id: string;
@@ -200,7 +205,7 @@ export const useUserName = (id: string | null | undefined) =>
     enabled: !!id && /^USR-\d+$/.test(id),
     staleTime: 10 * 60_000,
     queryFn: () =>
-      api<Record<string, { name: string; role: string }>>(`/admin/users/names?ids=${encodeURIComponent(id!)}`).then(
-        (m) => m[id!]?.name ?? null,
-      ),
+      api<Record<string, { name: string; role: string }>>(
+        `/admin/users/names?ids=${encodeURIComponent(id!)}`,
+      ).then((m) => m[id!]?.name ?? null),
   });

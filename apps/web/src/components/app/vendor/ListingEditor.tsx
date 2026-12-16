@@ -180,7 +180,13 @@ export function ListingEditor({
 
   const def = categoryDef(f.category)!;
   const status = current?.status;
-  const editable = !current || status === "draft" || status === "rejected" || status === "approved" || status === "correction_requested" || status === "expired";
+  const editable =
+    !current ||
+    status === "draft" ||
+    status === "rejected" ||
+    status === "approved" ||
+    status === "correction_requested" ||
+    status === "expired";
   const set =
     (k: keyof Form) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -271,16 +277,20 @@ export function ListingEditor({
         onSuccess: (l) => {
           const created = l as Listing;
           setCurrent(created);
-          if (!pendingPhotos.length) return void toast.success(`Saved as draft ${created.inventoryId}. Now add photos.`);
+          if (!pendingPhotos.length)
+            return void toast.success(`Saved as draft ${created.inventoryId}. Now add photos.`);
           photos.mutate(
             { id: created.inventoryId, files: pendingPhotos },
             {
               onSuccess: (withPhotos) => {
                 setCurrent(withPhotos as Listing);
                 setPendingPhotos([]);
-                toast.success(`Saved as draft ${created.inventoryId} with ${pendingPhotos.length} photo${pendingPhotos.length > 1 ? "s" : ""}`);
+                toast.success(
+                  `Saved as draft ${created.inventoryId} with ${pendingPhotos.length} photo${pendingPhotos.length > 1 ? "s" : ""}`,
+                );
               },
-              onError: (e) => toast.error(`Draft ${created.inventoryId} saved, but photos failed: ${e.message}`),
+              onError: (e) =>
+                toast.error(`Draft ${created.inventoryId} saved, but photos failed: ${e.message}`),
             },
           );
         },
@@ -534,25 +544,49 @@ export function ListingEditor({
             <div className="sm:col-span-2 pt-2 text-[12px] uppercase tracking-wider text-mute font-semibold">
               Site &amp; rate specifications
             </div>
-            <Field id="faces" label="Faces" inputMode="numeric" value={f.faces} onChange={set("faces")} />
-            <Field id="faceDirection" label="Facing direction" value={f.faceDirection} onChange={set("faceDirection")} />
-            <Field id="trafficSide" label="Traffic side" value={f.trafficSide} onChange={set("trafficSide")} />
+            <Field
+              id="faces"
+              label="Faces"
+              inputMode="numeric"
+              value={f.faces}
+              onChange={set("faces")}
+            />
+            <Field
+              id="faceDirection"
+              label="Facing direction"
+              value={f.faceDirection}
+              onChange={set("faceDirection")}
+            />
+            <Field
+              id="trafficSide"
+              label="Traffic side"
+              value={f.trafficSide}
+              onChange={set("trafficSide")}
+            />
             <div className="space-y-1.5">
-              <Label htmlFor="illumination" className="text-[13px]">Illumination</Label>
+              <Label htmlFor="illumination" className="text-[13px]">
+                Illumination
+              </Label>
               <select
                 id="illumination"
                 className={selectCls}
                 value={f.illumination}
-                onChange={(e) => setF({ ...f, illumination: e.target.value as Form["illumination"] })}
+                onChange={(e) =>
+                  setF({ ...f, illumination: e.target.value as Form["illumination"] })
+                }
               >
                 <option value="">Select</option>
                 {ILLUMINATION_OPTS.map((o) => (
-                  <option key={o} value={o}>{o.toUpperCase()}</option>
+                  <option key={o} value={o}>
+                    {o.toUpperCase()}
+                  </option>
                 ))}
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ownership" className="text-[13px]">Ownership</Label>
+              <Label htmlFor="ownership" className="text-[13px]">
+                Ownership
+              </Label>
               <select
                 id="ownership"
                 className={selectCls}
@@ -561,17 +595,61 @@ export function ListingEditor({
               >
                 <option value="">Select</option>
                 {OWNERSHIP_OPTS.map((o) => (
-                  <option key={o} value={o}>{o}</option>
+                  <option key={o} value={o}>
+                    {o}
+                  </option>
                 ))}
               </select>
             </div>
-            <Field id="minBookingDays" label="Min booking days" inputMode="numeric" value={f.minBookingDays} onChange={set("minBookingDays")} />
-            <Field id="leadTimeDays" label="Lead time (days)" inputMode="numeric" value={f.leadTimeDays} onChange={set("leadTimeDays")} />
-            <Field id="nextFreeDate" label="Next free date" type="date" value={f.nextFreeDate} onChange={set("nextFreeDate")} />
-            <Field id="printingRate" label="Printing rate (₹)" inputMode="decimal" value={f.printingRate} onChange={set("printingRate")} />
-            <Field id="mountingRate" label="Mounting rate (₹)" inputMode="decimal" value={f.mountingRate} onChange={set("mountingRate")} />
-            <Field id="minBookingValue" label="Min booking value (₹)" inputMode="decimal" value={f.minBookingValue} onChange={set("minBookingValue")} />
-            <Field id="rateValidUntil" label="Rate valid until" type="date" value={f.rateValidUntil} onChange={set("rateValidUntil")} />
+            <Field
+              id="minBookingDays"
+              label="Min booking days"
+              inputMode="numeric"
+              value={f.minBookingDays}
+              onChange={set("minBookingDays")}
+            />
+            <Field
+              id="leadTimeDays"
+              label="Lead time (days)"
+              inputMode="numeric"
+              value={f.leadTimeDays}
+              onChange={set("leadTimeDays")}
+            />
+            <Field
+              id="nextFreeDate"
+              label="Next free date"
+              type="date"
+              value={f.nextFreeDate}
+              onChange={set("nextFreeDate")}
+            />
+            <Field
+              id="printingRate"
+              label="Printing rate (₹)"
+              inputMode="decimal"
+              value={f.printingRate}
+              onChange={set("printingRate")}
+            />
+            <Field
+              id="mountingRate"
+              label="Mounting rate (₹)"
+              inputMode="decimal"
+              value={f.mountingRate}
+              onChange={set("mountingRate")}
+            />
+            <Field
+              id="minBookingValue"
+              label="Min booking value (₹)"
+              inputMode="decimal"
+              value={f.minBookingValue}
+              onChange={set("minBookingValue")}
+            />
+            <Field
+              id="rateValidUntil"
+              label="Rate valid until"
+              type="date"
+              value={f.rateValidUntil}
+              onChange={set("rateValidUntil")}
+            />
             <label className="flex items-center gap-2 text-[13px] pt-2">
               <input
                 type="checkbox"
@@ -581,7 +659,13 @@ export function ListingEditor({
               GST applicable
             </label>
             {f.gstApplicable && (
-              <Field id="gstRatePct" label="GST rate (%)" inputMode="decimal" value={f.gstRatePct} onChange={set("gstRatePct")} />
+              <Field
+                id="gstRatePct"
+                label="GST rate (%)"
+                inputMode="decimal"
+                value={f.gstRatePct}
+                onChange={set("gstRatePct")}
+              />
             )}
             <div className="sm:col-span-2 flex flex-wrap gap-4 pt-1 text-[13px]">
               {(["printing", "mounting", "permission", "transport"] as const).map((k) => (
@@ -649,7 +733,9 @@ export function ListingEditor({
             <div className="mt-4 flex flex-wrap items-center gap-3 text-[13px]">
               <label className="h-9 px-3 rounded-lg border border-line bg-card text-[12px] font-semibold flex items-center gap-2 cursor-pointer">
                 <ImagePlus size={14} />
-                {pendingPhotos.length ? `${pendingPhotos.length} photo${pendingPhotos.length > 1 ? "s" : ""} chosen` : "Choose photos"}
+                {pendingPhotos.length
+                  ? `${pendingPhotos.length} photo${pendingPhotos.length > 1 ? "s" : ""} chosen`
+                  : "Choose photos"}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -664,7 +750,11 @@ export function ListingEditor({
                 />
               </label>
               {pendingPhotos.length > 0 && (
-                <button type="button" className="text-mute hover:text-ink" onClick={() => setPendingPhotos([])}>
+                <button
+                  type="button"
+                  className="text-mute hover:text-ink"
+                  onClick={() => setPendingPhotos([])}
+                >
                   Clear
                 </button>
               )}
@@ -686,7 +776,11 @@ export function ListingEditor({
                   ({current.photos.length}/{MAX_PHOTOS_PER_LISTING} · JPG, PNG or WebP, max 8 MB)
                 </span>
               </div>
-              {(status === "draft" || status === "rejected" || status === "approved" || status === "correction_requested" || status === "expired") &&
+              {(status === "draft" ||
+                status === "rejected" ||
+                status === "approved" ||
+                status === "correction_requested" ||
+                status === "expired") &&
                 current.photos.length < MAX_PHOTOS_PER_LISTING && (
                   <label className="h-9 px-3 rounded-lg border border-line bg-card text-[12px] font-semibold flex items-center gap-2 cursor-pointer">
                     <ImagePlus size={14} />
@@ -715,20 +809,34 @@ export function ListingEditor({
                       aria-label="Photo type"
                       className={`${selectCls} mt-1 h-8 w-36 text-[12px]`}
                       value={p.kind ?? ""}
-                      disabled={tagPhoto.isPending || status === "pending" || status === "suspended"}
+                      disabled={
+                        tagPhoto.isPending || status === "pending" || status === "suspended"
+                      }
                       onChange={(e) =>
                         tagPhoto.mutate(
-                          { id: current.inventoryId, fileId: p.fileId, kind: (e.target.value || null) as PhotoKind | null },
-                          { onSuccess: (l) => setCurrent(l as Listing), onError: (x) => toast.error(x.message) },
+                          {
+                            id: current.inventoryId,
+                            fileId: p.fileId,
+                            kind: (e.target.value || null) as PhotoKind | null,
+                          },
+                          {
+                            onSuccess: (l) => setCurrent(l as Listing),
+                            onError: (x) => toast.error(x.message),
+                          },
                         )
                       }
                     >
                       <option value="">Type</option>
                       {PHOTO_KINDS.map((k) => (
-                        <option key={k} value={k}>{PHOTO_KIND_LABEL[k]}</option>
+                        <option key={k} value={k}>
+                          {PHOTO_KIND_LABEL[k]}
+                        </option>
                       ))}
                     </select>
-                    {(status === "draft" || status === "rejected" || status === "correction_requested" || status === "expired") && (
+                    {(status === "draft" ||
+                      status === "rejected" ||
+                      status === "correction_requested" ||
+                      status === "expired") && (
                       <button
                         type="button"
                         aria-label="Remove photo"
@@ -753,7 +861,10 @@ export function ListingEditor({
               <Empty title="No photos" />
             )}
 
-            {(status === "draft" || status === "rejected" || status === "correction_requested" || status === "expired") && (
+            {(status === "draft" ||
+              status === "rejected" ||
+              status === "correction_requested" ||
+              status === "expired") && (
               <div className="flex items-center gap-3 pt-2">
                 <Btn onClick={sendForReview} disabled={submit.isPending || status === "rejected"}>
                   {submit.isPending ? "Submitting…" : "Submit for admin review"}

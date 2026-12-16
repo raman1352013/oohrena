@@ -67,17 +67,45 @@ const ICONS: Record<CategoryId, LucideIcon> = {
 };
 
 const BRAND_STEPS: { title: string; body: string; icon: LucideIcon }[] = [
-  { title: "Discover Verified Sites", body: "Filter by city, format, size and availability.", icon: Search },
-  { title: "Request Itemised Quote", body: "Transparent media, printing, mounting & GST.", icon: FileCheck2 },
-  { title: "Atomic Booking", body: "Instant holds prevent double-booking conflicts.", icon: Handshake },
-  { title: "Timestamped Proof", body: "Time and GPS-stamped installation verification.", icon: ShieldCheck },
+  {
+    title: "Discover Verified Sites",
+    body: "Filter by city, format, size and availability.",
+    icon: Search,
+  },
+  {
+    title: "Request Itemised Quote",
+    body: "Transparent media, printing, mounting & GST.",
+    icon: FileCheck2,
+  },
+  {
+    title: "Atomic Booking",
+    body: "Instant holds prevent double-booking conflicts.",
+    icon: Handshake,
+  },
+  {
+    title: "Timestamped Proof",
+    body: "Time and GPS-stamped installation verification.",
+    icon: ShieldCheck,
+  },
 ];
 
 const VENDOR_STEPS: { title: string; body: string; icon: LucideIcon }[] = [
   { title: "Free VBCC Workspace", body: "Manage your sites, team and availability.", icon: Store },
-  { title: "Upload & Verify Inventory", body: "Add site photos or bulk import via CSV.", icon: BadgeCheck },
-  { title: "Receive Bookings", body: "Confirm holds and execute assigned work orders.", icon: Calendar },
-  { title: "Transparent Settlements", body: "Track verified proof payouts and invoices.", icon: TrendingUp },
+  {
+    title: "Upload & Verify Inventory",
+    body: "Add site photos or bulk import via CSV.",
+    icon: BadgeCheck,
+  },
+  {
+    title: "Receive Bookings",
+    body: "Confirm holds and execute assigned work orders.",
+    icon: Calendar,
+  },
+  {
+    title: "Transparent Settlements",
+    body: "Track verified proof payouts and invoices.",
+    icon: TrendingUp,
+  },
 ];
 
 const PILOT_CITIES = [
@@ -431,11 +459,21 @@ function HowItWorks({ signedIn, homeHref }: { signedIn: boolean; homeHref: strin
         </ol>
 
         <div className="flex flex-wrap gap-3 pt-2">
-          <Link to="/marketplace" className={btnClass()}>Explore Media <ArrowRight size={15} /></Link>
+          <Link to="/marketplace" className={btnClass()}>
+            Explore Media <ArrowRight size={15} />
+          </Link>
           {signedIn && homeHref ? (
-            <Link to={homeHref} className={btnClass({ variant: "secondary" })}>Open Workspace</Link>
+            <Link to={homeHref} className={btnClass({ variant: "secondary" })}>
+              Open Workspace
+            </Link>
           ) : (
-            <Link to="/register" search={{ as: "vendor" }} className={btnClass({ variant: "dark" })}>List Your Media (Free)</Link>
+            <Link
+              to="/register"
+              search={{ as: "vendor" }}
+              className={btnClass({ variant: "dark" })}
+            >
+              List Your Media (Free)
+            </Link>
           )}
         </div>
       </div>
@@ -502,13 +540,23 @@ function Footer() {
           <div className="font-semibold text-[12px] uppercase tracking-wide text-navy-foreground/50">
             Product
           </div>
-          <Link to="/marketplace" className="block text-navy-foreground/80 hover:text-white transition-colors">
+          <Link
+            to="/marketplace"
+            className="block text-navy-foreground/80 hover:text-white transition-colors"
+          >
             Explore media
           </Link>
-          <Link to="/register" search={{ as: "vendor" }} className="block text-navy-foreground/80 hover:text-white transition-colors">
+          <Link
+            to="/register"
+            search={{ as: "vendor" }}
+            className="block text-navy-foreground/80 hover:text-white transition-colors"
+          >
             For vendors
           </Link>
-          <Link to="/register" className="block text-navy-foreground/80 hover:text-white transition-colors">
+          <Link
+            to="/register"
+            className="block text-navy-foreground/80 hover:text-white transition-colors"
+          >
             For brands
           </Link>
         </nav>
@@ -516,13 +564,22 @@ function Footer() {
           <div className="font-semibold text-[12px] uppercase tracking-wide text-navy-foreground/50">
             Legal
           </div>
-          <Link to="/privacy" className="block text-navy-foreground/80 hover:text-white transition-colors">
+          <Link
+            to="/privacy"
+            className="block text-navy-foreground/80 hover:text-white transition-colors"
+          >
             Privacy
           </Link>
-          <Link to="/terms" className="block text-navy-foreground/80 hover:text-white transition-colors">
+          <Link
+            to="/terms"
+            className="block text-navy-foreground/80 hover:text-white transition-colors"
+          >
             Terms
           </Link>
-          <Link to="/confidentiality" className="block text-navy-foreground/80 hover:text-white transition-colors">
+          <Link
+            to="/confidentiality"
+            className="block text-navy-foreground/80 hover:text-white transition-colors"
+          >
             Confidentiality
           </Link>
         </nav>

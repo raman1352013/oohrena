@@ -9,7 +9,12 @@ describe("workspace access rules", () => {
 
   it("keeps clients and vendors out of admin pages, including nested ones", () => {
     expect(rolesFor("/admin")).toEqual(["admin", "verifier", "ops", "auditor"]);
-    expect(rolesFor("/admin/leads/LD-2026-000001")).toEqual(["admin", "verifier", "ops", "auditor"]);
+    expect(rolesFor("/admin/leads/LD-2026-000001")).toEqual([
+      "admin",
+      "verifier",
+      "ops",
+      "auditor",
+    ]);
     expect(rolesFor("/admin")).not.toContain("client");
     expect(rolesFor("/admin")).not.toContain("vendor");
   });
@@ -23,7 +28,15 @@ describe("workspace access rules", () => {
 
 describe("public pages (everything else needs sign-in)", () => {
   it("opens the landing page, marketplace, public vendor profiles and auth pages without a session", () => {
-    for (const p of ["/", "/marketplace", "/login", "/register", "/forgot-password", "/terms", "/v/VND-000001"])
+    for (const p of [
+      "/",
+      "/marketplace",
+      "/login",
+      "/register",
+      "/forgot-password",
+      "/terms",
+      "/v/VND-000001",
+    ])
       expect(isPublicPath(p)).toBe(true);
     expect(isPublicPath("/marketplace/")).toBe(true);
   });

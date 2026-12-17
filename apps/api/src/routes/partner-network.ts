@@ -1,6 +1,9 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
 import {
+  DOC_MIME,
+  MAX_DOC_BYTES,
+  MAX_OWNERSHIP_DOCS,
   PARTNER_CATEGORIES,
   RATE_VERSION_STATUSES,
   STARTER_SERVICE_ITEMS,
@@ -31,7 +34,9 @@ import { audit } from "../lib/audit.js";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { requireAuth as requireAuthed, requirePermission } from "../middleware/auth.js";
-import { currentVendor } from "../middleware/upload.js";
+import type { Config } from "../config.js";
+import { saveUpload } from "../lib/storage.js";
+import { currentVendor, upload } from "../middleware/upload.js";
 import { validateBody } from "../middleware/validate.js";
 import { Vendor } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
@@ -411,6 +416,7 @@ function shapeOwnership(inv: Doc, d: Doc): AssetOwnershipItem {
     allClearVendorId,
     status: d.status,
     note: d.note ?? null,
+    documents: ((d.documents ?? []) as { fileId: string; uploadedAt: Date }[]).map((x) => ({ fileId: x.fileId, uploadedAt: iso(x.uploadedAt)! })),
     updatedAt: iso(d.updatedAt)!,
   };
 }
@@ -427,7 +433,10 @@ export async function allClearVendorFor(inventoryId: string): Promise<string | n
   return o.ownerVendorId ?? null;
 }
 
-export function assetOwnershipRoutes() {
+/** Fields a document backs: when one changes, the old documents no longer prove the new declaration. */
+const OWNERSHIP_KEY_FIELDS = ["ownerType", "ownerName", "ownerVendorId", "authorisationRef", "authorisedUntil"] as const;
+
+export function assetOwnershipRoutes(cfg: Config) {
   const r = Router();
 
   /** Vendor: own listings with their ownership declaration (null = not declared yet). */
@@ -490,6 +499,10 @@ export function assetOwnershipRoutes() {
       });
     }
     const before = await AssetOwnership.findById(inv._id).lean();
+    // G-08: a different owner or authorisation needs its own document again.
+    const same = (a: unknown, b: unknown) => (a instanceof Date ? a.getTime() : a ?? null) === (b instanceof Date ? b.getTime() : b ?? null);
+    const keyChanged = !before || OWNERSHIP_KEY_FIELDS.some((k) => !same((before as Record<string, unknown>)[k], set[k]));
+    if (keyChanged) set.documents = [];
     const after = await AssetOwnership.findByIdAndUpdate(inv._id, { $set: set }, { upsert: true, returnDocument: "after" }).lean();
     await audit(req, {
       action: "asset_ownership.declare",
@@ -499,6 +512,40 @@ export function assetOwnershipRoutes() {
       after: { ownerType: after!.ownerType, ownerName: after!.ownerName, ownerVendorId: after!.ownerVendorId, allClearBy: after!.allClearBy },
     });
     res.json({ data: shapeOwnership(inv, after) });
+  });
+
+  /**
+   * G-08: vendor attaches an ownership / authorisation document (PDF, JPG or PNG, encrypted at rest) to the
+   * declaration. A verified or rejected declaration goes back to "declared" for a fresh check.
+   */
+  r.post("/me/:inventoryId/documents", requirePermission("ownership.declare"), upload.single("file"), async (req, res) => {
+    const v = await currentVendor(req);
+    const inv = await Inventory.findOne({ _id: String(req.params.inventoryId), vendorId: v._id }, { title: 1, city: 1, vendorId: 1 }).lean();
+    if (!inv) throw notFound("Listing not found");
+    if (!req.file) throw badRequest("Attach the ownership document", { fieldErrors: { file: ["Ownership document is required"] } });
+    const o = await AssetOwnership.findById(inv._id).lean();
+    if (!o) throw new AppError(409, "CONFLICT", "Declare who owns the site before attaching a document");
+    if ((o.documents ?? []).length >= MAX_OWNERSHIP_DOCS) throw new AppError(409, "CONFLICT", `Up to ${MAX_OWNERSHIP_DOCS} documents per site`);
+    const stored = await saveUpload(cfg, req.file.buffer, {
+      kind: "ownership_document", allowed: DOC_MIME, maxBytes: MAX_DOC_BYTES, encryptAtRest: true,
+      ownerUserId: req.user!.userId, vendorId: v._id, originalName: req.file.originalname,
+    });
+    const after = await AssetOwnership.findByIdAndUpdate(
+      inv._id,
+      {
+        $push: { documents: { fileId: stored._id, uploadedAt: new Date(), uploadedBy: req.user!.userId } },
+        $set: { status: "declared", note: null, verifiedBy: null, verifiedAt: null },
+      },
+      { returnDocument: "after" },
+    ).lean();
+    await audit(req, {
+      action: "asset_ownership.document.add",
+      entity: "inventory",
+      entityId: inv._id,
+      before: { status: o.status, documents: (o.documents ?? []).length },
+      after: { status: "declared", fileId: stored._id, documents: after!.documents.length },
+    });
+    res.status(201).json({ data: shapeOwnership(inv, after) });
   });
 
   /** Staff queue. */
@@ -518,6 +565,7 @@ export function assetOwnershipRoutes() {
     const o = await AssetOwnership.findById(id).lean();
     if (!o) throw notFound("No ownership declaration for this listing");
     if (o.status !== "declared") throw new AppError(409, "INVALID_TRANSITION", "Only a new declaration can be verified");
+    if (input.result === "verified" && !(o.documents ?? []).length) throw new AppError(409, "CONFLICT", "No ownership document attached yet; the vendor must upload one before it can be verified");
     const after = await AssetOwnership.findOneAndUpdate(
       { _id: id, status: "declared" },
       { $set: { status: input.result, note: input.note ?? null, verifiedBy: req.user!.userId, verifiedAt: new Date() } },

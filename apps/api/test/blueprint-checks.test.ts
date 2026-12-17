@@ -2,7 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Issue } from "../src/models/execution.js";
-import { approvedVendor, bookedWorkOrder, installationProof, listingBody, png, captureGps } from "./fixtures.js";
+import { PDF, approvedVendor, bookedWorkOrder, installationProof, listingBody, png, captureGps } from "./fixtures.js";
 import { bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 const { app, cfg } = testApp();
@@ -43,8 +43,11 @@ describe("T-015 A listing can't be approved without ownership or a valid authori
     expect((await request(app).post(`/api/v1/asset-ownership/${id}/verify`).set(bearer(admin)).send({ result: "rejected", note: "No proof of title" })).status).toBe(200);
     expect((await approve()).body.error.message).toMatch(/rejected/);
 
-    // Declared again → approvable.
+    // Declared again: still not approvable until the document is attached and the declaration verified (G-08).
     await request(app).put(`/api/v1/asset-ownership/me/${id}`).set(bearer(vendor.token)).send({ ownerType: "self" });
+    expect((await approve()).body.error.message).toMatch(/Verify the site ownership/);
+    await request(app).post(`/api/v1/asset-ownership/me/${id}/documents`).set(bearer(vendor.token)).attach("file", PDF, { filename: "title.pdf", contentType: "application/pdf" });
+    expect((await request(app).post(`/api/v1/asset-ownership/${id}/verify`).set(bearer(admin)).send({ result: "verified" })).status).toBe(200);
     expect((await approve()).status).toBe(200);
   });
 });

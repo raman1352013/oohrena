@@ -220,8 +220,8 @@ describe("Partner network Phase A", () => {
       site = await liveListing(app, vA.token, admin);
       const before = await Inventory.findById(site).lean();
       const list = await request(app).get("/api/v1/asset-ownership/me").set(bearer(vA.token));
-      // T-015: a live listing always has a declaration (the fixture declares "self" before approval).
-      expect(list.body.data.find((x: { inventoryId: string }) => x.inventoryId === site).ownership).toMatchObject({ ownerType: "self", status: "declared" });
+      // T-015 + G-08: a live listing always has a verified declaration with a document (the fixture does both).
+      expect(list.body.data.find((x: { inventoryId: string }) => x.inventoryId === site).ownership).toMatchObject({ ownerType: "self", status: "verified" });
 
       expect((await request(app).put(`/api/v1/asset-ownership/me/${site}`).set(bearer(vB.token)).send({ ownerType: "self" })).status).toBe(404);
       expect((await request(app).put(`/api/v1/asset-ownership/me/${site}`).set(bearer(vA.token)).send({ ownerType: "third_party", ownerName: "Gupta Estates" })).status).toBe(400);
@@ -255,6 +255,9 @@ describe("Partner network Phase A", () => {
       expect((await request(app).post(`/api/v1/asset-ownership/${site}/verify`).set(bearer(vA.token)).send({ result: "verified" })).status).toBe(403);
       expect((await request(app).post(`/api/v1/asset-ownership/${site}/verify`).set(bearer(admin)).send({ result: "rejected" })).status).toBe(400);
       expect((await request(app).get("/api/v1/asset-ownership?status=declared").set(bearer(auditor))).body.data.map((x: { inventoryId: string }) => x.inventoryId)).toContain(site);
+      // G-08: the new owner's authorisation needs its own document before it can be verified.
+      expect((await request(app).post(`/api/v1/asset-ownership/${site}/verify`).set(bearer(admin)).send({ result: "verified" })).status).toBe(409);
+      expect((await request(app).post(`/api/v1/asset-ownership/me/${site}/documents`).set(bearer(vA.token)).attach("file", PDF, { filename: "agreement.pdf", contentType: "application/pdf" })).status).toBe(201);
 
       const ok = await request(app).post(`/api/v1/asset-ownership/${site}/verify`).set(bearer(admin)).send({ result: "verified" });
       expect(ok.status).toBe(200);
@@ -271,10 +274,15 @@ describe("Partner network Phase A", () => {
         allClearBy: "owner",
       });
       expect(await allClearVendorFor(site)).toBe(vA.vendorId); // declared again → listing vendor until re-verified
+      await request(app).post(`/api/v1/asset-ownership/me/${site}/documents`).set(bearer(vA.token)).attach("file", PDF, { filename: "letter.pdf", contentType: "application/pdf" });
       await request(app).post(`/api/v1/asset-ownership/${site}/verify`).set(bearer(admin)).send({ result: "verified" });
       expect(await allClearVendorFor(site)).toBeNull();
       const log = await AuditLog.find({ entityId: site, action: /^asset_ownership\./ }).lean();
-      expect(log.map((l) => l.action).sort()).toEqual(["asset_ownership.declare", "asset_ownership.declare", "asset_ownership.declare", "asset_ownership.verified", "asset_ownership.verified"]);
+      expect(log.map((l) => l.action).sort()).toEqual([
+        "asset_ownership.declare", "asset_ownership.declare", "asset_ownership.declare",
+        "asset_ownership.document.add", "asset_ownership.document.add", "asset_ownership.document.add",
+        "asset_ownership.verified", "asset_ownership.verified",
+      ]);
     });
   });
 });

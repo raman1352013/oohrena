@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   ALL_CLEAR_PARTY_LABEL,
+  MAX_OWNERSHIP_DOCS,
   OWNER_TYPE_LABEL,
   RATE_UNIT_LABEL,
   RATE_VERSION_STATUS_LABEL,
@@ -17,6 +18,7 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { Label } from "@/components/ui/label";
 import { fmtDay, selectCls } from "@/lib/format";
 import {
+  useAttachOwnershipDoc,
   useDeclareOwnership,
   useMyAssetOwnership,
   useProposeRate,
@@ -25,7 +27,7 @@ import {
   useServiceCatalogue,
   type MyAssetRow,
 } from "@/lib/partner-network-api";
-import { RATE_TONE, rs } from "@/components/app/admin/PartnerNetworkAdmin";
+import { OwnershipDocs, RATE_TONE, rs } from "@/components/app/admin/PartnerNetworkAdmin";
 
 /* =====================================================================
  * Partner rates (P-4): shown inside an approved / active Official Partner application.
@@ -208,6 +210,41 @@ export function ListingOwnership({ inventoryId }: { inventoryId: string }) {
   return r ? <OwnershipCard r={r} /> : null;
 }
 
+/** G-08: the declaration is verified only with a document (title deed, lease, NOC or owner's letter). */
+function AttachOwnershipDoc({ inventoryId, count }: { inventoryId: string; count: number }) {
+  const attach = useAttachOwnershipDoc();
+  const [err, setErr] = useState<string>();
+  if (count >= MAX_OWNERSHIP_DOCS) return null;
+  return (
+    <div className="mt-3 space-y-1.5">
+      <Label htmlFor={`${inventoryId}-doc`} className="text-[13px] text-ink">
+        {count ? "Add ownership document (PDF, JPG, PNG)" : "Ownership document * (PDF, JPG, PNG)"}
+      </Label>
+      <input
+        id={`${inventoryId}-doc`}
+        type="file"
+        accept="application/pdf,image/jpeg,image/png"
+        disabled={attach.isPending}
+        className="block text-[13px]"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (!file) return;
+          setErr(undefined);
+          attach.mutate(
+            { inventoryId, file },
+            {
+              onSuccess: () => toast.success("Document attached"),
+              onError: (e2) => setErr(e2.message),
+            },
+          );
+        }}
+      />
+      {err && <p className="text-[12px] text-destructive">{err}</p>}
+    </div>
+  );
+}
+
 function OwnershipCard({ r }: { r: MyAssetRow }) {
   const o = r.ownership;
   const declare = useDeclareOwnership();
@@ -290,7 +327,9 @@ function OwnershipCard({ r }: { r: MyAssetRow }) {
             </>
           )}
           <Row k="All Clear by" v={ALL_CLEAR_PARTY_LABEL[o.allClearBy]} />
+          <OwnershipDocs docs={o.documents} />
           {o.note && <Row k="Note" v={o.note} />}
+          <AttachOwnershipDoc inventoryId={r.inventoryId} count={o.documents.length} />
           <div className="flex justify-end mt-3">
             <Btn size="sm" variant="secondary" onClick={() => setEditing(true)}>
               Change

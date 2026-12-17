@@ -52,6 +52,8 @@ export async function decideListing(
     if (own.ownerType === "third_party" && own.authorisedUntil && fromDay(own.authorisedUntil.getTime()) < todayIST()) {
       throw new AppError(409, "CONFLICT", `The owner's authorisation ended on ${fromDay(own.authorisedUntil.getTime())}`);
     }
+    // G-08: the declaration and its document must be verified first (Admin / Verifier → Site ownership).
+    if (own.status !== "verified") throw new AppError(409, "CONFLICT", "Verify the site ownership and its document (Site ownership) before approving this listing");
   }
   const set: Record<string, unknown> = { status: to, statusReason: reason };
   if (to === "approved") {

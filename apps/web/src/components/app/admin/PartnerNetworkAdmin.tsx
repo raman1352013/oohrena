@@ -5,6 +5,7 @@ import {
   ALL_CLEAR_PARTY_LABEL,
   OWNER_TYPE_LABEL,
   PARTNER_CATEGORIES,
+  type AssetOwnershipItem,
   PARTNER_CATEGORY_LABEL,
   RATE_UNITS,
   RATE_UNIT_LABEL,
@@ -23,6 +24,7 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { ask } from "@/components/app/ask";
 import { Label } from "@/components/ui/label";
 import { useSession } from "@/lib/auth";
+import { assetUrl } from "@/lib/api";
 import { fmtDate, fmtDay, selectCls } from "@/lib/format";
 import {
   useAddServiceItem,
@@ -559,6 +561,31 @@ function UndeclaredLive() {
   );
 }
 
+/** G-08: ownership / authorisation documents as links (private files; every staff view is logged). */
+export function OwnershipDocs({ docs }: { docs: AssetOwnershipItem["documents"] }) {
+  if (!docs.length) return <Row k="Documents" v="None attached" />;
+  return (
+    <Row
+      k="Documents"
+      v={
+        <span className="flex flex-wrap gap-3">
+          {docs.map((d, i) => (
+            <a
+              key={d.fileId}
+              href={assetUrl(`/api/v1/files/${d.fileId}`)}
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              {`Document ${i + 1} · ${fmtDay(d.uploadedAt.slice(0, 10))}`}
+            </a>
+          ))}
+        </span>
+      }
+    />
+  );
+}
+
 export function OwnershipAdmin() {
   const role = useRole();
   const verifyRight = !!role && can(role, "ownership.verify");
@@ -619,6 +646,7 @@ export function OwnershipAdmin() {
               k="All Clear by"
               v={`${ALL_CLEAR_PARTY_LABEL[o.allClearBy]}${o.allClearVendorId ? ` · ${o.allClearVendorId}` : " · Admin to assign"}`}
             />
+            <OwnershipDocs docs={o.documents} />
             {o.note && <Row k="Note" v={o.note} />}
             {verifyRight && o.status === "declared" && (
               <div className="flex justify-end gap-2 mt-3">
@@ -632,7 +660,7 @@ export function OwnershipAdmin() {
                 </Btn>
                 <Btn
                   size="sm"
-                  disabled={verify.isPending}
+                  disabled={verify.isPending || o.documents.length === 0}
                   onClick={() =>
                     verify.mutate(
                       { inventoryId: o.inventoryId, result: "verified" },

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { AuditLog } from "../src/models/audit-log.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
-import { approvedVendor, captureGps, listingBody, png } from "./fixtures.js";
+import { approvedVendor, captureGps, listingBody, ownershipVerified, png } from "./fixtures.js";
 
 const { app, cfg } = testApp();
 let admin: { token: string; userId: string };
@@ -27,6 +27,7 @@ async function draft(token = vendor.token) {
   await request(app).post(`/api/v1/vendors/me/inventory/${id}/photos`).set(bearer(token)).attach("photos", png(Math.random()), { filename: "s.png", contentType: "image/png" });
   await request(app).put(`/api/v1/vendors/me/inventory/${id}/permit`).set(bearer(token)).field("required", "false");
   await request(app).put(`/api/v1/asset-ownership/me/${id}`).set(bearer(token)).send({ ownerType: "self" });
+  await ownershipVerified(app, token, id);
   return { id, lat: c.body.data.lat as number, lng: c.body.data.lng as number };
 }
 const putGps = (id: string, body: Record<string, unknown>, token = vendor.token) => request(app).put(`/api/v1/vendors/me/inventory/${id}/gps`).set(bearer(token)).send(body);

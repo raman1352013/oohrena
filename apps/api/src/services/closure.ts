@@ -3,22 +3,45 @@ import { CLOSURE_CHECK_LABEL, type CampaignCloseInput, type CampaignClosureView,
 import { audit } from "../lib/audit.js";
 import { AppError, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
-import { Booking, BookingHistory, Override } from "../models/booking.js";
+import { Booking, BookingHistory, Override, WorkOrder } from "../models/booking.js";
 import { Campaign, Issue } from "../models/execution.js";
 import { Payment } from "../models/finance.js";
 import { ProofReport } from "../models/proof-report.js";
+import { ServiceWorkOrder } from "../models/service-work-order.js";
 import { reconcile } from "./finance.js";
 import { getSetting } from "./settings.js";
+import { campaignVerification } from "./verification.js";
 
 const DAY = 86_400_000;
+const OPEN_SWO = ["issued", "accepted", "in_progress"] as const;
+const list = (ids: string[]) => (ids.length > 3 ? `${ids.slice(0, 3).join(", ")} +${ids.length - 3} more` : ids.join(", "));
 
-/** D-10 closure checks, each read from the records. */
+/**
+ * D-10 closure checklist, each row read from the records. Founder D-10 (13 Dec 2026) lists eight conditions:
+ * work orders, Layer 1 proof, All Clear, monitoring where required, exceptions, finance, report, client acceptance
+ * (or the window). Admin final verification and the booking period are checked as well.
+ */
 export async function campaignClosure(campaignId: string, now = new Date()): Promise<CampaignClosureView> {
   const c = await Campaign.findById(campaignId).lean();
   if (!c) throw notFound("Campaign not found");
   const b = await Booking.findById(c.bookingId).select("status").lean();
   const fv = c.finalVerification?.status ?? "pending";
-  const openMandatory = await Issue.countDocuments({ campaignId, mandatory: true, status: { $ne: "resolved" } });
+  const [wos, openSwos, issues, ver] = await Promise.all([
+    WorkOrder.find({ bookingId: c.bookingId }).select("_id status").lean(),
+    ServiceWorkOrder.find({ bookingId: c.bookingId, status: { $in: [...OPEN_SWO] as never } }).select("_id status").lean(),
+    Issue.find({ campaignId }).select("_id status mandatory").lean(),
+    campaignVerification(campaignId, "staff"),
+  ]);
+  const openWos = wos.filter((w) => w.status !== "completed" && w.status !== "cancelled");
+  const woOk = wos.some((w) => w.status === "completed") && !openWos.length && !openSwos.length;
+  const open = [...openWos, ...openSwos].map((w) => `${w._id} ${String(w.status).replace(/_/g, " ")}`);
+  const sites = ver.sites;
+  const notL1 = sites.filter((s) => s.layer1 !== "approved").map((s) => s.inventoryId);
+  const notL2 = sites.filter((s) => s.layer2 !== "verified").map((s) => s.inventoryId);
+  const l3Required = !!c.layer3Required;
+  const notL3 = l3Required ? sites.filter((s) => s.layer3 !== "verified").map((s) => s.inventoryId) : [];
+  const openIssues = issues.filter((i) => i.status !== "resolved");
+  const openMandatory = openIssues.filter((i) => i.mandatory).length;
   const unverified = await Payment.countDocuments({ bookingId: c.bookingId, status: "unverified" });
   const rec = await reconcile(c.bookingId);
   const failedChecks = rec.checks.filter((x) => !x.ok).map((x) => x.name);
@@ -32,15 +55,19 @@ export async function campaignClosure(campaignId: string, now = new Date()): Pro
 
   const row = (key: ClosureCheck, ok: boolean, detail: string) => ({ key, label: CLOSURE_CHECK_LABEL[key], ok, detail });
   const checks = [
-    row("final_verification", fv !== "pending", fv === "pending" ? "Not verified" : fv.replace(/_/g, " ")),
-    row("no_open_mandatory", openMandatory === 0, openMandatory ? `${openMandatory} open` : "None open"),
-    row("booking_completed", b?.status === "completed" || b?.status === "closed", `Booking is ${b?.status ?? "missing"}`),
+    row("work_orders_completed", woOk, !wos.length ? "No work orders" : open.length ? `Open: ${list(open)}` : woOk ? `${wos.length} completed` : "No work order completed"),
+    row("proof_verified", sites.length > 0 && !notL1.length, !sites.length ? "No sites" : notL1.length ? `Not approved: ${list(notL1)}` : `${sites.length} site(s) approved`),
+    row("all_clear_verified", sites.length > 0 && !notL2.length, !sites.length ? "No sites" : notL2.length ? `Not verified: ${list(notL2)}` : `${sites.length} site(s) verified`),
+    row("monitoring_verified", !l3Required || (sites.length > 0 && !notL3.length), !l3Required ? "Not required for this campaign" : notL3.length ? `Not verified: ${list(notL3)}` : "Verified"),
+    row("exceptions_resolved", openIssues.length === 0, openIssues.length ? `${openIssues.length} open${openMandatory ? ` (${openMandatory} mandatory)` : ""}` : "None open"),
     row(
       "finance_reconciled", financeOk,
       financeOk ? "Balanced" : [failedChecks.join("; "), unverified ? `${unverified} payment(s) awaiting verification` : "", rec.client.balanceDue > 1 ? `client owes ₹${Math.round(rec.client.balanceDue)}` : "", vendorDue > 1 ? `₹${Math.round(vendorDue)} still payable to vendors` : ""].filter(Boolean).join("; "),
     ),
     row("report_issued", latest?.completeness === "COMPLETE", latest ? `${latest._id} v${latest.version} ${latest.completeness}` : "No report"),
     row("client_acceptance", accepted || (elapsed && !revision && latest?.completeness === "COMPLETE"), accepted ? "Accepted" : revision ? "Client asked for a revision" : elapsed ? `${windowDays}-day window elapsed` : `Waiting (${windowDays}-day window)`),
+    row("final_verification", fv !== "pending", fv === "pending" ? "Not verified" : fv.replace(/_/g, " ")),
+    row("booking_completed", b?.status === "completed" || b?.status === "closed", `Booking is ${b?.status ?? "missing"}`),
   ];
   const closure = (c as { closure?: { by: string; at: Date; note?: string | null; overrideReason?: string | null } | null }).closure ?? null;
   return {

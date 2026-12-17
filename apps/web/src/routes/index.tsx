@@ -254,7 +254,7 @@ function HeroSearch() {
           <MasterCitySelect
             value={city}
             onChange={setCity}
-            only={siteCities.data?.map((c) => c.city)}
+            only={siteCities.data?.map((c) => c.city) ?? []}
             placeholder="All cities (Orai, Jhansi, Gwalior…)"
             ariaLabel="City"
             className="h-8 w-full border-0 bg-transparent px-0 text-[14px] font-medium shadow-none focus:ring-0"

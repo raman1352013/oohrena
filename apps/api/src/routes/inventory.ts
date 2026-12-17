@@ -10,6 +10,7 @@ import { readUpload } from "../lib/storage.js";
 import { parseQuery } from "../middleware/validate.js";
 import { StoredFile } from "../models/files.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
+import { LocationMaster } from "../models/location-master.js";
 import { toPublic } from "../services/inventory.js";
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -42,10 +43,15 @@ export function inventoryRoutes(cfg: Config) {
     const scoped = withCityFilter({ status: "approved", dataType: "VERIFIED" }, await cityVisibilityFilter(req.user?.role));
     const rows = await Inventory.aggregate<{ _id: string; n: number }>([
       { $match: scoped },
-      { $group: { _id: "$city", n: { $sum: 1 } } },
-      { $sort: { _id: 1 } },
+      { $group: { _id: { $toLower: { $trim: { input: "$city" } } }, n: { $sum: 1 } } },
     ]);
-    res.json({ data: rows.filter((x) => x._id).map((x) => ({ city: x._id, count: x.n })) });
+    // Live test 17 Dec (P3): one spelling per city (the location master's), and only cities in the master (India).
+    const master = new Map((await LocationMaster.find({ active: { $ne: false } }).select("city").lean()).map((m) => [String(m.city).trim().toLowerCase(), String(m.city).trim()]));
+    const titled = (s: string) => s.replace(/\b\w/g, (ch) => ch.toUpperCase());
+    // Without a location master (a fresh install), fall back to the listing's own city, title-cased.
+    const out = rows.filter((x) => x._id && (!master.size || master.has(x._id))).map((x) => ({ city: master.get(x._id) ?? titled(x._id), count: x.n }));
+    out.sort((a, b) => a.city.localeCompare(b.city));
+    res.json({ data: out });
   });
 
   r.get("/", async (req, res) => {

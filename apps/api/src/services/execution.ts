@@ -74,6 +74,19 @@ async function syncBooking(req: Request, bookingId: string) {
   if (b.status === "live" && allDone) await move("completed");
 }
 
+/**
+ * Live test 17 Dec (A7): F13 says a booking turns Live at its first accepted installation. Approving Layer 1 proof
+ * didn't move it (only the vendor's "installed" step did), so campaigns stayed "Scheduled" after start.
+ */
+export async function markLiveOnInstallation(req: Request | null, bookingId: string, reason = "First installation proof approved") {
+  const res = await Booking.updateOne({ _id: bookingId, status: "confirmed" }, { $set: { status: "live" } });
+  if (!res.modifiedCount) return false;
+  await Campaign.updateOne({ bookingId, status: "scheduled" }, { $set: { status: "live" } });
+  await BookingHistory.create({ bookingId, fromStatus: "confirmed", toStatus: "live", changedBy: req?.user?.userId ?? "SYSTEM", reason });
+  await audit(req, { action: "booking.live", entity: "booking", entityId: bookingId, before: { status: "confirmed" }, after: { status: "live" }, ...(req ? {} : { userId: null, role: "system" }) } as never);
+  return true;
+}
+
 /** Validated work-order transitions with the evidence each step needs. */
 export async function changeWorkOrderStatus(req: Request, id: string, to: "installed" | "inspection_due" | "completed", note?: string) {
   const w = await loadWorkOrderFor(req, id);

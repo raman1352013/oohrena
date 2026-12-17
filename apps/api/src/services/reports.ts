@@ -535,16 +535,20 @@ export async function buildRevenueReport(from?: string, to?: string) {
     m.gst += bGst;
     byMonthMap.set(month, m);
 
+    // Live test 17 Dec (A24): city / category share the booking total (with fee and GST) in proportion to each
+    // line, so they add up to the month total instead of showing the bare line totals.
+    const linesSum = b.items.reduce((s, it) => s + (it.lineTotal || 0), 0);
+    const share = (it: { lineTotal: number }) => (linesSum > 0 ? Math.round(((it.lineTotal || 0) / linesSum) * bTotal) : 0);
     for (const it of b.items) {
       const city = it.city || "Unknown";
       const c = byCityMap.get(city) ?? { city, bookingValue: 0, count: 0 };
-      c.bookingValue += it.lineTotal;
+      c.bookingValue += share(it);
       c.count += 1;
       byCityMap.set(city, c);
 
       const cat = it.category || "other";
       const k = byCategoryMap.get(cat) ?? { category: cat, bookingValue: 0, count: 0 };
-      k.bookingValue += it.lineTotal;
+      k.bookingValue += share(it);
       k.count += 1;
       byCategoryMap.set(cat, k);
     }

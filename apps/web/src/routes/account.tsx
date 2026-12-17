@@ -7,7 +7,10 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { TwoFactorSetup } from "@/components/app/TwoFactorSetup";
 import { ROLE_HOME, ROLE_LABEL, useChangePassword, useSession, useTwoFactor } from "@/lib/auth";
 import { WorkspaceShell } from "@/components/app/WorkspaceShell";
-import { BarChart3, LayoutDashboard, UserRound } from "lucide-react";
+import { AdminShell } from "@/components/app/admin/AdminShell";
+import { VendorShell } from "@/components/app/vendor/VendorShell";
+import type { VendorRole } from "@oohrena/shared";
+import { BarChart3, LayoutDashboard } from "lucide-react";
 
 export const Route = createFileRoute("/account")({
   head: () => ({ meta: [{ title: "Account — OOHRENA" }] }),
@@ -17,6 +20,27 @@ export const Route = createFileRoute("/account")({
 function AccountPage() {
   const { data: user } = useSession();
   if (!user) return <Loading />;
+  const content = (
+    <main className="max-w-[720px] mx-auto px-4 md:px-8 py-6 space-y-5">
+      <h1 className="text-[22px] font-semibold">Account</h1>
+      <KCard title="Profile" bodyClass="px-5 divide-y divide-line">
+        <Row k="Name" v={user.fullName} />
+        <Row k="Email" v={user.email} />
+        <Row k="Role" v={ROLE_LABEL[user.role]} />
+        <Row k="User ID" v={<span className="font-mono">{user.userId}</span>} />
+      </KCard>
+      <TwoFactorCard enabled={!!user.twoFactorEnabled} />
+      <PasswordCard />
+    </main>
+  );
+  // Live test 17 Dec (A25, PT6, C5): the account page keeps the role's own menu where it has a shared layout.
+  if (user.role === "admin") return <AdminShell tab="overview">{content}</AdminShell>;
+  if (user.role === "vendor")
+    return (
+      <VendorShell tab="account" vendorRole={(user.vendorRole ?? "owner") as VendorRole}>
+        {content}
+      </VendorShell>
+    );
   return (
     <WorkspaceShell
       label={ROLE_LABEL[user.role]}
@@ -30,23 +54,23 @@ function AccountPage() {
               to: ROLE_HOME[user.role],
               active: false,
             },
-            { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
-            { id: "account", label: "Account", icon: UserRound, to: "/account", active: true },
+            // Partners have no reports; "Account & Security" at the foot of the menu is this page.
+            ...(user.role === "growth_partner"
+              ? []
+              : [
+                  {
+                    id: "reports",
+                    label: "Reports",
+                    icon: BarChart3,
+                    to: "/reports" as const,
+                    active: false,
+                  },
+                ]),
           ],
         },
       ]}
     >
-      <main className="max-w-[720px] mx-auto px-4 md:px-8 py-6 space-y-5">
-        <h1 className="text-[22px] font-semibold">Account</h1>
-        <KCard title="Profile" bodyClass="px-5 divide-y divide-line">
-          <Row k="Name" v={user.fullName} />
-          <Row k="Email" v={user.email} />
-          <Row k="Role" v={ROLE_LABEL[user.role]} />
-          <Row k="User ID" v={<span className="font-mono">{user.userId}</span>} />
-        </KCard>
-        <TwoFactorCard enabled={!!user.twoFactorEnabled} />
-        <PasswordCard />
-      </main>
+      {content}
     </WorkspaceShell>
   );
 }

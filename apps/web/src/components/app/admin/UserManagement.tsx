@@ -245,7 +245,7 @@ export function UserManagement() {
 
 function CreateStaffDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const create = useCreateStaffUser();
-  const blank = { fullName: "", email: "", mobile: "", role: "admin" as StaffRole };
+  const blank = { fullName: "", email: "", mobile: "", role: "" as StaffRole | "" };
   const [f, setF] = useState(blank);
   const [done, setDone] = useState<{ inviteSent: boolean; link?: string | undefined } | null>(null);
   const [error, setError] = useState<string>();
@@ -259,10 +259,14 @@ function CreateStaffDialog({ open, onClose }: { open: boolean; onClose: () => vo
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(undefined);
-    create.mutate(f, {
-      onSuccess: (r) => setDone({ inviteSent: r.inviteSent, link: r.devInviteLink }),
-      onError: (err) => setError(errMsg(err)),
-    });
+    if (!f.role) return setError("Choose a role");
+    create.mutate(
+      { ...f, role: f.role },
+      {
+        onSuccess: (r) => setDone({ inviteSent: r.inviteSent, link: r.devInviteLink }),
+        onError: (err) => setError(errMsg(err)),
+      },
+    );
   }
 
   return (
@@ -320,12 +324,16 @@ function CreateStaffDialog({ open, onClose }: { open: boolean; onClose: () => vo
               onChange={(e) => setF({ ...f, mobile: e.target.value })}
             />
             <label className="block space-y-1.5 text-[13px] text-ink">
-              Role
+              Role{" "}
+              <span aria-hidden className="text-destructive">
+                *
+              </span>
               <select
                 value={f.role}
                 onChange={(e) => setF({ ...f, role: e.target.value as StaffRole })}
                 className={selectCls}
               >
+                <option value="">Select role</option>
                 {STAFF_ROLES.map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABELS[r]}

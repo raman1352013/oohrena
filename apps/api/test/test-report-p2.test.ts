@@ -25,6 +25,17 @@ describe("City filter lists only cities that have public sites", () => {
     expect(rows.find((x) => x.city === "Gwalior")?.count).toBe(2);
     expect(rows.some((x) => x.city === "Nowhere Town")).toBe(false);
   });
+
+  it("live test 17 Dec (P3): one spelling per city, and only cities in the location master", async () => {
+    const { LocationMaster } = await import("../src/models/location-master.js");
+    await LocationMaster.create({ _id: "LOC-990001", locationId: "LOC-990001", stateCode: "MP", district: "Gwalior", districtKey: "gwalior", city: "Gwalior", cityKey: "gwalior", createdBy: "test" });
+    const v = await approvedVendor(app, admin);
+    await liveListing(app, v.token, admin, { city: "gwalior" });
+    await liveListing(app, v.token, admin, { city: "Kuala Lumpur" });
+    const rows = (await request(app).get("/api/v1/inventory/cities")).body.data as { city: string; count: number }[];
+    expect(rows.filter((x) => x.city.toLowerCase() === "gwalior")).toEqual([{ city: "Gwalior", count: 3 }]);
+    expect(rows.some((x) => /kuala/i.test(x.city))).toBe(false);
+  });
 });
 
 describe("Names can't carry markup", () => {

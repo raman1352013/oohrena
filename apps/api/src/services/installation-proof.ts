@@ -17,7 +17,7 @@ import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
 import { createAllClearTask } from "./all-clear.js";
 import { syncPayables } from "./finance.js";
-import { haversineM, loadWorkOrderFor } from "./execution.js";
+import { haversineM, loadWorkOrderFor, markLiveOnInstallation } from "./execution.js";
 import { notify } from "./notifications.js";
 import { getSetting } from "./settings.js";
 
@@ -181,6 +181,7 @@ export async function decideInstallationProof(req: Request, submissionId: string
   });
   if (decision === "approve") {
     await syncPayables(first.bookingId);
+    await markLiveOnInstallation(req, first.bookingId);
     // P-9: approving Layer 1 opens the site's Layer 2 All Clear task (never an All Clear itself).
     // D-07: day 0 of the All Clear window is the day this installation set was uploaded.
     const installedAt = new Date(Math.min(...proofs.map((x) => new Date(x.uploadedAt).getTime())));

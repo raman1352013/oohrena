@@ -471,12 +471,20 @@ function Bookings() {
     {
       id: "bookingId",
       header: "Booking",
-      accessorFn: (b) => `${b.bookingId} ${b.invoiceId ?? ""}`,
+      accessorFn: (b) =>
+        `${b.bookingId} ${b.invoiceId ?? ""} ${b.sites.map((s) => `${s.inventoryId} ${s.title}`).join(" ")}`,
       sortable: true,
       cell: (b) => (
         <div>
           <div className="font-mono text-[12px] font-semibold">{b.bookingId}</div>
           <div className="text-[11px] text-mute">{dayRange(b.start, b.end)}</div>
+          <div
+            className="text-[11px] text-ink max-w-64 truncate"
+            title={b.sites.map((s) => `${s.title} (${s.inventoryId})`).join(", ")}
+          >
+            {b.sites.map((s) => s.title).join(", ")}
+          </div>
+          {b.overdue && <Pill tone="danger">Invoice overdue since {fmtDay(b.invoiceDueDate)}</Pill>}
         </div>
       ),
     },
@@ -686,8 +694,12 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
         : "Record refund";
   const submit = () => {
     setErr(undefined);
-    if (!file)
-      return setErr("Attach the evidence: UTR screenshot, receipt or bank advice (PDF/JPG/PNG)");
+    const amount = Number(f.amount || String(rec.suggested ?? ""));
+    const problems = [
+      !(amount > 0) ? "Enter the amount" : "",
+      !file ? "Attach the evidence: UTR screenshot, receipt or bank advice (PDF/JPG/PNG)" : "",
+    ].filter(Boolean);
+    if (problems.length || !file) return setErr(problems.join(" · "));
     if (file.size > MAX_DOC_BYTES) return setErr("File is larger than 5 MB");
     act.record.mutate(
       {
@@ -1074,6 +1086,11 @@ function Payables() {
             <span className="flex-1 min-w-48">
               {p.vendorName ?? p.vendorId}{" "}
               <span className="font-mono text-[12px] text-mute">{p.vendorId}</span>
+              {!!p.sites?.length && (
+                <span className="block text-[12px] text-mute">
+                  {p.sites.map((s) => s.title).join(", ")}
+                </span>
+              )}
               {bank[p.vendorId] && (
                 <span className="block text-[12px] font-mono">{bank[p.vendorId]}</span>
               )}

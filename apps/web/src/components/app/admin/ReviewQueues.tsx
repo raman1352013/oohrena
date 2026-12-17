@@ -318,6 +318,11 @@ export function VendorKycQueue() {
               >
                 Approve KYC
               </Btn>
+              {(!v.hasPan || v.missingDocuments.length > 0) && (
+                <span className="text-[12px] text-mute">
+                  {!v.hasPan ? "No PAN yet" : `Missing: ${v.missingDocuments.join(", ")}`}
+                </span>
+              )}
             </>
           )}
           {v.kycStatus === "approved" && (

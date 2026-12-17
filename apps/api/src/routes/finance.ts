@@ -85,8 +85,15 @@ export function financeRoutes(cfg: Config) {
     const out = [];
     for (const b of bookings) {
       const rec = await reconcile(b._id);
-      const inv = await Invoice.findOne({ bookingId: b._id }).select("_id status").lean();
-      out.push({ bookingId: b._id, status: b.status, total: b.total, start: fromDay(b.start.getTime()), end: fromDay(b.end.getTime()), invoiceId: inv?._id ?? null, invoiceStatus: inv?.status ?? null, client: rec.client, vendors: rec.vendors, checksOk: rec.checks.every((c) => c.ok) });
+      const inv = await Invoice.findOne({ bookingId: b._id }).select("_id status dueDate").lean();
+      // Live test 17 Dec: sites named (F5, F2 looked like duplicates without them) and the overdue invoice marked (F4).
+      const overdue = !!inv && ["issued", "partially_paid"].includes(String(inv.status)) && !!inv.dueDate && inv.dueDate < new Date();
+      out.push({
+        bookingId: b._id, status: b.status, total: b.total, start: fromDay(b.start.getTime()), end: fromDay(b.end.getTime()),
+        sites: (b.items ?? []).map((i) => ({ inventoryId: i.inventoryId, title: i.title, city: i.city })),
+        invoiceId: inv?._id ?? null, invoiceStatus: inv?.status ?? null, invoiceDueDate: inv?.dueDate ? fromDay(inv.dueDate.getTime()) : null, overdue,
+        client: rec.client, vendors: rec.vendors, checksOk: rec.checks.every((c) => c.ok),
+      });
     }
     res.json({ data: out });
   });
@@ -205,7 +212,10 @@ export function financeRoutes(cfg: Config) {
     const filter: Record<string, unknown> = q.status ? { status: q.status } : {};
     const items = await VendorPayable.find(filter).sort({ dueDate: 1 }).lean();
     const vendors = await Vendor.find({ _id: { $in: items.map((i) => i.vendorId) } }).select("_id legalName").lean();
-    res.json({ data: items.map((p) => ({ ...payableView(p), vendorName: vendors.find((v) => v._id === p.vendorId)?.legalName ?? null })) });
+    const bks = await Booking.find({ _id: { $in: items.map((i) => i.bookingId) } }).select("_id items.inventoryId items.title items.vendorId").lean();
+    const sitesOf = (bookingId: string, vendorId: string) =>
+      (bks.find((b) => b._id === bookingId)?.items ?? []).filter((i) => i.vendorId === vendorId).map((i) => ({ inventoryId: i.inventoryId, title: i.title }));
+    res.json({ data: items.map((p) => ({ ...payableView(p), vendorName: vendors.find((v) => v._id === p.vendorId)?.legalName ?? null, sites: sitesOf(p.bookingId, p.vendorId) })) });
   });
 
   /** Full account number for making a payout — Finance only, logged every time. Requires recent re-auth. */

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PartnerCategory } from "./official-partner";
+import { todayIST } from "./availability";
 
 /**
  * P-6 — typed service work orders (SWO-2026-000001), issued by Admin/Ops to an Active Official Partner.
@@ -60,9 +61,10 @@ export const swoCreateInput = z
     inventoryIds: z.array(id).min(1, "Choose at least one site").max(200),
     vendorId: id,
     instructions: z.string().trim().max(3000).optional(),
-    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional(),
+    // Live test 17 Dec (A8): a due date in the past is refused.
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").refine((d) => d >= todayIST(), "Due date can't be in the past").optional(),
     /** Printing only: pieces to print. With it, QC counts accepted/rejected pieces (Blueprint §13, T-034). */
-    quantity: z.coerce.number().int().min(1).max(100000).optional(),
+    quantity: z.coerce.number({ error: "Enter the number of pieces" }).int("Enter a whole number").min(1, "Pieces must be at least 1").max(100000).optional(),
   })
   .strict()
   .refine((v) => v.quantity === undefined || v.type === "printing", { path: ["quantity"], message: "Quantity applies to printing only" });

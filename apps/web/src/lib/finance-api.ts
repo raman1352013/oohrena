@@ -59,6 +59,7 @@ export type PayableRow = {
   balance: number;
   status: PayableStatus;
   dueDate: string;
+  sites?: { inventoryId: string; title: string }[] | undefined;
 };
 export type FinanceBooking = {
   bookingId: string;
@@ -66,8 +67,11 @@ export type FinanceBooking = {
   total: number;
   start: string;
   end: string;
+  sites: { inventoryId: string; title: string; city: string }[];
   invoiceId: string | null;
   invoiceStatus: InvoiceStatus | null;
+  invoiceDueDate: string | null;
+  overdue: boolean;
   client: Reconciliation["client"];
   vendors: Reconciliation["vendors"];
   checksOk: boolean;

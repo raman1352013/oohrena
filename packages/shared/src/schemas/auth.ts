@@ -25,6 +25,8 @@ export function tidyName(v: string): string {
   return /[a-z]/.test(v) && v === v.toLowerCase() ? v.replace(/(^|[\s.\-'(])([a-z])/g, (_m, a: string, b: string) => a + b.toUpperCase()) : v;
 }
 const nameText = (max: number) => trimmed(max).regex(NO_MARKUP_RE, "Remove < and > from the name").transform(tidyName);
+/** A person's name: at least 2 letters (live test 17 Dec, P10: "A" was accepted). */
+const personName = (max: number) => trimmed(max).min(2, "Enter your full name").regex(NO_MARKUP_RE, "Remove < and > from the name").transform(tidyName);
 
 export const email = z.string({ error: "Enter your email address" }).trim().toLowerCase().email("Enter a valid email address").max(254);
 /** One rule for every form (lead, client, vendor, installer); stored as +91XXXXXXXXXX. */
@@ -81,7 +83,7 @@ export const signupRef = z
 
 /** POST /api/v1/auth/register — role is fixed server-side to client. */
 export const registerClientInput = z.object({
-  fullName: nameText(120),
+  fullName: personName(120),
   email,
   mobile,
   password,
@@ -97,7 +99,7 @@ export const registerClientInput = z.object({
  * PAN and GSTIN are asked after sign-in (onboarding step "business"); KYC can't be approved without PAN.
  */
 export const registerVendorInput = z.object({
-  fullName: nameText(120),
+  fullName: personName(120),
   email,
   mobile,
   password,

@@ -31,7 +31,9 @@ export async function searchInventory(q: Q, role?: Role) {
   if (q.pin) filter.pin = q.pin;
   if (q.category) filter.category = q.category;
   if (q.minPrice !== undefined || q.maxPrice !== undefined) {
-    filter.indicativePrice = { ...(q.minPrice !== undefined ? { $gte: q.minPrice } : {}), ...(q.maxPrice !== undefined ? { $lte: q.maxPrice } : {}) };
+    // Live test 17 Dec (P5): the price filter is per month, so a per-day rate is compared as 30 days.
+    const range = (k: number) => ({ ...(q.minPrice !== undefined ? { $gte: q.minPrice / k } : {}), ...(q.maxPrice !== undefined ? { $lte: q.maxPrice / k } : {}) });
+    and.push({ $or: [{ pricingUnit: "per_day", indicativePrice: range(30) }, { pricingUnit: { $ne: "per_day" }, indicativePrice: range(1) }] });
   }
   if (q.q) {
     const re = new RegExp(esc(q.q), "i");

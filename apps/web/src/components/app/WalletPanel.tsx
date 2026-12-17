@@ -151,9 +151,9 @@ export function WalletPanel({ role }: { role: Role }) {
         </KCard>
       )}
 
-      <KCard title="Referrals" bodyClass="divide-y divide-line">
+      <KCard title="Sign-ups with your code" bodyClass="divide-y divide-line">
         {!r.referrals.length ? (
-          <Empty title="No referrals" />
+          <Empty title="No sign-ups with your code" />
         ) : (
           r.referrals.map((item) => (
             <div

@@ -121,8 +121,19 @@ function IssueForm({ onDone }: { onDone: () => void }) {
   const open = (bookings.data ?? []).filter((b) => b.status === "confirmed" || b.status === "live");
   const booking = open.find((b) => b.bookingId === bookingId);
 
+  // A8: wrong pieces or a past due date are shown at once and keep Issue disabled (they were dropped silently).
+  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const qtyError =
+    type === "printing" &&
+    quantity !== "" &&
+    !(Number.isInteger(Number(quantity)) && Number(quantity) >= 1)
+      ? "Pieces must be a whole number, at least 1"
+      : undefined;
+  const dueError = dueDate && dueDate < today ? "Due date can't be in the past" : undefined;
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (qtyError || dueError) return;
     issue.mutate(
       {
         type,
@@ -131,7 +142,7 @@ function IssueForm({ onDone }: { onDone: () => void }) {
         vendorId,
         ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
         ...(dueDate ? { dueDate } : {}),
-        ...(type === "printing" && Number(quantity) > 0 ? { quantity: Number(quantity) } : {}),
+        ...(type === "printing" && quantity !== "" ? { quantity: Number(quantity) } : {}),
       },
       {
         onSuccess: (w) => {
@@ -223,7 +234,9 @@ function IssueForm({ onDone }: { onDone: () => void }) {
               id="swo-due"
               label="Due date"
               type="date"
+              min={today}
               value={dueDate}
+              error={dueError}
               onChange={(e) => setDueDate(e.target.value)}
             />
             {type === "printing" && (
@@ -233,6 +246,7 @@ function IssueForm({ onDone }: { onDone: () => void }) {
                 type="number"
                 min={1}
                 value={quantity}
+                error={qtyError}
                 onChange={(e) => setQuantity(e.target.value)}
               />
             )}
@@ -271,7 +285,7 @@ function IssueForm({ onDone }: { onDone: () => void }) {
             <Btn
               type="submit"
               loading={issue.isPending}
-              disabled={!bookingId || !vendorId || sites.length === 0}
+              disabled={!bookingId || !vendorId || sites.length === 0 || !!qtyError || !!dueError}
             >
               Issue
             </Btn>

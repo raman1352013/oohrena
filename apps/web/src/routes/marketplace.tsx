@@ -62,7 +62,9 @@ export const Route = createFileRoute("/marketplace")({
     to?: string | undefined;
     /** Opens this listing: a link to one site can be shared (test report 14 Dec). */
     listing?: string | undefined;
+    q?: string | undefined;
   } => {
+    const q = typeof s["q"] === "string" ? s["q"].trim().slice(0, 100) : "";
     const city = typeof s["city"] === "string" ? s["city"].trim().slice(0, 80) : "";
     const dateRe = /^\d{4}-\d{2}-\d{2}$/;
     const from = typeof s["from"] === "string" && dateRe.test(s["from"]) ? s["from"] : "";
@@ -79,6 +81,7 @@ export const Route = createFileRoute("/marketplace")({
       ...(from ? { from } : {}),
       ...(to ? { to } : {}),
       ...(listing ? { listing } : {}),
+      ...(q ? { q } : {}),
     };
   },
   head: () => ({
@@ -121,8 +124,8 @@ function Marketplace() {
   const PILOT_CITIES = usePilotCityNames();
   const { data: user } = useSession();
   const isClient = user?.role === "client";
-  const [query, setQuery] = useState("");
   const initial = Route.useSearch();
+  const [query, setQuery] = useState(initial.q ?? "");
   const [city, setCity] = useState(initial.city ?? "");
   const siteCities = useSiteCities();
   const [cat, setCat] = useState<string>(initial.category ?? "");
@@ -147,10 +150,14 @@ function Marketplace() {
     queryKey: ["listing", initial.listing],
     enabled: !!initial.listing,
     queryFn: () => api<SearchItem>(`/inventory/${initial.listing}`),
+    retry: false,
   });
   useEffect(() => {
     if (linked.data && !open) setOpenState(linked.data);
-    if (linked.isError) toast.error("This listing isn't available");
+    if (linked.isError) {
+      toast.error(`Listing ${initial.listing} not found`);
+      void navigate({ search: (p) => ({ ...p, listing: undefined }), replace: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked.data, linked.isError]);
   const [compare, setCompare] = useState(false);
@@ -242,16 +249,16 @@ function Marketplace() {
               placeholder="All cities"
               value={city}
               onChange={setCity}
-              only={siteCities.data?.map((c) => c.city)}
+              only={siteCities.data?.map((c) => c.city) ?? []}
             />
             <Input
               className={hideOnPhone}
-              aria-label="Maximum price"
+              aria-label="Maximum price per month"
               type="number"
               min={0}
-              placeholder="Max price ₹"
+              placeholder="Max ₹ / month"
               value={budget}
-              onChange={(e) => setBudget(e.target.value)}
+              onChange={(e) => setBudget(e.target.value.replace(/[^\d]/g, ""))}
             />
             <Input
               className={hideOnPhone}
@@ -578,7 +585,11 @@ function ListingCard({
             <div className="font-semibold truncate">{x.title}</div>
             <div className="text-[12px] text-mute flex items-center gap-1 mt-0.5">
               <MapPin size={12} />
-              {tidyName(x.locality)}, {tidyName(x.city)}
+              {/* Live test 17 Dec (P11): same address as the detail (landmark, locality, city), PIN only there. */}
+              {[x.landmark, x.locality, x.city]
+                .filter(Boolean)
+                .map((p) => tidyName(String(p)))
+                .join(", ")}
               {x.distanceKm !== undefined && ` · ${x.distanceKm} km`}
             </div>
           </div>

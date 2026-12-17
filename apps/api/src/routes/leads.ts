@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
-import { LEAD_SOURCES, LEAD_STATUSES, fromDay, leadCreateInput, toDay, type LeadCreateInput } from "@oohrena/shared";
+import { LEAD_SOURCES, LEAD_STATUSES, capacityFor, daysInclusive, fromDay, leadCreateInput, minDaysFor, toDay, type LeadCreateInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
-import { AppError, forbidden, notFound } from "../lib/errors.js";
+import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { requirePermission } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
@@ -14,6 +14,7 @@ import { Quote } from "../models/booking.js";
 import { toPublic } from "../services/inventory.js";
 import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 import { notify } from "../services/notifications.js";
+import { summariesFor } from "../services/availability.js";
 
 type LeadDoc = { _id: string; source: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; category?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; status: string; contact?: { name?: string; email?: string; mobile?: string; company?: string } | null; createdAt: Date; updatedAt: Date };
 const view = (l: LeadDoc, admin = false) => ({
@@ -34,11 +35,27 @@ export function leadRoutes() {
     if (!client) throw notFound("Client profile not found");
     const ids = [...new Set(input.inventoryIds)];
     if (ids.length) {
-      const items = await Inventory.find(withCityFilter({ _id: { $in: ids }, status: "approved" }, await cityVisibilityFilter(req.user!.role))).select("_id dataType title").lean();
+      const items = await Inventory.find(withCityFilter({ _id: { $in: ids }, status: "approved" }, await cityVisibilityFilter(req.user!.role))).lean<InventoryDoc[]>();
       const missing = ids.filter((id) => !items.some((i) => i._id === id));
       if (missing.length) throw new AppError(409, "CONFLICT", `These items are not available on the marketplace: ${missing.join(", ")}`);
       const demo = items.filter((i) => i.dataType !== "VERIFIED");
       if (demo.length) throw new AppError(409, "CONFLICT", `Demo / sample inventory can't be quoted or booked: ${demo.map((d) => d._id).join(", ")}`);
+      // Live test 17 Dec: quantity within what the site has (P6), the media's minimum period, and not fully booked (C2).
+      const qty = ids.length === 1 ? input.qty : 1;
+      const short = items.filter((i) => minDaysFor(i.category) > daysInclusive(input.from, input.to));
+      if (short.length) {
+        const min = Math.max(...short.map((i) => minDaysFor(i.category)));
+        throw badRequest(`This media is booked for at least ${min} days`, { fieldErrors: { to: [`Book at least ${min} days`] } });
+      }
+      if (ids.length === 1) {
+        const { capacity, unitLabel } = capacityFor(items[0]!.category, items[0]!.quantity, items[0]!.attributes as Record<string, unknown>);
+        if (qty > capacity) throw badRequest(`Only ${capacity} ${unitLabel} available`, { fieldErrors: { qty: [`Only ${capacity} available`] } });
+      }
+      const summaries = await summariesFor(items, input.from, input.to, qty);
+      const booked = items.filter((i) => summaries.get(i._id)?.state === "unavailable");
+      if (booked.length) {
+        throw new AppError(409, "CONFLICT", `${booked.map((b) => b.title).join(", ")} ${booked.length > 1 ? "are" : "is"} booked for these dates. Choose other dates.`, { fieldErrors: { from: ["Booked for these dates"] } });
+      }
     }
     const user = await User.findById(req.user!.userId).lean();
     const leadId = await nextId("LD");
@@ -91,7 +108,9 @@ export function leadRoutes() {
     const isAdmin = req.user!.role === "admin";
     if (!l || (!isAdmin && (req.user!.role !== "client" || l.clientId !== req.user!.orgId))) throw notFound("Lead not found");
     const items = await Inventory.find({ _id: { $in: l.inventoryIds } }).lean<InventoryDoc[]>();
-    res.json({ data: { ...view(l, isAdmin), items: items.filter((i) => i.status === "approved").map(toPublic) } });
+    // Live test 17 Dec (C3): a site inquiry takes its city from the sites, as in the list.
+    const city = l.city ?? ([...new Set(items.map((i) => i.city as string).filter(Boolean))].join(", ") || null);
+    res.json({ data: { ...view(l, isAdmin), city, items: items.filter((i) => i.status === "approved").map(toPublic) } });
   });
   return r;
 }

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LEAD_STATUSES, partnerLeadInput } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { inr } from "@/lib/format";
@@ -108,6 +108,11 @@ function Partner() {
     (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm({ ...form, [k]: e.target.value });
 
+  // Live test 17 Dec (PT5): the browser tab names the open section.
+  useEffect(() => {
+    document.title = `${{ refer: "New referral", referrals: "Referrals", commission: "Commission", wallet: "Wallet" }[tab]} — OOHRENA`;
+  }, [tab]);
+
   return (
     <WorkspaceShell
       label="Partner"
@@ -118,7 +123,6 @@ function Partner() {
             item("referrals", "Referrals", ListChecks, leads?.length),
             item("commission", "Commission", HandCoins),
             item("wallet", "Wallet", Wallet),
-            { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
           ],
         },
       ]}
@@ -288,7 +292,7 @@ function Partner() {
                   sortable: true,
                   filterable: true,
                   filterOptions: LEAD_STATUSES.map((s) => ({
-                    label: s.replace("_", " "),
+                    label: s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " "),
                     value: s,
                   })),
                   cell: (l) => (

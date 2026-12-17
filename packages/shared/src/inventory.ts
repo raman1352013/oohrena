@@ -2,10 +2,11 @@ import { z } from "zod";
 
 /** Module 4 — media categories, ID codes and category-specific attribute templates. */
 export type AttrType = "number" | "text" | "boolean";
-export type AttrDef = { key: string; label: string; type: AttrType; required: boolean; unit?: string; critical?: boolean };
+export type AttrDef = { key: string; label: string; type: AttrType; required: boolean; unit?: string; critical?: boolean; max?: number };
 
-const W: AttrDef = { key: "widthFt", label: "Width", type: "number", required: true, unit: "ft", critical: true };
-const H: AttrDef = { key: "heightFt", label: "Height", type: "number", required: true, unit: "ft", critical: true };
+// Live test 17 Dec (V1): a height of 99999 ft was saved; no outdoor face is larger than this.
+const W: AttrDef = { key: "widthFt", label: "Width", type: "number", required: true, unit: "ft", critical: true, max: 300 };
+const H: AttrDef = { key: "heightFt", label: "Height", type: "number", required: true, unit: "ft", critical: true, max: 300 };
 const LIT: AttrDef = { key: "illuminated", label: "Illuminated", type: "boolean", required: false };
 const FLEET: AttrDef = { key: "fleetSize", label: "Fleet size", type: "number", required: true, unit: "vehicles", critical: true };
 const PANEL: AttrDef = { key: "panelSize", label: "Branding panel size", type: "text", required: false };
@@ -135,6 +136,10 @@ function checkCategory(v: { category: string; pricingUnit?: string; attributes?:
     const empty = val === undefined || val === null || val === "";
     if (a.required && empty) ctx.addIssue({ code: "custom", path: ["attributes", a.key], message: `${a.label} is required` });
     if (!empty && a.type === "number" && !(Number(val) > 0)) ctx.addIssue({ code: "custom", path: ["attributes", a.key], message: `${a.label} must be a positive number` });
+    else {
+      const { max, unit } = a as AttrDef;
+      if (!empty && a.type === "number" && max !== undefined && Number(val) > max) ctx.addIssue({ code: "custom", path: ["attributes", a.key], message: `${a.label} must be ${max}${unit ? ` ${unit}` : ""} or less` });
+    }
   }
 }
 

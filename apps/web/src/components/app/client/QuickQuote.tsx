@@ -136,6 +136,8 @@ export function QuickQuote({
     if (!p.success) return setErrors(firstErrors(p.error.issues));
     if (Date.parse(to) - Date.parse(from) + DAY < minDays * DAY)
       return setErrors({ to: `Book at least ${minDays} days for this media` });
+    if (single && single.quantity > 1 && p.data.qty > single.quantity)
+      return setErrors({ qty: `Only ${single.quantity} available` });
     setErrors({});
     if (!user) return setStep("account");
     void send();
@@ -296,6 +298,7 @@ export function QuickQuote({
           error={errors["from"]}
           onChange={(e) => {
             setFrom(e.target.value);
+            setErrors(({ from: _f, ...rest }) => rest);
             if (customTo < e.target.value) setCustomTo(plus(e.target.value, 29));
           }}
         />
@@ -333,7 +336,10 @@ export function QuickQuote({
           inputMode="numeric"
           value={qty}
           error={errors["qty"]}
-          onChange={(e) => setQty(e.target.value)}
+          onChange={(e) => {
+            setQty(e.target.value);
+            setErrors(({ qty: _q, ...rest }) => rest);
+          }}
         />
       )}
       <ChipGroup label="Budget" options={BUDGETS} value={budget} onChange={setBudget} />

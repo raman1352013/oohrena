@@ -35,7 +35,8 @@ export const VENDOR_TABS = [
 export type VendorTab = (typeof VENDOR_TABS)[number];
 
 interface VendorShellProps {
-  tab: VendorTab;
+  /** "reports" / "account": the shared /reports and /account pages shown inside the vendor layout. */
+  tab: VendorTab | "reports" | "account";
   vendorRole: VendorRole;
   counts?:
     | {
@@ -96,7 +97,13 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
               ? [to("finance", "Finances", CreditCard, counts?.payables)]
               : []),
             to("wallet", "Wallet", Wallet),
-            { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
+            {
+              id: "reports",
+              label: "Reports",
+              icon: BarChart3,
+              to: "/reports",
+              active: tab === "reports",
+            },
             ...(can("owner", "manager")
               ? [
                   to("kyc", "KYC & Profile", FileCheck),

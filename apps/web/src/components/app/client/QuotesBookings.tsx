@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Notice, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { QuoteBreakdown, QuotePill } from "@/components/app/QuoteBreakdown";
 import { cn } from "@/lib/utils";
@@ -286,6 +286,14 @@ function QuoteDialog({
               ))}
             {q.data.status === "expired" && (
               <p className="text-[13px] text-destructive">Expired on {q.data.validUntil}</p>
+            )}
+            {/* Live test 17 Dec (C1): after approval the client saw nothing next. */}
+            {q.data.status === "approved" && (
+              <Notice>
+                {q.data.validUntil < new Date().toISOString().slice(0, 10)
+                  ? `Approved. The quote's validity ended on ${q.data.validUntil}; OOHRENA will confirm new dates or send a revised quote.`
+                  : "Approved. OOHRENA is confirming the booking; it appears under Bookings with its invoice."}
+              </Notice>
             )}
           </div>
         )}

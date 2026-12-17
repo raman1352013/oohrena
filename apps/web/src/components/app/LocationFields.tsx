@@ -84,6 +84,12 @@ export function StateDistrictCityFields({
       <div className="space-y-1.5">
         <Label htmlFor={stateId} className="text-[13px] text-ink">
           {stateLabel}
+          {required && (
+            <span aria-hidden className="text-destructive">
+              {" "}
+              *
+            </span>
+          )}
         </Label>
         <select
           id={stateId}
@@ -101,7 +107,7 @@ export function StateDistrictCityFields({
           <option value="">Select state</option>
           {INDIAN_STATES.map((s) => (
             <option key={s.code} value={s.code}>
-              {s.name} ({s.code})
+              {s.name}
             </option>
           ))}
         </select>
@@ -115,6 +121,12 @@ export function StateDistrictCityFields({
       <div className="space-y-1.5">
         <Label htmlFor={districtId} className="text-[13px] text-ink">
           {districtLabel}
+          {required && (
+            <span aria-hidden className="text-destructive">
+              {" "}
+              *
+            </span>
+          )}
         </Label>
         {customDistrictMode ? (
           <div className="flex gap-1.5">
@@ -176,6 +188,12 @@ export function StateDistrictCityFields({
       <div className="space-y-1.5">
         <Label htmlFor={cityId} className="text-[13px] text-ink">
           {cityLabel}
+          {required && (
+            <span aria-hidden className="text-destructive">
+              {" "}
+              *
+            </span>
+          )}
         </Label>
         {customCityMode ? (
           <div className="flex gap-1.5">
@@ -312,7 +330,9 @@ export function CascadingCityPicker({
       cityId={`${idPrefix}-city`}
       required={required}
       disabled={disabled}
-      cityError={cityError}
+      stateError={cityError && !stateCode ? "Choose a state" : undefined}
+      districtError={cityError && stateCode && !district ? "Choose a district" : undefined}
+      cityError={cityError && stateCode && district ? cityError : undefined}
       onChange={(next) => {
         lastCity.current = next.city;
         setStateCode(next.stateCode);
@@ -348,7 +368,7 @@ export function MasterCitySelect({
 }) {
   const { data } = useLocationMaster();
   const cities = useMemo(() => {
-    const base = only?.length ? [...only].sort() : allMasterCities(data?.entries);
+    const base = only ? [...only].sort() : allMasterCities(data?.entries);
     if (value && !base.some((c) => c.toLowerCase() === value.toLowerCase())) {
       return [value, ...base];
     }

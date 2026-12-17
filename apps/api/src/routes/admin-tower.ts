@@ -327,7 +327,8 @@ export function adminTowerRoutes(cfg: Config) {
     const [leadCounts, released, approvedNoBooking, bookingCounts, activeHolds, pendingVendor, kycPending, listingsPending, dupOpen, staleLeads, holdsExpiring, expiredQuotes] = await Promise.all([
       Lead.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
       Quote.countDocuments({ status: "released", validUntil: { $gte: today } }),
-      Quote.countDocuments({ status: "approved", _id: { $nin: (await Booking.find({}).select("quoteId").lean()).map((b) => b.quoteId) } }),
+      // Live test 17 Dec (A5): a quote past its validity can't be booked, so it isn't counted here.
+      Quote.countDocuments({ status: "approved", validUntil: { $gte: today }, _id: { $nin: (await Booking.find({}).select("quoteId").lean()).map((b) => b.quoteId) } }),
       Booking.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
       AvailabilityBlock.countDocuments({ kind: "hold", status: { $in: ["held", "pending_vendor"] }, expiresAt: { $gt: now } }),
       AvailabilityRequest.countDocuments({ status: "pending", respondBy: { $gt: now } }),

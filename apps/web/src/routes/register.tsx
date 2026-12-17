@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  REFERRAL_CODE_RE,
   registerClientInput,
   registerVendorInput,
   SELECTABLE_VENDOR_CATEGORIES,
@@ -96,6 +97,8 @@ function RegisterPage() {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(undefined);
+    if (refCode.trim() && !REFERRAL_CODE_RE.test(refCode.trim().toUpperCase()))
+      return setErrors({ ref: "Use a referral code like OOH-AB2C3D, or leave it empty" });
     const common = {
       fullName: f.fullName,
       email: f.email,

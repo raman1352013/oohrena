@@ -53,7 +53,9 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
   const sites = inv.data.items;
   const live = sites.filter((s) => s.status === "approved");
   const inReview = sites.filter((s) => s.status === "pending").length;
-  const rejected = sites.filter((s) => s.status === "rejected").length;
+  const rejected = sites.filter(
+    (s) => s.status === "rejected" || s.status === "correction_requested",
+  ).length;
   const other = sites.length - live.length - inReview - rejected;
 
   const t = today();
@@ -142,7 +144,8 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
     { name: "Booked", value: booked, color: "var(--navy)" },
     { name: "Maintenance / unavailable", value: offline, color: "var(--hold)" },
     { name: "In review", value: inReview, color: "var(--saffron)" },
-    { name: "Correction / draft", value: rejected + other, color: "var(--line)" },
+    { name: "Correction required", value: rejected, color: "var(--destructive)" },
+    { name: "Draft", value: other, color: "var(--line)" },
   ];
 
   return (

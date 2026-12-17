@@ -270,7 +270,11 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
     { name: "Refunds within the cancellation rule", ok: refunded <= (b.cancellation?.refundable ?? 0) + 1, detail: `refunded ${refunded} vs refundable ${b.cancellation?.refundable ?? 0}` },
     { name: "No vendor overpaid", ok: vendors.every((v) => v.paid <= v.payable + 1), detail: vendors.map((v) => `${v.vendorId}: ${v.paid}/${v.payable}`).join(", ") || "No payables" },
     { name: "Vendor payouts covered by client receipts", ok: sum(vendors.map((v) => v.paid)) <= received - refunded + 1, detail: `paid out ${sum(vendors.map((v) => v.paid))} vs net received ${received - refunded}` },
-    { name: "Vendor bank verified before payout", ok: vendors.every((v) => v.paid <= 0 || verifiedBanks.has(v.vendorId)), detail: vendors.map((v) => `${v.vendorId}: ${verifiedBanks.has(v.vendorId) ? "verified" : "not verified"}`).join(", ") || "No payables" },
+    {
+      name: "Vendor bank verified before payout", ok: vendors.every((v) => v.paid <= 0 || verifiedBanks.has(v.vendorId)),
+      // Live test 17 Dec (F3): "ok" with "not verified" beside it read as a contradiction; say no payout was made yet.
+      detail: vendors.map((v) => `${v.vendorId}: ${verifiedBanks.has(v.vendorId) ? "verified" : v.paid > 0 ? "NOT verified" : "not verified (no payout yet)"}`).join(", ") || "No payables",
+    },
     { name: "Vendor payables match vendor cost", ok: sum(payables.map((p) => p.base)) === Math.round(vendorCost), detail: `${sum(payables.map((p) => p.base))} vs ${Math.round(vendorCost)}` },
   ];
   const advanceDue = inv?.advanceAmount ?? 0;

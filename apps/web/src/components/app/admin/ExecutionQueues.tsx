@@ -18,6 +18,9 @@ import { cn } from "@/lib/utils";
 import { IssueActions } from "@/components/app/Verification";
 import { UserName } from "@/components/app/admin/UserName";
 
+/** "in_progress" → "In progress" (live test 17 Dec, A19). */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
+
 /** Whole days a proof set has waited for review (test report 14 Dec: a 9-day wait showed nowhere). */
 const waitDays = (at: string | Date) =>
   Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000);
@@ -254,7 +257,7 @@ export function IssueTracker() {
         <div className="flex gap-1 text-[12px]">
           {[
             { id: undefined, label: "Unresolved" },
-            ...ISSUE_STATUSES.map((s) => ({ id: s, label: s.replace("_", " ") })),
+            ...ISSUE_STATUSES.map((s) => ({ id: s, label: cap(s) })),
           ].map((f) => (
             <button
               key={f.label}
@@ -362,7 +365,7 @@ function IssueRow({ i }: { i: IssueView }) {
           >
             {ISSUE_STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s.replace("_", " ")}
+                {cap(s)}
               </option>
             ))}
           </select>

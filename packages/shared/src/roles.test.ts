@@ -27,10 +27,11 @@ describe("ID formats", () => {
 
 describe("registration contract", () => {
   it("normalises email/GSTIN and enforces the password policy", () => {
-    const r = registerClientInput.safeParse({ fullName: "A", email: " A@B.COM ", mobile: "+919876543210", password: "Abcdefgh1!", companyName: "C", gstin: "27aapfu0939f1zv", acceptTerms: true });
+    expect(registerClientInput.safeParse({ fullName: "A", email: "a@b.com", mobile: "+919876543210", password: "Abcdefgh1!", acceptTerms: true }).success).toBe(false);
+    const r = registerClientInput.safeParse({ fullName: "Ab", email: " A@B.COM ", mobile: "+919876543210", password: "Abcdefgh1!", companyName: "C", gstin: "27aapfu0939f1zv", acceptTerms: true });
     expect(r.success && r.data.email).toBe("a@b.com");
     expect(r.success && r.data.gstin).toBe("27AAPFU0939F1ZV");
-    expect(registerClientInput.safeParse({ fullName: "A", email: "a@b.com", mobile: "+919876543210", password: "password", companyName: "C", acceptTerms: true }).success).toBe(false);
+    expect(registerClientInput.safeParse({ fullName: "Ab", email: "a@b.com", mobile: "+919876543210", password: "password", companyName: "C", acceptTerms: true }).success).toBe(false);
   });
 });
 

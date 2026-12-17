@@ -148,6 +148,16 @@ export async function decideAllClear(cfg: Config, req: Request, id: string, inpu
   if (to === "verified" && concerns && !(input.reason && input.reason.length >= 5)) {
     throw badRequest("This report has a failed check or a GPS flag; give a reason to verify it", { fieldErrors: { reason: ["Required"] } });
   }
+  // Live test 17 Dec (A14): an open exception on this site (damage, dispute, …) contradicts "no damage / no dispute".
+  if (to === "verified") {
+    const open = await Issue.find({
+      campaignId: doc.campaignId, status: { $ne: "resolved" }, _id: { $ne: doc.issueId ?? "" },
+      $or: [{ inventoryId: doc.inventoryId }, { inventoryId: null }],
+    }).select("_id category").lean();
+    if (open.length) {
+      throw new AppError(409, "CONFLICT", `Resolve ${open.map((i) => `${i._id} (${String(i.category).replace(/_/g, " ")})`).join(", ")} on this site before verifying its All Clear, or send the All Clear back`);
+    }
+  }
   await withTransaction(async (session) => {
     const r = await AllClear.updateOne(
       { _id: doc._id, status: "submitted" },

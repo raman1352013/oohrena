@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Navigate, createFileRoute, useNavigate } from "@tanstack/react-router";
+import type { VendorRole } from "@oohrena/shared";
+import { VendorShell } from "@/components/app/vendor/VendorShell";
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { dayRange, inr } from "@/lib/format";
@@ -23,6 +25,9 @@ import { Input } from "@/components/ui/input";
 const pct = (n: number | null) => (n === null ? "No data yet" : `${n}%`);
 
 export const Route = createFileRoute("/reports")({
+  // Live test 17 Dec (A23): the open report tab lives in the URL, so reload keeps it.
+  validateSearch: (s: Record<string, unknown>): { tab?: AdminTab | undefined } =>
+    ADMIN_TABS.some((t) => t.id === s["tab"]) ? { tab: s["tab"] as AdminTab } : {},
   head: () => ({
     meta: [{ title: "Reports — OOHRENA" }],
   }),
@@ -81,17 +86,16 @@ function ReportsScreen() {
     return <ClientReportsView />;
   }
   if (role === "vendor") {
-    return <VendorReportsView />;
+    // Live test 17 Dec (V9): reports open inside the vendor layout.
+    return (
+      <VendorShell tab="reports" vendorRole={(session.data?.vendorRole ?? "owner") as VendorRole}>
+        <VendorReportsView />
+      </VendorShell>
+    );
   }
   if (role === "growth_partner") {
-    return (
-      <main className={pageCls}>
-        <h1 className="text-[22px] font-semibold">Reports</h1>
-        <KCard>
-          <Empty title="No reports for partners" />
-        </KCard>
-      </main>
-    );
+    // PT4: partners have no reports; the menu no longer links here.
+    return <Navigate to="/partner" replace />;
   }
   return role === "admin" ? (
     <AdminShell tab="inbox">
@@ -258,7 +262,10 @@ function VendorReportsView() {
 /* ========================================================================== */
 
 function AdminReportsView() {
-  const [tab, setTab] = useState<AdminTab>("funnel");
+  const tab = Route.useSearch().tab ?? "funnel";
+  const nav = useNavigate({ from: "/reports" });
+  const setTab = (t: AdminTab) =>
+    void nav({ search: t === "funnel" ? {} : { tab: t }, replace: true });
 
   return (
     <main className={pageCls}>

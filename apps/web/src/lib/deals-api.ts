@@ -8,7 +8,7 @@ import type {
   QuoteStatus,
   WorkOrderStatus,
 } from "@oohrena/shared";
-import { api } from "./api";
+import { ApiError, api } from "./api";
 
 export type QuoteItem = {
   inventoryId: string;
@@ -237,6 +237,7 @@ export const useLeadDetail = (id: string) =>
   useQuery({
     queryKey: ["admin", "lead", id],
     queryFn: () => api<LeadDetail>(`/admin/leads/${id}`),
+    retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
   });
 export type AwaitingBooking = {
   quoteId: string;

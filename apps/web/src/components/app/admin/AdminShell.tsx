@@ -28,6 +28,9 @@ import {
   FileBadge,
 } from "lucide-react";
 import { useDashboard } from "@/lib/deals-api";
+import { useVerifyQueue } from "@/lib/verifier-api";
+import { usePartnerQueue } from "@/lib/partners-api";
+import { useOwnershipQueue } from "@/lib/partner-network-api";
 import { useAdminInventory, useAdminVendors } from "@/lib/inventory-api";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { NewLeadDialog } from "./NewLeadDialog";
@@ -64,7 +67,16 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
   const kyc = useAdminVendors("pending").data;
   const listings = useAdminInventory("pending").data;
   const path = useRouterState({ select: (s) => s.location.pathname });
+  // Live test 17 Dec (A13): these queues showed no count in the menu.
+  const verifyQ = useVerifyQueue().data;
+  const partnerQ = usePartnerQueue().data;
+  const ownershipQ = useOwnershipQueue("declared").data;
+  const partnersWaiting = partnerQ?.filter(
+    (a) => a.status === "submitted" || a.status === "under_review",
+  ).length;
   const onReports = path.startsWith("/reports");
+  // Live test 17 Dec (A25): /account keeps the admin menu, with no admin section highlighted.
+  const offTab = onReports || path.startsWith("/account");
   const [adding, setAdding] = useState(false);
 
   const to = (t: AdminTab, label: string, icon: LucideIcon, n?: number): NavItem => ({
@@ -74,7 +86,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
     n,
     to: "/admin",
     search: t === "overview" ? {} : { tab: t },
-    active: !onReports && tab === t,
+    active: !offTab && tab === t,
   });
 
   return (
@@ -96,16 +108,16 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
             to("work", "Service Work Orders", Wrench),
             to("inventory", "Inventory", Layers),
             to("listings", "Listings", ListChecks, listings?.total),
-            to("verify", "Verify listings", ClipboardCheck),
+            to("verify", "Verify listings", ClipboardCheck, verifyQ?.length),
             to("permits", "Permits", FileBadge),
             to("proofs", "Proofs", Images, d?.proofsToVerify),
             to("allclear", "All Clear", BadgeCheck),
             to("monitoring", "Monitoring", ScanEye),
             to("issues", "Issues", CircleAlert, d?.openIssues),
             to("vendors", "Vendors", Store, kyc?.total),
-            to("partners", "Official Partners", ShieldCheck),
+            to("partners", "Official Partners", ShieldCheck, partnersWaiting),
             to("rates", "Rate Cards", IndianRupee),
-            to("ownership", "Site Ownership", MapPinned),
+            to("ownership", "Site Ownership", MapPinned, ownershipQ?.length),
           ],
         },
         {

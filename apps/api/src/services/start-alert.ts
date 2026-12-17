@@ -4,6 +4,7 @@ import { nextId } from "../lib/ids.js";
 import { withTransaction } from "../lib/tx.js";
 import { Booking } from "../models/booking.js";
 import { Campaign, Issue, ProofSchedule } from "../models/execution.js";
+import { markLiveOnInstallation } from "./execution.js";
 
 /**
  * F13: a booking turns Live only at its first accepted installation. When its start date has passed
@@ -17,7 +18,8 @@ export async function runStartWithoutInstall(today = todayIST()) {
     const campaign = await Campaign.findOne({ bookingId: b._id }).select("_id").lean();
     if (!campaign) continue;
     const installed = await ProofSchedule.exists({ campaignId: campaign._id, approvedSubmissionId: { $ne: null } });
-    if (installed) continue;
+    // A7: installed before this rule existed but still "confirmed" → Live now.
+    if (installed) { if (await markLiveOnInstallation(null, b._id, "Started with installation proof approved")) processed++; continue; }
     const already = await Issue.exists({ bookingId: b._id, category: "delayed_execution", raisedBy: "SYSTEM" });
     if (already) continue;
     const startDay = b.start.toISOString().slice(0, 10);

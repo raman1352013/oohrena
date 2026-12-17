@@ -112,12 +112,14 @@ export const leadCreateInput = z.object({
   city: z.string().trim().max(80).optional(),
   category: z.enum(CATEGORY_IDS).optional(),
   from: isoDate, to: isoDate,
-  qty: z.coerce.number().int().min(1).max(10000).default(1),
-  budget: z.coerce.number().positive("Budget must be more than 0").max(1e10).optional(),
+  qty: z.coerce.number({ error: "Enter a quantity" }).int("Enter a whole number").min(1, "Quantity must be at least 1").max(10000, "Quantity is too large").default(1),
+  budget: z.coerce.number({ error: "Enter a budget" }).positive("Budget must be more than 0").max(1e10).optional(),
   /** Optional when sites are chosen (they say what is wanted); needed for an open brief with no sites. */
   requirement: z.string().trim().max(3000).default(""),
 }).superRefine((v, ctx) => {
   const r = range.safeParse(v); if (!r.success) for (const i of r.error.issues) ctx.addIssue(i as never);
+  // Live test 17 Dec (P7 / C2): an inquiry can't start in the past.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v.from) && toDay(v.from) < toDay(todayIST())) ctx.addIssue({ code: "custom", path: ["from"], message: "Start date can't be in the past" });
   if (!v.inventoryIds.length && !v.city) ctx.addIssue({ code: "custom", path: ["city"], message: "Choose media items or tell us the city" });
   if (!v.inventoryIds.length && v.requirement.length < 10) ctx.addIssue({ code: "custom", path: ["requirement"], message: "Describe your requirement (at least 10 characters)" });
 });

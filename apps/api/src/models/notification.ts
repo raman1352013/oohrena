@@ -31,9 +31,18 @@ const notificationSchema = new Schema(
     providerRef: { type: String, default: null },
     error: { type: String, default: null },
     createdAt: { type: Date, default: () => new Date(), immutable: true },
+    /** G-15 retry: how many sends were tried, when, and when the next one is due (null = none). */
+    attempts: { type: Number, default: 1 },
+    lastAttemptAt: { type: Date, default: null },
+    nextAttemptAt: { type: Date, default: null },
+    attemptLog: { type: [{ _id: false, at: Date, ok: Boolean, error: { type: String, default: null } }], default: [] },
+    /** The rendered message, kept only while a retry is due; cleared once sent or given up. */
+    pendingSubject: { type: String, default: null },
+    pendingBody: { type: String, default: null },
   },
   { versionKey: false },
 );
+notificationSchema.index({ status: 1, nextAttemptAt: 1 });
 
 notificationSchema.index({ createdAt: -1 });
 notificationSchema.index({ event: 1, createdAt: -1 });

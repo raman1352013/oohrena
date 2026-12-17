@@ -41,6 +41,11 @@ export const NOTIFICATION_EVENTS = [
 ] as const;
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 
+/**
+ * G-15: messages carrying a sign-in link or code are never stored for a retry (the user asks again instead).
+ */
+export const NO_RETRY_EVENTS: readonly NotificationEvent[] = ["user.invited", "user.password_reset", "auth.mobile_otp", "auth.verify_email"];
+
 export const notificationTemplateInput = z.object({
   event: z.enum(NOTIFICATION_EVENTS),
   channel: z.enum(NOTIFICATION_CHANNELS),

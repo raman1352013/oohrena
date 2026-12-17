@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   ALL_CLEAR_STATUS_LABEL,
+  CLOSURE_D10_CHECKS,
   COST_PARTIES,
   CORRECTIVE_TYPES,
   FINAL_VERIFICATION_LABEL,
@@ -670,13 +671,19 @@ function ClosureSection({ campaignId }: { campaignId: string }) {
           </Btn>
         )}
       </div>
-      {v.checks.map((c) => (
-        <div key={c.key} className="flex flex-wrap items-center gap-2">
-          <Pill tone={c.ok ? "verified" : "danger"}>{c.ok ? "Done" : "Pending"}</Pill>
-          <span>{c.label}</span>
-          <span className="text-mute text-[12px]">{c.detail}</span>
-        </div>
-      ))}
+      {v.checks.map((c) => {
+        const n = CLOSURE_D10_CHECKS.indexOf(c.key);
+        return (
+          <div key={c.key} className="flex flex-wrap items-center gap-2">
+            <Pill tone={c.ok ? "verified" : "danger"}>{c.ok ? "Done" : "Pending"}</Pill>
+            <span className="font-mono text-[11px] text-mute">
+              {n >= 0 ? `D-10.${n + 1}` : "Also"}
+            </span>
+            <span>{c.label}</span>
+            <span className="text-mute text-[12px]">{c.detail}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

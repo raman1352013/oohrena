@@ -4,17 +4,35 @@ import { z } from "zod";
  * Campaign closure (Master Blueprint D-10): all required layers verified (Admin final verification), no open
  * mandatory exception, finance reconciled, a COMPLETE report issued, and client acceptance or the window elapsed.
  */
-export const CLOSURE_CHECKS = ["final_verification", "no_open_mandatory", "booking_completed", "finance_reconciled", "report_issued", "client_acceptance"] as const;
+export const CLOSURE_CHECKS = [
+  "final_verification", "no_open_mandatory", "booking_completed", "finance_reconciled", "report_issued", "client_acceptance",
+  "work_orders_completed", "proof_verified", "all_clear_verified", "monitoring_verified", "exceptions_resolved",
+] as const;
 export type ClosureCheck = (typeof CLOSURE_CHECKS)[number];
 
 export const CLOSURE_CHECK_LABEL: Record<ClosureCheck, string> = {
   final_verification: "Admin final verification",
+  /** Shown on closures recorded before 16 Dec 2026; `exceptions_resolved` replaced it (stricter: every exception). */
   no_open_mandatory: "No open mandatory exception",
   booking_completed: "Booking period completed",
   finance_reconciled: "Finance reconciled",
   report_issued: "Complete proof report issued",
   client_acceptance: "Client accepted (or window elapsed)",
+  work_orders_completed: "Work orders completed",
+  proof_verified: "Installation proof verified (every site)",
+  all_clear_verified: "All Clear verified (every site)",
+  monitoring_verified: "Independent monitoring verified (where required)",
+  exceptions_resolved: "Exceptions resolved",
 };
+
+/**
+ * Founder D-10 (13 Dec 2026): the eight closure conditions, in the Founder's order. The checklist shows these
+ * first, then the two older checks that still apply (Admin final verification, booking period completed).
+ */
+export const CLOSURE_D10_CHECKS: readonly ClosureCheck[] = [
+  "work_orders_completed", "proof_verified", "all_clear_verified", "monitoring_verified",
+  "exceptions_resolved", "finance_reconciled", "report_issued", "client_acceptance",
+];
 
 export const campaignCloseInput = z
   .object({ note: z.string().trim().max(1000).optional(), override: z.boolean().default(false), overrideReason: z.string().trim().max(1000).optional() })

@@ -1,4 +1,4 @@
-import type { NotificationChannel, NotificationEvent } from "@oohrena/shared";
+import { NO_RETRY_EVENTS, type NotificationChannel, type NotificationEvent } from "@oohrena/shared";
 import { nextId } from "../lib/ids.js";
 import { Notification, NotificationTemplate } from "../models/notification.js";
 import { User } from "../models/foundation.js";
@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 import type { Config } from "../config.js";
 import { logger } from "../lib/logger.js";
+import { getSetting } from "./settings.js";
 
 export interface NotificationProvider {
   send(channel: NotificationChannel, to: string, rendered: { subject: string; body: string }): Promise<{ providerRef: string }>;
@@ -357,6 +358,7 @@ export async function notify(
       let status: "queued" | "sent" | "failed" = "queued";
       let providerRef: string | null = null;
       let error: string | null = null;
+      const at = new Date();
 
       try {
         const res = await provider.send(t.channel, destination, { subject, body });
@@ -367,6 +369,8 @@ export async function notify(
         error = err instanceof Error ? err.message : String(err);
       }
 
+      // G-15: a failed send is tried again later, unless it carries a sign-in link or code.
+      const retry = status === "failed" && !NO_RETRY_EVENTS.includes(event) ? await retryDelayMs(1) : null;
       const doc = await Notification.create({
         _id: notificationId,
         notificationId,
@@ -379,13 +383,75 @@ export async function notify(
         sentAt: status === "sent" ? new Date() : null,
         providerRef,
         error,
+        attempts: 1,
+        lastAttemptAt: at,
+        attemptLog: [{ at, ok: status === "sent", error }],
+        nextAttemptAt: retry !== null ? new Date(at.getTime() + retry) : null,
+        pendingSubject: retry !== null ? subject : null,
+        pendingBody: retry !== null ? body : null,
       });
+      if (status === "failed") logger.warn({ notificationId, event, channel: t.channel, error, retryInMs: retry }, "notification send failed");
 
       createdNotifications.push(doc.toObject());
     }
   }
 
   return createdNotifications;
+}
+
+/** Wait before retry number `n` (1 = first retry), or null when no retry is left. */
+async function retryDelayMs(n: number): Promise<number | null> {
+  const minutes = (await getSetting("notifications.retry_minutes")) ?? [];
+  const m = minutes[n - 1];
+  return typeof m === "number" && m > 0 ? m * 60_000 : null;
+}
+
+/**
+ * G-15 retry job: sends failed notifications whose retry is due. Each row is claimed first (so two API instances
+ * never send it twice); a failure schedules the next retry, and after the last one the row stays "failed".
+ */
+export async function retryFailedNotifications(now = new Date()) {
+  const due = await Notification.find({ status: "failed", nextAttemptAt: { $ne: null, $lte: now } }).sort({ nextAttemptAt: 1 }).limit(100).lean();
+  let sent = 0;
+  let failed = 0;
+  for (const n of due) {
+    const claimed = await Notification.findOneAndUpdate(
+      { _id: n._id, status: "failed", nextAttemptAt: n.nextAttemptAt },
+      { $set: { nextAttemptAt: null } },
+      { returnDocument: "after" },
+    ).lean();
+    if (!claimed || !claimed.recipient || !claimed.pendingBody) continue;
+    const at = new Date();
+    const attempts = (claimed.attempts ?? 1) + 1;
+    try {
+      const res = await provider.send(claimed.channel as NotificationChannel, claimed.recipient, { subject: claimed.pendingSubject ?? "", body: claimed.pendingBody });
+      await Notification.updateOne(
+        { _id: n._id },
+        {
+          $set: { status: "sent", sentAt: at, providerRef: res.providerRef, error: null, attempts, lastAttemptAt: at, pendingSubject: null, pendingBody: null },
+          $push: { attemptLog: { at, ok: true, error: null } },
+        },
+      );
+      sent++;
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err.message : String(err);
+      const next = await retryDelayMs(attempts);
+      await Notification.updateOne(
+        { _id: n._id },
+        {
+          $set: {
+            error, attempts, lastAttemptAt: at,
+            nextAttemptAt: next !== null ? new Date(at.getTime() + next) : null,
+            ...(next === null ? { pendingSubject: null, pendingBody: null } : {}),
+          },
+          $push: { attemptLog: { at, ok: false, error } },
+        },
+      );
+      logger.warn({ notificationId: n._id, attempts, error, gaveUp: next === null }, "notification retry failed");
+      failed++;
+    }
+  }
+  return { processedCount: due.length, sent, failed };
 }
 
 /** Convenience helper to resolve User ids to Recipient objects */

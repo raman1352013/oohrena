@@ -5,6 +5,7 @@ import { Quote, WorkOrder } from "../models/booking.js";
 import { audit } from "../lib/audit.js";
 import { logger } from "../lib/logger.js";
 import { runAllClearSla } from "./all-clear.js";
+import { retryFailedNotifications } from "./notifications.js";
 import { expireHolds } from "./availability.js";
 import { runPermitExpiry } from "./permit.js";
 import { runReverification } from "./reverification.js";
@@ -224,6 +225,14 @@ export function registerDefaultJobs() {
     intervalMs: 60 * 60 * 1000,
     lockTtlMs: 10 * 60 * 1000,
     handler: () => runAllClearSla(),
+  });
+
+  // 5c. notification_retry: every 5 min, sends failed email / SMS again on the `notifications.retry_minutes` schedule (G-15)
+  registerJob({
+    name: "notification_retry",
+    intervalMs: 5 * 60 * 1000,
+    lockTtlMs: 4 * 60 * 1000,
+    handler: () => retryFailedNotifications(),
   });
 
   // 6. reconciliation: daily, verifies balances across payments and invoices

@@ -59,6 +59,8 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   // Permit expiry reminders (Blueprint §5.4, proposal 60/30/7 days before).
   "inventory.permit.reminder_days": [60, 30, 7] as number[],
   "dispute.window_days": 5,
+  // G-15: a failed email / SMS is sent again after these minutes (one retry per entry), then given up and logged.
+  "notifications.retry_minutes": [5, 30, 120] as number[],
 
   // Finance & Scoring
   "bank.payout_hold_h": 48,

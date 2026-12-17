@@ -147,6 +147,11 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
     permit.append("required", "false");
     await call(API, vendor, "PUT", `/vendors/me/inventory/${id}/permit`, permit);
     await call(API, vendor, "PUT", `/asset-ownership/me/${id}`, { ownerType: "self" });
+    // G-08: ownership document attached and the declaration verified before approval.
+    const doc = new FormData();
+    doc.append("file", file(Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"), "application/pdf"), "ownership.pdf");
+    await call(API, vendor, "POST", `/asset-ownership/me/${id}/documents`, doc);
+    await call(API, admin, "POST", `/asset-ownership/${id}/verify`, { result: "verified" });
     await call(API, vendor, "PUT", `/vendors/me/inventory/${id}/gps`, { source: "device", lat: l.lat, lng: l.lng, accuracyM: 8 });
     await call(API, vendor, "POST", `/vendors/me/inventory/${id}/submit`);
     await call(API, admin, "POST", `/admin/inventory/${id}/decision`, { decision: "approve", indicativePrice: l.price });

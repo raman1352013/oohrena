@@ -3,6 +3,7 @@ import { expect } from "vitest";
 import type { Express } from "express";
 import { bearer, panFor, vendorPayload } from "./helpers.js";
 import { Vendor } from "../src/models/foundation.js";
+import { AssetOwnership } from "../src/models/partner-network.js";
 
 export const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -31,7 +32,15 @@ export const listingBody = (o: Record<string, unknown> = {}) => ({
 export async function declareSite(app: Express, vendorToken: string, id: string) {
   expect((await request(app).put(`/api/v1/vendors/me/inventory/${id}/permit`).set(bearer(vendorToken)).field("required", "false")).status).toBe(200);
   expect((await request(app).put(`/api/v1/asset-ownership/me/${id}`).set(bearer(vendorToken)).send({ ownerType: "self" })).status).toBe(200);
+  await ownershipVerified(app, vendorToken, id);
   await captureGps(app, vendorToken, id);
+}
+
+/** G-08: the vendor attaches the ownership document and a verifier has verified the declaration. */
+export async function ownershipVerified(app: Express, vendorToken: string, id: string) {
+  const d = await request(app).post(`/api/v1/asset-ownership/me/${id}/documents`).set(bearer(vendorToken)).attach("file", PDF, { filename: "ownership.pdf", contentType: "application/pdf" });
+  expect(d.status, JSON.stringify(d.body)).toBe(201);
+  await AssetOwnership.updateOne({ _id: id }, { $set: { status: "verified", verifiedBy: "USR-FIXTURE", verifiedAt: new Date() } });
 }
 
 /** Vendor captures the site GPS on a device standing at the pin (V1.9), so no field check is needed. */

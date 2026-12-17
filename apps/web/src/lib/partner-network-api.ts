@@ -123,6 +123,19 @@ export function useDeclareOwnership() {
   });
 }
 
+/** G-08: vendor attaches an ownership / authorisation document (PDF, JPG, PNG). */
+export function useAttachOwnershipDoc() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ inventoryId, file }: { inventoryId: string; file: File }) => {
+      const f = new FormData();
+      f.append("file", file);
+      return api<AssetOwnershipItem>(`/asset-ownership/me/${inventoryId}/documents`, { form: f });
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: OWN }),
+  });
+}
+
 export const useOwnershipQueue = (status?: "declared" | "verified" | "rejected" | undefined) =>
   useQuery({
     queryKey: [...OWN, "queue", status ?? "all"],

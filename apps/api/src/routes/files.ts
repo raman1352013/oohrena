@@ -31,9 +31,12 @@ export function fileRoutes(cfg: Config) {
     if (!f) throw notFound("File not found");
     const u = req.user!;
     const isOwnerVendor = u.role === "vendor" && !!f.vendorId && f.vendorId === u.orgId;
-    const allowed = isOwnerVendor || u.role === "admin" || (u.role === "finance" && f.kind === "kyc_document");
+    // G-08: whoever reviews site ownership (verifier, ops, auditor) may open its documents; every view is logged.
+    const ownershipReviewer = f.kind === "ownership_document" && (u.role === "verifier" || u.role === "ops" || u.role === "auditor");
+    const allowed = isOwnerVendor || u.role === "admin" || (u.role === "finance" && f.kind === "kyc_document") || ownershipReviewer;
     if (!allowed) throw notFound("File not found");
     if (f.kind === "kyc_document") await audit(req, { action: "vendor.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
+    if (f.kind === "ownership_document") await audit(req, { action: "asset_ownership.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
     if (f.kind === "permit_document") await audit(req, { action: "permit.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
     res.setHeader("Content-Type", f.mime);
     res.setHeader("Cache-Control", "private, no-store");

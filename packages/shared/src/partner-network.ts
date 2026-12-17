@@ -189,6 +189,12 @@ export const ALL_CLEAR_PARTY_LABEL: Record<AllClearParty, string> = {
 };
 export const OWNERSHIP_STATUSES = ["declared", "verified", "rejected"] as const;
 export type OwnershipStatus = (typeof OWNERSHIP_STATUSES)[number];
+/**
+ * G-08 (Founder gap register, 13 Dec 2026): an ownership / authorisation document is uploaded with the declaration
+ * and checked before the declaration can be verified; a listing is approved only on a verified declaration.
+ */
+export const MAX_OWNERSHIP_DOCS = 5;
+export type OwnershipDocument = { fileId: string; uploadedAt: string };
 
 export const assetOwnershipInput = z
   .discriminatedUnion("ownerType", [
@@ -230,5 +236,7 @@ export type AssetOwnershipItem = {
   allClearVendorId: string | null;
   status: OwnershipStatus;
   note: string | null;
+  /** G-08: ownership / authorisation documents (encrypted). Verify needs at least one. */
+  documents: OwnershipDocument[];
   updatedAt: string;
 };

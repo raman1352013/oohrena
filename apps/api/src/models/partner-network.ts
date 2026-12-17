@@ -93,6 +93,11 @@ const assetOwnershipSchema = new Schema(
     verifiedBy: { type: String, default: null },
     verifiedAt: { type: Date, default: null },
     declaredBy: { type: String, required: true },
+    /** G-08: ownership / authorisation documents (StoredFile kind "ownership_document", encrypted at rest). */
+    documents: {
+      type: [{ _id: false, fileId: { type: String, required: true }, uploadedAt: { type: Date, required: true }, uploadedBy: { type: String, required: true } }],
+      default: [],
+    },
   },
   { collection: "asset_ownership", timestamps: true, versionKey: false },
 );

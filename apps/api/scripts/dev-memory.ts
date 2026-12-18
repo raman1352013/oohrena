@@ -33,7 +33,10 @@ const server = createApp(cfg).listen(cfg.PORT, () => {
   if (process.env.DEMO_DATA === "0") return;
   runDemoFlow(`http://localhost:${cfg.PORT}`, pw.data)
     .then(() => console.log("Demo data loaded."))
-    .catch((e) => console.error("Demo data failed to load:", e instanceof Error ? e.message : e));
+    .catch((e) => {
+      const code = (e as { cause?: { code?: string } }).cause?.code;
+      console.error("Demo data failed to load:", e instanceof Error ? `${e.message}${code ? ` (${code})` : ""}` : e);
+    });
 });
 const stop = async () => {
   server.close();

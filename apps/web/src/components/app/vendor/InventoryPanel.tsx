@@ -130,6 +130,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                 {
                   id: "listing",
                   header: "Listing",
+                  minWidth: 300,
                   accessorFn: (l) =>
                     `${l.title} ${l.inventoryId} ${l.categoryName} ${l.locality} ${l.city}`,
                   sortValue: (l) => l.title,
@@ -142,11 +143,9 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                         className="size-14 rounded-lg shrink-0"
                       />
                       <div className="min-w-0">
-                        <div className="font-semibold">{l.title}</div>
-                        <div className="text-mute text-[12px]">
-                          {l.categoryName} · {l.locality}, {l.city}
-                        </div>
-                        <div className="font-mono text-[11px] text-mute mt-0.5">
+                        <div className="font-semibold leading-snug line-clamp-2">{l.title}</div>
+                        <div className="text-mute text-[12px] truncate">{l.locality}</div>
+                        <div className="font-mono text-[11px] text-mute mt-0.5 whitespace-nowrap">
                           {l.inventoryId}
                           {l.photos.length === 0 ? (
                             <span className="font-sans text-destructive"> · No photo</span>
@@ -178,6 +177,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                   header: "City",
                   accessorKey: "city",
                   sortable: true,
+                  className: "whitespace-nowrap",
                   filterable: true,
                   filterOptions: Array.from(new Set(items.map((i) => i.city)))
                     .sort()
@@ -186,6 +186,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                 {
                   id: "rate",
                   header: "Your rate",
+                  align: "right",
                   accessorKey: "rate",
                   sortable: true,
                   className: "whitespace-nowrap",

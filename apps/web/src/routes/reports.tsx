@@ -137,6 +137,7 @@ function ClientReportsView() {
     {
       id: "total",
       header: "Total",
+      align: "right",
       accessorKey: "total",
       sortable: true,
       className: "font-semibold whitespace-nowrap",
@@ -424,6 +425,7 @@ function RevenueReportTab() {
                   {
                     id: "bookingValue",
                     header: "Value",
+                    align: "right",
                     accessorKey: "bookingValue",
                     sortable: true,
                     className: "tabular-nums",

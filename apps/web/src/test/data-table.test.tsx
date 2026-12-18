@@ -134,4 +134,25 @@ describe("DataTable", () => {
     const nextBtn = host.querySelector('button[aria-label="Next page"]') as HTMLButtonElement;
     expect(nextBtn.disabled).toBe(true);
   });
+
+  it("gives the first column a minimum width and right-aligns amounts and actions", () => {
+    const cols: ColumnDef<Row>[] = [
+      ...COLUMNS.slice(0, 2),
+      { ...COLUMNS[2]!, align: "right" },
+      { id: "actions", header: "", cell: () => <button>Edit</button> },
+    ];
+    act(() => {
+      root.render(<DataTable data={ROWS} columns={cols} keyExtractor={(r) => r.id} />);
+    });
+    const headers = Array.from(host.querySelectorAll("thead tr:first-child th"));
+    expect((headers[0] as HTMLElement).style.minWidth).toBe("260px");
+    expect((headers[1] as HTMLElement).style.minWidth).toBe("");
+    expect(headers[1]!.className).not.toContain("text-right");
+    expect(headers[2]!.className).toContain("text-right");
+    expect(headers[3]!.className).toContain("text-right");
+    expect(headers[3]!.className).toContain("whitespace-nowrap");
+    const firstRow = host.querySelectorAll("tbody tr")[0]!.querySelectorAll("td");
+    expect(firstRow[2]!.className).toContain("text-right");
+    expect((firstRow[0] as HTMLElement).style.minWidth).toBe("260px");
+  });
 });

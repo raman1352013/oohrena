@@ -392,6 +392,7 @@ function Bookings() {
     {
       id: "total",
       header: "Amount",
+      align: "right",
       accessorKey: "total",
       sortable: true,
       className: "font-semibold whitespace-nowrap",

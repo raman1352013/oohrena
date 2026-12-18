@@ -258,6 +258,7 @@ function PaymentList({
     {
       id: "amount",
       header: "Amount",
+      align: "right",
       accessorKey: "amount",
       sortable: true,
       className: "font-semibold whitespace-nowrap",

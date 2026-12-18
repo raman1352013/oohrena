@@ -35,7 +35,23 @@ export type ColumnDef<T> = {
   filterPlaceholder?: string | undefined;
   className?: string | undefined;
   headerClassName?: string | undefined;
+  /** Minimum width in px. The first column defaults to 260 so the main text isn't squeezed into a narrow strip. */
+  minWidth?: number | undefined;
+  /** "right" for amounts and the actions column. A column with id "actions" is right-aligned and never wraps. */
+  align?: "left" | "right" | undefined;
 };
+
+/** Shared column layout: width, alignment and wrapping, so every table in the app looks the same. */
+function colLayout<T>(col: ColumnDef<T>, index: number) {
+  const isActions = col.id === "actions";
+  const minWidth = col.minWidth ?? (index === 0 && !isActions ? 260 : undefined);
+  const right = col.align === "right" || isActions;
+  return {
+    right,
+    style: minWidth ? { minWidth } : undefined,
+    cls: cn(right && "text-right", isActions && "whitespace-nowrap w-px"),
+  };
+}
 
 export type DataTableProps<T> = {
   data: T[];
@@ -534,8 +550,9 @@ export function DataTable<T>({
             <div className={cn("overflow-x-auto", mobileCard ? "hidden sm:block" : "")}>
               <table className={cn("w-full text-left text-[13px]", tableClassName)}>
                 <thead>
-                  <tr className="border-b border-line bg-canvas/40 text-[12px] font-medium text-mute">
-                    {columns.map((col) => {
+                  <tr className="border-b border-line bg-canvas/60 text-[11px] font-semibold uppercase tracking-wide text-mute">
+                    {columns.map((col, ci) => {
+                      const lay = colLayout(col, ci);
                       const isSorted = sortKey === col.id;
                       const HeaderContent =
                         typeof col.header === "function"
@@ -545,15 +562,22 @@ export function DataTable<T>({
                       return (
                         <th
                           key={col.id}
+                          style={lay.style}
                           className={cn(
-                            "px-4 py-3 font-normal whitespace-nowrap",
+                            "px-4 py-2.5 whitespace-nowrap",
+                            lay.cls,
                             col.sortable &&
                               "cursor-pointer select-none transition-colors hover:text-ink hover:bg-canvas/80",
                             col.headerClassName,
                           )}
                           onClick={() => handleSort(col)}
                         >
-                          <div className="inline-flex items-center gap-1.5">
+                          <div
+                            className={cn(
+                              "inline-flex items-center gap-1.5",
+                              lay.right && "justify-end",
+                            )}
+                          >
                             <span>{HeaderContent}</span>
                             {col.sortable && (
                               <span className="text-mute/70">
@@ -574,7 +598,7 @@ export function DataTable<T>({
 
                   {/* Inline Per-Column Filter Row */}
                   {inlineColsActive && (
-                    <tr className="border-b border-line bg-canvas/70">
+                    <tr className="border-b border-line bg-canvas/40">
                       {columns.map((col) => {
                         const canFilter =
                           col.filterable !== false &&
@@ -589,7 +613,7 @@ export function DataTable<T>({
                                 aria-label={`Filter ${typeof col.header === "string" ? col.header : col.id}`}
                                 value={filters[col.id] || ""}
                                 onChange={(e) => handleFilterChange(col.id, e.target.value)}
-                                className="h-7 w-full min-w-[90px] rounded border border-line bg-card px-2 text-[11px] text-ink focus:border-navy focus:outline-none"
+                                className="h-7 w-full min-w-[72px] rounded border border-line bg-card px-2 text-[11px] font-normal normal-case tracking-normal text-ink focus:border-navy focus:outline-none"
                               >
                                 <option value="">All</option>
                                 {opts.map((opt) => (
@@ -608,7 +632,7 @@ export function DataTable<T>({
                                   col.filterPlaceholder ??
                                   `Filter ${typeof col.header === "string" && col.header ? col.header.toLowerCase() : "column"}...`
                                 }
-                                className="h-7 w-full min-w-[90px] rounded border border-line bg-card px-2 text-[11px] text-ink placeholder:text-mute/70 focus:border-navy focus:outline-none"
+                                className="h-7 w-full min-w-[72px] rounded border border-line bg-card px-2 text-[11px] font-normal normal-case tracking-normal text-ink placeholder:text-mute/70 focus:border-navy focus:outline-none"
                               />
                             )}
                           </th>
@@ -621,9 +645,10 @@ export function DataTable<T>({
                   {paginatedData.map((row, idx) => (
                     <tr
                       key={keyExtractor(row, startIndex + idx)}
-                      className="align-middle hover:bg-canvas/50 transition-colors"
+                      className="hover:bg-canvas/50 transition-colors"
                     >
-                      {columns.map((col) => {
+                      {columns.map((col, ci) => {
+                        const lay = colLayout(col, ci);
                         let cellContent: ReactNode;
                         if (col.cell) {
                           cellContent = col.cell(row, startIndex + idx);
@@ -636,7 +661,11 @@ export function DataTable<T>({
                         }
 
                         return (
-                          <td key={col.id} className={cn("px-4 py-3 align-top", col.className)}>
+                          <td
+                            key={col.id}
+                            style={lay.style}
+                            className={cn("px-4 py-3 align-middle", lay.cls, col.className)}
+                          >
                             {cellContent}
                           </td>
                         );

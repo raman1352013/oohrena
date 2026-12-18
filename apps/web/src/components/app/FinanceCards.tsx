@@ -42,6 +42,7 @@ export function ClientPayments() {
     {
       id: "total",
       header: "Total",
+      align: "right",
       accessorKey: "total",
       sortable: true,
       className: "font-semibold whitespace-nowrap",
@@ -88,6 +89,7 @@ export function ClientPayments() {
     {
       id: "amount",
       header: "Amount",
+      align: "right",
       accessorKey: "amount",
       sortable: true,
       className: "font-semibold whitespace-nowrap",
@@ -177,6 +179,7 @@ export function VendorPayables() {
     {
       id: "paid",
       header: "Paid",
+      align: "right",
       accessorKey: "paid",
       sortable: true,
       className: "tabular-nums whitespace-nowrap",
@@ -185,6 +188,7 @@ export function VendorPayables() {
     {
       id: "balance",
       header: "Balance",
+      align: "right",
       accessorKey: "balance",
       sortable: true,
       className: "font-semibold tabular-nums whitespace-nowrap",
@@ -241,6 +245,7 @@ export function VendorPayables() {
     {
       id: "amount",
       header: "Amount",
+      align: "right",
       accessorKey: "amount",
       sortable: true,
       className: "font-semibold whitespace-nowrap",

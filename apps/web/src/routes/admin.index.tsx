@@ -13,7 +13,7 @@ import {
   Inbox as InboxIcon,
 } from "lucide-react";
 import type { LeadStatus } from "@oohrena/shared";
-import { dayRange, fmtDate, inr } from "@/lib/format";
+import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
 import {
   useAdminBookings,
   useAwaitingBookings,
@@ -378,6 +378,7 @@ function Bookings() {
     {
       id: "sites",
       header: "Sites",
+      minWidth: 220,
       accessorFn: (x) => x.items.map((i) => i.title).join(", "),
       sortable: true,
     },
@@ -471,9 +472,9 @@ function AwaitingBookings() {
             {inr(x.total)} · {x.sites} {x.sites === 1 ? "site" : "sites"}
           </span>
           {x.pastValidity ? (
-            <Pill tone="danger">Validity ended {x.validUntil}</Pill>
+            <Pill tone="danger">Validity ended {fmtDay(x.validUntil)}</Pill>
           ) : (
-            <Pill>Valid until {x.validUntil}</Pill>
+            <Pill>Valid until {fmtDay(x.validUntil)}</Pill>
           )}
           <Btn
             variant="dark"

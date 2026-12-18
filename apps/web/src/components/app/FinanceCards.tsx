@@ -1,4 +1,4 @@
-import { inr } from "@/lib/format";
+import { fmtDay, inr } from "@/lib/format";
 import { useBookingPaymentStatus, useMyPayables, useMyPayments } from "@/lib/finance-api";
 import { KCard, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
@@ -27,7 +27,8 @@ export function ClientPayments() {
           <div className="font-medium">Booking {i.bookingId}</div>
           <div className="text-[12px] text-mute">
             Subtotal {inr(i.subtotal)} · fee {inr(i.serviceFee)} · CGST {inr(i.cgst)} · SGST{" "}
-            {inr(i.sgst)} · advance {i.advancePct}% = {inr(i.advanceAmount)} · due {i.dueDate}
+            {inr(i.sgst)} · advance {i.advancePct}% = {inr(i.advanceAmount)} · due{" "}
+            {fmtDay(i.dueDate)}
           </div>
         </div>
       ),

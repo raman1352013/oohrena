@@ -18,7 +18,7 @@ import {
   type ProofFlag,
 } from "@oohrena/shared";
 import { ApiError, assetUrl } from "@/lib/api";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtDay } from "@/lib/format";
 import { getPosition } from "@/lib/execution-api";
 import { useAllClearActions, useAllClears, type AllClearView } from "@/lib/all-clear-api";
 import { Field, FormError } from "@/components/app/AuthShell";
@@ -181,7 +181,7 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
           <Pill tone="danger">Late</Pill>
         )}
         <span className="text-mute">
-          {t.installedOn ? `installed ${t.installedOn} · ` : ""}due {t.dueDate}
+          {t.installedOn ? `installed ${fmtDay(t.installedOn)} · ` : ""}due {fmtDay(t.dueDate)}
         </span>
         {t.issueId && <span className="font-mono text-[12px] text-destructive">{t.issueId}</span>}
         {audience === "staff" && ALL_CLEAR_DEADLINE_OPEN.includes(t.status) && (
@@ -314,6 +314,14 @@ function SendForm({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<{ message?: string | undefined; fields: Errs }>({ fields: {} });
   const id = t.allClearId;
+  // A field's error goes away as soon as it is fixed, not only on the next Send (local test 18 Dec).
+  const fix = (k: keyof Errs) =>
+    setErr((e) => {
+      if (!e.fields[k]) return e;
+      const fields = { ...e.fields };
+      delete fields[k];
+      return { ...e, fields };
+    });
 
   async function send() {
     const fields: Errs = {};
@@ -369,7 +377,10 @@ function SendForm({
           accept="image/jpeg,image/png,image/webp"
           disabled={busy}
           className="block w-full text-[12px]"
-          onChange={(e) => setPhotos(Array.from(e.target.files ?? []).slice(0, 10))}
+          onChange={(e) => {
+            setPhotos(Array.from(e.target.files ?? []).slice(0, 10));
+            fix("photos");
+          }}
         />
         {photos.length > 0 && <div className="text-[12px] text-mute">{photos.length} selected</div>}
         {err.fields.photos?.[0] && (
@@ -397,7 +408,10 @@ function SendForm({
           id={`${id}-remarks`}
           value={remarks}
           disabled={busy}
-          onChange={(e) => setRemarks(e.target.value)}
+          onChange={(e) => {
+            setRemarks(e.target.value);
+            fix("remarks");
+          }}
         />
         {err.fields.remarks?.[0] && (
           <p className="text-[12px] text-destructive">{err.fields.remarks[0]}</p>
@@ -408,7 +422,10 @@ function SendForm({
         label={audience === "staff" ? "Owner's name" : "Your name"}
         value={name}
         error={err.fields.declarantName?.[0]}
-        onChange={(e) => setName(e.target.value)}
+        onChange={(e) => {
+          setName(e.target.value);
+          fix("declarantName");
+        }}
       />
       {audience === "staff" && (
         <Field
@@ -416,7 +433,10 @@ function SendForm({
           label="Reason for recording (owner not on OOHRENA)"
           value={onBehalf}
           error={err.fields.onBehalfReason?.[0]}
-          onChange={(e) => setOnBehalf(e.target.value)}
+          onChange={(e) => {
+            setOnBehalf(e.target.value);
+            fix("onBehalfReason");
+          }}
         />
       )}
       <label className="flex items-center gap-2">
@@ -424,7 +444,10 @@ function SendForm({
           type="checkbox"
           checked={declared}
           disabled={busy}
-          onChange={(e) => setDeclared(e.target.checked)}
+          onChange={(e) => {
+            setDeclared(e.target.checked);
+            fix("declaration");
+          }}
         />
         These photos were taken at the site after installation and the checklist is true.
       </label>

@@ -323,8 +323,11 @@ export function Notice({
 export function Row({ k, v }: { k: ReactNode; v: ReactNode }) {
   return (
     <div className="flex justify-between gap-4 py-2 text-[13px]">
-      <span className="text-mute">{k}</span>
-      <span className="text-ink font-medium text-right">{v}</span>
+      <span className="text-mute shrink-0">{k}</span>
+      {/* Long values (email, IDs) wrap inside the card instead of pushing out of it. */}
+      <span className="text-ink font-medium text-right min-w-0 break-words [overflow-wrap:anywhere]">
+        {v}
+      </span>
     </div>
   );
 }

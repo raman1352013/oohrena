@@ -43,6 +43,13 @@ const siteLine = (l: MyLead) => {
   return `${first.title ?? "Site"} · ${first.inventoryId}${more > 0 ? ` and ${more} more` : ""}`;
 };
 
+function splitCities(city: string | null | undefined): string[] {
+  return (city ?? "")
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+}
+
 export function ClientHeading() {
   const { data: user } = useSession();
   const me = useQuery({
@@ -97,11 +104,14 @@ export function MyInquiries() {
       accessorKey: "city",
       sortable: true,
       filterable: true,
-      filterOptions: Array.from(
-        new Set(rows.map((r) => r.city).filter((x): x is string => Boolean(x))),
-      )
+      // A multi-site inquiry's city is "Gurugram, Bengaluru": offer each city once and match any of them.
+      filterOptions: Array.from(new Set(rows.flatMap((r) => splitCities(r.city))))
         .sort()
         .map((c) => ({ label: c, value: c })),
+      filterFn: (l, v) => {
+        const q = v.trim().toLowerCase();
+        return splitCities(l.city).some((c) => c.toLowerCase().includes(q));
+      },
     },
     {
       id: "dates",

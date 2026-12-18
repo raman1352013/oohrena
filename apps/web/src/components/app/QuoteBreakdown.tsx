@@ -5,7 +5,7 @@ import {
   type QuoteStatus,
   type RateUnit,
 } from "@oohrena/shared";
-import { dayRange, inr, inrRate } from "@/lib/format";
+import { dayRange, fmtDay, inr, inrRate } from "@/lib/format";
 import type { QuoteView } from "@/lib/deals-api";
 import { Pill } from "@/components/app/kit";
 
@@ -166,7 +166,7 @@ export function QuoteBreakdown({ q, showCost }: { q: QuoteView; showCost?: boole
           </div>
         )}
         <div className="text-[11px] text-mute">
-          Valid until {q.validUntil}. Amounts are rounded to the nearest rupee.
+          Valid until {fmtDay(q.validUntil)}. Amounts are rounded to the nearest rupee.
         </div>
       </div>
     </div>

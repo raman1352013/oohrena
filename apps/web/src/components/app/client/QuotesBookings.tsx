@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { cancellationFor, todayIST } from "@oohrena/shared";
-import { dayRange, fmtDate, inr } from "@/lib/format";
+import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 import { ask } from "@/components/app/ask";
 import {
@@ -52,6 +52,7 @@ export function MyQuotations() {
     {
       id: "sites",
       header: "Sites",
+      minWidth: 220,
       accessorFn: (q) => `${q.items.map((i) => i.title).join(", ")} ${q.leadId}`,
       sortable: true,
       cell: (q) => (
@@ -76,6 +77,7 @@ export function MyQuotations() {
       accessorKey: "validUntil",
       sortable: true,
       className: "text-mute text-[12px] whitespace-nowrap",
+      cell: (q) => fmtDay(q.validUntil),
     },
     {
       id: "status",
@@ -286,13 +288,13 @@ function QuoteDialog({
                 </DialogFooter>
               ))}
             {q.data.status === "expired" && (
-              <p className="text-[13px] text-destructive">Expired on {q.data.validUntil}</p>
+              <p className="text-[13px] text-destructive">Expired on {fmtDay(q.data.validUntil)}</p>
             )}
             {/* Live test 17 Dec (C1): after approval the client saw nothing next. */}
             {q.data.status === "approved" && (
               <Notice>
                 {q.data.validUntil < new Date().toISOString().slice(0, 10)
-                  ? `Approved. The quote's validity ended on ${q.data.validUntil}; OOHRENA will confirm new dates or send a revised quote.`
+                  ? `Approved. The quote's validity ended on ${fmtDay(q.data.validUntil)}; OOHRENA will confirm new dates or send a revised quote.`
                   : "Approved. OOHRENA is confirming the booking; it appears under Bookings with its invoice."}
               </Notice>
             )}

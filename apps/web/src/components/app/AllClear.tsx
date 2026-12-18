@@ -303,7 +303,8 @@ function SendForm({
 }) {
   const act = useAllClearActions();
   const [checks, setChecks] = useState<Record<AllClearCheck, boolean>>(
-    Object.fromEntries(ALL_CLEAR_CHECKS.map((k) => [k, true])) as Record<AllClearCheck, boolean>,
+    // Owner decision D18 (18 Dec 2026): nothing pre-ticked — the sender ticks each item they checked at the site.
+    Object.fromEntries(ALL_CLEAR_CHECKS.map((k) => [k, false])) as Record<AllClearCheck, boolean>,
   );
   const [photos, setPhotos] = useState<File[]>([]);
   const [name, setName] = useState("");
@@ -330,7 +331,9 @@ function SendForm({
       fields.photos = ["Each photo must be 25 MB or smaller"];
     if (name.trim().length < 2) fields.declarantName = ["Enter your name"];
     if (ALL_CLEAR_CHECKS.some((k) => !checks[k]) && remarks.trim().length < 10)
-      fields.remarks = ["Describe the problem (at least 10 characters)"];
+      fields.remarks = [
+        "Tick every item you checked at the site, or describe the problem (at least 10 characters)",
+      ];
     if (audience === "staff" && onBehalf.trim().length < 5)
       fields.onBehalfReason = ["Give a reason (at least 5 characters)"];
     if (!declared) fields.declaration = ["Confirm the declaration"];
@@ -388,6 +391,7 @@ function SendForm({
         )}
       </div>
       <div className="grid gap-1.5">
+        <p className="text-[12px] text-mute">Tick each item you checked at the site.</p>
         {ALL_CLEAR_CHECKS.map((k) => (
           <label key={k} className="flex items-center gap-2">
             <input

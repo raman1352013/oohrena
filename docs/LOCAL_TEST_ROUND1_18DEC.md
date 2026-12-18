@@ -44,7 +44,7 @@ Test: `data-table.test.tsx` me min width, status labels aur right-align ke cases
 
 ## Sawaal owner ke liye (code nahi badla)
 
-1. **All Clear checklist pehle se ticked aata hai** ("No damage", "No dispute pending" waghera). Vendor bina dekhe bhej sakta hai. Kya default khaali rakhna chahiye taaki vendor har item khud tick kare? (Suggestion: haan.)
+1. **[Decided 18 Dec: khaali rakho — D18, built]** **All Clear checklist pehle se ticked aata hai** ("No damage", "No dispute pending" waghera). Vendor bina dekhe bhej sakta hai. Kya default khaali rakhna chahiye taaki vendor har item khud tick kare? (Suggestion: haan.)
 2. **Campaign start se pehle booking "Live"** — demo me BK-2026-000001 ki dates 1 Jan 2027 se hain, par installation proof approve hote hi (17 Dec ka A7 fix) booking "Live" dikhti hai. Kya "Live" sirf start date se hona chahiye, aur usse pehle "Installed"? (Suggestion: start date se Live.)
 
 ## Chhote, abhi nahi kiye

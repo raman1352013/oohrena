@@ -35,16 +35,16 @@ export type ColumnDef<T> = {
   filterPlaceholder?: string | undefined;
   className?: string | undefined;
   headerClassName?: string | undefined;
-  /** Minimum width in px. The first column defaults to 260 so the main text isn't squeezed into a narrow strip. */
+  /** Minimum width in px, for a column whose main text must not be squeezed (e.g. a listing title). */
   minWidth?: number | undefined;
   /** "right" for amounts and the actions column. A column with id "actions" is right-aligned and never wraps. */
   align?: "left" | "right" | undefined;
 };
 
 /** Shared column layout: width, alignment and wrapping, so every table in the app looks the same. */
-function colLayout<T>(col: ColumnDef<T>, index: number) {
+function colLayout<T>(col: ColumnDef<T>) {
   const isActions = col.id === "actions";
-  const minWidth = col.minWidth ?? (index === 0 && !isActions ? 260 : undefined);
+  const minWidth = col.minWidth;
   const right = col.align === "right" || isActions;
   return {
     right,
@@ -83,6 +83,13 @@ function readRaw<T>(col: ColumnDef<T>, row: T): unknown {
   if (col.accessorFn) return col.accessorFn(row);
   if (col.accessorKey) return row[col.accessorKey];
   return undefined;
+}
+
+/** "under_review" → "Under review": auto-built filter options show status codes like the pills do. */
+function optionLabel(v: string): string {
+  if (!/^[a-z][a-z0-9_]*$/.test(v)) return v;
+  const words = v.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function readFilterRaw<T>(col: ColumnDef<T>, row: T): unknown {
@@ -152,7 +159,9 @@ export function DataTable<T>({
       if (unique.size > 0) {
         map.set(
           col.id,
-          [...unique].sort((a, b) => a.localeCompare(b)).map((v) => ({ label: v, value: v })),
+          [...unique]
+            .sort((a, b) => a.localeCompare(b))
+            .map((v) => ({ label: optionLabel(v), value: v })),
         );
       }
     }
@@ -551,8 +560,8 @@ export function DataTable<T>({
               <table className={cn("w-full text-left text-[13px]", tableClassName)}>
                 <thead>
                   <tr className="border-b border-line bg-canvas/60 text-[11px] font-semibold uppercase tracking-wide text-mute">
-                    {columns.map((col, ci) => {
-                      const lay = colLayout(col, ci);
+                    {columns.map((col) => {
+                      const lay = colLayout(col);
                       const isSorted = sortKey === col.id;
                       const HeaderContent =
                         typeof col.header === "function"
@@ -647,8 +656,8 @@ export function DataTable<T>({
                       key={keyExtractor(row, startIndex + idx)}
                       className="hover:bg-canvas/50 transition-colors"
                     >
-                      {columns.map((col, ci) => {
-                        const lay = colLayout(col, ci);
+                      {columns.map((col) => {
+                        const lay = colLayout(col);
                         let cellContent: ReactNode;
                         if (col.cell) {
                           cellContent = col.cell(row, startIndex + idx);

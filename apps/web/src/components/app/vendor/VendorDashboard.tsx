@@ -232,8 +232,9 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
           {sites.length === 0 ? (
             <Empty title="No sites" />
           ) : (
-            <div className="flex items-center gap-6">
-              <div className="relative w-40 h-40 shrink-0">
+            // The legend moves under the donut when the card is narrow (local test 18 Dec).
+            <div className="flex flex-wrap items-center gap-6">
+              <div className="relative size-32 sm:size-40 shrink-0">
                 <ResponsiveContainer>
                   <PieChart>
                     <Pie
@@ -258,7 +259,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
                   </div>
                 </div>
               </div>
-              <ul className="space-y-2.5 text-[13px] flex-1">
+              <ul className="space-y-2.5 text-[13px] flex-1 min-w-[200px]">
                 {donut.map((d) => {
                   const pct = sites.length ? Math.round((d.value / sites.length) * 100) : 0;
                   return (
@@ -269,7 +270,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
                       />
                       <span className="flex-1">{d.name}</span>
                       <span className="tabular-nums font-semibold">{d.value}</span>
-                      <span className="tabular-nums text-[12px] text-mute w-10 text-right">
+                      <span className="tabular-nums text-[12px] text-mute min-w-10 shrink-0 text-right">
                         {pct}%
                       </span>
                     </li>
@@ -284,13 +285,24 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
           {byFormat.length === 0 ? (
             <Empty title="No sites" />
           ) : (
-            <div className="h-44">
+            // Horizontal bars: long format names ("Mobile LED van") stay readable at any width.
+            <div style={{ height: Math.max(176, byFormat.length * 30 + 24) }}>
               <ResponsiveContainer>
-                <BarChart data={byFormat} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <BarChart
+                  data={byFormat}
+                  layout="vertical"
+                  margin={{ top: 4, right: 16, left: 0, bottom: 0 }}
+                >
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    width={110}
+                    interval={0}
+                    tick={{ fontSize: 11 }}
+                  />
                   <Tooltip cursor={{ fill: "var(--muted)" }} />
-                  <Bar dataKey="count" name="Sites" radius={[4, 4, 0, 0]} maxBarSize={42}>
+                  <Bar dataKey="count" name="Sites" radius={[0, 4, 4, 0]} maxBarSize={22}>
                     {byFormat.map((f, i) => (
                       <Cell key={f.name} fill={FORMAT_COLORS[i % FORMAT_COLORS.length]} />
                     ))}

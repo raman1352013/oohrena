@@ -79,7 +79,9 @@ const PAY_TONE: Record<PaymentStatus, "hold" | "verified" | "danger"> = {
 
 function FinancePage() {
   const ov = useFinanceOverview();
-  const { tab = "queue" } = Route.useSearch();
+  const search = Route.useSearch();
+  // An unknown ?tab= (old link, typo) opens the default list, never an empty page (local test 18 Dec).
+  const tab: Tab = search.tab && FINANCE_TABS.includes(search.tab) ? search.tab : "queue";
   const navigate = useNavigate();
   // Each number opens the list behind it (test report 14 Dec).
   const open = (t: Tab) => () =>

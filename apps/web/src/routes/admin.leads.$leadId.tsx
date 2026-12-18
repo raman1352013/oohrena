@@ -289,8 +289,10 @@ function AssignCard({ l }: { l: LeadDetail }) {
             const v = l.vendors.find((x) => x.vendorId === a.vendorId);
             return (
               <div key={a.vendorId} className="flex items-center gap-2">
-                <Pill tone="verified">Assigned</Pill>
-                <span className="flex-1">
+                <Pill tone="verified" className="shrink-0">
+                  Assigned
+                </Pill>
+                <span className="flex-1 min-w-0">
                   {v?.legalName ?? a.vendorId}{" "}
                   <span className="font-mono text-[11px] text-mute">{a.vendorId}</span>
                 </span>
@@ -332,7 +334,7 @@ function AssignCard({ l }: { l: LeadDetail }) {
               onChange={(e) => setVid(e.target.value.toUpperCase())}
               placeholder="Vendor ID"
               aria-label="Vendor ID"
-              className="flex-1 h-8 rounded-md border border-line px-2 text-[12px]"
+              className="flex-1 min-w-0 h-8 rounded-md border border-line px-2 text-[12px]"
             />
             <Btn
               variant="secondary"

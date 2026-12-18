@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ISSUE_STATUSES, PROOF_TYPE_LABEL, type IssueStatus } from "@oohrena/shared";
-import { fmtDate, selectCls } from "@/lib/format";
+import { fmtDate, fmtDay, selectCls } from "@/lib/format";
 import {
   useAdminExecution,
   useInstallationQueue,
@@ -134,7 +134,7 @@ export function ProofQueue() {
               <span className="font-mono text-[12px]">{s.workOrderId}</span>
               <span className="font-mono text-[12px] text-mute">{s.inventoryId}</span>
               <span>{PROOF_TYPE_LABEL[s.type]}</span>
-              <span className="text-destructive">due {s.dueDate}</span>
+              <span className="text-destructive">due {fmtDay(s.dueDate)}</span>
               <Pill>
                 {s.status === "rejected" ? "rejected, awaiting re-upload" : "not uploaded"}
               </Pill>

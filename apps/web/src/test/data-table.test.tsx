@@ -135,9 +135,10 @@ describe("DataTable", () => {
     expect(nextBtn.disabled).toBe(true);
   });
 
-  it("gives the first column a minimum width and right-aligns amounts and actions", () => {
+  it("applies a column's minimum width, labels status codes and right-aligns amounts and actions", () => {
     const cols: ColumnDef<Row>[] = [
-      ...COLUMNS.slice(0, 2),
+      { ...COLUMNS[0]!, minWidth: 260 },
+      COLUMNS[1]!,
       { ...COLUMNS[2]!, align: "right" },
       { id: "actions", header: "", cell: () => <button>Edit</button> },
     ];
@@ -152,7 +153,27 @@ describe("DataTable", () => {
     expect(headers[3]!.className).toContain("text-right");
     expect(headers[3]!.className).toContain("whitespace-nowrap");
     const firstRow = host.querySelectorAll("tbody tr")[0]!.querySelectorAll("td");
+    expect((firstRow[1] as HTMLElement).style.minWidth).toBe("");
     expect(firstRow[2]!.className).toContain("text-right");
     expect((firstRow[0] as HTMLElement).style.minWidth).toBe("260px");
+  });
+
+  it("shows auto-built filter options for status codes as words", () => {
+    type S = { id: string; status: string };
+    act(() => {
+      root.render(
+        <DataTable<S>
+          data={[
+            { id: "a", status: "under_review" },
+            { id: "b", status: "live" },
+          ]}
+          columns={[{ id: "status", header: "Status", accessorKey: "status", filterable: true }]}
+          keyExtractor={(r) => r.id}
+        />,
+      );
+    });
+    const opts = Array.from(host.querySelectorAll("option")).map((o) => [o.value, o.textContent]);
+    expect(opts).toContainEqual(["under_review", "Under review"]);
+    expect(opts).toContainEqual(["live", "Live"]);
   });
 });

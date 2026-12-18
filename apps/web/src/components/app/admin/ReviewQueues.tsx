@@ -768,6 +768,7 @@ export function ListingReviewQueue({
     {
       id: "rate",
       header: "Rate",
+      align: "right",
       accessorKey: "rate",
       sortable: true,
       className: "whitespace-nowrap text-[12px]",

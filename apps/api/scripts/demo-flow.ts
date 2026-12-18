@@ -16,7 +16,17 @@ async function call(API: string, token: string | null, method: string, path: str
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
   }
-  const res = await fetch(API + path, { method, headers, body: payload });
+  // The demo runs in the API's own process: building the PNGs blocks it for a few seconds, the server then drops
+  // the idle keep-alive socket while fetch reuses it ("fetch failed"). One retry on a fresh connection is safe —
+  // the request never reached the server.
+  let res: Response;
+  try {
+    res = await fetch(API + path, { method, headers, body: payload });
+  } catch (e) {
+    const code = (e as { cause?: { code?: string } }).cause?.code ?? "";
+    if (!(e instanceof TypeError) || !/UND_ERR_SOCKET|ECONNRESET|EPIPE|UND_ERR_CLOSED/.test(code)) throw e;
+    res = await fetch(API + path, { method, headers: { ...headers, connection: "close" }, body: payload });
+  }
   const text = await res.text();
   const json = text ? JSON.parse(text) : {};
   if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${text.slice(0, 400)}`);

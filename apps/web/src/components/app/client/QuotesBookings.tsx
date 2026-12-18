@@ -64,6 +64,7 @@ export function MyQuotations() {
     {
       id: "total",
       header: "Total",
+      align: "right",
       accessorKey: "total",
       sortable: true,
       className: "font-semibold whitespace-nowrap",
@@ -389,6 +390,7 @@ export function MyBookings() {
     {
       id: "total",
       header: "Total",
+      align: "right",
       accessorKey: "total",
       sortable: true,
       className: "font-semibold whitespace-nowrap",

@@ -318,12 +318,18 @@ export function authRoutes(cfg: Config, authLimiter: import("express").RequestHa
 
   /** Reset password using single-use hashed token. */
   r.post("/reset-password", authLimiter, validateBody(resetPasswordInput), async (req, res) => {
-    const { token, password } = req.body as { token: string; password: string };
+    const { token, password, acceptTerms } = req.body as { token: string; password: string; acceptTerms?: boolean };
     const user = await User.findOne({
       passwordResetTokenHash: hashToken(token),
       passwordResetExpiresAt: { $gt: new Date() },
     });
     if (!user) throw badRequest("Invalid or expired password reset token");
+    // An account a colleague made for a vendor or client: the person accepts the policies here, nobody does it for them.
+    if (["vendor", "client"].includes(user.role) && !(await Consent.exists({ userId: user._id, document: "terms_of_use" }))) {
+      if (!acceptTerms) throw new AppError(409, "CONSENT_REQUIRED", "Accept the policies to continue", { fieldErrors: { acceptTerms: ["Accept the policies to continue"] } });
+      await Consent.create(consentDocs(user._id, req.ip));
+      await audit(req, { action: "consent.accept", entity: "user", entityId: user._id, after: { documents: CONSENT_DOCUMENTS, version: CURRENT_CONSENT_VERSION }, userId: user._id, role: user.role });
+    }
 
     const passwordHash = await hashPassword(cfg, password);
     await User.updateOne(

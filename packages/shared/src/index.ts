@@ -31,3 +31,6 @@ export * from "./permit";
 export * from "./site-gps";
 export * from "./closure";
 export * from "./management";
+export * from "./employees";
+export * from "./tasks";
+export * from "./crm";

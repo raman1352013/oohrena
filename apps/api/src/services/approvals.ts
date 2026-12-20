@@ -28,6 +28,8 @@ export type ApprovalDraft = {
   permission: Permission;
   /** People who may not decide this one even with the permission (they made the request). */
   notBy?: (string | null | undefined)[];
+  /** When set, the queue offers it only to these people (a task's reviewer). */
+  onlyBy?: string[] | undefined;
   tab: string; approve?: ApprovalCall; reject?: ApprovalCall;
 };
 export type ApprovalSource = { permission: Permission; load: (s: CityScope, req: Request) => Promise<ApprovalDraft[]> };
@@ -144,7 +146,7 @@ const SOURCES: ApprovalSource[] = [
     load: async (s) =>
       s.own || s.asked ? [] : (await User.find({ pendingAction: { $ne: null } }).limit(LIMIT).lean()).map((u) => {
         const a = u.pendingAction!;
-        const what = a.type === "role_change" ? `Role: ${ROLE_LABELS[u.role as Role]} → ${ROLE_LABELS[a.targetRole as Role] ?? a.targetRole}` : a.type === "suspend" ? "Suspend account" : "Reinstate account";
+        const what = a.type === "role_change" ? `Role: ${ROLE_LABELS[u.role as Role]} → ${ROLE_LABELS[a.targetRole as Role] ?? a.targetRole}` : a.type === "suspend" ? "Suspend account" : a.type === "exit" ? `Leaves on ${a.exit?.lastDay ?? "?"}` : "Reinstate account";
         return {
           type: "staff_change", typeLabel: "Staff change", id: u._id, title: u.fullName, detail: `${what} — ${a.reason}`, cityIds: [], requestedBy: a.proposedBy, notBy: [a.proposedBy, u._id], requestedAt: when(a.proposedAt), permission: "users.approve" as const, tab: "users",
           approve: { method: "POST" as const, path: `/admin/users/${u._id}/approve-action`, body: {} }, reject: { method: "POST" as const, path: `/admin/users/${u._id}/reject-action`, body: {} },
@@ -177,7 +179,7 @@ export async function approvalQueue(req: Request, mineOnly: boolean): Promise<Ap
   const role = u.role as Role;
   const wide = can(role, "management.view");
   const drafts = (await Promise.all(SOURCES.filter((x) => (mineOnly ? can(role, x.permission) : wide || can(role, x.permission))).map((x) => x.load(s, req)))).flat();
-  const people = new Map((await User.find({ _id: { $in: [...new Set(drafts.map((d) => d.requestedBy).filter((x): x is string => !!x))] } }).select("fullName").lean()).map((p) => [p._id, p.fullName]));
+  const people = new Map((await User.find({ _id: { $in: [...new Set(drafts.flatMap((d) => [d.requestedBy, ...(d.onlyBy ?? [])]).filter((x): x is string => !!x))] } }).select("fullName").lean()).map((p) => [p._id, p.fullName]));
   const cities = new Map((await CityRollout.find({ _id: { $in: [...new Set(drafts.flatMap((d) => d.cityIds ?? []).filter((x): x is string => !!x))] } }).select("city").lean()).map((c) => [c._id, c.city]));
   const lateAfterHours = Number(await getSetting("alerts.approval_wait_h")) || 48;
   const now = Date.now();
@@ -185,14 +187,15 @@ export async function approvalQueue(req: Request, mineOnly: boolean): Promise<Ap
     .map((d): ApprovalItem => {
       const allowed = can(role, d.permission);
       const own = (d.notBy ?? []).includes(u.userId);
+      const named = !d.onlyBy || d.onlyBy.includes(u.userId);
       const waitingHours = Math.max(0, Math.floor((now - d.requestedAt.getTime()) / 3600_000));
       return {
         type: d.type, typeLabel: d.typeLabel, id: d.id, title: d.title, detail: d.detail ?? null,
         city: [...new Set((d.cityIds ?? []).map((c) => (c ? cities.get(c) : null)).filter(Boolean))].join(", ") || null,
         requestedBy: d.requestedBy ?? null, requestedByName: d.requestedBy ? (people.get(d.requestedBy) ?? null) : null, requestedAt: d.requestedAt.toISOString(),
-        waitingHours, late: waitingHours >= lateAfterHours, canDecide: allowed && !own,
-        blockedBy: own ? "Your own request; someone else decides" : allowed ? null : "Another role decides this",
-        approve: allowed && !own ? (d.approve ?? null) : null, reject: allowed && !own ? (d.reject ?? null) : null, tab: d.tab,
+        waitingHours, late: waitingHours >= lateAfterHours, canDecide: allowed && !own && named,
+        blockedBy: own ? "Your own request; someone else decides" : !allowed ? "Another role decides this" : named ? null : `Waiting for ${d.onlyBy!.map((id) => people.get(id) ?? id).join(", ")}`,
+        approve: allowed && !own && named ? (d.approve ?? null) : null, reject: allowed && !own && named ? (d.reject ?? null) : null, tab: d.tab,
       };
     })
     .filter((i) => !mineOnly || i.canDecide)

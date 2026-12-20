@@ -9,6 +9,7 @@ import { saveUpload } from "./lib/storage.js";
 import { VendorDocument } from "./models/vendor-kyc.js";
 import { newReferralCode } from "./lib/referral-code.js";
 import { cityRowFor } from "./lib/city-resolver.js";
+import { Department, Employee } from "./models/employee.js";
 
 /** Minimal valid PDF, so an approved test vendor has KYC documents on file like a real one. */
 const SAMPLE_PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
@@ -76,5 +77,43 @@ export async function seedTestAccounts(cfg: Config, password: string, log: (m: s
     await Consent.create(consentDocs(userId, "seed"));
     await audit(null, { action: "seed.user.create", entity: "user", entityId: userId, after: { role: a.role, email: a.email }, userId: null, role: "system" });
     log(`created ${a.role.padEnd(15)} ${a.email} (${userId}${orgId ? ` / ${orgId}` : ""})`);
+  }
+}
+
+/** Departments and reporting lines for the test staff: Founder → Director → Admin → everyone else; the Field Executive reports to the City Manager. */
+const TEST_DEPARTMENTS = [
+  { name: "Management", designations: ["Founder", "Director", "Central Administrator"] },
+  { name: "City Operations", designations: ["City Manager", "Operations Executive", "Verification Executive"] },
+  { name: "Field Sales", designations: ["Field Executive", "Team Lead"] },
+  { name: "Finance and Audit", designations: ["Accounts Executive", "Auditor"] },
+];
+const TEST_POSTS: { email: string; department: string; designation: string; manager: string | null }[] = [
+  { email: "founder", department: "Management", designation: "Founder", manager: null },
+  { email: "director", department: "Management", designation: "Director", manager: "founder" },
+  { email: "admin", department: "Management", designation: "Central Administrator", manager: "director" },
+  { email: "citymanager", department: "City Operations", designation: "City Manager", manager: "admin" },
+  { email: "field", department: "Field Sales", designation: "Field Executive", manager: "citymanager" },
+  { email: "ops", department: "City Operations", designation: "Operations Executive", manager: "admin" },
+  { email: "verifier", department: "City Operations", designation: "Verification Executive", manager: "admin" },
+  { email: "finance", department: "Finance and Audit", designation: "Accounts Executive", manager: "admin" },
+  { email: "finance2", department: "Finance and Audit", designation: "Accounts Executive", manager: "admin" },
+  { email: "auditor", department: "Finance and Audit", designation: "Auditor", manager: "director" },
+];
+export async function seedTestEmployees(cfg: Config, log: (m: string) => void = console.log) {
+  if (cfg.NODE_ENV === "production") throw new Error("Refusing to seed test accounts into production");
+  const departments = new Map<string, string>();
+  for (const d of TEST_DEPARTMENTS) {
+    const nameKey = d.name.toLowerCase();
+    const found = await Department.findOne({ nameKey }).select("_id").lean();
+    const id = found?._id ?? (await nextId("DPT"));
+    if (!found) await Department.create({ _id: id, name: d.name, nameKey, designations: d.designations, createdBy: "seed" });
+    departments.set(d.name, id);
+  }
+  const users = new Map((await User.find({ email: { $in: TEST_POSTS.map((p) => `${p.email}@test.oohrena.local`) } }).select("email").lean()).map((u) => [u.email.split("@")[0]!, u._id]));
+  for (const p of TEST_POSTS) {
+    const userId = users.get(p.email);
+    if (!userId || (await Employee.exists({ userId }))) continue;
+    await Employee.create({ _id: await nextId("EMP"), userId, departmentId: departments.get(p.department)!, designation: p.designation, managerId: p.manager ? (users.get(p.manager) ?? null) : null, joinedOn: "2026-11-01", status: "active", createdBy: "seed", history: [{ at: new Date(), by: "seed", what: "Employee record created" }] });
+    log(`employee ${p.designation.padEnd(24)} ${p.email}@test.oohrena.local`);
   }
 }

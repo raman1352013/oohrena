@@ -31,6 +31,8 @@ export type ErrorCode =
   | "VERIFICATION_INCOMPLETE"
   | "DUPLICATE_REFERENCE"
   | "PERMIT_EXPIRED"
+  | "POSSIBLE_DUPLICATE"
+  | "CONSENT_REQUIRED"
   | "INTERNAL_ERROR";
 
 export type SessionUser = {

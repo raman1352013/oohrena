@@ -148,7 +148,9 @@ export function adminVendorRoutes() {
       const from = v.kycStatus as KycStatus;
       if (!KYC_TRANSITIONS[from].includes(to)) throw new AppError(409, "INVALID_TRANSITION", `Can't ${decision} a vendor whose KYC is ${from}`);
       if (to === "approved" && from === "pending") {
-        const types = (await VendorDocument.find({ vendorId: v._id }).session(session).lean()).map((d) => d.type);
+        const docs = await VendorDocument.find({ vendorId: v._id }).session(session).lean();
+        if (docs.some((d) => d.uploadedBy === req.user!.userId)) throw new AppError(409, "CONFLICT_OF_INTEREST", "You added this vendor's documents, so someone else must decide");
+        const types = docs.map((d) => d.type);
         const missing = REQUIRED_KYC_DOCS.filter((t) => !types.includes(t));
         if (missing.length) throw new AppError(409, "CONFLICT", `Can't approve: missing required documents (${missing.join(", ")})`);
       }

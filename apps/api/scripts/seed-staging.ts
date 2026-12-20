@@ -13,7 +13,7 @@ import { password as passwordPolicy } from "@oohrena/shared";
 import { loadConfig } from "../src/config.js";
 import { connectDb, disconnectDb } from "../src/db.js";
 import { createApp } from "../src/app.js";
-import { seedTestAccounts } from "../src/seed-accounts.js";
+import { seedTestAccounts, seedTestEmployees } from "../src/seed-accounts.js";
 import { Vendor } from "../src/models/foundation.js";
 import { Inventory } from "../src/models/inventory.js";
 import { runDemoFlow } from "./demo-flow.js";
@@ -32,6 +32,7 @@ if (!pw.success) throw new Error("Set SEED_PASSWORD in apps/api/.env (10+ chars,
 await connectDb(cfg.MONGODB_URI);
 console.log("Connected. Seeding test accounts...");
 await seedTestAccounts(cfg, pw.data);
+await seedTestEmployees(cfg);
 
 const vendorA = await Vendor.findOne({ pan: "ABCDE1001F" }).lean();
 if (!vendorA) throw new Error("Vendor A missing after seeding accounts");

@@ -8,6 +8,7 @@ import { nextId } from "../src/lib/ids.js";
 import { AllClear } from "../src/models/all-clear.js";
 import { AvailabilityBlock } from "../src/models/availability.js";
 import { Campaign } from "../src/models/execution.js";
+import { Employee } from "../src/models/employee.js";
 import { User } from "../src/models/foundation.js";
 import { hashPassword } from "../src/services/session.js";
 import { PDF, approveInstallation, approvedVendor, bookedWorkOrder, dayPlus, installationProof, liveListing } from "./fixtures.js";
@@ -29,7 +30,7 @@ export async function limitedStaff(app: Express, cfg: Config, role: Role, cityId
 export type CityData = Awaited<ReturnType<typeof cityChain>>;
 
 /** The whole business chain in one city, through the API: vendor → site → inquiry → booking → proof → money → issue. */
-export async function cityChain(app: Express, staff: { admin: string; admin2: string; finance: string; finance2: string }, city: { stateCode: "MP" | "UP"; district: string; city: string }, pin: string, lat: number) {
+export async function cityChain(app: Express, cfg: Config, staff: { admin: string; admin2: string; finance: string; finance2: string }, city: { stateCode: "MP" | "UP"; district: string; city: string }, pin: string, lat: number) {
   const A = bearer(staff.admin);
   const vendor = await approvedVendor(app, staff.admin, { city: city.city, legalName: `${city.city} Outdoor Media` });
   const listing = { city: city.city, pin, lat, lng: 78.5, title: `${city.city} Station Hoarding`, locality: `${city.city} Station` };
@@ -57,7 +58,22 @@ export async function cityChain(app: Express, staff: { admin: string; admin2: st
   expect(hold.status, JSON.stringify(hold.body)).toBe(201);
   expect(await AvailabilityBlock.countDocuments({ inventoryId: site2 })).toBe(1);
 
+  // Priority 2: the city's own field executive with a task, a sales lead, an appointment and a daily report.
+  const field = await limitedStaff(app, cfg, "field_executive", [cityId]);
+  const employeeId = await nextId("EMP");
+  await Employee.create({ _id: employeeId, userId: field.userId, departmentId: "DPT-000001", designation: `${city.city} Field Executive`, joinedOn: dayPlus(-30), status: "active", createdBy: "test" });
+  const F = bearer(field.token);
+  const task = await request(app).post("/api/v1/tasks").set(A).send({ title: `${city.city} bus stand survey`, assigneeId: field.userId, cityId, dueAt: new Date(Date.now() + 86_400_000).toISOString() });
+  expect(task.status, JSON.stringify(task.body)).toBe(201);
+  const sales = await request(app).post("/api/v1/crm/leads").set(F).send({ kind: "vendor", businessName: `${city.city} Wall Paints`, contactName: "Owner", mobile: mobileFor(), cityId, categories: ["media_owner"], source: "phone" });
+  expect(sales.status, JSON.stringify(sales.body)).toBe(201);
+  const salesLeadId = sales.body.data.salesLeadId as string;
+  const meet = await request(app).post(`/api/v1/crm/leads/${salesLeadId}/appointments`).set(F).send({ at: new Date(Date.now() + 86_400_000).toISOString(), purpose: `${city.city} first meeting` });
+  expect(meet.status, JSON.stringify(meet.body)).toBe(201);
+  expect((await request(app).put("/api/v1/daily-reports/mine").set(F).send({ summary: `${city.city} owners met` })).status).toBe(200);
+
   return {
+    fieldId: field.userId, employeeId, taskId: task.body.data.taskId as string, salesLeadId, appointmentId: meet.body.data.appointments[0].appointmentId as string,
     cityId, city: city.city, vendor, site: b.inv, site2, leadId: b.leadId, quoteId: b.quoteId, bookingId: b.bookingId, woId: b.woId, campaignId: campaign._id,
     submissionId, allClearId: allClear._id, issueId: (issue.body.data.issueId ?? issue.body.data._id) as string, invoiceId: invoice.body.data.invoiceId as string, paymentId: pay.body.data.paymentId as string, holdId: hold.body.data.holdId as string,
     client: b.client,
@@ -70,13 +86,14 @@ export async function twoCities(app: Express, cfg: Config) {
   const finance = await createStaff(app, cfg, "finance");
   const finance2 = await createStaff(app, cfg, "finance");
   const staff = { admin: admin.token, admin2: admin2.token, finance: finance.token, finance2: finance2.token };
-  const a = await cityChain(app, staff, GWALIOR, "474001", 26.2);
-  const b = await cityChain(app, staff, JHANSI, "284001", 25.45);
+  const a = await cityChain(app, cfg, staff, GWALIOR, "474001", 26.2);
+  const b = await cityChain(app, cfg, staff, JHANSI, "284001", 25.45);
   return { staff, adminId: admin.userId, a, b };
 }
 
 /** Everything that identifies a city's records; none of it may reach someone limited to the other city. */
 export const marksOf = (d: CityData) => [
   d.cityId, d.vendor.vendorId, d.site, d.site2, d.leadId, d.quoteId, d.bookingId, d.woId, d.campaignId, d.submissionId, d.allClearId, d.issueId, d.invoiceId, d.paymentId, d.holdId,
+  d.fieldId, d.employeeId, d.taskId, d.salesLeadId, d.appointmentId, `${d.city} Field Executive`, `${d.city} bus stand survey`, `${d.city} Wall Paints`, `${d.city} first meeting`, `${d.city} owners met`,
   `${d.city} Outdoor Media`, `${d.city} Station Hoarding`, `${d.city} Bus Stand Hoarding`, `${d.city} light not working`,
 ];

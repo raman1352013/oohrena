@@ -101,7 +101,7 @@ export const searchQuery = z.object({
 }).refine((v) => (v.from ? !!v.to : !v.to), { path: ["to"], message: "Give both start and end dates" })
   .refine((v) => (v.lat === undefined) === (v.lng === undefined), { path: ["lng"], message: "Give both latitude and longitude" });
 
-export const LEAD_SOURCES = ["web", "phone", "whatsapp", "growth_partner", "agency", "other"] as const;
+export const LEAD_SOURCES = ["web", "phone", "whatsapp", "growth_partner", "agency", "other", "sales"] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 /** MVP doc §6: New → Under Review → Assigned → Quoted → Won | Lost | Closed. */
 export const LEAD_STATUSES = ["new", "under_review", "assigned", "quoted", "won", "lost", "closed"] as const;

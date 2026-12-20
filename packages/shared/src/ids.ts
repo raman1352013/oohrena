@@ -37,6 +37,12 @@ export const ID_FORMATS = {
   ALC: { yearly: true, pad: 6 }, // ALC-2026-000001 (Layer 2 All Clear, P-9)
   XBK: { yearly: true, pad: 6 }, // XBK-2026-000001 (vendor's own external booking, VBCC Basic)
   AVR: { yearly: true, pad: 6 }, // AVR-2026-000001 (listing verification round, V1.13)
+  DPT: { yearly: false, pad: 6 }, // DPT-000001 (department)
+  EMP: { yearly: false, pad: 6 }, // EMP-000001 (employee record beside a staff login)
+  TSK: { yearly: true, pad: 6 }, // TSK-2026-000001 (task)
+  DRP: { yearly: true, pad: 6 }, // DRP-2026-000001 (daily report)
+  SLD: { yearly: true, pad: 6 }, // SLD-2026-000001 (sales lead: media owner or advertiser to win; a client inquiry is LD-)
+  APT: { yearly: true, pad: 6 }, // APT-2026-000001 (appointment or field visit)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

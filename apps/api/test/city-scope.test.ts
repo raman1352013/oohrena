@@ -66,7 +66,7 @@ describe("City-wise data restriction", () => {
     let opened = 0;
     for (const role of Object.keys(t)) {
       for (const r of lists) {
-        const q = r.path.endsWith("/partners") ? "?type=printing" : r.path === "/creatives" ? `?bookingId=${D.a.bookingId}` : r.path.endsWith("/compare") ? "?itemId=SVC-000001" : r.path === "/management/approvals" ? "?mine=false" : "";
+        const q = r.path.endsWith("/partners") ? "?type=printing" : r.path === "/creatives" ? `?bookingId=${D.a.bookingId}` : r.path.endsWith("/compare") ? "?itemId=SVC-000001" : r.path === "/management/approvals" ? "?mine=false" : r.path === "/tasks" ? "?view=all&state=any" : r.path.startsWith("/crm/report") ? `?from=${dayPlus(-1)}&to=${dayPlus(1)}` : r.path.startsWith("/crm/") ? "?view=all" : "";
         const res = await call("GET", r.path + q, t[role]!.token);
         expect(res.status, `${role} GET ${r.path}`).toBeLessThan(500);
         if (res.status !== 200) continue;
@@ -97,13 +97,13 @@ describe("City-wise data restriction", () => {
     await Promise.all(Array.from({ length: 8 }, async () => { for (let x = queue.shift(); x; x = queue.shift()) await run(x); }));
   }
   const staffRoutes = () => routes.filter((r) => r.path.includes(":") && !/^\/(auth|public|vendors|inventory|shortlists|clients|referrals|wallet|files\/signed)(\/|$)/.test(r.path));
-  const idsOf = (d: typeof D.a) => [d.cityId, d.vendor.vendorId, d.site, d.leadId, d.quoteId, d.bookingId, d.woId, d.campaignId, d.submissionId, d.allClearId, d.issueId, d.invoiceId, d.paymentId];
+  const idsOf = (d: typeof D.a) => [d.cityId, d.vendor.vendorId, d.site, d.leadId, d.quoteId, d.bookingId, d.woId, d.campaignId, d.submissionId, d.allClearId, d.issueId, d.invoiceId, d.paymentId, d.employeeId, d.taskId, d.salesLeadId, d.appointmentId];
 
   it("another city's ID on any route is 404 or 403, never data or a change", async () => {
     expect(staffRoutes().length).toBeGreaterThan(80);
     const before = await Booking.findById(D.b.bookingId).lean();
     // Every ID on reads; on writes the booking, site and the IDs most routes take.
-    const calls = staffRoutes().flatMap((r) => (r.method === "GET" ? idsOf(D.b) : [D.b.bookingId, D.b.site, D.b.leadId, D.b.paymentId, D.b.cityId]).map((id) => ({ r, url: r.path.replace(/:\w+/g, id) })));
+    const calls = staffRoutes().flatMap((r) => (r.method === "GET" ? idsOf(D.b) : [D.b.bookingId, D.b.site, D.b.leadId, D.b.paymentId, D.b.cityId, D.b.taskId, D.b.salesLeadId, D.b.appointmentId]).map((id) => ({ r, url: r.path.replace(/:\w+/g, id) })));
     await inParallel(calls, async ({ r, url }) => {
       const res = await call(r.method, url, r.path.startsWith("/finance") ? t.finance!.token : t.ops!.token).send(r.method === "GET" ? undefined : {});
       expect([403, 404], `${r.method} ${url} → ${res.status}`).toContain(res.status);

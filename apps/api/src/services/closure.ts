@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { CLOSURE_CHECK_LABEL, type CampaignCloseInput, type CampaignClosureView, type ClosureCheck } from "@oohrena/shared";
+import { CAMPAIGN_STAGE_LABEL, CLOSURE_CHECK_LABEL, type CampaignCloseInput, type CampaignClosureView, type ClosureCheck } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -8,6 +8,7 @@ import { Campaign, Issue } from "../models/execution.js";
 import { Payment } from "../models/finance.js";
 import { ProofReport } from "../models/proof-report.js";
 import { ServiceWorkOrder } from "../models/service-work-order.js";
+import { missingStages } from "./campaign-stages.js";
 import { reconcile } from "./finance.js";
 import { getSetting } from "./settings.js";
 import { campaignVerification } from "./verification.js";
@@ -53,6 +54,8 @@ export async function campaignClosure(campaignId: string, now = new Date()): Pro
   const accepted = latest?.acceptance?.decision === "accepted";
   const revision = latest?.acceptance?.decision === "revision_requested";
 
+  const missing = (await missingStages(campaignId)).filter((s) => s !== "verification"); // final verification has its own line
+
   const row = (key: ClosureCheck, ok: boolean, detail: string) => ({ key, label: CLOSURE_CHECK_LABEL[key], ok, detail });
   const checks = [
     row("work_orders_completed", woOk, !wos.length ? "No work orders" : open.length ? `Open: ${list(open)}` : woOk ? `${wos.length} completed` : "No work order completed"),
@@ -68,6 +71,7 @@ export async function campaignClosure(campaignId: string, now = new Date()): Pro
     row("client_acceptance", accepted || (elapsed && !revision && latest?.completeness === "COMPLETE"), accepted ? "Accepted" : revision ? "Client asked for a revision" : elapsed ? `${windowDays}-day window elapsed` : `Waiting (${windowDays}-day window)`),
     row("final_verification", fv !== "pending", fv === "pending" ? "Not verified" : fv.replace(/_/g, " ")),
     row("booking_completed", b?.status === "completed" || b?.status === "closed", `Booking is ${b?.status ?? "missing"}`),
+    row("stages_in_order", !missing.length, missing.length ? `Not recorded: ${missing.map((s) => CAMPAIGN_STAGE_LABEL[s]).join(", ")}` : "Recorded"),
   ];
   const closure = (c as { closure?: { by: string; at: Date; note?: string | null; overrideReason?: string | null } | null }).closure ?? null;
   return {

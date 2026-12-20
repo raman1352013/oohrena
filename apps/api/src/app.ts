@@ -45,6 +45,7 @@ import { dailyReportRoutes, taskRoutes } from "./routes/tasks.js";
 import { crmRoutes } from "./routes/crm.js";
 import { monitoringAdminRoutes } from "./routes/monitoring.js";
 import { mediaRateRoutes } from "./routes/media-rates.js";
+import { campaignStageRoutes } from "./routes/campaign-stages.js";
 import { verificationRoutes } from "./routes/verification.js";
 
 const limitHandler: Parameters<typeof rateLimit>[0] = {
@@ -141,6 +142,7 @@ export function createApp(cfg: Config) {
   v1.use("/service-catalogue", serviceCatalogueRoutes());
   v1.use("/rate-cards", rateCardRoutes());
   v1.use("/media-rates", mediaRateRoutes());
+  v1.use("/campaign-stages", campaignStageRoutes());
   v1.use("/asset-ownership", assetOwnershipRoutes(cfg));
   v1.use("/admin", adminUserRoutes(cfg));
   v1.use("/admin", adminSystemRoutes(cfg));

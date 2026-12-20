@@ -7,6 +7,7 @@ import { logger } from "../lib/logger.js";
 import { runAllClearSla } from "./all-clear.js";
 import { runBackup } from "./backup.js";
 import { runCityLink } from "./city-link.js";
+import { runCampaignStages } from "./campaign-stages.js";
 import { runMediaRateSync } from "./media-rates.js";
 import { retryFailedNotifications } from "./notifications.js";
 import { expireHolds } from "./availability.js";
@@ -261,6 +262,14 @@ export function registerDefaultJobs() {
     intervalMs: 60 * 60 * 1000,
     lockTtlMs: 10 * 60 * 1000,
     handler: () => runMediaRateSync(),
+  });
+
+  // 5d-4. campaign_stages: hourly, stage history of open campaigns from their records (Module 10)
+  registerJob({
+    name: "campaign_stages",
+    intervalMs: 60 * 60 * 1000,
+    lockTtlMs: 10 * 60 * 1000,
+    handler: () => runCampaignStages(),
   });
 
   // 5e. db_backup: daily, encrypted copy of the whole database to the backup bucket (Priority 1, G-16)

@@ -33,10 +33,10 @@ describe("D-10 Campaign closure", () => {
     const view = await request(app).get(`/api/v1/admin/campaigns/${id}/closure`).set(bearer(ops));
     expect(view.status).toBe(200);
     expect(view.body.data.ready).toBe(false);
-    // Founder D-10's eight conditions first, then the two older checks.
+    // Founder D-10's eight conditions first, then the two older checks and the stage order (Module 10).
     expect(view.body.data.checks.map((k: { key: string }) => k.key)).toEqual([
       "work_orders_completed", "proof_verified", "all_clear_verified", "monitoring_verified", "exceptions_resolved",
-      "finance_reconciled", "report_issued", "client_acceptance", "final_verification", "booking_completed",
+      "finance_reconciled", "report_issued", "client_acceptance", "final_verification", "booking_completed", "stages_in_order",
     ]);
     expect(view.body.data.checks.find((k: { key: string }) => k.key === "exceptions_resolved").ok).toBe(true);
     expect(view.body.data.checks.find((k: { key: string }) => k.key === "monitoring_verified")).toMatchObject({ ok: true, detail: "Not required for this campaign" });

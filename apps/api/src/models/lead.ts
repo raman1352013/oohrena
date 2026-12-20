@@ -1,6 +1,7 @@
 import mongoose, { Schema } from "mongoose";
 import { CATEGORY_IDS, LEAD_SOURCES, LEAD_STATUSES } from "@oohrena/shared";
 import { resolveCityId, uniqueIds } from "../lib/city-resolver.js";
+import { openCampaignStages } from "./campaign-stage.js";
 import { cityIdsOfListings } from "./city-link.js";
 
 /** Module 1/3: every inquiry, from any source, gets one never-reused Lead ID. */
@@ -34,5 +35,14 @@ leadSchema.pre("save", async function () {
     // A site without a city link keeps the whole lead "not linked" (see cityIdsOfListings).
     this.cityIds = this.inventoryIds.length && !sites.length ? [] : uniqueIds([...sites, typed]);
   }
+});
+/** Module 10: the Campaign ID exists from the inquiry on, whichever way the inquiry came in. */
+leadSchema.pre("save", function () {
+  this.$locals.opened = this.isNew;
+});
+leadSchema.post("save", async function () {
+  if (!this.$locals.opened) return;
+  this.$locals.opened = false;
+  await openCampaignStages({ _id: this._id, createdAt: (this as { createdAt?: Date }).createdAt ?? null, createdBy: this.createdBy }, this.$session());
 });
 export const Lead = mongoose.model("Lead", leadSchema, "leads");

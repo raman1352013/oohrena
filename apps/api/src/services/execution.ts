@@ -15,6 +15,7 @@ import { Booking, BookingHistory, WorkOrder } from "../models/booking.js";
 import { Campaign, ExecutionUpdate, Issue, Proof, ProofSchedule } from "../models/execution.js";
 import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
+import { campaignIdFor } from "./campaign-stages.js";
 import { syncPayables } from "./finance.js";
 import { notify } from "./notifications.js";
 import { assertFreshEvidence, gpsFor } from "./installation-proof.js";
@@ -33,7 +34,7 @@ export async function startExecution(bookingId: string, woIds: string[], session
   if (!b) throw notFound("Booking not found");
   let c = (await Campaign.findOne({ bookingId }).session(session ?? null).lean()) as { _id: string } | null;
   if (!c) {
-    const id = await nextId("CMP", session);
+    const id = await campaignIdFor(b.leadId, session);
     const [created] = await Campaign.create([{ _id: id, bookingId, clientId: b.clientId ?? null, start: b.start, end: b.end }], { session });
     c = { _id: created!._id };
   }

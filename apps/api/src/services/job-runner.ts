@@ -7,6 +7,7 @@ import { logger } from "../lib/logger.js";
 import { runAllClearSla } from "./all-clear.js";
 import { runBackup } from "./backup.js";
 import { runCityLink } from "./city-link.js";
+import { runMediaRateSync } from "./media-rates.js";
 import { retryFailedNotifications } from "./notifications.js";
 import { expireHolds } from "./availability.js";
 import { runPermitExpiry } from "./permit.js";
@@ -252,6 +253,14 @@ export function registerDefaultJobs() {
     intervalMs: 60 * 60 * 1000,
     lockTtlMs: 10 * 60 * 1000,
     handler: () => runTaskEscalation(),
+  });
+
+  // 5d-3. media_rate_sync: hourly, an approved rate that starts today becomes the marketplace price (Module 08)
+  registerJob({
+    name: "media_rate_sync",
+    intervalMs: 60 * 60 * 1000,
+    lockTtlMs: 10 * 60 * 1000,
+    handler: () => runMediaRateSync(),
   });
 
   // 5e. db_backup: daily, encrypted copy of the whole database to the backup bucket (Priority 1, G-16)

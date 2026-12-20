@@ -11,6 +11,7 @@ import {
   MapPinned,
   ShieldCheck,
   Store,
+  Tag,
   Users,
   Wallet,
   type LucideIcon,
@@ -21,6 +22,7 @@ import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 export const VENDOR_TABS = [
   "overview",
   "inventory",
+  "rates",
   "requests",
   "bookings",
   "work-orders",
@@ -81,6 +83,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
                   to("requests", "Requests", Inbox, counts?.requests),
                 ]
               : []),
+            ...(can("owner", "manager", "accounts") ? [to("rates", "Rates", Tag)] : []),
             ...(can("owner", "manager", "accounts")
               ? [to("bookings", "My bookings", BookOpenCheck)]
               : []),

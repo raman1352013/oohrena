@@ -26,6 +26,7 @@ import { Issue, Proof } from "../models/execution.js";
 import { toPublic } from "../services/inventory.js";
 import { notify } from "../services/notifications.js";
 import { createQuote, effectiveStatus, quoteView, releaseQuote, reviseQuote, updateDraft, type QuoteDoc } from "../services/quotes.js";
+import { currentMediaRates } from "../services/media-rates.js";
 import { bookingView, workOrderView, type BookingDoc } from "./deals.js";
 import { allOf, assertNewRecordCities, byBooking, byListing, cityScopeOf, duplicateScope, listingScope, recordScope, vendorScope } from "../services/city-scope.js";
 
@@ -78,6 +79,7 @@ export function adminTowerRoutes(cfg: Config) {
       DuplicateFlag.find(allOf({ entityType: "lead", resolution: "open", $or: [{ entityA: l._id }, { entityB: l._id }] }, dupScope)).lean(),
       l.clientId ? Client.findById(l.clientId).select("_id companyName gstin").lean() : null,
     ]);
+    const mediaRates = await currentMediaRates(items.map((i) => i._id));
     const vendorIds = [...new Set([...items.map((i) => i.vendorId), ...assignments.map((a) => a.vendorId)])];
     const vendors = await Vendor.find({ _id: { $in: vendorIds } }).select("_id legalName kycStatus city").lean();
     const wos = booking ? await WorkOrder.find({ bookingId: booking._id }).lean() : [];
@@ -91,7 +93,7 @@ export function adminTowerRoutes(cfg: Config) {
         leadId: l._id, source: l.source, status: l.status, requirement: l.requirement, from: fromDay(l.from.getTime()), to: fromDay(l.to.getTime()), qty: l.qty,
         budget: l.budget ?? null, city: l.city ?? null, contact: l.contact ?? null, client: client ? { clientId: client._id, companyName: client.companyName, gstin: client.gstin } : null,
         createdAt: l.createdAt,
-        items: items.map((i) => ({ ...toPublic(i), vendorId: i.vendorId, vendorRate: i.rate, availabilityMode: i.availabilityMode ?? "on_request" })),
+        items: items.map((i) => ({ ...toPublic(i), vendorId: i.vendorId, vendorRate: i.rate, mediaRate: mediaRates.get(i._id) ?? null, availabilityMode: i.availabilityMode ?? "on_request" })),
         vendors: vendors.map((v) => ({ vendorId: v._id, legalName: v.legalName, kycStatus: v.kycStatus, city: v.city })),
         assignments: assignments.map((a) => ({ vendorId: a.vendorId, status: a.status, assignedBy: a.assignedBy, assignedAt: a.assignedAt, reason: a.reason })),
         quotes: quotes.map((q) => quoteView(q, "admin")),

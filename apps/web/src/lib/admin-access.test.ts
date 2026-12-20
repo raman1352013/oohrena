@@ -22,7 +22,8 @@ describe("admin menu follows the role", () => {
     const t = tabs("city_manager", ["CTY-000001"]);
     for (const x of ["overview", "inbox", "campaigns", "listings", "issues", "cities"])
       expect(t).toContain(x);
-    for (const x of ["users", "system", "locations", "rates"]) expect(t).not.toContain(x);
+    for (const x of ["users", "system", "locations", "rates", "media-rates"])
+      expect(t).not.toContain(x);
   });
 
   it("tasks and daily reports are for all staff; sales leads and employees follow the role", () => {

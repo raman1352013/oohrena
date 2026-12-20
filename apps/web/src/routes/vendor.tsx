@@ -23,6 +23,7 @@ import { ReverifyCard } from "@/components/app/vendor/ReverifyCard";
 import { WalletPanel } from "@/components/app/WalletPanel";
 import { GiftBox } from "@/components/app/GiftBox";
 import { ServiceWorkOrdersCard } from "@/components/app/vendor/ServiceWorkOrdersCard";
+import { MediaRates } from "@/components/app/media/MediaRates";
 import { ExternalBookingsPanel } from "@/components/app/vendor/ExternalBookingsPanel";
 
 export const Route = createFileRoute("/vendor")({
@@ -211,6 +212,7 @@ function VendorHub() {
         )}
 
         {currentTab === "ownership" && (isOwner || isManager) && <SiteOwnership />}
+        {currentTab === "rates" && !isField && <MediaRates />}
         {currentTab === "all-clear" && (isOwner || isManager) && <VendorAllClear />}
       </div>
       <GiftBox

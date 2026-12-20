@@ -89,13 +89,13 @@ describe("T-06/T-07 Admin inbox and vendor assignment", () => {
 describe("T-08 Quotation creation and client decision", () => {
   it("itemises media, production, installation, fee and GST with a server-computed total", async () => {
     const x = await assignedLead({ from: dayPlus(40), to: dayPlus(69) });
-    const q = await request(app).post("/api/v1/admin/quotes").set(A()).send({ leadId: x.leadId, items: [{ ...itemFor(x), rate: 1, vendorCost: 1 }].map((i) => ({ ...i, rate: 50000 })), total: 1 });
+    const q = await request(app).post("/api/v1/admin/quotes").set(A()).send({ leadId: x.leadId, items: [itemFor(x)], total: 1 });
     const d = q.body.data;
     expect(d.quoteId).toMatch(/^QT-\d{4}-\d{6}-V1$/);
     const manual = computeQuoteTotals([{ rate: 50000, qty: 1, billableUnits: 1, production: 14400, installation: 12000 }], 5);
     expect(d).toMatchObject({ subtotal: 76400, serviceFee: manual.serviceFee, cgst: manual.cgst, sgst: manual.sgst, total: manual.total, status: "draft" });
     expect(d.items[0]).toMatchObject({ media: 50000, production: 14400, installation: 12000, billableUnits: 1 });
-    expect(d.margin).toBe(76400 - 1); // vendorCost from the request; admin-only
+    expect(d.margin).toBe(76400 - 40000); // vendor cost from the approved media rate; admin-only
   });
 
   it("client sees the released quote without vendor cost, approves / rejects / revises with comments", async () => {

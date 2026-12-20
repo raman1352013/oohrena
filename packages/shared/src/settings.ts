@@ -20,6 +20,8 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "photo.required_kinds": [] as string[],
   "photo.night_required_if_lit": false as boolean,
   "rate.change_guard_pct": 25,
+  // Module 08: a rate in use is shown as ending soon this many days before its last day.
+  "rate.expiring_days": 30,
 
   // Verification & SLA
   "reverify.cycle_days": 90,

@@ -191,8 +191,16 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
                   </span>
                 </span>
                 <span>
-                  Client {i.indicativePrice ? inr(i.indicativePrice) : "—"} · vendor{" "}
-                  {inr(i.vendorRate)} {PRICING_UNIT_LABEL[i.pricingUnit]}
+                  {i.mediaRate ? (
+                    <>
+                      Client {inrRate(i.mediaRate.clientRate)} · vendor{" "}
+                      {inrRate(i.mediaRate.negotiated)} {PRICING_UNIT_LABEL[i.pricingUnit]}
+                    </>
+                  ) : (
+                    <Link to="/admin" search={{ tab: "media-rates" }} className="hover:underline">
+                      <Pill tone="danger">No approved rate</Pill>
+                    </Link>
+                  )}
                 </span>
                 <span className="text-mute">
                   {v?.legalName} ({v?.kycStatus})
@@ -367,11 +375,11 @@ type Line = {
   from: string;
   to: string;
   qty: string;
-  rate: string;
   billableUnits: string;
   production: string;
   installation: string;
-  vendorCost: string;
+  /** Approved rates in use today (Module 08); they can't be typed here. null = nothing approved. */
+  approved: { negotiated: number; clientRate: number } | null;
 };
 
 function linesFrom(l: LeadDetail, q?: QuoteView): Line[] {
@@ -384,11 +392,10 @@ function linesFrom(l: LeadDetail, q?: QuoteView): Line[] {
       from: i.from,
       to: i.to,
       qty: String(i.qty),
-      rate: String(i.rate),
       billableUnits: String(i.billableUnits),
       production: String(i.production),
       installation: String(i.installation),
-      vendorCost: String(i.vendorCost ?? ""),
+      approved: l.items.find((x) => x.inventoryId === i.inventoryId)?.mediaRate ?? null,
     }));
   return l.items.map((i) => {
     const bu = defaultBillableUnits(i.pricingUnit, l.from, l.to, i.attributes);
@@ -400,11 +407,10 @@ function linesFrom(l: LeadDetail, q?: QuoteView): Line[] {
       from: l.from,
       to: l.to,
       qty: String(l.qty),
-      rate: String(i.indicativePrice ?? ""),
       billableUnits: String(bu),
       production: "0",
       installation: "0",
-      vendorCost: String(Math.round(i.vendorRate * l.qty * bu)),
+      approved: i.mediaRate,
     };
   });
 }
@@ -575,7 +581,7 @@ function QuoteEditor({
   }));
   const preview = computeQuoteTotals(
     lines.map((x) => ({
-      rate: n(x.rate),
+      rate: x.approved?.clientRate ?? 0,
       qty: n(x.qty),
       billableUnits: n(x.billableUnits),
       production: n(x.production),
@@ -601,11 +607,9 @@ function QuoteEditor({
     from: x.from,
     to: x.to,
     qty: n(x.qty),
-    rate: n(x.rate),
     billableUnits: n(x.billableUnits),
     production: n(x.production),
     installation: n(x.installation),
-    ...(x.vendorCost ? { vendorCost: n(x.vendorCost) } : {}),
   }));
   const serviceInputs: QuoteServiceInput[] = services
     .filter((s) => s.rateCardId)
@@ -650,8 +654,8 @@ function QuoteEditor({
                   "Media",
                   "From",
                   "To",
-                  "Qty",
                   "Client rate",
+                  "Qty",
                   "Billable units",
                   "Production ₹",
                   "Installation ₹",
@@ -682,16 +686,14 @@ function QuoteEditor({
                       />
                     </td>
                   ))}
-                  {(
-                    [
-                      "qty",
-                      "rate",
-                      "billableUnits",
-                      "production",
-                      "installation",
-                      "vendorCost",
-                    ] as const
-                  ).map((k) => (
+                  <td className="pr-2 py-1 leading-9 whitespace-nowrap">
+                    {x.approved ? (
+                      inrRate(x.approved.clientRate)
+                    ) : (
+                      <Pill tone="danger">No approved rate</Pill>
+                    )}
+                  </td>
+                  {(["qty", "billableUnits", "production", "installation"] as const).map((k) => (
                     <td key={k} className="pr-2 py-1">
                       <input
                         inputMode="decimal"
@@ -701,7 +703,10 @@ function QuoteEditor({
                       />
                     </td>
                   ))}
-                  <td className="py-1 font-semibold whitespace-nowrap">
+                  <td className="pr-2 py-1 leading-9 whitespace-nowrap">
+                    {x.approved ? inr(x.approved.negotiated * n(x.qty) * n(x.billableUnits)) : "—"}
+                  </td>
+                  <td className="py-1 leading-9 font-semibold whitespace-nowrap">
                     {inr(preview.items[i]?.lineTotal ?? 0)}
                   </td>
                 </tr>

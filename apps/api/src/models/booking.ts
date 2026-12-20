@@ -29,6 +29,8 @@ const quoteItemSchema = new Schema(
     to: { type: Date, required: true },
     qty: { type: Number, required: true },
     rate: { type: Number, required: true },
+    /** Approved media rate version this line was priced from (Module 08). null on quotes made before it existed. */
+    mediaRateVersion: { type: Number, default: null },
     billableUnits: { type: Number, required: true },
     production: { type: Number, required: true },
     installation: { type: Number, required: true },

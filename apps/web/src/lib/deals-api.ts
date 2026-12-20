@@ -167,7 +167,18 @@ export type InboxLead = {
 };
 export type LeadDetail = Omit<InboxLead, "possibleDuplicates" | "clientId" | "inventoryIds"> & {
   client: { clientId: string; companyName: string | null; gstin: string | null } | null;
-  items: (PublicListing & { vendorId: string; vendorRate: number; availabilityMode: string })[];
+  items: (PublicListing & {
+    vendorId: string;
+    vendorRate: number;
+    /** Approved media rate in use today; a quote can't be made without it. */
+    mediaRate: {
+      version: number;
+      negotiated: number;
+      clientRate: number;
+      validUntil: string;
+    } | null;
+    availabilityMode: string;
+  })[];
   vendors: { vendorId: string; legalName: string; kycStatus: string; city: string }[];
   assignments: {
     vendorId: string;

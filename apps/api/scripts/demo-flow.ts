@@ -4,6 +4,7 @@
  * seed-staging.ts (against an in-process API on the target database). Needs the seeded test accounts.
  */
 import { deflateSync } from "node:zlib";
+import { todayIST } from "@oohrena/shared";
 
 type Json = Record<string, any>;
 
@@ -137,7 +138,8 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
   const vendor = await login(API, PW, "vendor@test.oohrena.local");
   const client = await login(API, PW, "client@test.oohrena.local");
   const finance = await login(API, PW, "finance@test.oohrena.local");
-  log("Logged in as admin, vendor A, client A, finance");
+  const ops = await login(API, PW, "ops@test.oohrena.local");
+  log("Logged in as admin, vendor A, client A, finance, operations");
 
   const vendorId = (await call(API, vendor, "GET", "/vendors/me")).vendorId as string;
 
@@ -166,6 +168,10 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
     await call(API, vendor, "POST", `/vendors/me/inventory/${id}/submit`);
     await call(API, admin, "POST", `/admin/inventory/${id}/decision`, { decision: "approve", indicativePrice: l.price });
     await call(API, vendor, "PATCH", `/vendors/me/inventory/${id}/availability-mode`, { mode: "managed" });
+    // Module 08: the vendor proposes, Operations prices, Admin approves. The last two stay open for the demo.
+    await call(API, vendor, "POST", `/media-rates/${id}`, { vendorRate: l.rate, validFrom: todayIST(), validUntil: day(365) });
+    if (i < LISTINGS.length - 1) await call(API, ops, "POST", `/media-rates/${id}/price`, { negotiated: l.rate, clientRate: l.price });
+    if (i < LISTINGS.length - 2) await call(API, admin, "POST", `/media-rates/${id}/decision`, { decision: "approve" });
     inventory.push(id);
     log(`  listing ${id}  ${l.city} — ${l.title}  (approved, live)`);
   }

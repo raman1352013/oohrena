@@ -4,6 +4,8 @@ import type { Express } from "express";
 import { bearer, panFor, vendorPayload } from "./helpers.js";
 import { Vendor } from "../src/models/foundation.js";
 import { AssetOwnership } from "../src/models/partner-network.js";
+import { Inventory } from "../src/models/inventory.js";
+import { MediaRate } from "../src/models/media-rate.js";
 
 export const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -52,7 +54,20 @@ export async function captureGps(app: Express, vendorToken: string, id: string, 
   return g.body.data;
 }
 
-/** Creates, photographs, submits and approves a listing; returns its Inventory ID. */
+/** Module 08: an approved media rate in use today (the approval flow itself is in media-rates.test.ts). Quotes need one. */
+export async function approvedMediaRate(id: string, clientRate = 50000, o: Record<string, unknown> = {}) {
+  const l = (await Inventory.findById(id).lean())!;
+  const at = new Date();
+  await MediaRate.create({
+    _id: id, vendorId: l.vendorId,
+    versions: [{
+      version: 1, status: "approved", unit: l.pricingUnit, vendorRate: l.rate, negotiated: l.rate, clientRate, validFrom: dayPlus(-2), validUntil: dayPlus(400),
+      pricedBy: "USR-FIXTURE-1", pricedAt: at, decidedBy: "USR-FIXTURE-2", decidedAt: at, createdBy: "USR-FIXTURE-1", createdAt: at, ...o,
+    }],
+  });
+}
+
+/** Creates, photographs, submits and approves a listing with an approved media rate; returns its Inventory ID. */
 export async function liveListing(app: Express, vendorToken: string, adminToken: string, o: Record<string, unknown> = {}, price = 50000) {
   const c = await request(app).post("/api/v1/vendors/me/inventory").set(bearer(vendorToken)).send(listingBody(o));
   expect(c.status, JSON.stringify(c.body)).toBe(201);
@@ -62,6 +77,7 @@ export async function liveListing(app: Express, vendorToken: string, adminToken:
   expect((await request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendorToken))).status).toBe(200);
   const d = await request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(adminToken)).send({ decision: "approve", indicativePrice: price });
   expect(d.status, JSON.stringify(d.body)).toBe(200);
+  await approvedMediaRate(id, price);
   return id;
 }
 

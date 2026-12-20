@@ -32,7 +32,7 @@ export function testApp(overrides: Record<string, unknown> = {}): { app: Express
     CORS_ORIGINS: ORIGIN,
     AUTH_RATE_LIMIT_PER_MINUTE: 1000,
     // Long test files make well over 300 calls a minute from one address; production keeps its own limit.
-    RATE_LIMIT_PER_MINUTE: 5000,
+    RATE_LIMIT_PER_MINUTE: 50_000,
     ...overrides,
   });
   return { app: createApp(cfg), cfg };

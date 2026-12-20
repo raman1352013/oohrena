@@ -21,8 +21,9 @@ Plan: `docs/MVP_PRIORITY_PLAN_20DEC.md`.
 - [x] **P2 Sales CRM** (media owner / advertiser leads, follow-ups, visits, consent, conversion, report) — `crm.test.ts`
 
 Next pieces, in order. One small branch each, pushed as soon as it typechecks (owner, 20 Dec 2026). Full test runs come later; until then only the tests of the changed part.
+Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clarification v1.0 and the module-wise status report of 19 Dec. Items marked (new) were in those documents and missing from this list.
 
-Can be built now:
+**Business execution (P3)**
 
 - [ ] **P3-1 Media rates, API** — vendor, negotiated and client rate per listing, validity, second-person approval, history
 - [ ] **P3-2 Media rates, screens** — vendor and Admin
@@ -30,21 +31,40 @@ Can be built now:
 - [ ] **P3-4 Campaign stages, API** — one Campaign ID from the inquiry on, Inquiry → … → Completion in order, with person and time
 - [ ] **P3-5 Campaign stages, screens**
 - [ ] **P3-6 Proof rules** — approved minimums can't be set lower; nobody approves their own evidence
-- [ ] **Docs G-11 / G-12** — full API inventory, schema and ERD
-- [ ] **P4-1 Test evidence report** — made from a real test run, per module and acceptance item
+
+**Build Now items of the Mandate that don't exist in the code yet (P3B)**
+
+- [ ] **P3B-1 Vendor agreements** (new; Module 06, UAT-AG-01…03) — template versions, issued / accepted / active / expired / terminated, dates, earlier versions kept, linked to the vendor and its rates
+- [ ] **P3B-2 Vendor activation** (new; UAT-AV-01/02, VO-03) — Registered, Verified and Active are separate; Active needs KYC, an agreement and a verified site
+- [ ] **P3B-3 Vendor support tickets** (new; UAT-SP-01…03) — raise, assign to a department, escalate, resolve, vendor confirms, reopen with reason
+- [ ] **P3B-4 Site survey by field staff** (new; EMP-006) — a Field Executive records a vendor's site with photos and location; the vendor still owns the listing and somebody else verifies it
+- [ ] **P3B-5 My Dashboard for field staff** (new; EMP-001) — today's tasks, visits, late follow-ups
+- [ ] **P3B-6 Vendor training records** (new; gate G7)
+- [ ] **P3B-7 Emergency access** (new; Mandate 3.6) — reason, two-factor, time limit, ends by itself, reviewed afterwards
+- [ ] **P3B-8 Security incidents and Founder risk view** (new; FND-005, FND-003 / DIR-003 department figures)
+- [ ] **P3B-9 Photo age rule** (G-04) — the setting `photo.max_age_days` exists, nothing uses it yet
+
+**Final acceptance (P4)**
+
+- [ ] **P4-1 Test evidence report** — made from a real test run, per module, acceptance item 1–16 and the 88 UAT cases
 - [ ] **P4-2 UAT script** for the Orai team
 - [ ] **P4-3 Security review** — findings, fixes, retest
-- [ ] **P4-4 Acceptance register** 1–16, left blank for management
+- [ ] **P4-4 Acceptance register** 1–16 and gates G1–G10, left blank for management
+- [ ] **P4-5 Load test** (new; UAT-LP-01…04) — tool and measured results; thresholds wait for D36
+- [ ] **P4-6 Deliverables** (new; Mandate Part 16, 29 documents) — API catalogue and schema / ERD (G-11, G-12), screen blueprint, Admin / Employee / Vendor manuals, deployment and rollback plan, risk register, handover
 
-Wait for the owner:
+**Wait for the owner**
 
-- [ ] **P3-7 Advance before booking** — D15
-- [ ] **P3-8 Cancellation stages** — D16 (names of the six stages)
-- [ ] **P3-9 Monitoring switched on by itself** — C-04 (triggers and the ₹ threshold)
-- [ ] **P4-5 Production finance switch** — D17
+- [ ] **Advance before booking** — D15
+- [ ] **Cancellation stages** — D16 (names of the six stages)
+- [ ] **Monitoring switched on by itself** — C-04 (triggers and the ₹ threshold)
+- [ ] **Production finance switch** — D17
+- [ ] **D33–D36** — area-level access, changing permissions on screen, a limited Admin, load thresholds
 - [ ] Confirm D19–D31 (D29 consent text before live use)
 
-Only people can close: UAT by Orai users, CA letter, management sign-off, real field proof and one real campaign, backup bucket, email / SMS provider, live data clean-up.
+Only people can close: UAT by Orai users, CA letter, management sign-off, real field proof and one real campaign, backup bucket and restore drill on staging, email / SMS provider, live data clean-up (typed cities, test vendors, weaker proof settings on staging).
+
+Not built on purpose (Mandate Part 12, Scope Clarification §4): state / national screens, payroll, AI, multi-language, offline sync, public payments, automatic settlements.
 
 ## Master + Completion Blueprints (Dec 2026)
 

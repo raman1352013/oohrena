@@ -25,7 +25,7 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 
 **Business execution (P3)**
 
-- [ ] **P3-1 Media rates, API** — vendor, negotiated and client rate per listing, validity, second-person approval, history
+- [x] **P3-1 Media rates, API** (vendor, negotiated and client rate per listing, validity, second-person approval, history) — `media-rates.test.ts`
 - [ ] **P3-2 Media rates, screens** — vendor and Admin
 - [ ] **P3-3 Quotes use only an approved rate inside its validity**
 - [ ] **P3-4 Campaign stages, API** — one Campaign ID from the inquiry on, Inquiry → … → Completion in order, with person and time

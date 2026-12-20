@@ -1,5 +1,6 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Inventory } from "../src/models/inventory.js";
 import { approvedVendor, liveListing } from "./fixtures.js";
 import { bearer, createStaff, startTestDb, stopTestDb, testApp, clientPayload } from "./helpers.js";
 
@@ -31,7 +32,9 @@ describe("City filter lists only cities that have public sites", () => {
     await LocationMaster.create({ _id: "LOC-990001", locationId: "LOC-990001", stateCode: "MP", district: "Gwalior", districtKey: "gwalior", city: "Gwalior", cityKey: "gwalior", createdBy: "test" });
     const v = await approvedVendor(app, admin);
     await liveListing(app, v.token, admin, { city: "gwalior" });
-    await liveListing(app, v.token, admin, { city: "Kuala Lumpur" });
+    // Approved before a listing needed a city from the master (20 Dec): the old text must still stay out of the list.
+    const old = await liveListing(app, v.token, admin, { city: "Morena" });
+    await Inventory.updateOne({ _id: old }, { $set: { city: "Kuala Lumpur", cityId: null } });
     const rows = (await request(app).get("/api/v1/inventory/cities")).body.data as { city: string; count: number }[];
     expect(rows.filter((x) => x.city.toLowerCase() === "gwalior")).toEqual([{ city: "Gwalior", count: 3 }]);
     expect(rows.some((x) => /kuala/i.test(x.city))).toBe(false);

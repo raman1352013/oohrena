@@ -14,6 +14,7 @@ import { Inventory } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { ReportExport } from "../models/report-export.js";
 import { overdueSlots, proofView } from "./execution.js";
+import { EVERY_CITY, allOf, byBooking, byListing, recordScope, vendorScope, type CityScope } from "./city-scope.js";
 
 /** CSV line escaping helper */
 export function toCsvRow(cells: (string | number | null | undefined)[]): string {
@@ -243,8 +244,8 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
 /* A.3 Vendor Performance Report                                              */
 /* ========================================================================== */
 
-export async function buildVendorPerformanceReport(targetVendorId?: string) {
-  const vendorFilter = targetVendorId ? { _id: targetVendorId } : {};
+export async function buildVendorPerformanceReport(targetVendorId?: string, scope: CityScope = EVERY_CITY) {
+  const vendorFilter = allOf(targetVendorId ? { _id: targetVendorId } : {}, await vendorScope(scope));
   const vendors = await Vendor.find(vendorFilter).select("_id legalName city kycStatus").lean();
   const vIds = vendors.map((v) => v._id);
 
@@ -377,7 +378,7 @@ export async function vendorPerformancePdf(rows: Awaited<ReturnType<typeof build
 /* A.4 Funnel Report                                                          */
 /* ========================================================================== */
 
-export async function buildFunnelReport(from?: string, to?: string, source?: string) {
+export async function buildFunnelReport(from?: string, to?: string, source?: string, scope: CityScope = EVERY_CITY) {
   const filter: Record<string, unknown> = {};
   if (source) filter.source = source;
   if (from || to) {
@@ -387,7 +388,7 @@ export async function buildFunnelReport(from?: string, to?: string, source?: str
     };
   }
 
-  const leads = await Lead.find(filter).lean();
+  const leads = await Lead.find(allOf(filter, recordScope(scope))).lean();
   const leadIds = leads.map((l) => l._id);
 
   const [quotes, bookings] = await Promise.all([
@@ -487,7 +488,7 @@ export async function funnelReportPdf(data: Awaited<ReturnType<typeof buildFunne
 /* A.5 Revenue Report                                                         */
 /* ========================================================================== */
 
-export async function buildRevenueReport(from?: string, to?: string) {
+export async function buildRevenueReport(from?: string, to?: string, scope: CityScope = EVERY_CITY) {
   const filter: Record<string, unknown> = {
     status: { $in: ["confirmed", "live", "completed", "cancelled"] },
   };
@@ -498,11 +499,12 @@ export async function buildRevenueReport(from?: string, to?: string) {
     };
   }
 
+  const on = await byBooking(scope);
   const [bookings, verifiedReceipts, verifiedRefunds, payables] = await Promise.all([
-    Booking.find(filter).lean(),
-    Payment.find({ direction: "client_receipt", status: "verified" }).lean(),
-    Payment.find({ direction: "refund", status: "verified" }).lean(),
-    VendorPayable.find({}).lean(),
+    Booking.find(allOf(filter, recordScope(scope))).lean(),
+    Payment.find(allOf({ direction: "client_receipt", status: "verified" }, on)).lean(),
+    Payment.find(allOf({ direction: "refund", status: "verified" }, on)).lean(),
+    VendorPayable.find(on).lean(),
   ]);
 
   let bookingValue = 0;
@@ -638,22 +640,24 @@ export async function revenueReportPdf(data: Awaited<ReturnType<typeof buildReve
 /* A.6 Exceptions Report                                                      */
 /* ========================================================================== */
 
-export async function buildExceptionsReport() {
+export async function buildExceptionsReport(scope: CityScope = EVERY_CITY) {
+  const deals = recordScope(scope);
+  const [on, onSite] = await Promise.all([byBooking(scope), byListing(scope)]);
   const now = new Date();
   const today = new Date(toDay(todayIST()));
 
   const [staleLeads, holdsExpiring, overdueProofList, unpaidInvoices, payablesDue, openIssues, expiredQuotes] = await Promise.all([
-    Lead.find({ status: "new", createdAt: { $lt: new Date(now.getTime() - 24 * 3600_000) } }).lean(),
-    AvailabilityBlock.find({
+    Lead.find(allOf({ status: "new", createdAt: { $lt: new Date(now.getTime() - 24 * 3600_000) } }, deals)).lean(),
+    AvailabilityBlock.find(allOf({
       kind: "hold",
       status: { $in: ["held", "pending_vendor"] },
       expiresAt: { $gt: now, $lt: new Date(now.getTime() + 12 * 3600_000) },
-    }).lean(),
-    overdueSlots(),
-    Invoice.find({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: now } }).lean(),
-    VendorPayable.find({ status: { $in: ["due", "partially_paid"] } }).lean(),
-    Issue.find({ status: { $ne: "resolved" }, dueDate: { $lt: now } }).lean(),
-    Quote.find({ status: "released", validUntil: { $lt: today } }).lean(),
+    }, onSite)).lean(),
+    overdueSlots(on),
+    Invoice.find(allOf({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: now } }, on)).lean(),
+    VendorPayable.find(allOf({ status: { $in: ["due", "partially_paid"] } }, on)).lean(),
+    Issue.find(allOf({ status: { $ne: "resolved" }, dueDate: { $lt: now } }, on)).lean(),
+    Quote.find(allOf({ status: "released", validUntil: { $lt: today } }, deals)).lean(),
   ]);
 
   return {

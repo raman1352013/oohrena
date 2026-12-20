@@ -1,5 +1,7 @@
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
-import { ADMIN_TABS, AdminShell, type AdminTab } from "@/components/app/admin/AdminShell";
+import { AdminShell } from "@/components/app/admin/AdminShell";
+import { ADMIN_TABS, firstTab, type AdminTab } from "@/lib/admin-access";
+import { useSession } from "@/lib/auth";
 
 /** Layout for every /admin page: the sidebar, with the open section in `?tab=`. */
 export const Route = createFileRoute("/admin")({
@@ -16,9 +18,12 @@ export const Route = createFileRoute("/admin")({
 
 function AdminLayout() {
   const search = Route.useSearch();
+  const user = useSession().data;
   const path = useRouterState({ select: (s) => s.location.pathname });
   // A lead page belongs to the Inbox section.
-  const tab = search.tab ?? (path.startsWith("/admin/leads/") ? "inbox" : "overview");
+  const tab =
+    search.tab ??
+    (path.startsWith("/admin/leads/") ? "inbox" : ((user && firstTab(user)) ?? "overview"));
   return (
     <AdminShell tab={tab}>
       <Outlet />

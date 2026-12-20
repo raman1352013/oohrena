@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { can } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { notFound } from "../lib/errors.js";
@@ -6,6 +7,7 @@ import { readUpload } from "../lib/storage.js";
 import { requireAuth } from "../middleware/auth.js";
 import { StoredFile } from "../models/files.js";
 import { verifyFileSignature } from "../lib/signed-url.js";
+import { assertIdInCities } from "../middleware/city-guard.js";
 
 /**
  * GET /api/v1/files/:id — private file download with an object-level check:
@@ -33,8 +35,15 @@ export function fileRoutes(cfg: Config) {
     const isOwnerVendor = u.role === "vendor" && !!f.vendorId && f.vendorId === u.orgId;
     // G-08: whoever reviews site ownership (verifier, ops, auditor) may open its documents; every view is logged.
     const ownershipReviewer = f.kind === "ownership_document" && (u.role === "verifier" || u.role === "ops" || u.role === "auditor");
-    const allowed = isOwnerVendor || u.role === "admin" || (u.role === "finance" && f.kind === "kyc_document") || ownershipReviewer;
+    // Whoever decides KYC / listings must be able to open the documents and photos they decide on.
+    const reviewer = (f.kind === "kyc_document" && can(u.role, "vendors.kyc.decide")) || (["inventory_photo", "permit_document"].includes(f.kind) && can(u.role, "inventory.read"));
+    const allowed = isOwnerVendor || u.role === "admin" || (u.role === "finance" && f.kind === "kyc_document") || ownershipReviewer || reviewer;
     if (!allowed) throw notFound("File not found");
+    // Staff limited to some cities: only files of vendors in their cities.
+    if (u.cityIds) {
+      if (!f.vendorId) throw notFound("File not found");
+      await assertIdInCities(req, f.vendorId);
+    }
     if (f.kind === "kyc_document") await audit(req, { action: "vendor.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
     if (f.kind === "ownership_document") await audit(req, { action: "asset_ownership.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
     if (f.kind === "permit_document") await audit(req, { action: "permit.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });

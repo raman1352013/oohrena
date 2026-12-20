@@ -343,9 +343,10 @@ export const useListingHistory = (id: string | undefined, scope: "vendor" | "adm
 
 /* ---------- Admin ---------- */
 /** `"submitted"` = the review queue: pending vendors who finished onboarding, oldest first. */
-export const useAdminVendors = (kycStatus?: KycStatus | "submitted") =>
+export const useAdminVendors = (kycStatus?: KycStatus | "submitted", enabled = true) =>
   useQuery({
     queryKey: [...K.adminVendors, kycStatus ?? "all"],
+    enabled,
     placeholderData: keepPreviousData,
     queryFn: () =>
       api<Page<AdminVendorRow>>(
@@ -399,9 +400,10 @@ export function useSaveVendorReview(id: string) {
   });
 }
 
-export const useAdminInventory = (status?: ListingStatus) =>
+export const useAdminInventory = (status?: ListingStatus, enabled = true) =>
   useQuery({
     queryKey: [...K.adminInventory, status ?? "all"],
+    enabled,
     placeholderData: keepPreviousData,
     queryFn: () =>
       api<Page<AdminListing>>(`/admin/inventory?pageSize=100${status ? `&status=${status}` : ""}`),

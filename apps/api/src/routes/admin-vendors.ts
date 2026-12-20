@@ -4,7 +4,7 @@ import { KYC_STATUSES, KYC_TRANSITIONS, REQUIRED_KYC_DOCS, kycDecisionInput, ven
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
-import { requirePermission } from "../middleware/auth.js";
+import { requirePermission, requireReadOrWrite } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { User, Vendor } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
@@ -12,6 +12,7 @@ import { VendorDocument } from "../models/vendor-kyc.js";
 import { kycDocsFor, maskPan, maskedBank } from "./vendors.js";
 import { notify } from "../services/notifications.js";
 import { onVendorRejected, tryQualify } from "../services/referrals.js";
+import { allOf, cityScopeOf, vendorScope } from "../services/city-scope.js";
 
 const listQuery = z.object({
   kycStatus: z.enum(KYC_STATUSES).optional(),
@@ -27,7 +28,7 @@ const NEXT: Record<"approve" | "reject" | "suspend" | "reinstate", KycStatus> = 
 /** Module 3: vendor KYC review. */
 export function adminVendorRoutes() {
   const r = Router();
-  r.use(requirePermission("vendors.kyc.decide"));
+  r.use(requireReadOrWrite("vendors.read", "vendors.kyc.decide"));
 
   r.get("/", async (req, res) => {
     const q = parseQuery(listQuery, req);
@@ -35,9 +36,10 @@ export function adminVendorRoutes() {
     if (q.kycStatus) filter.kycStatus = q.kycStatus;
     if (q.queue === "submitted") Object.assign(filter, { kycStatus: "pending", "onboarding.submittedAt": { $ne: null } });
     if (q.q) filter.$or = [{ legalName: new RegExp(escapeRe(q.q), "i") }, { _id: q.q.toUpperCase() }, { city: new RegExp(escapeRe(q.q), "i") }];
+    const where = allOf(filter, await vendorScope(cityScopeOf(req)));
     const [items, total] = await Promise.all([
-      Vendor.find(filter).sort(q.queue === "submitted" ? { "onboarding.submittedAt": 1 } : { kycStatus: 1, createdAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean(),
-      Vendor.countDocuments(filter),
+      Vendor.find(where).sort(q.queue === "submitted" ? { "onboarding.submittedAt": 1 } : { kycStatus: 1, createdAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean(),
+      Vendor.countDocuments(where),
     ]);
     const ids = items.map((v) => v._id);
     const [docCounts, invCounts, users] = await Promise.all([
@@ -45,14 +47,14 @@ export function adminVendorRoutes() {
       Inventory.aggregate<{ _id: string; n: number }>([{ $match: { vendorId: { $in: ids } } }, { $group: { _id: "$vendorId", n: { $sum: 1 } } }]),
       User.find({ _id: { $in: items.map((v) => v.userId) } }).select("_id fullName email mobile").lean(),
     ]);
-    const dups = await duplicateVendorFlags(items.map((v) => ({ _id: v._id, pan: v.pan ?? null, userId: v.userId })), users);
+    const dups = await duplicateVendorFlags(items.map((v) => ({ _id: v._id, pan: v.pan ?? null, userId: v.userId })), users, req.user!.cityIds ?? null);
     res.json({
       data: {
         items: items.map((v) => {
           const d = docCounts.find((x) => x._id === v._id);
           const u = users.find((x) => x._id === v.userId);
           return {
-            vendorId: v._id, legalName: v.legalName, city: v.city, pan: maskPan(v.pan), gstin: v.gstin, categories: v.categories, kycStatus: v.kycStatus, kycReason: v.kycReason,
+            vendorId: v._id, legalName: v.legalName, city: v.city, cityId: v.cityId ?? null, pan: maskPan(v.pan), gstin: v.gstin, categories: v.categories, kycStatus: v.kycStatus, kycReason: v.kycReason,
             contactName: u?.fullName ?? null, documentCount: d?.n ?? 0,
             missingDocuments: REQUIRED_KYC_DOCS.filter((t) => !d?.types.includes(t)),
             listingCount: invCounts.find((x) => x._id === v._id)?.n ?? 0, createdAt: v.createdAt, approvedAt: v.approvedAt,
@@ -68,14 +70,17 @@ export function adminVendorRoutes() {
   /**
    * Test report 14 Dec: two vendor accounts shared one owner with no warning. Flags, per vendor on the page,
    * any other vendor with the same PAN, or whose owner has the same mobile or the same full name.
+   * Someone limited to a city still gets the warning, but not the ID of a vendor in another city.
    */
-  async function duplicateVendorFlags(page: { _id: string; pan: string | null; userId: string }[], owners: { _id: string; fullName?: string | null; mobile?: string | null }[]) {
+  async function duplicateVendorFlags(page: { _id: string; pan: string | null; userId: string }[], owners: { _id: string; fullName?: string | null; mobile?: string | null }[], ownCities: string[] | null) {
     const pans = page.map((v) => v.pan).filter((p): p is string => !!p);
     const mobiles = owners.map((u) => u.mobile).filter((m): m is string => !!m);
     const names = owners.map((u) => u.fullName?.trim()).filter((n): n is string => !!n);
     const sameUsers = await User.find({ $or: [{ mobile: { $in: mobiles } }, { fullName: { $in: names.map((n) => new RegExp(`^\\s*${escapeRe(n)}\\s*$`, "i")) } }] }).select("_id fullName mobile").limit(2000).lean();
     const others = await Vendor.find({ $or: [{ pan: { $in: pans } }, { userId: { $in: sameUsers.map((u) => u._id) } }] }).select("_id pan userId").limit(2000).lean();
     const userOf = new Map(sameUsers.map((u) => [u._id, u]));
+    const visible = ownCities && new Set<string>(await Vendor.distinct("_id", allOf({ _id: { $in: others.map((o) => o._id) } }, await vendorScope({ own: ownCities, asked: null }))));
+    const nameOf = (id: string) => (!visible || visible.has(id) ? id : "a vendor in another city");
     const out = new Map<string, string[]>();
     for (const v of page) {
       const me = owners.find((u) => u._id === v.userId);
@@ -83,9 +88,9 @@ export function adminVendorRoutes() {
       for (const o of others) {
         if (o._id === v._id) continue;
         const ou = userOf.get(o.userId);
-        if (v.pan && o.pan === v.pan) flags.push(`Same PAN as ${o._id}`);
-        else if (me?.mobile && ou?.mobile === me.mobile) flags.push(`Same owner mobile as ${o._id}`);
-        else if (me?.fullName && ou?.fullName && ou.fullName.trim().toLowerCase() === me.fullName.trim().toLowerCase()) flags.push(`Same owner name as ${o._id}`);
+        if (v.pan && o.pan === v.pan) flags.push(`Same PAN as ${nameOf(o._id)}`);
+        else if (me?.mobile && ou?.mobile === me.mobile) flags.push(`Same owner mobile as ${nameOf(o._id)}`);
+        else if (me?.fullName && ou?.fullName && ou.fullName.trim().toLowerCase() === me.fullName.trim().toLowerCase()) flags.push(`Same owner name as ${nameOf(o._id)}`);
       }
       if (flags.length) out.set(v._id, flags);
     }

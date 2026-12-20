@@ -24,6 +24,7 @@ import {
   vendorPerformanceCsv,
   vendorPerformancePdf,
 } from "../services/reports.js";
+import { cityScopeOf } from "../services/city-scope.js";
 
 export function reportRoutes(cfg: Config) {
   const r = Router();
@@ -54,7 +55,7 @@ export function reportRoutes(cfg: Config) {
     if (req.user!.role === "vendor") {
       targetVendorId = req.user!.orgId ?? undefined;
     }
-    const rows = await buildVendorPerformanceReport(targetVendorId);
+    const rows = await buildVendorPerformanceReport(targetVendorId, cityScopeOf(req));
 
     if (q.format === "json") return res.json({ data: rows });
 
@@ -72,7 +73,7 @@ export function reportRoutes(cfg: Config) {
   /* ---------- A.4 Funnel report ---------- */
   r.get("/funnel", requirePermission("reports.admin"), async (req, res) => {
     const q = parseQuery(funnelReportQuery, req);
-    const data = await buildFunnelReport(q.from, q.to, q.source);
+    const data = await buildFunnelReport(q.from, q.to, q.source, cityScopeOf(req));
 
     if (q.format === "json") return res.json({ data });
 
@@ -88,9 +89,9 @@ export function reportRoutes(cfg: Config) {
   });
 
   /* ---------- A.5 Revenue report ---------- */
-  r.get("/revenue", requirePermission("reports.admin"), async (req, res) => {
+  r.get("/revenue", requirePermission("reports.finance"), async (req, res) => {
     const q = parseQuery(revenueReportQuery, req);
-    const data = await buildRevenueReport(q.from, q.to);
+    const data = await buildRevenueReport(q.from, q.to, cityScopeOf(req));
 
     if (q.format === "json") return res.json({ data });
 
@@ -108,7 +109,7 @@ export function reportRoutes(cfg: Config) {
   /* ---------- A.6 Exceptions report ---------- */
   r.get("/exceptions", requirePermission("reports.admin"), async (req, res) => {
     const q = parseQuery(exceptionsReportQuery, req);
-    const data = await buildExceptionsReport();
+    const data = await buildExceptionsReport(cityScopeOf(req));
 
     if (q.format === "json") return res.json({ data });
 

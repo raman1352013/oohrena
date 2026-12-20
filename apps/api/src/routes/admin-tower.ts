@@ -7,10 +7,12 @@ import {
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
+import { resolveCityId, uniqueIds } from "../lib/city-resolver.js";
 import { nextId } from "../lib/ids.js";
+import { cityIdsOfListings } from "../models/city-link.js";
 import { withIdempotency } from "../lib/idempotency.js";
 import { withTransaction } from "../lib/tx.js";
-import { requirePermission, requireRecentAuth } from "../middleware/auth.js";
+import { requirePermission, requireReadOrWrite, requireRecentAuth } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { AvailabilityBlock, AvailabilityRequest } from "../models/availability.js";
 import { Booking, BookingHistory, LeadAssignment, Override, Quote, WorkOrder } from "../models/booking.js";
@@ -25,6 +27,7 @@ import { toPublic } from "../services/inventory.js";
 import { notify } from "../services/notifications.js";
 import { createQuote, effectiveStatus, quoteView, releaseQuote, reviseQuote, updateDraft, type QuoteDoc } from "../services/quotes.js";
 import { bookingView, workOrderView, type BookingDoc } from "./deals.js";
+import { allOf, assertNewRecordCities, byBooking, byListing, cityScopeOf, duplicateScope, listingScope, recordScope, vendorScope } from "../services/city-scope.js";
 
 type LeadDoc = { _id: string; source: string; status: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; contact?: unknown; createdAt: Date; updatedAt: Date };
 
@@ -43,6 +46,8 @@ export function adminTowerRoutes(cfg: Config) {
     const input = req.body as z.infer<typeof adminLeadCreateInput>;
     if (toDay(input.to) < toDay(input.from)) throw badRequest("End date must be on or after the start date");
     if (input.clientId && !(await Client.exists({ _id: input.clientId }))) throw notFound("Client not found");
+    // A person limited to some cities can only take inquiries for those cities.
+    if (req.user!.cityIds) assertNewRecordCities(req, uniqueIds([...(await cityIdsOfListings(input.inventoryIds)), input.city ? await resolveCityId(input.city) : null]));
     const leadId = await nextId("LD");
     const lead = await Lead.create({
       _id: leadId, source: input.source, clientId: input.clientId ?? null, createdBy: req.user!.userId, inventoryIds: input.inventoryIds,
@@ -61,15 +66,16 @@ export function adminTowerRoutes(cfg: Config) {
     res.status(201).json({ data: { leadId: lead._id, source: lead.source, status: lead.status } });
   });
 
-  r.get("/leads/:id", requirePermission("leads.assign"), async (req, res) => {
+  r.get("/leads/:id", requirePermission("deals.read"), async (req, res) => {
     const l = await Lead.findById(String(req.params.id)).lean<LeadDoc>();
     if (!l) throw notFound("Lead not found");
+    const dupScope = await duplicateScope({ own: req.user!.cityIds ?? null, asked: null });
     const [items, assignments, quotes, booking, dups, client] = await Promise.all([
       Inventory.find({ _id: { $in: l.inventoryIds } }).lean<InventoryDoc[]>(),
       LeadAssignment.find({ leadId: l._id }).sort({ assignedAt: -1 }).lean(),
       Quote.find({ leadId: l._id }).sort({ version: -1 }).lean<QuoteDoc[]>(),
       Booking.findOne({ leadId: l._id }).lean<BookingDoc>(),
-      DuplicateFlag.find({ entityType: "lead", resolution: "open", $or: [{ entityA: l._id }, { entityB: l._id }] }).lean(),
+      DuplicateFlag.find(allOf({ entityType: "lead", resolution: "open", $or: [{ entityA: l._id }, { entityB: l._id }] }, dupScope)).lean(),
       l.clientId ? Client.findById(l.clientId).select("_id companyName gstin").lean() : null,
     ]);
     const vendorIds = [...new Set([...items.map((i) => i.vendorId), ...assignments.map((a) => a.vendorId)])];
@@ -134,13 +140,13 @@ export function adminTowerRoutes(cfg: Config) {
   });
 
   /* ---------- Quotes ---------- */
-  r.use("/quotes", requirePermission("quotes.manage"));
+  r.use("/quotes", requireReadOrWrite("deals.read", "quotes.manage"));
   r.get("/quotes", async (req, res) => {
     const q = parseQuery(z.object({ leadId: z.string().trim().optional(), status: z.string().trim().optional() }), req);
     const filter: Record<string, unknown> = {};
     if (q.leadId) filter.leadId = q.leadId;
     if (q.status) filter.status = q.status;
-    const items = await Quote.find(filter).sort({ updatedAt: -1 }).limit(200).lean<QuoteDoc[]>();
+    const items = await Quote.find(allOf(filter, recordScope(cityScopeOf(req)))).sort({ updatedAt: -1 }).limit(200).lean<QuoteDoc[]>();
     res.json({ data: items.map((x) => quoteView(x, "admin")) });
   });
   r.get("/quotes/:id", async (req, res) => {
@@ -163,22 +169,22 @@ export function adminTowerRoutes(cfg: Config) {
   });
 
   /* ---------- Bookings & work orders ---------- */
-  r.use("/bookings", requirePermission("quotes.manage"));
-  r.get("/bookings", async (_req, res) => {
-    const items = await Booking.find({}).sort({ createdAt: -1 }).limit(200).lean<BookingDoc[]>();
+  r.use("/bookings", requireReadOrWrite("deals.read", "quotes.manage"));
+  r.get("/bookings", async (req, res) => {
+    const items = await Booking.find(recordScope(cityScopeOf(req))).sort({ createdAt: -1 }).limit(200).lean<BookingDoc[]>();
     res.json({ data: items.map((b) => bookingView(b, "admin")) });
   });
 
   /** F5: media work orders issued from bookings (WO-), so Admin sees them next to typed service work orders (SWO-). */
-  r.get("/bookings/work-orders", async (_req, res) => {
-    const wos = await WorkOrder.find({}).sort({ issuedAt: -1 }).limit(300).lean();
+  r.get("/bookings/work-orders", async (req, res) => {
+    const wos = await WorkOrder.find(recordScope(cityScopeOf(req))).sort({ issuedAt: -1 }).limit(300).lean();
     res.json({ data: wos.map((w) => workOrderView(w as never, "admin")) });
   });
 
   /** F4: client-approved quotes that have no booking yet, oldest first. Past-validity ones are marked; they can't be booked. */
-  r.get("/bookings/awaiting", async (_req, res) => {
+  r.get("/bookings/awaiting", async (req, res) => {
     const booked = (await Booking.find({}).select("quoteId").lean()).map((b) => b.quoteId);
-    const quotes = await Quote.find({ status: "approved", _id: { $nin: booked } }).sort({ updatedAt: 1 }).limit(200).lean<QuoteDoc[]>();
+    const quotes = await Quote.find(allOf({ status: "approved", _id: { $nin: booked } }, recordScope(cityScopeOf(req)))).sort({ updatedAt: 1 }).limit(200).lean<QuoteDoc[]>();
     const today = toDay(todayIST());
     res.json({
       data: quotes.map((q) => ({
@@ -321,30 +327,34 @@ export function adminTowerRoutes(cfg: Config) {
   });
 
   /* ---------- Dashboard: every count is a plain query a list view can reproduce ---------- */
-  r.get("/dashboard", requirePermission("leads.assign"), async (_req, res) => {
+  r.get("/dashboard", requirePermission("deals.read"), async (req, res) => {
+    const scope = cityScopeOf(req);
+    const deals = recordScope(scope);
+    const sites = listingScope(scope);
+    const [onBooking, onSite, onVendor, dupScope] = await Promise.all([byBooking(scope), byListing(scope), vendorScope(scope), duplicateScope(scope)]);
     const now = new Date();
     const today = new Date(toDay(todayIST()));
     const [leadCounts, released, approvedNoBooking, bookingCounts, activeHolds, pendingVendor, kycPending, listingsPending, dupOpen, staleLeads, holdsExpiring, expiredQuotes] = await Promise.all([
-      Lead.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
-      Quote.countDocuments({ status: "released", validUntil: { $gte: today } }),
+      Lead.aggregate<{ _id: string; n: number }>([{ $match: deals }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
+      Quote.countDocuments(allOf({ status: "released", validUntil: { $gte: today } }, deals)),
       // Live test 17 Dec (A5): a quote past its validity can't be booked, so it isn't counted here.
-      Quote.countDocuments({ status: "approved", validUntil: { $gte: today }, _id: { $nin: (await Booking.find({}).select("quoteId").lean()).map((b) => b.quoteId) } }),
-      Booking.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
-      AvailabilityBlock.countDocuments({ kind: "hold", status: { $in: ["held", "pending_vendor"] }, expiresAt: { $gt: now } }),
-      AvailabilityRequest.countDocuments({ status: "pending", respondBy: { $gt: now } }),
-      Vendor.countDocuments({ kycStatus: "pending" }),
-      Inventory.countDocuments({ status: "pending" }),
-      DuplicateFlag.countDocuments({ resolution: "open" }),
-      Lead.countDocuments({ status: "new", createdAt: { $lt: new Date(now.getTime() - 24 * 3600_000) } }),
-      AvailabilityBlock.countDocuments({ kind: "hold", status: { $in: ["held", "pending_vendor"] }, expiresAt: { $gt: now, $lt: new Date(now.getTime() + 12 * 3600_000) } }),
-      Quote.countDocuments({ status: "released", validUntil: { $lt: today } }),
+      Quote.countDocuments(allOf({ status: "approved", validUntil: { $gte: today }, _id: { $nin: (await Booking.find({}).select("quoteId").lean()).map((b) => b.quoteId) } }, deals)),
+      Booking.aggregate<{ _id: string; n: number }>([{ $match: deals }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
+      AvailabilityBlock.countDocuments(allOf({ kind: "hold", status: { $in: ["held", "pending_vendor"] }, expiresAt: { $gt: now } }, onSite)),
+      AvailabilityRequest.countDocuments(allOf({ status: "pending", respondBy: { $gt: now } }, onSite)),
+      Vendor.countDocuments(allOf({ kycStatus: "pending" }, onVendor)),
+      Inventory.countDocuments(allOf({ status: "pending" }, sites)),
+      DuplicateFlag.countDocuments(allOf({ resolution: "open" }, dupScope)),
+      Lead.countDocuments(allOf({ status: "new", createdAt: { $lt: new Date(now.getTime() - 24 * 3600_000) } }, deals)),
+      AvailabilityBlock.countDocuments(allOf({ kind: "hold", status: { $in: ["held", "pending_vendor"] }, expiresAt: { $gt: now, $lt: new Date(now.getTime() + 12 * 3600_000) } }, onSite)),
+      Quote.countDocuments(allOf({ status: "released", validUntil: { $lt: today } }, deals)),
     ]);
     // A Layer 1 before/after set is one item to review, however many photos it has.
     const [singleProofs, installationSets, overdueProofs, openIssues] = await Promise.all([
-      Proof.countDocuments({ status: "uploaded", submissionId: null }),
-      Proof.distinct("submissionId", { status: "uploaded", submissionId: { $ne: null } }).then((x) => x.length),
-      overdueSlots().then((x) => x.length),
-      Issue.countDocuments({ status: { $ne: "resolved" } }),
+      Proof.countDocuments(allOf({ status: "uploaded", submissionId: null }, onBooking)),
+      Proof.distinct("submissionId", allOf({ status: "uploaded", submissionId: { $ne: null } }, onBooking)).then((x) => x.length),
+      overdueSlots(onBooking).then((x) => x.length),
+      Issue.countDocuments(allOf({ status: { $ne: "resolved" } }, onBooking)),
     ]);
     const proofsToVerify = singleProofs + installationSets;
     const by = (rows: { _id: string; n: number }[]) => Object.fromEntries(rows.map((x) => [x._id, x.n]));

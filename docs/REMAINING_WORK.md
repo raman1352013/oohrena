@@ -7,6 +7,19 @@ Status on branch `feat/mvp-api-monorepo` (commit 19e1583): Modules 1–8 and 10 
 
 ---
 
+## Management priority list (20 Dec 2026)
+
+Plan: `docs/MVP_PRIORITY_PLAN_20DEC.md`.
+
+- [x] **P1 Founder / Director / City Manager roles, command centre, approval queue** — `management-roles.test.ts`
+- [x] **P1 City-wise data restriction** (every API route, both by list and by ID) — `city-scope.test.ts`
+- [x] **P1 City master linking** — `city-link.test.ts`
+- [x] **P1 Backup and restore** (tool + automated restore test) — `backup-restore.test.ts`; staging drill is a hosting step
+- [x] **P1 Second city by configuration only** — `second-city.test.ts`
+- [ ] P2 Employee master, tasks, sales CRM
+- [ ] P3 Media rate cards, planning stage, advance payment control, proof rules
+- [ ] P4 Test evidence, UAT, security review, CA sign-off, management sign-off
+
 ## Master + Completion Blueprints (Dec 2026)
 
 Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4 and §5.

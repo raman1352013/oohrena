@@ -21,6 +21,7 @@ All business entities use human-readable, sequentially generated IDs produced by
 | `BK` | Booking | `BK-YYYY-000001` | `BK-2026-000001` | Generated upon quote acceptance |
 | `WO` | Work Order | `WO-YYYY-000001` | `WO-2026-000001` | One per vendor per booking |
 | `CMP` | Campaign | `CMP-YYYY-000001` | `CMP-2026-000001` | Master campaign tracking container |
+| `CTY` | City (rollout) | `CTY-000001` (6 digits) | `CTY-000001` | Every listing, vendor, inquiry, quote, booking, work order and campaign carries it |
 | `PRF` | Proof Submission | `PRF-YYYY-000001` | `PRF-2026-000001` | Uploaded campaign execution photo |
 | `ISS` | Issue / Complaint | `ISS-YYYY-000001` | `ISS-2026-000001` | Execution defect or delay ticket |
 | `TXI` | Tax Invoice | `TXI-YYYY-000001` | `TXI-2026-000001` | Official GST billing document |

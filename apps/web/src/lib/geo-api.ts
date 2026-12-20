@@ -7,6 +7,11 @@ import {
   type CityRolloutCreateInput,
   type CityRolloutItem,
   type CityStatusChangeInput,
+  type CityLinkInput,
+  type CityLinkSummary,
+  type CityManagerInput,
+  type CityReadinessInput,
+  type CityReadinessView,
 } from "@oohrena/shared";
 import { api } from "./api";
 
@@ -89,3 +94,44 @@ export function useChangeCityStatus() {
     },
   });
 }
+
+/** After a city changes: its row, the city pickers and the figures that use it. */
+function useCityChange<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin"] });
+      void qc.invalidateQueries({ queryKey: ["cities"] });
+      void qc.invalidateQueries({ queryKey: ["management"] });
+    },
+  });
+}
+
+export const useCityReadiness = (cityId: string) =>
+  useQuery({
+    queryKey: ["admin", "cities", cityId, "readiness"],
+    queryFn: () => api<CityReadinessView>(`/admin/cities/${cityId}/readiness`),
+  });
+export const useReviewCity = () =>
+  useCityChange(({ cityId, ...body }: CityReadinessInput & { cityId: string }) =>
+    api<CityReadinessView>(`/admin/cities/${cityId}/readiness`, { body }),
+  );
+export const useAssignCityManager = () =>
+  useCityChange(({ cityId, ...body }: CityManagerInput & { cityId: string }) =>
+    api<CityRolloutItem>(`/admin/cities/${cityId}/manager`, { method: "PUT", body }),
+  );
+
+/** Records whose typed city isn't linked to the city master yet. */
+export const useCityLinks = (enabled: boolean) =>
+  useQuery({
+    queryKey: ["admin", "cities", "links"],
+    queryFn: () => api<CityLinkSummary>("/admin/cities/links"),
+    enabled,
+  });
+export const useRunCityLinks = () =>
+  useCityChange((_: void) =>
+    api<{ newlyLinked: number; summary: CityLinkSummary }>("/admin/cities/links/run", { body: {} }),
+  );
+export const useLinkCity = () =>
+  useCityChange((body: CityLinkInput) => api<{ cityId: string }>("/admin/cities/links", { body }));

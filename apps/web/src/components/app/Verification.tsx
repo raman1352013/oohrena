@@ -133,6 +133,7 @@ export function VerificationPanel({
         {audience === "staff" && pending && (
           <span className="ml-auto flex gap-2">
             <Btn
+              needs="campaigns.verify"
               variant="ghost"
               size="sm"
               disabled={act.config.isPending}
@@ -141,6 +142,7 @@ export function VerificationPanel({
               {v.layer3Required ? "Don't require Layer 3" : "Require Layer 3"}
             </Btn>
             <Btn
+              needs="campaigns.verify"
               variant={v.ready ? "dark" : "danger"}
               size="sm"
               disabled={act.finalize.isPending}
@@ -551,6 +553,7 @@ function ProofReports({
         <span className="font-semibold">Proof reports</span>
         {audience === "staff" && (
           <Btn
+            needs="proofreports.generate"
             variant="ghost"
             size="sm"
             className="ml-auto"
@@ -662,6 +665,7 @@ function ClosureSection({ campaignId }: { campaignId: string }) {
           </Pill>
         ) : (
           <Btn
+            needs="campaigns.verify"
             size="sm"
             variant={v.ready ? "primary" : "danger"}
             loading={close.isPending}

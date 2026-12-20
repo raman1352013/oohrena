@@ -91,15 +91,19 @@ export async function createStaff(app: Express, cfg: Config, role: Role) {
 
 export const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
-/**
- * Tests that build Layer 1 requests by hand with one before and one after photo set the minimums to 1/1
- * (the default is the Appendix G 2/3, covered in installation-proof.test.ts).
- */
-export async function setPhotoMinimums(before: number, after: number) {
+/** Puts settings straight into the test database (the propose / approve flow is covered in settings.test.ts). */
+export async function overrideSettings(values: Record<string, unknown>) {
   const { SystemSetting } = await import("../src/models/settings.js");
   const { initSettings } = await import("../src/services/settings.js");
-  for (const [key, value] of [["proof.layer1.min_before_photos", before], ["proof.layer1.min_after_photos", after]] as const) {
+  for (const [key, value] of Object.entries(values)) {
     await SystemSetting.updateOne({ _id: key }, { $set: { key, value, changedBy: "test" } }, { upsert: true });
   }
   await initSettings();
 }
+
+/**
+ * Tests that build Layer 1 requests by hand with one before and one after photo set the minimums to 1/1
+ * (the default is the Appendix G 2/3, covered in installation-proof.test.ts).
+ */
+export const setPhotoMinimums = (before: number, after: number) =>
+  overrideSettings({ "proof.layer1.min_before_photos": before, "proof.layer1.min_after_photos": after });

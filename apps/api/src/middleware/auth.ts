@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { PRIVILEGED_ROLES, scopeFor, type Permission, type Role, type Scope, type SessionUser, type VendorRole } from "@oohrena/shared";
+import { PRIVILEGED_ROLES, isCentralRole, isCityBoundRole, isStaffRole, scopeFor, type Permission, type Role, type Scope, type SessionUser, type VendorRole } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { Session, User } from "../models/foundation.js";
 import { AppError, forbidden, unauthenticated } from "../lib/errors.js";
@@ -22,6 +22,16 @@ declare global {
 export const SESSION_COOKIE = "oohrena_sid";
 export const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
 export const newToken = () => randomBytes(32).toString("base64url");
+
+/**
+ * Priority 1: the cities a staff member may work in. Read from the user record on every request, so a change applies
+ * at once. Founder, Director and Admin cover every city; a City Manager or Field Executive without a city sees nothing.
+ */
+export function cityIdsFor(u: { role: string; cityIds?: string[] | null }): string[] | null {
+  if (!isStaffRole(u.role) || isCentralRole(u.role)) return null;
+  if (Array.isArray(u.cityIds)) return u.cityIds;
+  return isCityBoundRole(u.role) ? [] : null;
+}
 
 /** Resolves the session from the HttpOnly cookie or an Authorization: Bearer token. Never rejects. */
 export function loadSession() {
@@ -46,6 +56,7 @@ export function loadSession() {
       emailVerified: !!u.emailVerifiedAt,
       mobileVerified: !!u.mobileVerifiedAt,
       vendorRole: (u.vendorRole ?? (u.role === "vendor" ? "owner" : undefined)) as SessionUser["vendorRole"],
+      cityIds: cityIdsFor(u),
     };
     req.sessionId = String(s._id);
     req.authVia = bearer ? "bearer" : "cookie";
@@ -89,6 +100,13 @@ export function requirePermission(permission: Permission) {
     req.scope = scope;
     next();
   };
+}
+
+/** Reading and changing the same records need different permissions: GET uses the first, everything else the second. */
+export function requireReadOrWrite(read: Permission, write: Permission) {
+  const r = requirePermission(read);
+  const w = requirePermission(write);
+  return (req: Request, res: Response, next: NextFunction) => (req.method === "GET" || req.method === "HEAD" ? r : w)(req, res, next);
 }
 
 export function requireRole(...roles: Role[]) {

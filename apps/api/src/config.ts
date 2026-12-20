@@ -73,6 +73,8 @@ const Env = z.object({
   S3_ENDPOINT: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /** Bucket for the daily encrypted database backup (same S3_* access). Empty = S3_BUCKET; neither = no automatic backup. */
+  BACKUP_S3_BUCKET: z.string().optional(),
   /** Set by Render on its hosts. Its local disk is wiped on every deploy, so disk storage is refused there. */
   RENDER: z.string().optional(),
   /** Redis URL for multi-instance distributed rate limiting. If unset, uses memory store. */

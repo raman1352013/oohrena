@@ -69,9 +69,10 @@ export function useSubmitPartnerApplication() {
 /* ---------- admin ---------- */
 const ADMIN = ["admin", "official-partners"] as const;
 
-export const usePartnerQueue = (status?: PartnerAppStatus | undefined) =>
+export const usePartnerQueue = (status?: PartnerAppStatus | undefined, enabled = true) =>
   useQuery({
     queryKey: [...ADMIN, status ?? "all"],
+    enabled,
     queryFn: () =>
       api<PartnerApplicationItem[]>(`/admin/official-partners${status ? `?status=${status}` : ""}`),
   });

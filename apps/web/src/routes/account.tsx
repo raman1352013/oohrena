@@ -5,7 +5,14 @@ import { changePasswordInput } from "@oohrena/shared";
 import { Btn, KCard, Loading, Pill, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { TwoFactorSetup } from "@/components/app/TwoFactorSetup";
-import { ROLE_HOME, ROLE_LABEL, useChangePassword, useSession, useTwoFactor } from "@/lib/auth";
+import {
+  ROLE_HOME,
+  ROLE_LABEL,
+  isAdminSide,
+  useChangePassword,
+  useSession,
+  useTwoFactor,
+} from "@/lib/auth";
 import { WorkspaceShell } from "@/components/app/WorkspaceShell";
 import { AdminShell } from "@/components/app/admin/AdminShell";
 import { VendorShell } from "@/components/app/vendor/VendorShell";
@@ -34,7 +41,7 @@ function AccountPage() {
     </main>
   );
   // Live test 17 Dec (A25, PT6, C5): the account page keeps the role's own menu where it has a shared layout.
-  if (user.role === "admin") return <AdminShell tab="overview">{content}</AdminShell>;
+  if (isAdminSide(user.role)) return <AdminShell tab="overview">{content}</AdminShell>;
   if (user.role === "vendor")
     return (
       <VendorShell tab="account" vendorRole={(user.vendorRole ?? "owner") as VendorRole}>

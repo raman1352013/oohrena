@@ -1,5 +1,6 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
 import { CATEGORY_IDS, DATA_TYPES, LISTING_STATUSES, PHOTO_KINDS, PRICING_UNITS } from "@oohrena/shared";
+import { resolveCityId } from "../lib/city-resolver.js";
 
 const photoSchema = new Schema(
   {
@@ -24,6 +25,8 @@ const inventorySchema = new Schema(
     title: { type: String, required: true },
     description: { type: String, default: null },
     city: { type: String, required: true },
+    /** City master link for `city` (Priority 1). null = not linked yet; such a listing can't be approved. */
+    cityId: { type: String, default: null, index: true },
     locality: { type: String, required: true },
     landmark: { type: String, default: null },
     address: { type: String, required: true },
@@ -74,6 +77,9 @@ const inventorySchema = new Schema(
 );
 inventorySchema.index({ location: "2dsphere" });
 inventorySchema.index({ status: 1, dataType: 1, city: 1, category: 1 });
+inventorySchema.pre("save", async function () {
+  if (!this.cityId || this.isModified("city")) this.cityId = await resolveCityId(this.city, { pin: this.pin });
+});
 export const Inventory = mongoose.model("Inventory", inventorySchema, "inventory");
 export type InventoryDoc = InferSchemaType<typeof inventorySchema> & { _id: string; createdAt: Date; updatedAt: Date };
 

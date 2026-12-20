@@ -5,6 +5,8 @@ import { Quote, WorkOrder } from "../models/booking.js";
 import { audit } from "../lib/audit.js";
 import { logger } from "../lib/logger.js";
 import { runAllClearSla } from "./all-clear.js";
+import { runBackup } from "./backup.js";
+import { runCityLink } from "./city-link.js";
 import { retryFailedNotifications } from "./notifications.js";
 import { expireHolds } from "./availability.js";
 import { runPermitExpiry } from "./permit.js";
@@ -235,6 +237,22 @@ export function registerDefaultJobs() {
     handler: () => retryFailedNotifications(),
   });
 
+  // 5d. city_link: hourly, links records to the city master when the name has exactly one answer (Priority 1)
+  registerJob({
+    name: "city_link",
+    intervalMs: 60 * 60 * 1000,
+    lockTtlMs: 10 * 60 * 1000,
+    handler: () => runCityLink(),
+  });
+
+  // 5e. db_backup: daily, encrypted copy of the whole database to the backup bucket (Priority 1, G-16)
+  registerJob({
+    name: "db_backup",
+    intervalMs: 24 * 60 * 60 * 1000,
+    lockTtlMs: 60 * 60 * 1000,
+    handler: () => runBackup(),
+  });
+
   // 6. reconciliation: daily, verifies balances across payments and invoices
   registerJob({
     name: "reconciliation",
@@ -267,19 +285,39 @@ export function registerDefaultJobs() {
 }
 
 /**
- * Starts all registered background jobs.
+ * Runs every job whose last start is older than its interval. The last start is read from the database, not counted
+ * from process start: hosts restart on every deploy, so a plain 24-hour timer might never fire.
+ */
+export async function runDueJobs(instanceId = DEFAULT_INSTANCE_ID, now = Date.now()) {
+  const ran: string[] = [];
+  for (const [name, def] of registry.entries()) {
+    const last = await JobRun.findOne({ jobName: name }).sort({ startedAt: -1 }).select("startedAt").lean();
+    if (last && now - last.startedAt.getTime() < def.intervalMs) continue;
+    const r = await executeJob(name, instanceId);
+    if (r.status !== "skipped") ran.push(name);
+  }
+  return ran;
+}
+
+/**
+ * Starts the background jobs: a check soon after start, then every minute.
  */
 export function startJobRunner(instanceId = DEFAULT_INSTANCE_ID) {
   stopJobRunner();
-  for (const [name, def] of registry.entries()) {
-    const timer = setInterval(() => {
-      executeJob(name, instanceId).catch((err) => {
-        logger.error({ err, jobName: name }, "Scheduled job execution error");
-      });
-    }, def.intervalMs);
-    timer.unref();
-    activeTimers.set(name, timer);
-  }
+  let busy = false;
+  const tick = () => {
+    if (busy) return;
+    busy = true;
+    runDueJobs(instanceId)
+      .catch((err) => logger.error({ err }, "Scheduled job execution error"))
+      .finally(() => { busy = false; });
+  };
+  const first = setTimeout(tick, 5_000);
+  first.unref();
+  const every = setInterval(tick, 60_000);
+  every.unref();
+  activeTimers.set("first", first);
+  activeTimers.set("every", every);
   logger.info({ registeredCount: registry.size }, "Background job runner started");
 }
 

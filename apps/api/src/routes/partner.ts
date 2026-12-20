@@ -9,6 +9,7 @@ import { validateBody } from "../middleware/validate.js";
 import { Booking, Quote } from "../models/booking.js";
 import { Lead } from "../models/lead.js";
 import { notify } from "../services/notifications.js";
+import { allOf, cityScopeOf, recordScope } from "../services/city-scope.js";
 
 /** Module 10 / B.7: Growth Partner portal routes. */
 export function partnerRoutes(cfg: Config) {
@@ -80,7 +81,7 @@ export function partnerRoutes(cfg: Config) {
       filter.partnerId = req.query.partnerId;
     }
 
-    const leads = await Lead.find(filter).sort({ createdAt: -1 }).limit(100).lean();
+    const leads = await Lead.find(allOf(filter, recordScope(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(100).lean();
     const leadIds = leads.map((l) => l._id);
 
     const [quotes, bookings] = await Promise.all([

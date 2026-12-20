@@ -10,6 +10,7 @@ import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { renderPdf, pdfMoney, pdfRate, type PdfBlock } from "../lib/pdf.js";
 import { LeadAssignment, Quote } from "../models/booking.js";
+import { cityIdsOfListings } from "../models/city-link.js";
 import { User, Vendor } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
@@ -147,7 +148,7 @@ async function priceItems(leadId: string, items: ItemIn[], serviceFeePct: number
   const totals = computeQuoteTotals(ok, serviceFeePct, svc.lines);
   const priced = ok.map((l, i) => ({ ...l, media: totals.items[i]!.media, lineTotal: totals.items[i]!.lineTotal }));
   const { items: _ignore, ...sums } = totals;
-  return { items: priced, services: svc.lines, ...sums };
+  return { items: priced, services: svc.lines, cityIds: await cityIdsOfListings(priced.map((l) => l.inventoryId)), ...sums };
 }
 
 const defaultValidity = async () => {

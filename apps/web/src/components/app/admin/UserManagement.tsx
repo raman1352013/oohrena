@@ -1,16 +1,35 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Role } from "@oohrena/shared";
-import { ROLE_LABELS, tidyName } from "@oohrena/shared";
+import { ChevronDown } from "lucide-react";
+import {
+  CREATABLE_STAFF_ROLES,
+  ROLE_LABELS,
+  isCentralRole,
+  isCityBoundRole,
+  isStaffRole,
+  staffCityProblem,
+  tidyName,
+  type CreatableStaffRole,
+  type Role,
+} from "@oohrena/shared";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Btn, Empty, KCard, Loading, Notice, Pill } from "@/components/app/kit";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Btn, Empty, KCard, Loading, Notice, Pill, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { fmtDate, selectCls } from "@/lib/format";
+import { useCan, useSession } from "@/lib/auth";
+import { useMyCities } from "@/lib/management-api";
 import {
   useAdminUsers,
+  useAssignUserCities,
   useAssignUserRole,
   useCreateStaffUser,
   useApproveStaffAction,
@@ -23,21 +42,19 @@ import {
 } from "@/lib/admin-users-api";
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[];
-const STAFF_ROLES = ["admin", "finance", "growth_partner", "verifier", "ops", "auditor"] as const;
-type StaffRole = (typeof STAFF_ROLES)[number];
 
-const roleTone = (r: Role) =>
-  r === "admin"
-    ? "danger"
-    : r === "finance"
-      ? "verified"
-      : r === "growth_partner"
-        ? "hold"
-        : r === "verifier"
-          ? "navy"
-          : r === "ops"
-            ? "saffron"
-            : "neutral";
+const ROLE_TONE: Partial<Record<Role, "danger" | "verified" | "hold" | "navy" | "saffron">> = {
+  founder: "danger",
+  director: "danger",
+  admin: "danger",
+  finance: "verified",
+  growth_partner: "hold",
+  city_manager: "navy",
+  verifier: "navy",
+  ops: "saffron",
+  field_executive: "saffron",
+};
+const roleTone = (r: Role) => ROLE_TONE[r] ?? "neutral";
 const statusTone = (s: AdminUserItem["status"]) =>
   s === "active" ? "verified" : s === "suspended" ? "danger" : "hold";
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -52,6 +69,25 @@ export function UserManagement() {
   const [creating, setCreating] = useState(false);
   const [sessionsFor, setSessionsFor] = useState<AdminUserItem | null>(null);
   const [roleFor, setRoleFor] = useState<AdminUserItem | null>(null);
+  const [citiesFor, setCitiesFor] = useState<AdminUserItem | null>(null);
+  const me = useSession().data?.userId;
+  const cityName = useCityNames();
+  const manage = useCan("users.manage");
+  const assignCities = useCan("users.cities.assign");
+
+  async function suspendUser(u: AdminUserItem) {
+    const r = await ask({
+      title: `Suspend ${u.fullName}`,
+      action: "Suspend",
+      danger: true,
+      body: "They are signed out everywhere.",
+    });
+    if (r)
+      suspend.mutate(
+        { userId: u.userId, reason: r.reason },
+        { onError: (e) => toast.error(e.message) },
+      );
+  }
 
   const rows = data?.items ?? [];
   const columns: ColumnDef<AdminUserItem>[] = [
@@ -79,12 +115,18 @@ export function UserManagement() {
                   ? `role → ${ROLE_LABELS[u.pendingAction.targetRole!]}`
                   : u.pendingAction.type}
               </Pill>
+              {u.pendingAction.targetCityIds && (
+                <span className="text-[11px] text-mute">
+                  {u.pendingAction.targetCityIds.map(cityName).join(", ")}
+                </span>
+              )}
               <span className="text-[11px] text-mute">Reason: {u.pendingAction.reason}</span>
               <Btn
+                needs="users.approve"
                 size="sm"
                 variant="primary"
                 className="h-7 px-2 text-[11px]"
-                disabled={approveAction.isPending}
+                disabled={approveAction.isPending || u.pendingAction.proposedBy === me}
                 onClick={async () => {
                   const conf = await ask({
                     title: `Approve ${u.pendingAction!.type} for ${u.fullName}`,
@@ -101,6 +143,7 @@ export function UserManagement() {
                 Approve
               </Btn>
               <Btn
+                needs="users.approve"
                 size="sm"
                 variant="danger"
                 className="h-7 px-2 text-[11px]"
@@ -136,6 +179,25 @@ export function UserManagement() {
       cell: (u) => <Pill tone={roleTone(u.role)}>{ROLE_LABELS[u.role]}</Pill>,
     },
     {
+      id: "cities",
+      header: "Cities",
+      accessorFn: (u) => (u.cityIds ?? []).map(cityName).join(", "),
+      sortable: true,
+      className: "text-[12px] max-w-48",
+      cell: (u) =>
+        !isStaffRole(u.role) ? (
+          <span className="text-mute">—</span>
+        ) : u.cityIds ? (
+          u.cityIds.length ? (
+            u.cityIds.map(cityName).join(", ")
+          ) : (
+            <Pill tone="danger">No city</Pill>
+          )
+        ) : (
+          "All"
+        ),
+    },
+    {
       id: "status",
       header: "Status",
       accessorKey: "status",
@@ -159,60 +221,52 @@ export function UserManagement() {
     {
       id: "actions",
       header: "",
-      className: "text-right whitespace-nowrap",
-      cell: (u) => (
-        <div className="inline-flex flex-wrap gap-1.5 justify-end">
-          <Btn
-            size="sm"
-            variant="secondary"
-            className="h-8 px-2.5 text-[12px]"
-            onClick={() => setSessionsFor(u)}
-          >
-            Sessions
-          </Btn>
-          <Btn
-            size="sm"
-            variant="secondary"
-            className="h-8 px-2.5 text-[12px]"
-            onClick={() => setRoleFor(u)}
-          >
-            Role
-          </Btn>
-          {u.status === "active" ? (
-            <Btn
-              size="sm"
-              variant="danger"
-              className="h-8 px-2.5 text-[12px]"
-              disabled={suspend.isPending}
-              onClick={async () => {
-                const r = await ask({
-                  title: `Suspend ${u.fullName}`,
-                  action: "Suspend",
-                  danger: true,
-                  body: "They are signed out everywhere.",
-                });
-                if (r)
-                  suspend.mutate(
-                    { userId: u.userId, reason: r.reason },
-                    { onError: (e) => toast.error(e.message) },
-                  );
-              }}
+      cell: (u) => {
+        const staff = isStaffRole(u.role);
+        const items = [
+          { label: "Role", show: manage, run: () => setRoleFor(u) },
+          {
+            label: "Cities",
+            show: assignCities && staff && !isCentralRole(u.role) && u.userId !== me,
+            run: () => setCitiesFor(u),
+          },
+          { label: "Sessions", show: manage, run: () => setSessionsFor(u) },
+          {
+            label: "Suspend",
+            show: manage && u.status === "active",
+            run: () => void suspendUser(u),
+          },
+          {
+            label: "Reactivate",
+            show: manage && u.status !== "active",
+            run: () =>
+              reactivate.mutate(u.userId, { onError: (e: Error) => toast.error(e.message) }),
+          },
+        ].filter((i) => i.show);
+        if (!items.length) return null;
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label={`Manage ${u.fullName}`}
+              className={btnClass({ variant: "secondary", size: "sm" })}
             >
-              Suspend
-            </Btn>
-          ) : (
-            <Btn
-              size="sm"
-              variant="secondary"
-              className="h-8 px-2.5 text-[12px]"
-              disabled={reactivate.isPending}
-              onClick={() => reactivate.mutate(u.userId)}
-            >
-              Reactivate
-            </Btn>
-          )}
-        </div>
-      ),
+              Manage
+              <ChevronDown size={14} aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {items.map((i) => (
+                <DropdownMenuItem
+                  key={i.label}
+                  onClick={i.run}
+                  className={i.label === "Suspend" ? "text-destructive" : undefined}
+                >
+                  {i.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        );
+      },
     },
   ];
 
@@ -230,7 +284,11 @@ export function UserManagement() {
           emptyTitle="No users"
           searchPlaceholder="Search name, email, mobile..."
           onSearchChange={setSearch}
-          actions={<Btn onClick={() => setCreating(true)}>Add staff</Btn>}
+          actions={
+            <Btn needs="users.manage" onClick={() => setCreating(true)}>
+              Add staff
+            </Btn>
+          }
           exportable
           exportFilename="users.csv"
         />
@@ -239,13 +297,140 @@ export function UserManagement() {
       <CreateStaffDialog open={creating} onClose={() => setCreating(false)} />
       {sessionsFor && <SessionsDialog user={sessionsFor} onClose={() => setSessionsFor(null)} />}
       {roleFor && <RoleDialog user={roleFor} onClose={() => setRoleFor(null)} />}
+      {citiesFor && <CitiesDialog user={citiesFor} onClose={() => setCitiesFor(null)} />}
     </div>
+  );
+}
+
+/** "CTY-000002" → "Jhansi". */
+function useCityNames() {
+  const cities = useMyCities().data;
+  return (id: string) => cities?.find((c) => c.cityId === id)?.city ?? id;
+}
+
+/** null = every city. City Managers and Field Executives always need at least one; HQ roles always have all. */
+function CityPicker({
+  role,
+  value,
+  onChange,
+}: {
+  role: Role;
+  value: string[] | null;
+  onChange: (v: string[] | null) => void;
+}) {
+  const cities = useMyCities();
+  if (!isStaffRole(role) || isCentralRole(role)) return null;
+  const bound = isCityBoundRole(role);
+  const limited = bound || value !== null;
+  return (
+    <fieldset className="space-y-2 text-[13px] text-ink">
+      <legend className="mb-1.5">
+        Cities{" "}
+        {bound && (
+          <span aria-hidden className="text-destructive">
+            *
+          </span>
+        )}
+      </legend>
+      {!bound && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            className="size-4"
+            checked={value === null}
+            onChange={(e) => onChange(e.target.checked ? null : [])}
+          />
+          All cities
+        </label>
+      )}
+      {limited &&
+        (cities.isPending ? (
+          <Loading rows={1} />
+        ) : cities.isError ? (
+          <Empty title={cities.error.message} />
+        ) : !cities.data.length ? (
+          <Notice tone="hold">No cities yet. Add one in Cities first.</Notice>
+        ) : (
+          <div className="grid grid-cols-2 gap-1.5 max-h-44 overflow-y-auto rounded-lg border border-line p-3">
+            {cities.data.map((c) => (
+              <label key={c.cityId} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="size-4"
+                  checked={value?.includes(c.cityId) ?? false}
+                  onChange={(e) =>
+                    onChange(
+                      e.target.checked
+                        ? [...(value ?? []), c.cityId]
+                        : (value ?? []).filter((x) => x !== c.cityId),
+                    )
+                  }
+                />
+                {c.city}, {c.stateCode}
+              </label>
+            ))}
+          </div>
+        ))}
+    </fieldset>
+  );
+}
+
+function CitiesDialog({ user, onClose }: { user: AdminUserItem; onClose: () => void }) {
+  const assign = useAssignUserCities();
+  const [cityIds, setCityIds] = useState<string[] | null>(user.cityIds ?? null);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string>();
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const problem = staffCityProblem(user.role, cityIds);
+    if (problem) return setError(problem);
+    setError(undefined);
+    assign.mutate(
+      { userId: user.userId, cityIds, reason },
+      { onSuccess: onClose, onError: (err) => setError(errMsg(err)) },
+    );
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Cities · {user.fullName}</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-3">
+          <FormError message={error} />
+          <CityPicker role={user.role} value={cityIds} onChange={setCityIds} />
+          <Field
+            id="cities-reason"
+            label="Reason"
+            required
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <div className="flex justify-end gap-2 pt-2">
+            <Btn type="button" variant="secondary" onClick={onClose}>
+              Cancel
+            </Btn>
+            <Btn type="submit" loading={assign.isPending} disabled={reason.trim().length < 3}>
+              Save
+            </Btn>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function CreateStaffDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const create = useCreateStaffUser();
-  const blank = { fullName: "", email: "", mobile: "", role: "" as StaffRole | "" };
+  const blank = {
+    fullName: "",
+    email: "",
+    mobile: "",
+    role: "" as CreatableStaffRole | "",
+    cityIds: null as string[] | null,
+  };
   const [f, setF] = useState(blank);
   const [done, setDone] = useState<{ inviteSent: boolean; link?: string | undefined } | null>(null);
   const [error, setError] = useState<string>();
@@ -260,6 +445,8 @@ function CreateStaffDialog({ open, onClose }: { open: boolean; onClose: () => vo
     e.preventDefault();
     setError(undefined);
     if (!f.role) return setError("Choose a role");
+    const problem = staffCityProblem(f.role, f.cityIds);
+    if (problem) return setError(problem);
     create.mutate(
       { ...f, role: f.role },
       {
@@ -330,17 +517,26 @@ function CreateStaffDialog({ open, onClose }: { open: boolean; onClose: () => vo
               </span>
               <select
                 value={f.role}
-                onChange={(e) => setF({ ...f, role: e.target.value as StaffRole })}
+                onChange={(e) =>
+                  setF({ ...f, role: e.target.value as CreatableStaffRole, cityIds: null })
+                }
                 className={selectCls}
               >
                 <option value="">Select role</option>
-                {STAFF_ROLES.map((r) => (
+                {CREATABLE_STAFF_ROLES.map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABELS[r]}
                   </option>
                 ))}
               </select>
             </label>
+            {f.role && (
+              <CityPicker
+                role={f.role}
+                value={f.cityIds}
+                onChange={(cityIds) => setF({ ...f, cityIds })}
+              />
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <Btn type="button" variant="secondary" onClick={close}>
                 Cancel
@@ -403,15 +599,25 @@ function SessionsDialog({ user, onClose }: { user: AdminUserItem; onClose: () =>
 function RoleDialog({ user, onClose }: { user: AdminUserItem; onClose: () => void }) {
   const assign = useAssignUserRole();
   const [role, setRole] = useState<Role>(user.role);
+  const [cityIds, setCityIds] = useState<string[] | null>(user.cityIds ?? null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string>();
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(undefined);
+    const staff = isStaffRole(role) && !isCentralRole(role);
+    const problem = staff ? staffCityProblem(role, cityIds) : null;
+    if (problem) return setError(problem);
     assign.mutate(
-      { userId: user.userId, role, reason },
-      { onSuccess: onClose, onError: (err) => setError(errMsg(err)) },
+      { userId: user.userId, role, reason, ...(staff ? { cityIds } : {}) },
+      {
+        onSuccess: (r) => {
+          if (r.pendingAction) toast.success("Sent for approval by a second person");
+          onClose();
+        },
+        onError: (err) => setError(errMsg(err)),
+      },
     );
   }
 
@@ -437,6 +643,7 @@ function RoleDialog({ user, onClose }: { user: AdminUserItem; onClose: () => voi
               ))}
             </select>
           </label>
+          <CityPicker role={role} value={cityIds} onChange={setCityIds} />
           <label className="block space-y-1.5 text-[13px] text-ink">
             Reason
             <Textarea

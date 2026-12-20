@@ -22,6 +22,8 @@ import { User, Vendor } from "../models/foundation.js";
 import { VendorBank } from "../models/vendor-kyc.js";
 import { createInvoice, decidePayment, editPayment, paymentView, reconcile, reconciliationCsv, recordPayment, renderCreditNotePdf, renderInvoicePdf, syncPayables } from "../services/finance.js";
 import { logReportExport } from "../services/reports.js";
+import { allOf, byBooking, byVendor, cityScopeOf, recordScope } from "../services/city-scope.js";
+import { assertBodyInCities } from "../middleware/city-guard.js";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_DOC_BYTES, files: 1, fields: 20 } });
 type InvDoc = Awaited<ReturnType<typeof createInvoice>>;
@@ -37,8 +39,8 @@ const payableView = (p: { bookingId: string; vendorId: string; base: number; gst
 });
 
 /** Refund owed = min(refundable, verified received) − verified refunded; listed when > 0. Unverified refunds are shown, not subtracted. */
-async function pendingRefunds() {
-  const bookings = await Booking.find({ status: "cancelled", "cancellation.refundable": { $gt: 0 } }).sort({ updatedAt: -1 }).limit(500).lean();
+async function pendingRefunds(scope: Record<string, unknown> = {}) {
+  const bookings = await Booking.find(allOf({ status: "cancelled", "cancellation.refundable": { $gt: 0 } }, scope)).sort({ updatedAt: -1 }).limit(500).lean();
   const out = [];
   for (const b of bookings) {
     const rec = await reconcile(b._id);
@@ -65,23 +67,26 @@ async function userNames(ids: string[]) {
 export function financeRoutes(cfg: Config) {
   const r = Router();
 
-  r.get("/overview", requirePermission("finance.manage"), async (_req, res) => {
-    const bookings = await Booking.find({ status: { $in: ["confirmed", "live", "completed", "cancelled"] } }).select("_id").lean();
+  r.get("/overview", requirePermission("finance.manage"), async (req, res) => {
+    const scope = cityScopeOf(req);
+    const deals = recordScope(scope);
+    const on = await byBooking(scope);
+    const bookings = await Booking.find(allOf({ status: { $in: ["confirmed", "live", "completed", "cancelled"] } }, deals)).select("_id").lean();
     for (const b of bookings) await syncPayables(b._id);
     const [toVerify, invoicesOpen, payablesDue, refundsPending, uninvoiced] = await Promise.all([
-      Payment.countDocuments({ status: "unverified" }),
-      Invoice.countDocuments({ status: { $in: ["issued", "partially_paid"] } }),
-      VendorPayable.countDocuments({ status: { $in: ["due", "partially_paid"] } }),
-      pendingRefunds().then((rows) => rows.length),
-      Booking.countDocuments({ status: { $in: ["confirmed", "live", "completed"] }, _id: { $nin: (await Invoice.find({}).select("bookingId").lean()).map((i) => i.bookingId) } }),
+      Payment.countDocuments(allOf({ status: "unverified" }, on)),
+      Invoice.countDocuments(allOf({ status: { $in: ["issued", "partially_paid"] } }, on)),
+      VendorPayable.countDocuments(allOf({ status: { $in: ["due", "partially_paid"] } }, on)),
+      pendingRefunds(deals).then((rows) => rows.length),
+      Booking.countDocuments(allOf({ status: { $in: ["confirmed", "live", "completed"] }, _id: { $nin: (await Invoice.find({}).select("bookingId").lean()).map((i) => i.bookingId) } }, deals)),
     ]);
-    const overdueInvoices = await Invoice.countDocuments({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: new Date() } });
+    const overdueInvoices = await Invoice.countDocuments(allOf({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: new Date() } }, on));
     res.json({ data: { toVerify, invoicesOpen, overdueInvoices, payablesDue, refundsPending, uninvoicedBookings: uninvoiced } });
   });
 
   /** Bookings with their money position — the Finance working list. */
-  r.get("/bookings", requirePermission("finance.manage"), async (_req, res) => {
-    const bookings = await Booking.find({ status: { $ne: "draft" } }).sort({ createdAt: -1 }).limit(200).lean();
+  r.get("/bookings", requirePermission("finance.manage"), async (req, res) => {
+    const bookings = await Booking.find(allOf({ status: { $ne: "draft" } }, recordScope(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(200).lean();
     const out = [];
     for (const b of bookings) {
       const rec = await reconcile(b._id);
@@ -103,8 +108,8 @@ export function financeRoutes(cfg: Config) {
     const { bookingId, advancePct, dueDate } = req.body as z.infer<typeof invoiceCreateInput>;
     res.status(201).json({ data: invoiceView(await createInvoice(req, bookingId, advancePct, dueDate)) });
   });
-  r.get("/invoices", requirePermission("finance.manage"), async (_req, res) => {
-    res.json({ data: (await Invoice.find({}).sort({ issuedAt: -1 }).limit(200).lean()).map((i) => invoiceView(i as never)) });
+  r.get("/invoices", requirePermission("finance.manage"), async (req, res) => {
+    res.json({ data: (await Invoice.find(await byBooking(cityScopeOf(req))).sort({ issuedAt: -1 }).limit(200).lean()).map((i) => invoiceView(i as never)) });
   });
 
   r.get("/invoices/:id", requireAuth, async (req, res) => {
@@ -124,8 +129,8 @@ export function financeRoutes(cfg: Config) {
   });
 
   /* ---------- Credit Notes ---------- */
-  r.get("/credit-notes", requirePermission("finance.manage"), async (_req, res) => {
-    const items = await CreditNote.find({}).sort({ issuedAt: -1 }).limit(200).lean();
+  r.get("/credit-notes", requirePermission("finance.manage"), async (req, res) => {
+    const items = await CreditNote.find(await byBooking(cityScopeOf(req))).sort({ issuedAt: -1 }).limit(200).lean();
     res.json({ data: items });
   });
 
@@ -149,6 +154,7 @@ export function financeRoutes(cfg: Config) {
   const recorder = (direction: PaymentDirection, schema: z.ZodTypeAny) => async (req: import("express").Request, res: import("express").Response) => {
     const meta = schema.safeParse(req.body ?? {});
     if (!meta.success) throw badRequest("Please check the payment details", meta.error.flatten());
+    await assertBodyInCities(req);
     // A retried submit (double click, flaky network) with the same Idempotency-Key records the payment once.
     await withIdempotency(req, res, 201, async () => paymentView((await recordPayment(cfg, req, direction, meta.data as never, req.file)) as never, "finance"));
   };
@@ -162,7 +168,7 @@ export function financeRoutes(cfg: Config) {
     if (q.status) filter.status = q.status;
     if (q.direction) filter.direction = q.direction;
     if (q.bookingId) filter.bookingId = q.bookingId;
-    const items = await Payment.find(filter).sort({ createdAt: -1 }).limit(300).lean();
+    const items = await Payment.find(allOf(filter, await byBooking(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(300).lean();
     const audience = req.user!.role === "finance" ? "finance" : "admin";
     const names = audience === "finance" ? await userNames(items.flatMap((p) => [p.recordedBy, p.verifiedBy ?? ""])) : new Map<string, string>();
     res.json({
@@ -207,10 +213,11 @@ export function financeRoutes(cfg: Config) {
   /* ---------- Vendor payables & bank details ---------- */
   r.get("/payables", requirePermission("finance.manage"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.string().trim().optional() }), req);
-    const bookings = await Booking.find({ status: { $in: ["confirmed", "live", "completed", "cancelled"] } }).select("_id").lean();
+    const scope = cityScopeOf(req);
+    const bookings = await Booking.find(allOf({ status: { $in: ["confirmed", "live", "completed", "cancelled"] } }, recordScope(scope))).select("_id").lean();
     for (const b of bookings) await syncPayables(b._id);
     const filter: Record<string, unknown> = q.status ? { status: q.status } : {};
-    const items = await VendorPayable.find(filter).sort({ dueDate: 1 }).lean();
+    const items = await VendorPayable.find(allOf(filter, await byBooking(scope))).sort({ dueDate: 1 }).lean();
     const vendors = await Vendor.find({ _id: { $in: items.map((i) => i.vendorId) } }).select("_id legalName").lean();
     const bks = await Booking.find({ _id: { $in: items.map((i) => i.bookingId) } }).select("_id items.inventoryId items.title items.vendorId").lean();
     const sitesOf = (bookingId: string, vendorId: string) =>
@@ -252,7 +259,7 @@ export function financeRoutes(cfg: Config) {
   r.get("/vendor-banks", requirePermission("finance.manage"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(["unverified", "verified", "all"]).default("unverified") }), req);
     const filter = q.status === "all" ? {} : { verifiedAt: q.status === "verified" ? { $ne: null } : null };
-    const banks = await VendorBank.find(filter).sort({ updatedAt: -1 }).limit(500).lean();
+    const banks = await VendorBank.find(allOf(filter, await byVendor(cityScopeOf(req)))).sort({ updatedAt: -1 }).limit(500).lean();
     const vendors = await Vendor.find({ _id: { $in: banks.map((b) => b.vendorId) } }).select("_id legalName userId business").lean();
     const owners = await User.find({ _id: { $in: vendors.map((v) => v.userId) } }).select("_id fullName").lean();
     const dups = await bankDuplicates();
@@ -279,8 +286,8 @@ export function financeRoutes(cfg: Config) {
   });
 
   /** F10: cancelled bookings where verified receipts exceed verified refunds, up to the cancellation rule. */
-  r.get("/refunds/pending", requirePermission("finance.manage"), async (_req, res) => {
-    res.json({ data: await pendingRefunds() });
+  r.get("/refunds/pending", requirePermission("finance.manage"), async (req, res) => {
+    res.json({ data: await pendingRefunds(recordScope(cityScopeOf(req))) });
   });
 
   r.post("/vendors/:id/bank/verify", requirePermission("finance.verify"), requireRecentAuth(), validateBody(bankVerifyInput), async (req, res) => {

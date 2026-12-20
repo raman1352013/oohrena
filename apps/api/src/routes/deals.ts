@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { z } from "zod";
-import { BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, cancellationFor, fromDay, quoteDecisionInput, todayIST, type BookingStatus } from "@oohrena/shared";
+import { can, BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, cancellationFor, fromDay, quoteDecisionInput, todayIST, type BookingStatus } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -64,7 +64,7 @@ export function dealRoutes() {
   r.get("/quotes/:id", requireAuth, async (req, res) => {
     const role = req.user!.role;
     let q: QuoteDoc | null = null;
-    if (role === "admin" || role === "finance") {
+    if (can(role, "deals.read") || role === "finance") {
       q = await Quote.findById(String(req.params.id)).lean<QuoteDoc>();
     } else if (role === "client") {
       q = await Quote.findOne({ _id: String(req.params.id), clientId: req.user!.orgId, status: { $ne: "draft" } }).lean<QuoteDoc>();
@@ -80,7 +80,7 @@ export function dealRoutes() {
     }
 
     const versions = await Quote.find({ quoteNo: q.quoteNo, ...(role === "client" ? { status: { $ne: "draft" } } : {}) }).sort({ version: 1 }).select("_id version status validUntil total").lean();
-    res.json({ data: { ...quoteView(q, role === "admin" ? "admin" : "client"), versions: versions.map((v) => ({ quoteId: v._id, version: v.version, status: v.status, total: v.total })) } });
+    res.json({ data: { ...quoteView(q, can(role, "deals.read") ? "admin" : "client"), versions: versions.map((v) => ({ quoteId: v._id, version: v.version, status: v.status, total: v.total })) } });
   });
   r.post("/quotes/:id/decision", requirePermission("quotes.decide"), validateBody(quoteDecisionInput), async (req, res) => {
     const { decision, comment } = req.body as z.infer<typeof quoteDecisionInput>;
@@ -114,9 +114,9 @@ export function dealRoutes() {
   r.get("/bookings/:id", requireAuth, async (req, res) => {
     const b = await Booking.findById(String(req.params.id)).lean<BookingDoc>();
     const role = req.user!.role;
-    if (!b || !(role === "admin" || (role === "client" && b.clientId === req.user!.orgId))) throw notFound("Booking not found");
+    if (!b || !(can(role, "deals.read") || (role === "client" && b.clientId === req.user!.orgId))) throw notFound("Booking not found");
     const [history, wos] = await Promise.all([BookingHistory.find({ bookingId: b._id }).sort({ at: 1 }).lean(), WorkOrder.find({ bookingId: b._id }).lean<WorkOrderDoc[]>()]);
-    const audience = role === "admin" ? "admin" : "client";
+    const audience = can(role, "deals.read") ? "admin" : "client";
     res.json({ data: { ...bookingView(b, audience), history: history.map(({ _id, ...h }) => h), workOrders: wos.map((w) => workOrderView(w, audience)) } });
   });
 
@@ -176,7 +176,7 @@ export function dealRoutes() {
     const w = await WorkOrder.findById(String(req.params.id)).lean<WorkOrderDoc>();
     const u = req.user!;
     if (!w) throw notFound("Work order not found");
-    if (u.role === "admin") return res.json({ data: workOrderView(w, "admin") });
+    if (can(u.role, "deals.read")) return res.json({ data: workOrderView(w, "admin") });
     if (u.role === "vendor" && u.orgId === w.vendorId) {
       if (u.vendorRole === "field") {
         if (w.assignedUserId !== u.userId) throw notFound("Work order not found");

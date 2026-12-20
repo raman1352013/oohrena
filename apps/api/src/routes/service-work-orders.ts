@@ -41,6 +41,8 @@ import { OfficialPartnerApplication } from "../models/official-partner.js";
 import { Creative, ServiceWorkOrder } from "../models/service-work-order.js";
 import { withIdempotency } from "../lib/idempotency.js";
 import { assertIndependent, listInspections, missingInspections, submitInspection } from "../services/monitoring.js";
+import { allOf, byVendor, cityScopeOf, recordScope } from "../services/city-scope.js";
+import { assertBodyInCities } from "../middleware/city-guard.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = any;
@@ -164,7 +166,7 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
     if (req.user!.role === "vendor") throw notFound();
     const q = listQuery.safeParse(req.query);
     if (!q.success) throw badRequest("Invalid filter", q.error.flatten());
-    const rows = await ServiceWorkOrder.find(q.data as never).sort({ createdAt: -1 }).limit(500).lean();
+    const rows = await ServiceWorkOrder.find(allOf(q.data, recordScope(cityScopeOf(req))) as never).sort({ createdAt: -1 }).limit(500).lean();
     res.json({ data: await withVendorNames(cfg, rows) });
   });
 
@@ -172,7 +174,7 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
   r.get("/partners", requirePermission("serviceorders.manage"), async (req, res) => {
     const type = z.enum(SWO_TYPES).safeParse(req.query.type);
     if (!type.success) throw badRequest("Choose a work order type");
-    const apps = await OfficialPartnerApplication.find({ category: SWO_CATEGORY[type.data] as never, status: "active" as never }, { vendorId: 1 }).lean();
+    const apps = await OfficialPartnerApplication.find(allOf({ category: SWO_CATEGORY[type.data], status: "active" }, await byVendor(cityScopeOf(req))) as never, { vendorId: 1 }).lean();
     const vendors = await Vendor.find({ _id: { $in: apps.map((a) => a.vendorId) } }, { legalName: 1 }).lean();
     const by = new Map(vendors.map((v) => [v._id, v.legalName]));
     res.json({ data: apps.map((a) => ({ vendorId: a.vendorId, vendorName: by.get(a.vendorId) ?? a.vendorId, applicationId: a._id })) });
@@ -454,6 +456,7 @@ export function creativeRoutes(cfg: Config) {
   r.post("/", requirePermission("serviceorders.manage"), creativeUpload.single("file"), async (req, res) => {
     const bookingId = z.string().trim().min(1).max(60).safeParse(req.body?.bookingId);
     if (!bookingId.success) throw badRequest("bookingId is required", { fieldErrors: { bookingId: ["Required"] } });
+    await assertBodyInCities(req);
     const b = await visibleBooking(req, bookingId.data);
     if (["cancelled", "closed"].includes(b.status as string)) throw new AppError(409, "BOOKING_NOT_ACTIVE", "This booking is closed");
     if (!req.file) throw badRequest("Attach a file", { fieldErrors: { file: ["Attach a file"] } });

@@ -21,6 +21,7 @@ import { assertNeverUsed } from "./evidence.js";
 import { gpsFor } from "./installation-proof.js";
 import { notify, type Recipient } from "./notifications.js";
 import { getSetting } from "./settings.js";
+import { allOf, byBooking, cityScopeOf, staffForListing } from "./city-scope.js";
 
 type Upload = Express.Multer.File;
 const findLean = (id: string) => AllClear.findById(id).lean();
@@ -33,10 +34,7 @@ async function vendorRecipients(vendorId: string | null): Promise<Recipient[]> {
   const users = await User.find({ orgId: vendorId, status: "active" }).select("_id email mobile").lean();
   return users.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
 }
-async function opsRecipients(): Promise<Recipient[]> {
-  const users = await User.find({ role: { $in: ["admin", "ops"] }, status: "active" }).select("_id email mobile").lean();
-  return users.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
-}
+const opsRecipients = (inventoryId: string): Promise<Recipient[]> => staffForListing(["admin", "ops"], inventoryId);
 const ctx = (a: { _id: string; campaignId: string; inventoryId: string; dueDate: Date }) => ({
   allClearId: a._id, campaignId: a.campaignId, inventoryId: a.inventoryId, dueDate: fromDay(a.dueDate.getTime()),
 });
@@ -75,7 +73,7 @@ export async function createAllClearTask(
     after: { campaignId: p.campaignId, inventoryId: p.inventoryId, workOrderId: p.workOrderId, installationSubmissionId: p.submissionId, responsibleVendorId, windowDays, installedOn: fromDay(installedOn), dueDate: fromDay(dueDate.getTime()) },
     ...(req ? {} : { userId: null, role: "system" }),
   });
-  const to = responsibleVendorId ? await vendorRecipients(responsibleVendorId) : await opsRecipients();
+  const to = responsibleVendorId ? await vendorRecipients(responsibleVendorId) : await opsRecipients(p.inventoryId);
   if (to.length) await notify("allclear.requested", to, ctx(doc));
   return doc;
 }
@@ -241,7 +239,7 @@ export async function listAllClears(cfg: Config, req: Request, q: { status?: All
     if (u.role !== "vendor" || !u.orgId) return [];
     filter.responsibleVendorId = u.orgId;
   }
-  const rows = await AllClear.find(filter).sort({ dueDate: 1 }).limit(500).lean();
+  const rows = await AllClear.find(allOf(filter, await byBooking(cityScopeOf(req)))).sort({ dueDate: 1 }).limit(500).lean();
   const titles = new Map((await Inventory.find({ _id: { $in: rows.map((r) => r.inventoryId) } }).select("title").lean()).map((i) => [i._id, i.title as string]));
   return rows.map((r) => allClearView(cfg, r, isStaffRole(u.role) ? "staff" : "vendor", titles.get(r.inventoryId) ?? null));
 }
@@ -306,7 +304,7 @@ export async function runAllClearSla(now = Date.now()) {
     for (const d of rows) {
       const r = await AllClear.updateOne({ _id: d._id, status: "due", remindersSent: { $ne: days } }, { $push: { remindersSent: days } });
       if (!r.modifiedCount) continue;
-      const to = d.responsibleVendorId ? await vendorRecipients(d.responsibleVendorId) : await opsRecipients();
+      const to = d.responsibleVendorId ? await vendorRecipients(d.responsibleVendorId) : await opsRecipients(d.inventoryId);
       if (to.length) await notify("allclear.reminder", to, ctx(d));
       processed++;
     }
@@ -317,7 +315,7 @@ export async function runAllClearSla(now = Date.now()) {
     const r = await AllClear.updateOne({ _id: d._id, status: d.status }, { $set: { status: "overdue", overdueAt: new Date(now), wasLate: true } });
     if (!r.modifiedCount) continue;
     await audit(null, { action: "allclear.overdue", entity: "all_clear", entityId: d._id, before: { status: d.status }, after: { status: "overdue" }, userId: null, role: "system" });
-    await notify("allclear.overdue", [...(await vendorRecipients(d.responsibleVendorId ?? null)), ...(await opsRecipients())], ctx(d));
+    await notify("allclear.overdue", [...(await vendorRecipients(d.responsibleVendorId ?? null)), ...(await opsRecipients(d.inventoryId))], ctx(d));
     processed++;
   }
 
@@ -336,7 +334,7 @@ export async function runAllClearSla(now = Date.now()) {
       return iid;
     });
     if (!issueId) continue;
-    await notify("allclear.escalated", [...(await opsRecipients()), ...(await vendorRecipients(d.responsibleVendorId ?? null))], { ...ctx(d), issueId });
+    await notify("allclear.escalated", [...(await opsRecipients(d.inventoryId)), ...(await vendorRecipients(d.responsibleVendorId ?? null))], { ...ctx(d), issueId });
     processed++;
   }
   return { processedCount: processed };

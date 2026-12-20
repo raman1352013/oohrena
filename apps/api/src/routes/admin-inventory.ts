@@ -7,7 +7,7 @@ import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
-import { requirePermission } from "../middleware/auth.js";
+import { requireReadOrWrite } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Vendor } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
@@ -16,11 +16,13 @@ import { getPermitView, listPermits } from "../services/permit.js";
 import { fieldCheckSiteGps, getSiteGpsView, siteGpsViews } from "../services/site-gps.js";
 import { decideListing, roundTo100 } from "../services/listing-decision.js";
 import { getSetting } from "../services/settings.js";
+import { allOf, byListing, cityScopeOf, duplicateScope, listingScope } from "../services/city-scope.js";
 
 const listQuery = z.object({
   status: z.enum(LISTING_STATUSES).optional(),
   category: z.enum(CATEGORY_IDS).optional(),
   vendorId: z.string().trim().max(20).optional(),
+  area: z.string().trim().max(120).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -28,12 +30,12 @@ const listQuery = z.object({
 /** Module 3/4: listing verification, data-type control and duplicate review. */
 export function adminInventoryRoutes(cfg: Config) {
   const r = Router();
-  r.use(["/inventory", "/duplicates", "/permits"], requirePermission("inventory.decide"));
+  r.use(["/inventory", "/duplicates", "/permits"], requireReadOrWrite("inventory.read", "inventory.decide"));
 
   /** Permits expiring within the reminder window, or expired (Blueprint §5.4). */
   r.get("/permits", async (req, res) => {
     const { state } = parseQuery(permitListQuery, req);
-    res.json({ data: await listPermits(state) });
+    res.json({ data: await listPermits(state, await byListing(cityScopeOf(req), "_id")) });
   });
   r.get("/inventory/:id/permit", async (req, res) => {
     const i = await Inventory.findById(String(req.params.id)).select("_id").lean();
@@ -59,20 +61,23 @@ export function adminInventoryRoutes(cfg: Config) {
     if (q.status) filter.status = q.status;
     if (q.category) filter.category = q.category;
     if (q.vendorId) filter.vendorId = q.vendorId;
+    if (q.area) filter.locality = new RegExp(`^${q.area.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+    const where = allOf(filter, listingScope(cityScopeOf(req)));
     const [items, total] = await Promise.all([
-      Inventory.find(filter).sort({ submittedAt: 1, updatedAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean<InventoryDoc[]>(),
-      Inventory.countDocuments(filter),
+      Inventory.find(where).sort({ submittedAt: 1, updatedAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean<InventoryDoc[]>(),
+      Inventory.countDocuments(where),
     ]);
     const vendors = await Vendor.find({ _id: { $in: [...new Set(items.map((i) => i.vendorId))] } }).select("_id legalName kycStatus").lean();
     const ids = items.map((i) => i._id);
     const gps = await siteGpsViews(items);
-    const dups = await DuplicateFlag.find({ entityType: "inventory", resolution: "open", $or: [{ entityA: { $in: ids } }, { entityB: { $in: ids } }] }).lean();
+    const dups = await DuplicateFlag.find(allOf({ entityType: "inventory", resolution: "open", $or: [{ entityA: { $in: ids } }, { entityB: { $in: ids } }] }, await duplicateScope({ own: req.user!.cityIds ?? null, asked: null }))).lean();
     res.json({
       data: {
         items: items.map((i) => {
           const v = vendors.find((x) => x._id === i.vendorId);
           return {
             ...toOwnerView(i),
+            cityId: i.cityId ?? null,
             vendor: v ? { vendorId: v._id, legalName: v.legalName, kycStatus: v.kycStatus } : null,
             gps: gps.get(i._id) ?? null,
             suggestedPrice: roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100)),
@@ -89,22 +94,23 @@ export function adminInventoryRoutes(cfg: Config) {
    * "Booked" and "held" are counted from availability blocks that cover the day; DEMO listings are
    * reported separately and never counted as live.
    */
-  r.get("/inventory/summary", async (_req, res) => {
+  r.get("/inventory/summary", async (req, res) => {
+    const sites = listingScope(cityScopeOf(req));
     const today = todayIST();
     const start = new Date(toDay(today));
     const DAYS = 14;
     const end = new Date(toDay(today) + (DAYS - 1) * dayMs);
-    const live = { status: "approved", dataType: { $ne: "DEMO" } } as never;
+    const live = allOf({ status: "approved", dataType: { $ne: "DEMO" } }, sites) as never;
 
     const [byStatus, byCategory, byCity, demo, liveIds, blocks] = await Promise.all([
-      Inventory.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]),
+      Inventory.aggregate<{ _id: string; n: number }>([{ $match: sites }, { $group: { _id: "$status", n: { $sum: 1 } } }]),
       Inventory.aggregate<{ _id: string; n: number; value: number }>([
         { $match: live },
         { $group: { _id: "$category", n: { $sum: 1 }, value: { $sum: { $ifNull: ["$indicativePrice", 0] } } } },
         { $sort: { n: -1 } },
       ]),
       Inventory.aggregate<{ _id: string; n: number }>([{ $match: live }, { $group: { _id: "$city", n: { $sum: 1 } } }, { $sort: { n: -1, _id: 1 } }]),
-      Inventory.countDocuments({ dataType: "DEMO" }),
+      Inventory.countDocuments(allOf({ dataType: "DEMO" }, sites)),
       Inventory.find(live).select("_id").lean<{ _id: string }[]>(),
       AvailabilityBlock.find({ status: { $in: ["booked", "held", "pending_vendor"] }, from: { $lte: end }, to: { $gte: start } })
         .select("inventoryId status from to").lean<{ inventoryId: string; status: string; from: Date; to: Date }[]>(),
@@ -190,14 +196,14 @@ export function adminInventoryRoutes(cfg: Config) {
 
   r.get("/duplicates", async (req, res) => {
     const q = parseQuery(z.object({ resolution: z.enum(["open", "confirmed", "dismissed"]).default("open") }), req);
-    const items = await DuplicateFlag.find({ resolution: q.resolution }).sort({ score: -1, createdAt: -1 }).limit(200).lean();
+    const items = await DuplicateFlag.find(allOf({ resolution: q.resolution }, await duplicateScope(cityScopeOf(req)))).sort({ score: -1, createdAt: -1 }).limit(200).lean();
     res.json({ data: items.map(({ _id, ...d }) => ({ flagId: String(_id), ...d })) });
   });
 
   r.post("/duplicates/:id/resolve", validateBody(z.object({ resolution: z.enum(["confirmed", "dismissed"]), note: z.string().trim().min(3, "Add a note").max(1000) })), async (req, res) => {
     const { resolution, note } = req.body as { resolution: "confirmed" | "dismissed"; note: string };
     const d = await DuplicateFlag.findOneAndUpdate(
-      { _id: String(req.params.id), resolution: "open" },
+      allOf({ _id: String(req.params.id), resolution: "open" }, await duplicateScope(cityScopeOf(req))),
       { $set: { resolution, note, resolvedBy: req.user!.userId, resolvedAt: new Date() } },
       { returnDocument: "after" },
     ).lean().catch(() => null);

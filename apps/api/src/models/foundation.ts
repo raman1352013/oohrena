@@ -1,5 +1,6 @@
 import mongoose, { Schema, type InferSchemaType } from "mongoose";
 import { ROLES, VENDOR_ROLES, CONSENT_DOCUMENTS, VENDOR_CATEGORIES } from "@oohrena/shared";
+import { resolveCityId } from "../lib/city-resolver.js";
 
 const ts = { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } } as const;
 
@@ -12,6 +13,8 @@ const pendingUserActionSchema = new Schema(
   {
     type: { type: String, enum: ["role_change", "suspend", "reactivate"], required: true },
     targetRole: { type: String, enum: ROLES, default: null },
+    /** Cities that go with the new role (City Manager, Field Executive). */
+    targetCityIds: { type: [String], default: null },
     reason: { type: String, required: true },
     proposedBy: { type: String, required: true },
     proposedAt: { type: Date, required: true, default: () => new Date() },
@@ -30,6 +33,8 @@ const userSchema = new Schema(
     role: { type: String, enum: ROLES, required: true },
     vendorRole: { type: String, enum: VENDOR_ROLES, default: null },
     isStaff: { type: Boolean, default: false },
+    /** Staff only: cities (CTY-) this person may work in. null = every city. */
+    cityIds: { type: [String], default: null },
     status: { type: String, enum: ["active", "pending", "suspended"], default: "active" },
     pendingAction: { type: pendingUserActionSchema, default: null },
     orgId: { type: String, default: null }, // CLT-/VND-/GP- profile id
@@ -122,6 +127,8 @@ const vendorSchema = new Schema(
     pan: { type: String, default: null },
     gstin: { type: String, default: null },
     city: { type: String, required: true },
+    /** City master link for `city` (Priority 1). null = the name isn't in the master yet. */
+    cityId: { type: String, default: null, index: true },
     // Module 2 / §6 transitions: pending → approved | rejected; approved ⇄ suspended
     kycStatus: { type: String, enum: ["pending", "approved", "rejected", "suspended"], default: "pending" },
     kycReason: { type: String, default: null },
@@ -149,6 +156,12 @@ const vendorSchema = new Schema(
 vendorSchema.index({ pan: 1 }, { name: "pan_unique_when_set", unique: true, partialFilterExpression: { pan: { $type: "string" } } });
 // Admin review queue: pending vendors that submitted onboarding, oldest first.
 vendorSchema.index({ kycStatus: 1, "onboarding.submittedAt": 1 });
+vendorSchema.pre("save", async function () {
+  if (!this.cityId || this.isModified("city")) {
+    const office = (this.business as { officeAddress?: { stateCode?: string; pin?: string } } | null)?.officeAddress;
+    this.cityId = await resolveCityId(this.city, { stateCode: office?.stateCode });
+  }
+});
 export const Vendor = mongoose.model("Vendor", vendorSchema, "vendors");
 
 /* ---------- Vendor Users (team members with sub-roles) ---------- */

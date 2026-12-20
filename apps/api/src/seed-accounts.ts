@@ -8,11 +8,12 @@ import { consentDocs } from "./routes/auth.js";
 import { saveUpload } from "./lib/storage.js";
 import { VendorDocument } from "./models/vendor-kyc.js";
 import { newReferralCode } from "./lib/referral-code.js";
+import { cityRowFor } from "./lib/city-resolver.js";
 
 /** Minimal valid PDF, so an approved test vendor has KYC documents on file like a real one. */
 const SAMPLE_PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
 
-type Seed = { email: string; fullName: string; mobile: string; role: Role; kyc?: "approved" | "pending"; pan?: string };
+type Seed = { email: string; fullName: string; mobile: string; role: Role; kyc?: "approved" | "pending"; pan?: string; /** Limited to the demo city (Gwalior). */ oneCity?: true };
 
 /** One named test account per role (+ a second client and a KYC-pending vendor for isolation tests). */
 export const TEST_ACCOUNTS: Seed[] = [
@@ -28,6 +29,10 @@ export const TEST_ACCOUNTS: Seed[] = [
   { email: "verifier@test.oohrena.local", fullName: "Test Verifier", mobile: "+919000000009", role: "verifier" },
   { email: "ops@test.oohrena.local", fullName: "Test Operations", mobile: "+919000000010", role: "ops" },
   { email: "auditor@test.oohrena.local", fullName: "Test Auditor", mobile: "+919000000011", role: "auditor" },
+  { email: "founder@test.oohrena.local", fullName: "Test Founder", mobile: "+919000000012", role: "founder" },
+  { email: "director@test.oohrena.local", fullName: "Test Director", mobile: "+919000000013", role: "director" },
+  { email: "citymanager@test.oohrena.local", fullName: "Test City Manager", mobile: "+919000000014", role: "city_manager", oneCity: true },
+  { email: "field@test.oohrena.local", fullName: "Test Field Executive", mobile: "+919000000015", role: "field_executive", oneCity: true },
 ];
 
 export async function seedTestAccounts(cfg: Config, password: string, log: (m: string) => void = console.log) {
@@ -66,7 +71,8 @@ export async function seedTestAccounts(cfg: Config, password: string, log: (m: s
       await GrowthPartner.create({ _id: orgId, userId, name: a.fullName, city: "Gwalior" });
     }
     const referralCode = isStaffRole(a.role) ? undefined : await newReferralCode();
-    await User.create({ _id: userId, email: a.email, mobile: a.mobile, fullName: a.fullName, passwordHash: hash, role: a.role, isStaff: isStaffRole(a.role), orgId, createdBy: "seed", emailVerifiedAt: new Date(), ...(referralCode ? { referralCode } : {}) });
+    const cityIds = a.oneCity ? [await cityRowFor({ stateCode: "MP", district: "Gwalior", city: "Gwalior" })] : null;
+    await User.create({ _id: userId, email: a.email, mobile: a.mobile, fullName: a.fullName, passwordHash: hash, role: a.role, isStaff: isStaffRole(a.role), cityIds, orgId, createdBy: "seed", emailVerifiedAt: new Date(), ...(referralCode ? { referralCode } : {}) });
     await Consent.create(consentDocs(userId, "seed"));
     await audit(null, { action: "seed.user.create", entity: "user", entityId: userId, after: { role: a.role, email: a.email }, userId: null, role: "system" });
     log(`created ${a.role.padEnd(15)} ${a.email} (${userId}${orgId ? ` / ${orgId}` : ""})`);

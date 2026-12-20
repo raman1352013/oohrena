@@ -42,6 +42,7 @@ import { Vendor } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
 import { OfficialPartnerApplication } from "../models/official-partner.js";
 import { AssetOwnership, RateCard, ServiceItem } from "../models/partner-network.js";
+import { allOf, byListing, byVendor, cityScopeOf, listingScope } from "../services/city-scope.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = any;
@@ -228,7 +229,7 @@ export function rateCardRoutes() {
     if (isVendor(req)) filter.vendorId = (await currentVendor(req))._id;
     else if (p.data.vendorId) filter.vendorId = p.data.vendorId;
     if (p.data.itemId) filter.itemId = p.data.itemId;
-    let rows = await RateCard.find(filter as never).sort({ updatedAt: -1 }).limit(500).lean();
+    let rows = await RateCard.find(allOf(filter, await byVendor(cityScopeOf(req))) as never).sort({ updatedAt: -1 }).limit(500).lean();
     if (p.data.status) rows = rows.filter((d) => d.versions[d.versions.length - 1]?.status === p.data.status);
     res.json({ data: await shapeCards(rows, isVendor(req)) });
   });
@@ -242,7 +243,7 @@ export function rateCardRoutes() {
     if (!itemId.success) throw badRequest("Choose a service", { fieldErrors: { itemId: ["Choose a service"] } });
     const item = await ServiceItem.findById(itemId.data).lean();
     if (!item) throw notFound("Service not found");
-    const rows = await RateCard.find({ itemId: item._id, approvedVersion: { $ne: null } }).lean();
+    const rows = await RateCard.find(allOf({ itemId: item._id, approvedVersion: { $ne: null } }, await byVendor(cityScopeOf(req))) as never).lean();
     const cards = await shapeCards(rows, false);
     const out = cards
       .map((c) => ({ ...c, current: c.versions.find((v) => v.version === c.approvedVersion)! }))
@@ -458,7 +459,7 @@ export function assetOwnershipRoutes(cfg: Config) {
   /** F7: approved (live) listings with no ownership declaration — approved before the T-015 gate. Staff only. */
   r.get("/undeclared", requirePermission("ownership.read"), async (req, res) => {
     if (req.user!.role === "vendor") throw notFound();
-    const live = await Inventory.find({ status: "approved" }, { title: 1, city: 1, vendorId: 1 }).sort({ vendorId: 1 }).limit(5000).lean();
+    const live = await Inventory.find(allOf({ status: "approved" }, listingScope(cityScopeOf(req))) as never, { title: 1, city: 1, vendorId: 1 }).sort({ vendorId: 1 }).limit(5000).lean();
     const declared = new Set((await AssetOwnership.find({ _id: { $in: live.map((i) => i._id) } }).select("_id").lean()).map((o) => o._id));
     res.json({ data: live.filter((i) => !declared.has(i._id)).map((i) => ({ inventoryId: i._id, title: i.title, city: i.city, vendorId: i.vendorId })) });
   });
@@ -553,7 +554,7 @@ export function assetOwnershipRoutes(cfg: Config) {
     if (isVendor(req)) throw notFound();
     const p = z.object({ status: z.enum(["declared", "verified", "rejected"]).optional() }).safeParse(req.query);
     if (!p.success) throw badRequest("Invalid filter", p.error.flatten());
-    const rows = await AssetOwnership.find(p.data.status ? { status: p.data.status } : {}).sort({ updatedAt: 1 }).limit(500).lean();
+    const rows = await AssetOwnership.find(allOf(p.data.status ? { status: p.data.status } : {}, await byListing(cityScopeOf(req), "_id")) as never).sort({ updatedAt: 1 }).limit(500).lean();
     const inv = await Inventory.find({ _id: { $in: rows.map((o) => o._id) } }, { title: 1, city: 1 }).lean();
     const by = new Map(inv.map((i) => [i._id, i]));
     res.json({ data: rows.filter((o) => by.has(o._id)).map((o) => shapeOwnership(by.get(o._id), o)) });

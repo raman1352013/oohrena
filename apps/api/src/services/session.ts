@@ -4,7 +4,7 @@ import type { ClientSession } from "mongoose";
 import { type SessionUser, isStaffRole } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { Session } from "../models/foundation.js";
-import { SESSION_COOKIE, hashToken, newToken } from "../middleware/auth.js";
+import { SESSION_COOKIE, cityIdsFor, hashToken, newToken } from "../middleware/auth.js";
 
 export const hashPassword = (cfg: Config, plain: string) => bcrypt.hash(plain, cfg.BCRYPT_COST);
 export const verifyPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
@@ -49,6 +49,7 @@ export const toSessionUser = (u: {
   twoFactorEnabled?: boolean | null;
   emailVerifiedAt?: Date | null;
   mobileVerifiedAt?: Date | null;
+  cityIds?: string[] | null;
 }): SessionUser => ({
   userId: u._id,
   email: u.email,
@@ -61,4 +62,5 @@ export const toSessionUser = (u: {
   emailVerified: !!u.emailVerifiedAt,
   mobileVerified: !!u.mobileVerifiedAt,
   isStaff: !!u.isStaff || isStaffRole(u.role),
+  cityIds: cityIdsFor(u),
 });

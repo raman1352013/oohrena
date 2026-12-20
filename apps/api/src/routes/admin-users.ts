@@ -1,14 +1,20 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
 import { z } from "zod";
 import {
+  CHECKED_STAFF_ROLES,
   createStaffUserInput,
+  isCentralRole,
   isStaffRole,
   ROLES,
   roleAssignInput,
   staffActionApproveInput,
   staffActionRejectInput,
+  staffCitiesInput,
+  staffCityProblem,
   userSuspendInput,
   type CreateStaffUserInput,
+  type Role,
+  type StaffCitiesInput,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
@@ -18,6 +24,7 @@ import { withTransaction } from "../lib/tx.js";
 import { newReferralCode } from "../lib/referral-code.js";
 import { hashToken, newToken, requirePermission, requireRecentAuth } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
+import { CityRollout } from "../models/city-rollout.js";
 import { GrowthPartner, Session, User } from "../models/foundation.js";
 import { notify } from "../services/notifications.js";
 import { hashPassword, revokeAllSessions, toSessionUser } from "../services/session.js";
@@ -30,19 +37,40 @@ const listQuery = z.object({
 });
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** Suspending or reinstating these takes a second person; the others lose access at once. */
+const CHECKED_SUSPEND: readonly string[] = ["verifier", "ops", "auditor", "founder", "director"];
+
+/** Every chosen city must exist; returns them sorted (null = every city). */
+async function checkCities(cityIds: string[] | null | undefined): Promise<string[] | null> {
+  if (!cityIds) return null;
+  const found = await CityRollout.find({ _id: { $in: cityIds } }).select("_id").lean();
+  const missing = cityIds.filter((c) => !found.some((f) => f._id === c));
+  if (missing.length) throw badRequest("Choose cities from the list", { fieldErrors: { cityIds: [`Not found: ${missing.join(", ")}`] } });
+  return [...cityIds].sort();
+}
+
+/**
+ * Priority 1: an admin may add the very first Founder (there is nobody else to approve it yet). After that a person
+ * becomes Founder only through a role change that an existing Founder approves.
+ */
+async function assertMayGrant(req: Request, role: Role) {
+  if (role !== "founder" || req.user!.role === "founder") return;
+  if (await User.exists({ role: "founder", status: { $ne: "suspended" } })) throw forbidden("A Founder must approve this. Create the account with another role, then ask for the role change");
+}
+
 /** Module 10: admin user management. */
 export function adminUserRoutes(cfg: Config) {
   const r = Router();
 
   /** Names for user IDs shown on admin screens (who raised, changed or requested something). */
-  r.get("/users/names", requirePermission("users.manage"), async (req, res) => {
+  r.get("/users/names", requirePermission("users.read"), async (req, res) => {
     const q = parseQuery(z.object({ ids: z.string().trim().max(2000) }), req);
     const ids = [...new Set(q.ids.split(",").map((x) => x.trim()).filter((x) => /^USR-\d+$/.test(x)))].slice(0, 100);
     const rows = ids.length ? await User.find({ _id: { $in: ids } }).select("fullName role").lean() : [];
     res.json({ data: Object.fromEntries(rows.map((u) => [String(u._id), { name: u.fullName, role: u.role }])) });
   });
 
-  r.get("/users", requirePermission("users.manage"), async (req, res) => {
+  r.get("/users", requirePermission("users.read"), async (req, res) => {
     const q = parseQuery(listQuery, req);
     const filter: Record<string, unknown> = {};
     if (q.role) filter.role = q.role;
@@ -70,6 +98,8 @@ export function adminUserRoutes(cfg: Config) {
   /** Create named Admin/Finance/Growth Partner user; dispatches invite notification with set-password link. */
   r.post("/users", requirePermission("users.manage"), validateBody(createStaffUserInput), async (req, res) => {
     const input = req.body as CreateStaffUserInput;
+    await assertMayGrant(req, input.role);
+    const cityIds = await checkCities(input.cityIds);
     const existing = await User.findOne({ $or: [{ email: input.email }, { mobile: input.mobile }] }).lean();
     if (existing) {
       throw conflict(existing.email === input.email ? "Email is already registered" : "Mobile number is already registered");
@@ -97,6 +127,7 @@ export function adminUserRoutes(cfg: Config) {
             passwordHash,
             role: input.role,
             isStaff: isStaffRole(input.role),
+            cityIds,
             status: "active",
             orgId,
             // Growth partners share links too (no coins for them yet — plan Q10); staff get no code.
@@ -115,7 +146,7 @@ export function adminUserRoutes(cfg: Config) {
           action: "admin.user_created",
           entity: "user",
           entityId: userId,
-          after: { role: input.role, email: input.email, fullName: input.fullName, orgId },
+          after: { role: input.role, email: input.email, fullName: input.fullName, orgId, cityIds },
         },
         session,
       );
@@ -146,7 +177,7 @@ export function adminUserRoutes(cfg: Config) {
     const user = await User.findById(id);
     if (!user) throw notFound("User not found");
 
-    if (["verifier", "ops", "auditor"].includes(user.role)) {
+    if (CHECKED_SUSPEND.includes(user.role)) {
       const pendingAction = {
         type: "suspend" as const,
         reason,
@@ -183,7 +214,7 @@ export function adminUserRoutes(cfg: Config) {
     const user = await User.findById(id);
     if (!user) throw notFound("User not found");
 
-    if (["verifier", "ops", "auditor"].includes(user.role)) {
+    if (CHECKED_SUSPEND.includes(user.role)) {
       const reason = (req.body as any)?.reason || "Staff reinstatement requested";
       const pendingAction = {
         type: "reactivate" as const,
@@ -215,7 +246,7 @@ export function adminUserRoutes(cfg: Config) {
   });
 
   /** Checker approves a pending staff action (role change, suspension, reinstatement). Maker cannot approve own proposal. */
-  r.post("/users/:id/approve-action", requirePermission("users.manage"), requireRecentAuth(), validateBody(staffActionApproveInput), async (req, res) => {
+  r.post("/users/:id/approve-action", requirePermission("users.approve"), requireRecentAuth(), validateBody(staffActionApproveInput), async (req, res) => {
     const id = String(req.params.id);
     const { reason: approvalComment } = req.body as { reason?: string };
     const user = await User.findById(id);
@@ -225,18 +256,21 @@ export function adminUserRoutes(cfg: Config) {
     if (user.pendingAction.proposedBy === req.user!.userId) {
       throw badRequest("Maker cannot approve their own staff action; another admin must review and approve (maker-checker).");
     }
+    if (id === req.user!.userId) throw forbidden("You cannot approve a change to your own account");
 
     const action = user.pendingAction;
     if (action.type === "role_change") {
       const newRole = action.targetRole!;
-      await User.updateOne({ _id: id }, { $set: { role: newRole, isStaff: isStaffRole(newRole), pendingAction: null } });
+      await assertMayGrant(req, newRole as Role);
+      const cityIds = action.targetCityIds?.length ? [...action.targetCityIds] : null;
+      await User.updateOne({ _id: id }, { $set: { role: newRole, isStaff: isStaffRole(newRole), cityIds, pendingAction: null } });
       await revokeAllSessions(id);
       await audit(req, {
         action: "user.role.assign",
         entity: "user",
         entityId: id,
-        before: { role: user.role },
-        after: { role: newRole },
+        before: { role: user.role, cityIds: user.cityIds ?? null },
+        after: { role: newRole, cityIds },
         reason: approvalComment ? `${action.reason} (Approved: ${approvalComment})` : action.reason,
       });
       res.json({ data: { ok: true, role: newRole } });
@@ -267,7 +301,7 @@ export function adminUserRoutes(cfg: Config) {
   });
 
   /** Checker rejects a pending staff action. */
-  r.post("/users/:id/reject-action", requirePermission("users.manage"), requireRecentAuth(), validateBody(staffActionRejectInput), async (req, res) => {
+  r.post("/users/:id/reject-action", requirePermission("users.approve"), requireRecentAuth(), validateBody(staffActionRejectInput), async (req, res) => {
     const id = String(req.params.id);
     const { reason } = req.body as { reason: string };
     const user = await User.findById(id);
@@ -324,20 +358,44 @@ export function adminUserRoutes(cfg: Config) {
     res.json({ data: { ok: true } });
   });
 
+  /**
+   * Priority 1: the cities a staff member may work in (null = all). Read on every request, so it applies to the
+   * person's next click without signing out. Nobody changes their own.
+   */
+  r.put("/users/:id/cities", requirePermission("users.cities.assign"), requireRecentAuth(), validateBody(staffCitiesInput), async (req, res) => {
+    const id = String(req.params.id);
+    const { cityIds: asked, reason } = req.body as StaffCitiesInput;
+    if (id === req.user!.userId) throw forbidden("You cannot change your own cities");
+    const before = await User.findById(id).lean();
+    if (!before || !isStaffRole(before.role)) throw notFound("Staff account not found");
+    const problem = staffCityProblem(before.role, asked);
+    if (problem) throw badRequest(problem, { fieldErrors: { cityIds: [problem] } });
+    const cityIds = await checkCities(asked);
+    const after = await User.findOneAndUpdate({ _id: id }, { $set: { cityIds } }, { returnDocument: "after" }).lean();
+    await audit(req, { action: "user.cities.assign", entity: "user", entityId: id, before: { cityIds: before.cityIds ?? null }, after: { cityIds }, reason });
+    res.json({ data: toSessionUser(after!) });
+  });
+
   /** Role change is logged with before/after and a mandatory reason; the user's sessions are revoked. Requires recent re-auth. Maker-checker for staff. */
   r.post("/users/:id/role", requirePermission("users.role.assign"), requireRecentAuth(), validateBody(roleAssignInput), async (req, res) => {
     const id = String(req.params.id);
-    const { role, reason } = req.body as z.infer<typeof roleAssignInput>;
+    const { role, reason, cityIds: asked } = req.body as z.infer<typeof roleAssignInput>;
     if (id === req.user!.userId) throw new AppError(403, "FORBIDDEN", "You cannot change your own role");
 
     const before = await User.findById(id).lean();
     if (!before) throw notFound("User not found");
     if (before.role === role) return res.json({ data: toSessionUser(before) });
+    // Cities go with the role: kept when the new role can have them, unless new ones are given.
+    const kept = isStaffRole(role) && !isCentralRole(role) && Array.isArray(before.cityIds) && before.cityIds.length ? before.cityIds : null;
+    const cityIds = await checkCities(asked === undefined ? kept : asked);
+    const problem = staffCityProblem(role, cityIds);
+    if (problem) throw badRequest(problem, { fieldErrors: { cityIds: [problem] } });
 
-    if (["verifier", "ops", "auditor"].includes(role) || ["verifier", "ops", "auditor"].includes(before.role)) {
+    if (CHECKED_STAFF_ROLES.includes(role) || CHECKED_STAFF_ROLES.includes(before.role as Role)) {
       const pendingAction = {
         type: "role_change" as const,
         targetRole: role,
+        targetCityIds: cityIds,
         reason,
         proposedBy: req.user!.userId,
         proposedAt: new Date(),
@@ -364,11 +422,11 @@ export function adminUserRoutes(cfg: Config) {
     const out = await withTransaction(async (session) => {
       const after = await User.findOneAndUpdate(
         { _id: id },
-        { $set: { role, isStaff: isStaffRole(role) } },
+        { $set: { role, isStaff: isStaffRole(role), cityIds } },
         { returnDocument: "after", session },
       ).lean();
       await revokeAllSessions(id, session);
-      await audit(req, { action: "user.role.assign", entity: "user", entityId: id, before: { role: before.role }, after: { role }, reason }, session);
+      await audit(req, { action: "user.role.assign", entity: "user", entityId: id, before: { role: before.role, cityIds: before.cityIds ?? null }, after: { role, cityIds }, reason }, session);
       return toSessionUser(after!);
     });
     res.json({ data: out });

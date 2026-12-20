@@ -136,9 +136,13 @@ export function useAttachOwnershipDoc() {
   });
 }
 
-export const useOwnershipQueue = (status?: "declared" | "verified" | "rejected" | undefined) =>
+export const useOwnershipQueue = (
+  status?: "declared" | "verified" | "rejected" | undefined,
+  enabled = true,
+) =>
   useQuery({
     queryKey: [...OWN, "queue", status ?? "all"],
+    enabled,
     queryFn: () =>
       api<AssetOwnershipItem[]>(`/asset-ownership${status ? `?status=${status}` : ""}`),
   });

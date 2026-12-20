@@ -12,25 +12,26 @@ import {
   type StartRoundInput,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
-import { requirePermission, requireRole } from "../middleware/auth.js";
+import { requireReadOrWrite, requireRole } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
 import { decideRound, markItem, startRound, verifyCase, verifyQueue } from "../services/asset-verification.js";
 import { notFound } from "../lib/errors.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { requestReverify, reverifyOverview, startCycleForUndated } from "../services/reverification.js";
+import { cityScopeOf, listingScope } from "../services/city-scope.js";
 
 /** V1.13 verifier console: queue, case view, rounds with a Pass/Fail checklist. Admin and verifier roles. */
 export function adminVerificationRoutes(cfg: Config) {
   const r = Router();
-  r.use(requirePermission("inventory.decide"));
+  r.use(requireReadOrWrite("inventory.read", "inventory.decide"));
 
-  r.get("/queue", async (_req, res) => {
-    res.json({ data: await verifyQueue() });
+  r.get("/queue", async (req, res) => {
+    res.json({ data: await verifyQueue(listingScope(cityScopeOf(req))) });
   });
 
   /** V1.17: live listings due for re-verification, asked for, or expired because the date passed. */
-  r.get("/reverification", async (_req, res) => {
-    res.json({ data: await reverifyOverview() });
+  r.get("/reverification", async (req, res) => {
+    res.json({ data: await reverifyOverview(undefined, listingScope(cityScopeOf(req))) });
   });
 
   /** V1.17: ask for re-verification now (for example after a buyer complaint); a reason is required. */

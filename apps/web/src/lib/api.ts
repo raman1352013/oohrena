@@ -1,4 +1,5 @@
 import type { ApiError as ApiErrorBody, ErrorCode } from "@oohrena/shared";
+import { withCityFilter } from "./city-filter";
 
 /**
  * Thin client for the OOHRENA REST API (/api/v1).
@@ -133,9 +134,10 @@ export const newIdempotencyKey = (prefix: string) => `${prefix}-${crypto.randomU
 async function apiOnce<T>(path: string, init: ApiInit): Promise<T> {
   let res: Response;
   const hasBody = init.body !== undefined || init.form !== undefined;
+  const method = init.method ?? (hasBody ? "POST" : "GET");
   try {
-    res = await fetch(`${BASE}${path}`, {
-      method: init.method ?? (hasBody ? "POST" : "GET"),
+    res = await fetch(`${BASE}${method === "GET" ? withCityFilter(path) : path}`, {
+      method,
       credentials: "include",
       cache: "no-store",
       // For FormData the browser sets the multipart boundary itself.
@@ -166,4 +168,31 @@ async function apiOnce<T>(path: string, init: ApiInit): Promise<T> {
     );
   }
   return json.data;
+}
+
+/** Saves a file the server makes on request (a POST, so it can't be a plain link). Asks for the password if needed. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  for (let reauthed = false; ; reauthed = true) {
+    const res = await fetch(`${BASE}${path}`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    }).catch(() => null);
+    if (!res) throw new ApiError(0, "NETWORK_ERROR", "Can't reach the OOHRENA server. Try again.");
+    if (res.ok) {
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name ?? fallbackName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      return;
+    }
+    const e = ((await res.json().catch(() => null)) as Partial<ApiErrorBody> | null)?.error;
+    if (e?.code === "REAUTH_REQUIRED" && !reauthed && (await reauthenticate())) continue;
+    throw new ApiError(res.status, e?.code ?? "INTERNAL_ERROR", e?.message ?? "Download failed");
+  }
 }

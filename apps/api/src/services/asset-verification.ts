@@ -77,9 +77,9 @@ async function riskFor(items: Pick<InventoryDoc, "_id" | "vendorId">[]): Promise
 }
 
 /** Pending listings, oldest SLA due first; risky ones first among the same due day. */
-export async function verifyQueue(): Promise<VerifyQueueItem[]> {
+export async function verifyQueue(cities: Record<string, unknown> = {}): Promise<VerifyQueueItem[]> {
   const [items, slaDays] = await Promise.all([
-    Inventory.find({ status: "pending" }).select("_id title city category vendorId rate submittedAt").sort({ submittedAt: 1 }).limit(500).lean<InventoryDoc[]>(),
+    Inventory.find({ status: "pending", ...cities }).select("_id title city category vendorId rate submittedAt").sort({ submittedAt: 1 }).limit(500).lean<InventoryDoc[]>(),
     getSetting("verifier.sla_days"),
   ]);
   const ids = items.map((i) => i._id);

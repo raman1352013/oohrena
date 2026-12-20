@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
@@ -46,6 +47,14 @@ function getS3Client(cfg: Config): S3Client {
     });
   }
   return s3Client;
+}
+
+/** Uploads a file from disk to a private bucket and checks that it arrived whole (used for database backups). */
+export async function putPrivateObject(cfg: Config, bucket: string, key: string, file: string, bytes: number) {
+  const s3 = getS3Client(cfg);
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: createReadStream(file), ContentLength: bytes, ContentType: "application/octet-stream", ServerSideEncryption: "AES256" }));
+  const head = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+  if (head.ContentLength !== bytes) throw new Error(`Upload is incomplete (${head.ContentLength ?? 0} of ${bytes} bytes)`);
 }
 
 /** GridFS bucket in the app database: uploads survive redeploys without a separate storage account. */

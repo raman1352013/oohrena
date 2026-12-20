@@ -44,9 +44,7 @@ const CAT_COLORS = [
 ];
 
 /** Admin inventory dashboard. Counts come from GET /admin/inventory/summary (aggregated in the DB). */
-export function InventoryDashboard({
-  hideTiles = false,
-}: { hideTiles?: boolean | undefined } = {}) {
+export function InventoryDashboard() {
   const s = useInventorySummary();
   if (s.isPending) return <Loading rows={4} />;
   if (s.isError) return <div className="text-destructive text-[13px]">{s.error.message}</div>;
@@ -71,21 +69,14 @@ export function InventoryDashboard({
 
   return (
     <div className="space-y-5">
-      {!hideTiles && (
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-          <Tile icon={Layers} label="Total sites" value={d.total} tone="bg-navy" />
-          <Tile icon={CheckCircle2} label="Live" value={d.live} tone="bg-verified" />
-          <Tile
-            icon={MapPin}
-            label="Available today"
-            value={d.availableToday}
-            tone="bg-[#0891b2]"
-          />
-          <Tile icon={CalendarClock} label="Booked today" value={d.bookedToday} tone="bg-saffron" />
-          <Tile icon={Clock} label="On hold today" value={d.heldToday} tone="bg-hold" />
-          <Tile icon={FileSearch} label="In review" value={d.status.pending} tone="bg-[#7c3aed]" />
-        </div>
-      )}
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <Tile icon={Layers} label="Total sites" value={d.total} tone="bg-navy" />
+        <Tile icon={CheckCircle2} label="Live" value={d.live} tone="bg-verified" />
+        <Tile icon={MapPin} label="Available today" value={d.availableToday} tone="bg-[#0891b2]" />
+        <Tile icon={CalendarClock} label="Booked today" value={d.bookedToday} tone="bg-saffron" />
+        <Tile icon={Clock} label="On hold today" value={d.heldToday} tone="bg-hold" />
+        <Tile icon={FileSearch} label="In review" value={d.status.pending} tone="bg-[#7c3aed]" />
+      </div>
 
       <div className="grid lg:grid-cols-3 gap-5">
         <Panel title="Inventory status">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ROLES } from "@oohrena/shared";
-import { ROLE_HOME, isPublicPath, rolesFor, safeRedirect } from "./auth";
+import { ADMIN_SIDE_ROLES, ROLE_HOME, isPublicPath, rolesFor, safeRedirect } from "./auth";
 
 describe("workspace access rules", () => {
   it("lets each role open its own home workspace", () => {
@@ -8,13 +8,8 @@ describe("workspace access rules", () => {
   });
 
   it("keeps clients and vendors out of admin pages, including nested ones", () => {
-    expect(rolesFor("/admin")).toEqual(["admin", "verifier", "ops", "auditor"]);
-    expect(rolesFor("/admin/leads/LD-2026-000001")).toEqual([
-      "admin",
-      "verifier",
-      "ops",
-      "auditor",
-    ]);
+    expect(rolesFor("/admin")).toEqual(ADMIN_SIDE_ROLES);
+    expect(rolesFor("/admin/leads/LD-2026-000001")).toEqual(ADMIN_SIDE_ROLES);
     expect(rolesFor("/admin")).not.toContain("client");
     expect(rolesFor("/admin")).not.toContain("vendor");
   });

@@ -11,6 +11,7 @@ import {
   SITE_GPS_STATE_LABEL,
 } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
+import { useCan } from "@/lib/auth";
 import { inr } from "@/lib/format";
 import {
   useAdminInventory,
@@ -297,6 +298,7 @@ export function VendorKycQueue() {
           {v.kycStatus === "pending" && (
             <>
               <Btn
+                needs="vendors.kyc.decide"
                 variant="secondary"
                 className="h-8 px-2.5 text-[12px]"
                 onClick={() => setDlg({ id: v.vendorId, name: v.legalName, decision: "reject" })}
@@ -304,6 +306,7 @@ export function VendorKycQueue() {
                 Reject
               </Btn>
               <Btn
+                needs="vendors.kyc.decide"
                 variant="dark"
                 className="h-8 px-2.5 text-[12px]"
                 disabled={v.missingDocuments.length > 0 || !v.hasPan}
@@ -327,6 +330,7 @@ export function VendorKycQueue() {
           )}
           {v.kycStatus === "approved" && (
             <Btn
+              needs="vendors.kyc.decide"
               variant="secondary"
               className="h-8 px-2.5 text-[12px]"
               onClick={() => setDlg({ id: v.vendorId, name: v.legalName, decision: "suspend" })}
@@ -336,6 +340,7 @@ export function VendorKycQueue() {
           )}
           {v.kycStatus === "suspended" && (
             <Btn
+              needs="vendors.kyc.decide"
               variant="secondary"
               className="h-8 px-2.5 text-[12px]"
               onClick={() => setDlg({ id: v.vendorId, name: v.legalName, decision: "reinstate" })}
@@ -571,6 +576,7 @@ export function ListingReviewQueue({
   onClearVendor?: (() => void) | undefined;
 } = {}) {
   const [filter, setFilter] = useState<ListingStatus | undefined>(undefined);
+  const canDecide = useCan("inventory.decide");
   const [selectedVendor, setSelectedVendor] = useState<string>(vendorId ?? "");
   useEffect(() => {
     setSelectedVendor(vendorId ?? "");
@@ -681,6 +687,7 @@ export function ListingReviewQueue({
                 </span>
                 <button
                   type="button"
+                  hidden={!canDecide}
                   className="font-semibold text-ink hover:underline"
                   onClick={async () => {
                     const r = await ask({
@@ -699,6 +706,7 @@ export function ListingReviewQueue({
                 </button>
                 <button
                   type="button"
+                  hidden={!canDecide}
                   className="font-semibold text-destructive hover:underline"
                   onClick={async () => {
                     const r = await ask({
@@ -836,6 +844,7 @@ export function ListingReviewQueue({
             {l.status === "pending" && (
               <>
                 <Btn
+                  needs="inventory.decide"
                   variant="secondary"
                   className="h-8 px-2.5 text-[12px]"
                   onClick={() => setDlg({ l, decision: "correction" })}
@@ -843,6 +852,7 @@ export function ListingReviewQueue({
                   Correction
                 </Btn>
                 <Btn
+                  needs="inventory.decide"
                   variant="secondary"
                   className="h-8 px-2.5 text-[12px]"
                   onClick={() => setDlg({ l, decision: "reject" })}
@@ -851,6 +861,7 @@ export function ListingReviewQueue({
                 </Btn>
                 {l.gps?.state === "field_check_pending" && (
                   <Btn
+                    needs="inventory.decide"
                     variant="secondary"
                     className="h-8 px-2.5 text-[12px]"
                     disabled={gpsCheck.isPending}
@@ -860,6 +871,7 @@ export function ListingReviewQueue({
                   </Btn>
                 )}
                 <Btn
+                  needs="inventory.decide"
                   variant="dark"
                   className="h-8 px-2.5 text-[12px]"
                   disabled={vendorBlocked || gpsBlocked}
@@ -879,6 +891,7 @@ export function ListingReviewQueue({
             {l.status === "approved" && (
               <>
                 <Btn
+                  needs="holds.manage"
                   variant="secondary"
                   className="h-8 px-2.5 text-[12px]"
                   onClick={() => setCalItem({ inventoryId: l.inventoryId, title: l.title })}
@@ -886,6 +899,7 @@ export function ListingReviewQueue({
                   Dates & holds
                 </Btn>
                 <Btn
+                  needs="inventory.decide"
                   variant="secondary"
                   className="h-8 px-2.5 text-[12px]"
                   onClick={() => setDlg({ l, decision: "suspend" })}
@@ -893,6 +907,7 @@ export function ListingReviewQueue({
                   Suspend
                 </Btn>
                 <Btn
+                  needs="inventory.decide"
                   variant="secondary"
                   className="h-8 px-2.5 text-[12px]"
                   onClick={() => void handleReverify(l)}
@@ -900,6 +915,7 @@ export function ListingReviewQueue({
                   Re-verify
                 </Btn>
                 <Btn
+                  needs="inventory.decide"
                   variant="secondary"
                   className="h-8 px-2.5 text-[12px]"
                   onClick={() => void handleDemo(l, l.dataType === "DEMO" ? "VERIFIED" : "DEMO")}
@@ -910,6 +926,7 @@ export function ListingReviewQueue({
             )}
             {l.status === "suspended" && (
               <Btn
+                needs="inventory.decide"
                 variant="secondary"
                 className="h-8 px-2.5 text-[12px]"
                 disabled={vendorBlocked}

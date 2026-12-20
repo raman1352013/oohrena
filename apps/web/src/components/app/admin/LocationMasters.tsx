@@ -154,6 +154,7 @@ export function LocationMasters() {
       cell: (r) =>
         r.source === "custom" && r.locationId ? (
           <Btn
+            needs="settings.manage"
             size="sm"
             variant="secondary"
             disabled={toggle.isPending}

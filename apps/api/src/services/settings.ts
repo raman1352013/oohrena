@@ -227,3 +227,18 @@ export async function approveSetting(
   cache.set(key, approvedValue);
   return formatSettingItem(setting.toObject());
 }
+
+/** The second person says no: the value stays as it is, the proposal is cleared. The proposer may also withdraw it. */
+export async function rejectSetting(key: string): Promise<{ item: SystemSettingItem; rejected: unknown; proposedBy: string | null }> {
+  const setting = await SystemSetting.findById(key);
+  if (!setting) throw notFound(`Setting not found: ${key}`);
+  if (setting.pendingValue === null || setting.pendingValue === undefined) throw badRequest(`No pending change for setting: ${key}`);
+  const rejected = setting.pendingValue;
+  const proposedBy = setting.pendingChangedBy ?? null;
+  setting.pendingValue = null;
+  setting.pendingChangedBy = null;
+  setting.pendingReason = null;
+  setting.pendingRequestedAt = null;
+  await setting.save();
+  return { item: formatSettingItem(setting.toObject()), rejected, proposedBy };
+}

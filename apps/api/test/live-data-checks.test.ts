@@ -5,7 +5,7 @@ import { SystemSetting } from "../src/models/settings.js";
 import { AuditLog } from "../src/models/audit-log.js";
 import { initSettings } from "../src/services/settings.js";
 import { approvedVendor, liveListing } from "./fixtures.js";
-import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { bearer, createStaff, overrideSettings, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 const { app, cfg } = testApp();
 let admin = "";
@@ -20,6 +20,7 @@ describe("F7 pilot cities come from the rollout data", () => {
   it("public list shows only Pilot and Public cities; adding Orai as Pilot shows it", async () => {
     const before = (await request(app).get("/api/v1/cities/rollout")).body.data as { city: string }[];
     expect(before.some((c) => c.city === "Orai")).toBe(false);
+    await overrideSettings({ "city.readiness_required": false }); // the review itself is covered in city-link.test.ts
     await request(app).post("/api/v1/admin/cities").set(bearer(admin)).send({ stateCode: "UP", city: "Orai", status: "pilot", reason: "Orai pilot launch" });
     await request(app).post("/api/v1/admin/cities").set(bearer(admin)).send({ stateCode: "UP", city: "Kanpur", status: "internal", reason: "Testing internally" });
     const after = (await request(app).get("/api/v1/cities/rollout")).body.data as { city: string; status: string }[];

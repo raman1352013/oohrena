@@ -1,6 +1,8 @@
 import type { ClientSession } from "mongoose";
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  SETTING_MINIMUMS,
+  atLeastMinimum,
   isSensitiveSetting,
   type SystemSettingItem,
   type SystemSettingKey,
@@ -20,8 +22,9 @@ export async function getSetting<K extends SystemSettingKey>(key: K): Promise<ty
   }
   const doc = await SystemSetting.findById(key).lean();
   if (doc) {
-    cache.set(key, doc.value);
-    return doc.value as typeof DEFAULT_SYSTEM_SETTINGS[K];
+    const value = atLeastMinimum(key, doc.value);
+    cache.set(key, value);
+    return value as typeof DEFAULT_SYSTEM_SETTINGS[K];
   }
   const fallback = DEFAULT_SYSTEM_SETTINGS[key];
   cache.set(key, fallback);
@@ -37,7 +40,7 @@ export async function initSettings(systemUserId = "SYSTEM") {
   const existingKeys = new Set(existing.map((e) => e._id));
 
   for (const doc of existing) {
-    cache.set(doc._id, doc.value);
+    cache.set(doc._id, atLeastMinimum(doc._id, doc.value));
   }
 
   const missing = keys.filter((k) => !existingKeys.has(k));
@@ -70,7 +73,7 @@ export function formatSettingItem(doc: {
 }): SystemSettingItem {
   return {
     key: doc.key,
-    value: doc.value,
+    value: atLeastMinimum(doc.key, doc.value),
     version: doc.version,
     effectiveFrom: doc.effectiveFrom.toISOString(),
     changedBy: doc.changedBy,
@@ -122,6 +125,10 @@ export async function proposeOrUpdateSetting(
 ): Promise<{ item: SystemSettingItem; isSensitive: boolean }> {
   if (!(key in DEFAULT_SYSTEM_SETTINGS)) {
     throw badRequest(`Unknown setting key: ${key}`);
+  }
+  const min = SETTING_MINIMUMS[key as SystemSettingKey];
+  if (min !== undefined && !(typeof value === "number" && Number.isInteger(value) && value >= min)) {
+    throw badRequest(`The approved minimum is ${min}`, { fieldErrors: { value: [`Enter ${min} or more`] } });
   }
 
   let setting = await SystemSetting.findById(key).session(session ?? null);

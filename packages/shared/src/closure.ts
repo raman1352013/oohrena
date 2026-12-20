@@ -6,7 +6,7 @@ import { z } from "zod";
  */
 export const CLOSURE_CHECKS = [
   "final_verification", "no_open_mandatory", "booking_completed", "finance_reconciled", "report_issued", "client_acceptance",
-  "work_orders_completed", "proof_verified", "all_clear_verified", "monitoring_verified", "exceptions_resolved",
+  "work_orders_completed", "proof_verified", "all_clear_verified", "monitoring_verified", "exceptions_resolved", "stages_in_order",
 ] as const;
 export type ClosureCheck = (typeof CLOSURE_CHECKS)[number];
 
@@ -23,6 +23,8 @@ export const CLOSURE_CHECK_LABEL: Record<ClosureCheck, string> = {
   all_clear_verified: "All Clear verified (every site)",
   monitoring_verified: "Independent monitoring verified (where required)",
   exceptions_resolved: "Exceptions resolved",
+  /** Module 10 (Scope Clarification): no stage is skipped. */
+  stages_in_order: "Every stage recorded",
 };
 
 /**

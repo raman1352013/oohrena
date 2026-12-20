@@ -3,6 +3,7 @@ import type {
   AvailabilityMode,
   AvailabilityState,
   AvailabilitySummary,
+  CampaignStage,
   DayAvailability,
   LeadCreateInput,
   LeadStatus,
@@ -86,6 +87,9 @@ export type MyLead = {
   createdAt: string;
   /** Client approved the quote; Admin hasn't booked it yet. */
   quoteApproved?: boolean;
+  /** Module 10: the campaign's ID and the stage it has reached. */
+  campaignId?: string | null;
+  stage?: CampaignStage | null;
   sites?: { inventoryId: string; title: string | null }[];
 };
 export type ShortlistItem = { inventoryId: string; addedAt: string; listing: PublicListing | null };

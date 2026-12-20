@@ -47,7 +47,7 @@ import {
   ServiceCatalogueAdmin,
 } from "@/components/app/admin/PartnerNetworkAdmin";
 import { MediaRates } from "@/components/app/media/MediaRates";
-import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
+import { Campaigns } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 import { VerifierConsole } from "@/components/app/admin/VerifierConsole";
 import { ApprovalQueue } from "@/components/app/admin/ApprovalQueue";
@@ -221,7 +221,7 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
       {tab === "inbox" && <WorkStats />}
       {tab === "inbox" && <Inbox />}
       {tab === "bookings" && <Bookings />}
-      {tab === "campaigns" && <CampaignBoard />}
+      {tab === "campaigns" && <Campaigns />}
       {tab === "inventory" && <InventoryDashboard />}
       {tab === "listings" && (
         <ListingReviewQueue

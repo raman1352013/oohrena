@@ -28,6 +28,8 @@ import {
 } from "@/lib/deals-api";
 import { useRateCards } from "@/lib/partner-network-api";
 import { Btn, Empty, KCard, Loading, Notice, Pill, Row } from "@/components/app/kit";
+import { CampaignStagesCard } from "@/components/app/campaign/CampaignStages";
+import { useCan } from "@/lib/auth";
 import { ask } from "@/components/app/ask";
 import { QuoteBreakdown, QuotePill } from "@/components/app/QuoteBreakdown";
 import { Field } from "@/components/app/AuthShell";
@@ -76,6 +78,7 @@ function LeadPage() {
 
 function LeadWorkspace({ l }: { l: LeadDetail }) {
   const act = useLeadActions(l.leadId);
+  const monitor = useCan("campaigns.monitor");
   const latest = l.quotes[0];
   const run = (p: Promise<unknown>, ok: string) =>
     p.then(() => toast.success(ok)).catch((e: Error) => toast.error(errMsg(e)));
@@ -145,6 +148,8 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
           ))}
         </div>
       )}
+
+      {monitor && <CampaignStagesCard leadId={l.leadId} />}
 
       <div className="grid lg:grid-cols-3 gap-5">
         <KCard title="Client">

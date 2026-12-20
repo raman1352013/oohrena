@@ -13,6 +13,7 @@ import { Lead } from "../models/lead.js";
 import { Quote } from "../models/booking.js";
 import { toPublic } from "../services/inventory.js";
 import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
+import { stageOfLeads } from "../services/campaign-stages.js";
 import { notify } from "../services/notifications.js";
 import { summariesFor } from "../services/availability.js";
 import { allOf, cityScopeOf, duplicateScope, recordScope } from "../services/city-scope.js";
@@ -92,9 +93,12 @@ export function leadRoutes() {
     const siteRows = await Inventory.find({ _id: { $in: items.flatMap((l) => l.inventoryIds) } }).select("_id city title").lean();
     const siteCity = new Map(siteRows.map((i) => [i._id, i.city as string]));
     const siteTitle = new Map(siteRows.map((i) => [i._id, i.title as string]));
+    const stages = await stageOfLeads(items.map((l) => l._id));
     res.json({
       data: items.map((l) => ({
         ...view(l),
+        campaignId: stages.get(l._id)?.campaignId ?? null,
+        stage: stages.get(l._id)?.stage ?? null,
         city: l.city ?? ([...new Set(l.inventoryIds.map((id) => siteCity.get(id)).filter(Boolean))].join(", ") || null),
         quoteApproved: l.status === "quoted" && approved.has(l._id),
         // Test report 14 Dec: the client couldn't tell which site an inquiry was for.

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import type { LeadStatus } from "@oohrena/shared";
+import { CAMPAIGN_STAGES, CAMPAIGN_STAGE_LABEL, type LeadStatus } from "@oohrena/shared";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { dayRange, fmtDate, inr } from "@/lib/format";
@@ -76,9 +76,16 @@ export function MyInquiries() {
     {
       id: "leadId",
       header: "ID",
-      accessorKey: "leadId",
+      accessorFn: (l) => [l.leadId, l.campaignId].filter(Boolean).join(" "),
+      sortValue: (l) => l.leadId,
       sortable: true,
       className: "font-mono text-[12px] whitespace-nowrap",
+      cell: (l) => (
+        <div>
+          {l.leadId}
+          {l.campaignId && <div className="text-mute">{l.campaignId}</div>}
+        </div>
+      ),
     },
     {
       id: "requirement",
@@ -134,6 +141,15 @@ export function MyInquiries() {
       cell: (l) => <StatusPill l={l} />,
     },
     {
+      id: "stage",
+      header: "Stage",
+      accessorFn: (l) => (l.stage ? CAMPAIGN_STAGE_LABEL[l.stage] : "—"),
+      sortValue: (l) => (l.stage ? CAMPAIGN_STAGES.indexOf(l.stage) : -1),
+      sortable: true,
+      filterable: true,
+      className: "whitespace-nowrap",
+    },
+    {
       id: "createdAt",
       header: "Created",
       accessorKey: "createdAt",
@@ -179,6 +195,12 @@ export function MyInquiries() {
                 · {dayRange(l.from, l.to)}
                 {l.budget ? ` · ${inr(l.budget)}` : ""}
               </div>
+              {l.stage && (
+                <div className="text-mute text-[12px]">
+                  <span className="font-mono">{l.campaignId}</span> ·{" "}
+                  {CAMPAIGN_STAGE_LABEL[l.stage]}
+                </div>
+              )}
             </div>
           )}
         />

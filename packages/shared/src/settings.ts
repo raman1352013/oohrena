@@ -107,6 +107,21 @@ export const DEFAULT_SYSTEM_SETTINGS = {
 export type SystemSettingKey = keyof typeof DEFAULT_SYSTEM_SETTINGS;
 
 /**
+ * Approved minimums: proof photos from Blueprint 14.1 / Appendix G, All Clear 10 days from Founder D-07. A setting may ask
+ * for more, never for less; a lower value stored earlier counts as the minimum.
+ */
+export const SETTING_MINIMUMS: Partial<Record<SystemSettingKey, number>> = {
+  "proof.layer1.min_before_photos": 2,
+  "proof.layer1.min_after_photos": 3,
+  "proof.layer2.window_days": 10,
+};
+export function atLeastMinimum<T>(key: string, value: T): T {
+  const min = SETTING_MINIMUMS[key as SystemSettingKey];
+  if (min === undefined) return value;
+  return (typeof value === "number" && value >= min ? value : min) as T;
+}
+
+/**
  * Sensitive keys requiring maker-checker approval (cannot be applied by the same admin who proposed them).
  */
 export const SENSITIVE_SETTING_KEYS: SystemSettingKey[] = [

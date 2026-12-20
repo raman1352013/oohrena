@@ -10,6 +10,7 @@ import { AssetOwnership } from "../models/partner-network.js";
 import { AssetVerification } from "../models/asset-verification.js";
 import { toOwnerView, writeHistory } from "./inventory.js";
 import { notify } from "./notifications.js";
+import { assertNotOwn } from "./own-work.js";
 import { assertPermitValidToday } from "./permit.js";
 import { assertGpsReady } from "./site-gps.js";
 import { scheduleAfterApproval } from "./reverification.js";
@@ -39,6 +40,7 @@ export async function decideListing(
   const from = i.status as ListingStatus;
   const to = NEXT[decision];
   if (!LISTING_TRANSITIONS[from].includes(to)) throw new AppError(409, "INVALID_TRANSITION", `Can't ${decision} a listing that is ${from}`);
+  if (decision === "approve") assertNotOwn(req, i.createdBy);
   if (to === "approved") {
     const v = await Vendor.findById(i.vendorId).session(session).lean();
     if (v?.kycStatus !== "approved") throw new AppError(409, "CONFLICT", "Approve the vendor's KYC before approving their listings");

@@ -8,8 +8,8 @@ import { AllClear } from "../src/models/all-clear.js";
 import { Issue, Proof } from "../src/models/execution.js";
 import { runAllClearSla } from "../src/services/all-clear.js";
 import { fromDay, toDay, todayIST } from "@oohrena/shared";
-import { setPhotoMinimums, bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
-import { approveInstallation, approvedVendor, bookedWorkOrder, installationProof, png } from "./fixtures.js";
+import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { approveInstallation, approvedVendor, bookedWorkOrder, installationProof, png, restOfSet } from "./fixtures.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-l2-"));
 const { app, cfg } = testApp({ UPLOAD_DIR: uploadDir });
@@ -19,7 +19,6 @@ let vendor: { token: string; vendorId: string };
 
 beforeAll(async () => {
   await startTestDb();
-  await setPhotoMinimums(1, 1);
   admin = await createStaff(app, cfg, "admin");
   ops = await createStaff(app, cfg, "ops");
   vendor = await approvedVendor(app, admin.token);
@@ -48,8 +47,8 @@ const decide = (id: string, body: Record<string, unknown>, token = admin.token) 
 async function installedSite(installedDaysAgo = 0) {
   const x = await bookedWorkOrder(app, admin.token, vendor);
   const after = png(Math.random());
-  const ins = await request(app).post(`/api/v1/work-orders/${x.woId}/installation-proof`).set(bearer(vendor.token)).field("inventoryId", x.inv).field("installerName", "Ramesh Kumar")
-    .attach("before", png(Math.random()), { filename: "b.png", contentType: "image/png" }).attach("after", after, { filename: "a.png", contentType: "image/png" });
+  const ins = await restOfSet(request(app).post(`/api/v1/work-orders/${x.woId}/installation-proof`).set(bearer(vendor.token)).field("inventoryId", x.inv).field("installerName", "Ramesh Kumar")
+    .attach("before", png(Math.random()), { filename: "b.png", contentType: "image/png" }).attach("after", after, { filename: "a.png", contentType: "image/png" }));
   expect(ins.status, JSON.stringify(ins.body)).toBe(201);
   if (installedDaysAgo) {
     await Proof.collection.updateMany({ submissionId: ins.body.data.submissionId }, { $set: { uploadedAt: new Date(Date.now() - installedDaysAgo * DAY) } });

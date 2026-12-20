@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { FINAL_VERIFICATION_LABEL, WO_STATUS_LABEL } from "@oohrena/shared";
-import { Btn, KCard, Pill } from "@/components/app/kit";
+import { Btn, KCard, Pill, Tabs } from "@/components/app/kit";
+import { CampaignPipeline } from "@/components/app/campaign/CampaignStages";
 import { VerificationDialog } from "@/components/app/Verification";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { useCampaignBoard } from "@/lib/execution-api";
@@ -15,8 +16,26 @@ const STATUS_TONE = {
   cancelled: "danger",
 } as const;
 
+/** Running campaigns (from the work order on), and every campaign from its inquiry by stage. */
+export function Campaigns() {
+  const [section, setSection] = useState<"running" | "stages">("running");
+  return (
+    <div className="space-y-5">
+      <Tabs
+        value={section}
+        onChange={setSection}
+        tabs={[
+          { id: "running", label: "Running" },
+          { id: "stages", label: "By stage" },
+        ]}
+      />
+      {section === "running" ? <CampaignBoard /> : <CampaignPipeline />}
+    </div>
+  );
+}
+
 /** Module 3: every active campaign on one screen — work orders, proof and issues at a glance. */
-export function CampaignBoard() {
+function CampaignBoard() {
   const [view, setView] = useState<"active" | "all">("active");
   const board = useCampaignBoard(view);
   const [verify, setVerify] = useState<string>();

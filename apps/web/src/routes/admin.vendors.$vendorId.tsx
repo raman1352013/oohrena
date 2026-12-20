@@ -23,6 +23,7 @@ import {
 import { Btn, Empty, KCard, Loading, Row } from "@/components/app/kit";
 import { KycPill } from "@/components/app/status";
 import { ListingReviewQueue } from "@/components/app/admin/ReviewQueues";
+import { VendorAgreementCard } from "@/components/app/agreements/Agreements";
 import { ask } from "@/components/app/ask";
 import { FormError } from "@/components/app/AuthShell";
 import { Input } from "@/components/ui/input";
@@ -102,6 +103,7 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
 
         <div className="lg:sticky lg:top-20 space-y-4">
           <ReviewForm v={v} />
+          <VendorAgreementCard vendorId={v.vendorId} />
         </div>
       </div>
 

@@ -47,6 +47,7 @@ import {
   ServiceCatalogueAdmin,
 } from "@/components/app/admin/PartnerNetworkAdmin";
 import { MediaRates } from "@/components/app/media/MediaRates";
+import { AgreementsAdmin } from "@/components/app/agreements/Agreements";
 import { Campaigns } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 import { VerifierConsole } from "@/components/app/admin/VerifierConsole";
@@ -85,6 +86,7 @@ const TITLES = {
   monitoring: "Monitoring",
   issues: "Issues",
   vendors: "Vendors",
+  agreements: "Agreements",
   partners: "Official Partners",
   work: "Service Work Orders",
   catalogue: "Service Catalogue",
@@ -240,6 +242,7 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
       {tab === "users" && <UserManagement />}
       {tab === "locations" && <LocationMasters />}
       {tab === "cities" && <CityRollout />}
+      {tab === "agreements" && <AgreementsAdmin />}
       {tab === "partners" && <PartnerReview />}
       {tab === "work" && <ServiceWorkOrders />}
       {tab === "catalogue" && <ServiceCatalogueAdmin />}

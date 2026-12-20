@@ -122,6 +122,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
         ...to("verify", "Verify listings", ClipboardCheck, verifyQ?.length),
         ...to("permits", "Permits", FileBadge),
         ...to("ownership", "Site Ownership", MapPinned, ownershipQ?.length),
+        ...to("agreements", "Agreements", Handshake),
         ...to("partners", "Official Partners", ShieldCheck, partnersWaiting),
         ...to("media-rates", "Media Rates", Tag),
         ...to("rates", "Partner Rates", IndianRupee),

@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   CreditCard,
   FileCheck,
+  Handshake,
   Inbox,
   Layers,
   MapPinned,
@@ -30,6 +31,7 @@ export const VENDOR_TABS = [
   "finance",
   "wallet",
   "kyc",
+  "agreement",
   "team",
   "partner",
   "ownership",
@@ -110,6 +112,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
             ...(can("owner", "manager")
               ? [
                   to("kyc", "KYC & Profile", FileCheck),
+                  to("agreement", "Agreement", Handshake),
                   to("team", "Team", Users),
                   to("partner", "Official Partner", ShieldCheck),
                   to("ownership", "Site Ownership", MapPinned),

@@ -74,7 +74,8 @@ describe("Founder, Director and City Manager", () => {
     expect(rows.map((r) => r.city)).toEqual(["Gwalior", "Jhansi"]);
     const total = (await Booking.find({}).lean()).reduce((n, b) => n + b.total!, 0);
     expect(rows.reduce((n, r) => n + r.bookingValue!, 0)).toBeCloseTo(total, -1);
-    expect(rows[1]).toMatchObject({ vendorsApproved: 1, sitesLive: 2, campaignsRunning: 1, openIssues: 1, staff: 1 });
+    // Staff: the City Manager and the city's own Field Executive.
+    expect(rows[1]).toMatchObject({ vendorsApproved: 1, sitesLive: 2, campaignsRunning: 1, openIssues: 1, staff: 2 });
     const mine = (await get("/management/cities", manager.token)).body.data as CityComparisonRow[];
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ city: "Jhansi", bookingValue: null });

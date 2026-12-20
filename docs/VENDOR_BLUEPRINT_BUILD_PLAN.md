@@ -48,6 +48,11 @@ These conflict with `AGENTS.md` / the MVP document. Product owner must decide; w
 | D24 | Campaign with sites in two cities | Mandate: no cross-city access. A campaign may cover two cities | Built: only people who have every city of the deal can open it; otherwise HQ handles it | Keep as built |
 | D25 | City not in the location master | Blueprint: city linked to the geography master. Vendors may type a small town | Built: the vendor can save the draft; the listing is approved only after Admin links it (Admin → Cities → Not linked). Nothing is guessed | Keep as built |
 | D26 | Backup targets and place | Mandate Part 12 asks for tested backups; no numbers given | Built: daily encrypted backup, restore tool and test. Needs a bucket (`BACKUP_S3_BUCKET`) | Lose at most 24 h, back within 4 h; keep 35 days; bucket outside the database's account |
+| D27 | When an overdue or blocked task goes up | Mandate asks for escalation to the reporting manager; no hours given | Built: settings `task.escalate_overdue_h` 24, `task.escalate_blocked_h` 24, `task.escalate_next_level_h` 48; checked every hour | Keep 24 / 24 / 48 for the pilot |
+| D28 | Steps of the sales pipeline | Mandate: stages are configurable; no list given | Built: settings `crm.vendor_stages` (New, Contacted, Appointment fixed, Visited, Interested, Documents awaited) and `crm.advertiser_stages` (New, Contacted, Requirement taken, Proposal discussed) | Owner confirms or changes the words |
+| D29 | Consent words read to a media owner before registration | Mandate: consent recorded with version, person and time; the text is not given | Built: version 1.0 in `packages/shared/src/crm.ts` (`VENDOR_CONSENT`). The owner also accepts the policies themselves when setting the password | Owner / legal approves the text before live use |
+| D30 | Exit of Founder, Director, Operations, Verifier, Auditor | Suspending these already needs a second person; the exit rule isn't written | Built: the exit waits in Approvals for a second person; for the other roles access ends at once. Open work must be handed over first | Keep as built |
+| D31 | Who writes a daily report | Mandate EMP-007: staff send one; nobody is named as exempt | Built: everyone with an employee record except Founder and Director; nothing is blocked when a report is missing | Keep as built |
 
 ---
 

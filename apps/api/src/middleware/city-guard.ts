@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { isStaffRole } from "@oohrena/shared";
+import { isStaffRole, type SessionUser } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, notFound } from "../lib/errors.js";
 import { AllClear } from "../models/all-clear.js";
@@ -26,7 +26,7 @@ import { coversCities } from "../services/city-scope.js";
  * Founder, Director, Admin and staff without a city limit pass straight through.
  */
 type Found = { cityIds: string[]; any?: boolean } | null;
-type Finder = (id: string) => Promise<Found>;
+type Finder = (id: string, user: SessionUser) => Promise<Found>;
 
 const list = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : []);
 const deal = (m: typeof Booking | typeof Quote | typeof WorkOrder | typeof Lead | typeof Campaign | typeof ServiceWorkOrder): Finder => async (id) => {
@@ -46,10 +46,10 @@ const vendor: Finder = async (id) => {
   return { cityIds: [...new Set([v.cityId, ...sites].filter((x): x is string => !!x))], any: true };
 };
 /** A child record takes the cities of its parent. */
-const child = (m: { findById: (id: string) => { select: (f: string) => { lean: () => Promise<unknown> } } }, field: string, parent: Finder): Finder => async (id) => {
+const child = (m: { findById: (id: string) => { select: (f: string) => { lean: () => Promise<unknown> } } }, field: string, parent: Finder): Finder => async (id, user) => {
   const d = (await m.findById(id).select(field).lean()) as Record<string, string | null> | null;
   if (!d) return null;
-  return d[field] ? parent(d[field]!) : { cityIds: [] };
+  return d[field] ? parent(d[field]!, user) : { cityIds: [] };
 };
 
 const FINDERS: Record<string, Finder> = {
@@ -57,8 +57,8 @@ const FINDERS: Record<string, Finder> = {
   INV: listing,
   VND: vendor,
   LD: deal(Lead),
-  QT: async (id) => {
-    if (/-V\d+$/.test(id)) return deal(Quote)(id);
+  QT: async (id, user) => {
+    if (/-V\d+$/.test(id)) return deal(Quote)(id, user);
     const q = await Quote.findOne({ quoteNo: id }).select("cityIds").lean<{ cityIds?: string[] }>();
     return q ? { cityIds: list(q.cityIds) } : null;
   },
@@ -79,14 +79,20 @@ const FINDERS: Record<string, Finder> = {
   XBK: child(ExternalBooking as never, "inventoryId", listing),
   RTC: child(RateCard as never, "vendorId", vendor),
   OPA: child(OfficialPartnerApplication as never, "vendorId", vendor),
-  INS: async (id) => {
+  INS: async (id, user) => {
     const p = await Proof.findOne({ submissionId: id }).select("bookingId").lean<{ bookingId: string }>();
-    return p ? booking(p.bookingId) : null;
+    return p ? booking(p.bookingId, user) : null;
   },
 };
 /** Later modules (employees, tasks, CRM) register how their IDs map to cities. */
 export function registerCityFinder(prefix: string, finder: Finder) {
   FINDERS[prefix] = finder;
+}
+
+/** The master cities of any record with a typed ID; null = no such record (or an ID kind without a city). */
+export async function recordCities(id: string, user: SessionUser): Promise<Found> {
+  const prefix = prefixOf(id);
+  return prefix ? FINDERS[prefix]!(id, user) : null;
 }
 
 const TYPED_ID = /^([A-Z]{2,3})-(?:[A-Z0-9]{2,5}-|\d{4}-)?\d{4,6}(?:-V\d+)?$/;
@@ -113,7 +119,7 @@ export async function assertIdInCities(req: Request, id: string) {
   const own = req.user?.cityIds ?? null;
   const prefix = prefixOf(id);
   if (!own || !prefix) return;
-  const f = await FINDERS[prefix]!(id);
+  const f = await FINDERS[prefix]!(id, req.user!);
   if (!f) return; // unknown record: the handler answers 404
   const ok = f.any ? f.cityIds.some((c) => own.includes(c)) : coversCities(own, f.cityIds);
   if (!ok) await denyCity(req, id);

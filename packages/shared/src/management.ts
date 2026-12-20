@@ -44,6 +44,10 @@ export const MANAGEMENT_METRICS = {
 
   staffActive: m("people", "Active staff", "Staff accounts with status Active", "users", { needs: "users.read" }),
   staffSeenToday: m("people", "Signed in today", "Active staff with a session used today", "users", { needs: "users.read" }),
+  tasksOpen: m("people", "Open tasks", "Tasks that aren't finished: created to approved", "tasks", { needs: "tasks.read" }),
+  tasksOverdue: m("people", "Overdue tasks", "Open tasks past their due date, worked out by the system", "tasks", { alert: true, needs: "tasks.read" }),
+  tasksBlocked: m("people", "Blocked tasks", "Tasks with status Blocked", "tasks", { alert: true, needs: "tasks.read" }),
+  reportsToday: m("people", "Daily reports today", "Daily reports sent today", "reports-daily", { needs: "dailyreports.read" }),
   staffChanges: m("people", "Staff changes to approve", "Staff accounts with a pending role change, suspension or reinstatement", "approvals", { alert: true, needs: "users.read" }),
 
   vendorsRegistered: m("vendors", "Registered", "All vendor records", "vendors"),
@@ -60,6 +64,10 @@ export const MANAGEMENT_METRICS = {
   leadsOpen: m("sales", "In progress", "Leads with status Under review, Assigned or Quoted", "inbox"),
   leadsStale: m("sales", "New for more than a day", "Leads with status New created more than 24 hours ago", "inbox", { alert: true }),
   quotesOut: m("sales", "Quotes with clients", "Released quotes still inside their validity", "inbox"),
+
+  salesOpen: m("sales", "Open sales leads", "Sales leads (SLD-) with status Open", "crm", { needs: "crm.read" }),
+  visitsWeek: m("sales", "Visits in 7 days", "Appointments and field visits completed in the last 7 days", "crm", { needs: "crm.read" }),
+  followUpsLate: m("sales", "Follow-ups late", "Open sales leads whose next follow-up date has passed", "crm", { alert: true, needs: "crm.read" }),
 
   bookingsActive: m("campaigns", "Confirmed and live bookings", "Bookings with status Confirmed or Live", "bookings"),
   campaignsScheduled: m("campaigns", "Scheduled", "Campaigns with status Scheduled", "campaigns"),

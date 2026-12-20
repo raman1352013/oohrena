@@ -12,6 +12,7 @@ import { expireHolds } from "./availability.js";
 import { runPermitExpiry } from "./permit.js";
 import { runReverification } from "./reverification.js";
 import { runStartWithoutInstall } from "./start-alert.js";
+import { runTaskEscalation } from "./tasks.js";
 
 export const DEFAULT_INSTANCE_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString("hex")}`;
 
@@ -243,6 +244,14 @@ export function registerDefaultJobs() {
     intervalMs: 60 * 60 * 1000,
     lockTtlMs: 10 * 60 * 1000,
     handler: () => runCityLink(),
+  });
+
+  // 5d-2. task_escalation: hourly, overdue or blocked tasks go to the reporting manager (Priority 2)
+  registerJob({
+    name: "task_escalation",
+    intervalMs: 60 * 60 * 1000,
+    lockTtlMs: 10 * 60 * 1000,
+    handler: () => runTaskEscalation(),
   });
 
   // 5e. db_backup: daily, encrypted copy of the whole database to the backup bucket (Priority 1, G-16)

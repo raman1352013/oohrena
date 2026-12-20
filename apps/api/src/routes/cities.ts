@@ -102,7 +102,7 @@ async function readinessOf(c: Row): Promise<CityReadinessView> {
   const said = c.readiness?.checks ?? {};
   const facts: Record<CityReadinessCheck, [boolean, string]> = {
     manager: [!!manager, manager?.fullName ?? "Not assigned"],
-    territories: [areas > 0, `${areas} areas`],
+    territories: [areas > 0, `${areas} ${areas === 1 ? "area" : "areas"}`],
     staff: [staff > 0, `${staff} ${staff === 1 ? "person" : "people"}`],
     verifier: [verifiers > 0, `${verifiers} ${verifiers === 1 ? "person" : "people"}`],
     vendors: [vendors > 0, `${vendors} approved`],

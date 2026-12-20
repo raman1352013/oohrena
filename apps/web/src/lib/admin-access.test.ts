@@ -25,6 +25,16 @@ describe("admin menu follows the role", () => {
     for (const x of ["users", "system", "locations", "rates"]) expect(t).not.toContain(x);
   });
 
+  it("tasks and daily reports are for all staff; sales leads and employees follow the role", () => {
+    for (const role of ADMIN_SIDE_ROLES)
+      for (const x of ["tasks", "reports-daily"]) expect(tabs(role), role).toContain(x);
+    expect(tabs("field_executive", ["CTY-000001"])).toContain("crm");
+    expect(tabs("field_executive", ["CTY-000001"])).not.toContain("employees");
+    expect(tabs("city_manager", ["CTY-000001"])).toContain("employees");
+    for (const x of ["crm", "employees"]) expect(tabs("verifier")).not.toContain(x);
+    expect(firstTab({ role: "field_executive", cityIds: ["CTY-000001"] })).toBe("tasks");
+  });
+
   it("company-wide sections close for an auditor limited to a city", () => {
     expect(tabs("auditor")).toContain("system");
     expect(tabs("auditor", ["CTY-000001"])).not.toContain("system");

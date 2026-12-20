@@ -16,14 +16,19 @@ export const Route = createFileRoute("/admin")({
   component: AdminLayout,
 });
 
+/** A detail page belongs to the section it was opened from. */
+const PAGES: readonly [prefix: string, tab: AdminTab][] = [
+  ["/admin/leads/", "inbox"],
+  ["/admin/tasks/", "tasks"],
+  ["/admin/sales/", "crm"],
+];
+const tabOfPage = (path: string) => PAGES.find(([p]) => path.startsWith(p))?.[1];
+
 function AdminLayout() {
   const search = Route.useSearch();
   const user = useSession().data;
   const path = useRouterState({ select: (s) => s.location.pathname });
-  // A lead page belongs to the Inbox section.
-  const tab =
-    search.tab ??
-    (path.startsWith("/admin/leads/") ? "inbox" : ((user && firstTab(user)) ?? "overview"));
+  const tab = search.tab ?? tabOfPage(path) ?? (user && firstTab(user)) ?? "overview";
   return (
     <AdminShell tab={tab}>
       <Outlet />

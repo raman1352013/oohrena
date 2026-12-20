@@ -40,6 +40,9 @@ import { adminLocationRoutes, publicLocationRoutes } from "./routes/locations.js
 import { adminCityRoutes, publicCityRoutes } from "./routes/cities.js";
 import { allClearRoutes } from "./routes/all-clear.js";
 import { managementRoutes } from "./routes/management.js";
+import { employeeRoutes, staffRoutes } from "./routes/employees.js";
+import { dailyReportRoutes, taskRoutes } from "./routes/tasks.js";
+import { crmRoutes } from "./routes/crm.js";
 import { monitoringAdminRoutes } from "./routes/monitoring.js";
 import { verificationRoutes } from "./routes/verification.js";
 
@@ -122,6 +125,11 @@ export function createApp(cfg: Config) {
   v1.use("/admin/cities", adminCityRoutes());
   v1.use("/cities", publicCityRoutes());
   v1.use("/management", managementRoutes());
+  v1.use("/admin", employeeRoutes(cfg));
+  v1.use("/", staffRoutes());
+  v1.use("/tasks", taskRoutes(cfg));
+  v1.use("/daily-reports", dailyReportRoutes());
+  v1.use("/crm", crmRoutes(cfg));
   v1.use("/all-clears", allClearRoutes(cfg));
   v1.use("/admin/monitoring-inspections", monitoringAdminRoutes(cfg));
   v1.use("/", verificationRoutes());

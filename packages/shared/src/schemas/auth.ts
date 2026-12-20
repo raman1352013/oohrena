@@ -216,6 +216,8 @@ export const forgotPasswordInput = z.object({
 export const resetPasswordInput = z.object({
   token: z.string().min(1),
   password,
+  /** Asked when the account was made for the person and they haven't accepted the policies yet. */
+  acceptTerms: z.boolean().optional(),
 });
 
 export const changePasswordInput = z.object({

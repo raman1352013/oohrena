@@ -5,7 +5,7 @@
 import { password as passwordPolicy } from "@oohrena/shared";
 import { loadConfig } from "../src/config.js";
 import { connectDb, disconnectDb } from "../src/db.js";
-import { seedTestAccounts } from "../src/seed-accounts.js";
+import { seedTestAccounts, seedTestEmployees } from "../src/seed-accounts.js";
 
 const cfg = loadConfig();
 const pw = passwordPolicy.safeParse(process.env.SEED_PASSWORD ?? "");
@@ -13,5 +13,6 @@ if (!pw.success) throw new Error("Set SEED_PASSWORD in apps/api/.env (10+ chars,
 
 await connectDb(cfg.MONGODB_URI);
 await seedTestAccounts(cfg, pw.data);
+await seedTestEmployees(cfg);
 await disconnectDb();
 console.log("Seed complete. All accounts use SEED_PASSWORD.");

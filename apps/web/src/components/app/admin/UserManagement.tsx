@@ -24,7 +24,7 @@ import { Btn, Empty, KCard, Loading, Notice, Pill, btnClass } from "@/components
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
-import { fmtDate, selectCls } from "@/lib/format";
+import { fmtDate, fmtDay, selectCls } from "@/lib/format";
 import { useCan, useSession } from "@/lib/auth";
 import { useMyCities } from "@/lib/management-api";
 import {
@@ -113,7 +113,9 @@ export function UserManagement() {
                 Pending{" "}
                 {u.pendingAction.type === "role_change"
                   ? `role → ${ROLE_LABELS[u.pendingAction.targetRole!]}`
-                  : u.pendingAction.type}
+                  : u.pendingAction.type === "exit"
+                    ? `exit on ${fmtDay(u.pendingAction.exit?.lastDay)}`
+                    : u.pendingAction.type}
               </Pill>
               {u.pendingAction.targetCityIds && (
                 <span className="text-[11px] text-mute">
@@ -309,7 +311,7 @@ function useCityNames() {
 }
 
 /** null = every city. City Managers and Field Executives always need at least one; HQ roles always have all. */
-function CityPicker({
+export function CityPicker({
   role,
   value,
   onChange,
@@ -388,7 +390,17 @@ function CitiesDialog({ user, onClose }: { user: AdminUserItem; onClose: () => v
     setError(undefined);
     assign.mutate(
       { userId: user.userId, cityIds, reason },
-      { onSuccess: onClose, onError: (err) => setError(errMsg(err)) },
+      {
+        onSuccess: ({ leftBehind: l }) => {
+          const open = [l.tasks && `${l.tasks} tasks`, l.leads && `${l.leads} sales leads`].filter(
+            Boolean,
+          );
+          if (open.length)
+            toast.warning(`Still with ${user.fullName} in other cities: ${open.join(", ")}`);
+          onClose();
+        },
+        onError: (err) => setError(errMsg(err)),
+      },
     );
   }
 

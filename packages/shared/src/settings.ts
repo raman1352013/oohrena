@@ -82,6 +82,14 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   // Module 1 alerts on the management dashboard.
   "alerts.approval_wait_h": 48,
 
+  // Priority 2: an overdue or blocked task goes to the reporting manager after these hours, then one level up each time.
+  "task.escalate_overdue_h": 24,
+  "task.escalate_blocked_h": 24,
+  "task.escalate_next_level_h": 48,
+  // Sales CRM pipeline (steps between a new lead and converted / lost), in order.
+  "crm.vendor_stages": ["New", "Contacted", "Appointment fixed", "Visited", "Interested", "Documents awaited"] as string[],
+  "crm.advertiser_stages": ["New", "Contacted", "Requirement taken", "Proposal discussed"] as string[],
+
   // Referral coins (docs/VENDOR_ONBOARDING_ARCHITECTURE.md §3.5). Coins have no rupee value.
   "referral.enabled": true as boolean,
   "referral.coins.b2b": 100,

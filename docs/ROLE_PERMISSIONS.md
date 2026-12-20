@@ -56,7 +56,14 @@ The API checks every request on the server. Another person's record answers **40
 | `client.profile` | – | – | – | – | – | – | – | – | – | – | own | – |
 | `creatives.decide` | – | – | all | – | – | – | – | – | – | – | own | – |
 | `creatives.read` | all | all | all | all | – | – | – | all | all | – | own | – |
+| `crm.assign` | – | – | all | all | – | – | – | – | – | – | – | – |
+| `crm.read` | all | all | all | all | own | – | – | – | all | – | – | – |
+| `crm.report` | all | all | all | all | – | – | – | – | all | – | – | – |
+| `crm.work` | – | – | all | all | own | – | – | – | – | – | – | – |
+| `dailyreports.read` | all | all | all | all | – | – | – | – | all | – | – | – |
 | `deals.read` | all | all | all | all | – | – | – | all | – | – | – | – |
+| `employees.manage` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `employees.read` | all | all | all | all | – | – | – | – | all | – | – | – |
 | `finance.manage` | – | – | – | – | – | all | – | – | – | – | – | – |
 | `finance.record` | – | – | all | – | – | all | – | – | – | – | – | – |
 | `finance.status.read` | all | all | all | – | – | all | – | – | all | – | – | – |
@@ -113,6 +120,9 @@ The API checks every request on the server. Another person's record answers **40
 | `shortlist.manage` | – | – | – | – | – | – | – | – | – | – | own | – |
 | `system.backup` | all | – | all | – | – | – | – | – | – | – | – | – |
 | `system.deployments.read` | all | – | all | – | – | – | – | – | all | – | – | – |
+| `tasks.assign` | all | all | all | all | – | – | – | all | – | – | – | – |
+| `tasks.read` | all | all | all | all | – | – | – | – | all | – | – | – |
+| `tasks.work` | own | own | own | own | own | own | own | own | own | – | – | – |
 | `users.approve` | all | all | all | – | – | – | – | – | – | – | – | – |
 | `users.cities.assign` | all | – | all | – | – | – | – | – | – | – | – | – |
 | `users.manage` | – | – | all | – | – | – | – | – | – | – | – | – |

@@ -1,4 +1,4 @@
-import { Router, type Request } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import {
   CHECKED_STAFF_ROLES,
@@ -11,6 +11,7 @@ import {
   staffActionRejectInput,
   staffCitiesInput,
   staffCityProblem,
+  TASK_OPEN,
   userSuspendInput,
   type CreateStaffUserInput,
   type Role,
@@ -19,15 +20,16 @@ import {
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
-import { nextId } from "../lib/ids.js";
 import { withTransaction } from "../lib/tx.js";
-import { newReferralCode } from "../lib/referral-code.js";
-import { hashToken, newToken, requirePermission, requireRecentAuth } from "../middleware/auth.js";
+import { requirePermission, requireRecentAuth } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
-import { CityRollout } from "../models/city-rollout.js";
-import { GrowthPartner, Session, User } from "../models/foundation.js";
-import { notify } from "../services/notifications.js";
-import { hashPassword, revokeAllSessions, toSessionUser } from "../services/session.js";
+import { Employee, type EmployeeDoc } from "../models/employee.js";
+import { Session, User } from "../models/foundation.js";
+import { SalesLead } from "../models/crm.js";
+import { Task } from "../models/task.js";
+import { checkExit, exitEmployee } from "../services/employees.js";
+import { CHECKED_SUSPEND, assertMayGrant, checkCities, checkNewStaff, createStaffAccount, sendInvite } from "../services/staff.js";
+import { revokeAllSessions, toSessionUser } from "../services/session.js";
 
 const listQuery = z.object({
   role: z.enum(ROLES).optional(),
@@ -36,27 +38,6 @@ const listQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** Suspending or reinstating these takes a second person; the others lose access at once. */
-const CHECKED_SUSPEND: readonly string[] = ["verifier", "ops", "auditor", "founder", "director"];
-
-/** Every chosen city must exist; returns them sorted (null = every city). */
-async function checkCities(cityIds: string[] | null | undefined): Promise<string[] | null> {
-  if (!cityIds) return null;
-  const found = await CityRollout.find({ _id: { $in: cityIds } }).select("_id").lean();
-  const missing = cityIds.filter((c) => !found.some((f) => f._id === c));
-  if (missing.length) throw badRequest("Choose cities from the list", { fieldErrors: { cityIds: [`Not found: ${missing.join(", ")}`] } });
-  return [...cityIds].sort();
-}
-
-/**
- * Priority 1: an admin may add the very first Founder (there is nobody else to approve it yet). After that a person
- * becomes Founder only through a role change that an existing Founder approves.
- */
-async function assertMayGrant(req: Request, role: Role) {
-  if (role !== "founder" || req.user!.role === "founder") return;
-  if (await User.exists({ role: "founder", status: { $ne: "suspended" } })) throw forbidden("A Founder must approve this. Create the account with another role, then ask for the role change");
-}
 
 /** Module 10: admin user management. */
 export function adminUserRoutes(cfg: Config) {
@@ -98,74 +79,10 @@ export function adminUserRoutes(cfg: Config) {
   /** Create named Admin/Finance/Growth Partner user; dispatches invite notification with set-password link. */
   r.post("/users", requirePermission("users.manage"), validateBody(createStaffUserInput), async (req, res) => {
     const input = req.body as CreateStaffUserInput;
-    await assertMayGrant(req, input.role);
-    const cityIds = await checkCities(input.cityIds);
-    const existing = await User.findOne({ $or: [{ email: input.email }, { mobile: input.mobile }] }).lean();
-    if (existing) {
-      throw conflict(existing.email === input.email ? "Email is already registered" : "Mobile number is already registered");
-    }
-
-    const inviteToken = newToken();
-    const tempPassword = newToken();
-    const passwordHash = await hashPassword(cfg, tempPassword);
-
-    const out = await withTransaction(async (session) => {
-      const userId = await nextId("USR", session);
-      let orgId: string | null = null;
-      if (input.role === "growth_partner") {
-        orgId = await nextId("GP", session);
-        await GrowthPartner.create([{ _id: orgId, userId, name: input.fullName }], { session });
-      }
-
-      const [user] = await User.create(
-        [
-          {
-            _id: userId,
-            email: input.email,
-            mobile: input.mobile,
-            fullName: input.fullName,
-            passwordHash,
-            role: input.role,
-            isStaff: isStaffRole(input.role),
-            cityIds,
-            status: "active",
-            orgId,
-            // Growth partners share links too (no coins for them yet — plan Q10); staff get no code.
-            ...(input.role === "growth_partner" ? { referralCode: await newReferralCode(session) } : {}),
-            createdBy: req.user!.userId,
-            passwordResetTokenHash: hashToken(inviteToken),
-            passwordResetExpiresAt: new Date(Date.now() + 7 * 86400_000), // 7-day invite validity
-          },
-        ],
-        { session },
-      );
-
-      await audit(
-        req,
-        {
-          action: "admin.user_created",
-          entity: "user",
-          entityId: userId,
-          after: { role: input.role, email: input.email, fullName: input.fullName, orgId, cityIds },
-        },
-        session,
-      );
-
-      return { user: toSessionUser(user!.toObject()), inviteToken };
-    });
-
-    const inviteLink = `${cfg.webUrl}/reset-password?token=${out.inviteToken}`;
-    const sent = await notify("user.invited", [{ userId: out.user.userId, email: input.email }], {
-      role: input.role,
-      fullName: input.fullName,
-      inviteLink,
-    });
-    const inviteSent = sent.some((n) => n.status === "sent");
-
-    // The set-password link is a credential for the new user, so it goes only to their mailbox.
-    // Local development has no mail server, so there (only) it is also returned for the admin to copy.
-    const devOnly = cfg.NODE_ENV === "development" || cfg.NODE_ENV === "test";
-    res.status(201).json({ data: { user: out.user, inviteSent, ...(devOnly ? { devInviteLink: inviteLink } : {}) } });
+    const cityIds = await checkNewStaff(req, input);
+    const out = await withTransaction((session) => createStaffAccount(req, cfg, input, cityIds, session));
+    const invite = await sendInvite(cfg, "user.invited", out.user, out.inviteToken, { role: input.role, fullName: input.fullName });
+    res.status(201).json({ data: { user: out.user, ...invite } });
   });
 
   /** Suspend a user account with a mandatory reason. Requires recent re-authentication. Maker-checker for staff. */
@@ -213,6 +130,7 @@ export function adminUserRoutes(cfg: Config) {
     const id = String(req.params.id);
     const user = await User.findById(id);
     if (!user) throw notFound("User not found");
+    if (await Employee.exists({ userId: id, status: "exited" })) throw conflict("This person has left the company. Take them back in Employees first.");
 
     if (CHECKED_SUSPEND.includes(user.role)) {
       const reason = (req.body as any)?.reason || "Staff reinstatement requested";
@@ -285,6 +203,14 @@ export function adminUserRoutes(cfg: Config) {
         after: { status: "suspended" },
         reason: approvalComment ? `${action.reason} (Approved: ${approvalComment})` : action.reason,
       });
+      res.json({ data: { ok: true, status: "suspended" } });
+    } else if (action.type === "exit") {
+      const e = await Employee.findOne({ userId: id }).lean<EmployeeDoc>();
+      const exit = action.exit;
+      if (!e || !exit?.lastDay) throw notFound("Employee not found");
+      const input = { lastDay: exit.lastDay, reason: approvalComment ? `${action.reason} (Approved: ${approvalComment})` : action.reason, handoverTo: exit.handoverTo ?? null };
+      await checkExit(e, input);
+      await withTransaction((session) => exitEmployee(req, e, input, session));
       res.json({ data: { ok: true, status: "suspended" } });
     } else if (action.type === "reactivate") {
       await User.updateOne({ _id: id }, { $set: { status: "active", pendingAction: null } });
@@ -373,7 +299,10 @@ export function adminUserRoutes(cfg: Config) {
     const cityIds = await checkCities(asked);
     const after = await User.findOneAndUpdate({ _id: id }, { $set: { cityIds } }, { returnDocument: "after" }).lean();
     await audit(req, { action: "user.cities.assign", entity: "user", entityId: id, before: { cityIds: before.cityIds ?? null }, after: { cityIds }, reason });
-    res.json({ data: toSessionUser(after!) });
+    // Work in a city the person no longer covers stays theirs on paper but they can't open it: someone has to take it over.
+    const left = cityIds ? { cityId: { $nin: cityIds, $ne: null } } : null;
+    const [tasks, leads] = left ? await Promise.all([Task.countDocuments({ ...left, assigneeId: id, status: { $in: [...TASK_OPEN] } }), SalesLead.countDocuments({ ...left, ownerId: id, status: "open" })]) : [0, 0];
+    res.json({ data: { ...toSessionUser(after!), leftBehind: { tasks, leads } } });
   });
 
   /** Role change is logged with before/after and a mandatory reason; the user's sessions are revoked. Requires recent re-auth. Maker-checker for staff. */

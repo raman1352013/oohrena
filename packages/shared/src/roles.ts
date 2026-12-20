@@ -87,6 +87,17 @@ export const PERMISSIONS = {
   // Priority 1: management command centre and the one approval queue (each person sees what they may decide)
   "management.view": { founder: "all", director: "all", admin: "all", city_manager: "all" },
   "approvals.read": { founder: "all", director: "all", admin: "all", city_manager: "all", ops: "all", verifier: "all", finance: "all" },
+  // Priority 2: employee master, tasks and daily reports, sales CRM. "own" = own work plus the people reporting to them.
+  "employees.read": { admin: "all", founder: "all", director: "all", city_manager: "all", auditor: "all" },
+  "employees.manage": { admin: "all" },
+  "tasks.work": { founder: "own", director: "own", admin: "own", city_manager: "own", field_executive: "own", finance: "own", verifier: "own", ops: "own", auditor: "own" },
+  "tasks.read": { founder: "all", director: "all", admin: "all", auditor: "all", city_manager: "all" },
+  "tasks.assign": { founder: "all", director: "all", admin: "all", city_manager: "all", ops: "all" },
+  "dailyreports.read": { founder: "all", director: "all", admin: "all", auditor: "all", city_manager: "all" },
+  "crm.read": { founder: "all", director: "all", admin: "all", auditor: "all", city_manager: "all", field_executive: "own" },
+  "crm.work": { admin: "all", city_manager: "all", field_executive: "own" },
+  "crm.assign": { admin: "all", city_manager: "all" },
+  "crm.report": { founder: "all", director: "all", admin: "all", auditor: "all", city_manager: "all" },
   // Official Partner programme (Printing / Execution / Monitoring). Approval and activation: Central Admin only (Q-05 pending).
   "partners.apply": { vendor: "own" },
   "partners.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all", founder: "all", director: "all", city_manager: "all" },

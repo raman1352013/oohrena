@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { resetPasswordInput } from "@oohrena/shared";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { AuthShell, Field, FormError } from "@/components/app/AuthShell";
 import { Btn, btnClass } from "@/components/app/kit";
 
@@ -18,10 +18,17 @@ function ResetPasswordPage() {
   const { token } = Route.useSearch();
   const [form, setForm] = useState({ password: "", confirm: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [askTerms, setAskTerms] = useState(false);
+  const [accept, setAccept] = useState(false);
   const reset = useMutation({
-    mutationFn: (body: { token: string; password: string }) =>
+    mutationFn: (body: { token: string; password: string; acceptTerms?: boolean | undefined }) =>
       api<{ message: string }>("/auth/reset-password", { method: "POST", body }),
+    // An account a colleague made for a vendor: the person accepts the policies here, once.
+    onError: (e) => {
+      if (e instanceof ApiError && e.code === "CONSENT_REQUIRED") setAskTerms(true);
+    },
   });
+  const consent = reset.error instanceof ApiError && reset.error.code === "CONSENT_REQUIRED";
 
   const signIn = (
     <Link to="/login" className="text-saffron-deep font-semibold hover:underline">
@@ -49,7 +56,11 @@ function ResetPasswordPage() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = resetPasswordInput.safeParse({ token, password: form.password });
+    const parsed = resetPasswordInput.safeParse({
+      token,
+      password: form.password,
+      ...(accept ? { acceptTerms: true } : {}),
+    });
     const next: Record<string, string> = {};
     if (!parsed.success) {
       next["password"] =
@@ -64,9 +75,11 @@ function ResetPasswordPage() {
     <AuthShell title="Set a new password" footer={signIn}>
       <FormError
         message={
-          reset.error
-            ? `${reset.error.message}. If the link has expired, request a new one from “Forgot password”.`
-            : undefined
+          consent
+            ? "Accept the policies to continue"
+            : reset.error
+              ? `${reset.error.message}. If the link has expired, request a new one from “Forgot password”.`
+              : undefined
         }
       />
       <form onSubmit={submit} noValidate className="space-y-4">
@@ -88,6 +101,20 @@ function ResetPasswordPage() {
           error={errors["confirm"]}
           onChange={(e) => setForm({ ...form, confirm: e.target.value })}
         />
+        {askTerms && (
+          <label className="flex items-start gap-2.5 text-[13px] text-ink">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4"
+              checked={accept}
+              onChange={(e) => setAccept(e.target.checked)}
+            />
+            <span>
+              I accept the Privacy Policy, Terms of Use and the Confidentiality &amp;
+              Anti-circumvention Agreement (v1.0).
+            </span>
+          </label>
+        )}
         <Btn type="submit" className="w-full" disabled={reset.isPending}>
           {reset.isPending ? "Saving…" : "Save new password"}
         </Btn>

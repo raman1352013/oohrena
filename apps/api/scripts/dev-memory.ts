@@ -11,7 +11,7 @@ import { password as passwordPolicy } from "@oohrena/shared";
 import { loadConfig } from "../src/config.js";
 import { connectDb } from "../src/db.js";
 import { createApp } from "../src/app.js";
-import { seedTestAccounts } from "../src/seed-accounts.js";
+import { seedTestAccounts, seedTestEmployees } from "../src/seed-accounts.js";
 import { runDemoFlow } from "./demo-flow.js";
 
 process.env.MONGOMS_DOWNLOAD_DIR ??= fileURLToPath(new URL("../../../node_modules/.cache/mongodb-memory-server", import.meta.url));
@@ -23,6 +23,7 @@ const rs = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine:
 const cfg = loadConfig({ NODE_ENV: "development", MONGODB_URI: rs.getUri("oohrena_dev") });
 await connectDb(cfg.MONGODB_URI);
 await seedTestAccounts(cfg, pw.data);
+await seedTestEmployees(cfg);
 
 // Holds stop counting at expiresAt anyway; this sweep marks them Expired for status displays and the audit log.
 setInterval(() => void expireHolds().catch((e) => console.error("hold expiry sweep failed", e)), 60_000).unref();

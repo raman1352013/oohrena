@@ -11,10 +11,12 @@ export const Counter = mongoose.model("Counter", counterSchema, "counters");
 /* ---------- Pending Maker-Checker Action on Staff ---------- */
 const pendingUserActionSchema = new Schema(
   {
-    type: { type: String, enum: ["role_change", "suspend", "reactivate"], required: true },
+    type: { type: String, enum: ["role_change", "suspend", "reactivate", "exit"], required: true },
     targetRole: { type: String, enum: ROLES, default: null },
     /** Cities that go with the new role (City Manager, Field Executive). */
     targetCityIds: { type: [String], default: null },
+    /** Employee exit that waits for the second person. */
+    exit: { type: new Schema({ lastDay: String, reason: String, handoverTo: { type: String, default: null } }, { _id: false }), default: null },
     reason: { type: String, required: true },
     proposedBy: { type: String, required: true },
     proposedAt: { type: Date, required: true, default: () => new Date() },

@@ -15,10 +15,13 @@ import { Session, User, Vendor } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
 import { JobRun } from "../models/job-runner.js";
 import { Lead } from "../models/lead.js";
+import { Appointment, SalesLead } from "../models/crm.js";
+import { DailyReport } from "../models/task.js";
 import { activeFilter } from "./availability.js";
 import { approvalQueue } from "./approvals.js";
 import { allOf, byBooking, byListing, cityScopeOf, listingScope, recordScope, vendorScope, type CityScope } from "./city-scope.js";
 import { overdueSlots } from "./execution.js";
+import { taskCount } from "./tasks.js";
 
 type Filter = Record<string, unknown>;
 const COMPANY_ONLY: MetricKey[] = ["sitesUnlinked", "accessDenied", "loginsLocked", "jobsFailed"];
@@ -49,6 +52,13 @@ function counters(s: CityScope) {
       const ids = (await User.find(allOf({ status: "active" }, staff)).select("_id").lean()).map((u) => u._id);
       return (await Session.distinct("userId", { userId: { $in: ids }, lastSeenAt: { $gte: today } })).length;
     },
+    tasksOpen: () => taskCount(s, "open"),
+    tasksOverdue: () => taskCount(s, "overdue"),
+    tasksBlocked: () => taskCount(s, "blocked"),
+    reportsToday: async () => {
+      const who = s.own || s.asked ? { userId: { $in: await User.distinct("_id", staff) } } : {};
+      return DailyReport.countDocuments({ day: todayIST(), ...who });
+    },
     staffChanges: () => User.countDocuments(allOf({ pendingAction: { $ne: null } }, staff)),
 
     vendorsRegistered: () => vendorCount({}),
@@ -68,6 +78,10 @@ function counters(s: CityScope) {
     leadsOpen: () => Lead.countDocuments(allOf({ status: { $in: ["under_review", "assigned", "quoted"] } }, deals)),
     leadsStale: () => Lead.countDocuments(allOf({ status: "new", createdAt: { $lt: new Date(now.getTime() - 86_400_000) } }, deals)),
     quotesOut: () => Quote.countDocuments(allOf({ status: "released", validUntil: { $gte: today } }, deals)),
+
+    salesOpen: () => SalesLead.countDocuments(allOf({ status: "open" }, sites)),
+    visitsWeek: () => Appointment.countDocuments(allOf({ "visit.at": { $gte: week } }, sites)),
+    followUpsLate: () => SalesLead.countDocuments(allOf({ status: "open", nextFollowUpAt: { $ne: null, $lt: now } }, sites)),
 
     bookingsActive: () => Booking.countDocuments(allOf({ status: { $in: ["confirmed", "live"] } }, deals)),
     campaignsScheduled: () => Campaign.countDocuments(allOf({ status: "scheduled" }, deals)),

@@ -10,13 +10,17 @@ import {
   CalendarCheck,
   CircleAlert,
   ClipboardCheck,
+  ClipboardList,
+  Contact,
   Gavel,
+  Handshake,
   Images,
   Inbox,
   Layers,
   LayoutDashboard,
   ListChecks,
   MapPin,
+  NotebookPen,
   Megaphone,
   Plus,
   ScanEye,
@@ -37,6 +41,7 @@ import { usePartnerQueue } from "@/lib/partners-api";
 import { useOwnershipQueue } from "@/lib/partner-network-api";
 import { useAdminInventory, useAdminVendors } from "@/lib/inventory-api";
 import { useApprovals } from "@/lib/management-api";
+import { useTasks } from "@/lib/tasks-api";
 import { WorkspaceShell, type NavGroup, type NavItem } from "@/components/app/WorkspaceShell";
 import { NewLeadDialog } from "./NewLeadDialog";
 
@@ -49,6 +54,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
   // Counts in the menu, loaded only for the sections this person has.
   const d = useDashboard(open("inbox")).data;
   const approvals = useApprovals(true, open("approvals")).data;
+  const tasks = useTasks("mine", "open", open("tasks")).data?.counts;
   const kyc = useAdminVendors("pending", open("vendors")).data;
   const listings = useAdminInventory("pending", open("listings")).data;
   // Live test 17 Dec (A13): these queues showed no count in the menu.
@@ -83,6 +89,9 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
       items: [
         ...to("overview", "Overview", LayoutDashboard),
         ...to("approvals", "Approvals", Gavel, approvals?.items.length),
+        ...to("tasks", "Tasks", ClipboardList, tasks?.mine),
+        ...to("reports-daily", "Daily reports", NotebookPen),
+        ...to("crm", "Sales leads", Handshake),
       ],
     },
     {
@@ -120,6 +129,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
     {
       label: "Manage",
       items: [
+        ...to("employees", "Employees", Contact),
         ...to("users", "Users", Users),
         ...to("cities", "Cities", Building2),
         ...to("locations", "Location Masters", MapPin),

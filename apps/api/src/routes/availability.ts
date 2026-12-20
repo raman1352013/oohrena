@@ -7,6 +7,8 @@ import { currentVendor } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { AvailabilityBlock, AvailabilityRequest } from "../models/availability.js";
 import { placeHold, releaseHold, toHoldView, vendorRespond } from "../services/availability.js";
+import { allOf, byListing, cityScopeOf } from "../services/city-scope.js";
+import { assertIdInCities } from "../middleware/city-guard.js";
 
 /** POST/GET/DELETE /api/v1/holds — Admin (or system) temporary holds. */
 export function holdRoutes(cfg: Config) {
@@ -18,7 +20,7 @@ export function holdRoutes(cfg: Config) {
     const filter: Record<string, unknown> = { kind: "hold" };
     if (q.inventoryId) filter.inventoryId = q.inventoryId;
     if (q.status === "active") Object.assign(filter, { status: { $in: ["held", "pending_vendor"] }, expiresAt: { $gt: new Date() } });
-    const items = await AvailabilityBlock.find(filter).sort({ createdAt: -1 }).limit(200).lean();
+    const items = await AvailabilityBlock.find(allOf(filter, await byListing(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(200).lean();
     res.json({ data: items.map(toHoldView) });
   });
 
@@ -27,6 +29,10 @@ export function holdRoutes(cfg: Config) {
   });
 
   r.delete("/:holdId", async (req, res) => {
+    if (req.user!.cityIds) {
+      const h = await AvailabilityBlock.findById(String(req.params.holdId)).select("inventoryId").lean().catch(() => null);
+      if (h) await assertIdInCities(req, h.inventoryId);
+    }
     const reason = typeof req.body?.reason === "string" && req.body.reason.trim() ? String(req.body.reason).trim().slice(0, 500) : "Released by admin";
     res.json({ data: await releaseHold(req, String(req.params.holdId), reason) });
   });

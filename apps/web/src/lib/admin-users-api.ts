@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Role } from "@oohrena/shared";
+import type { CreateStaffUserInput, Role } from "@oohrena/shared";
 import { api } from "./api";
 
 export type PendingStaffAction = {
   type: "role_change" | "suspend" | "reactivate";
   targetRole?: Role | null;
+  targetCityIds?: string[] | null;
   reason: string;
   proposedBy: string;
   proposedAt: string;
@@ -21,6 +22,8 @@ export type AdminUserItem = {
   emailVerified?: boolean;
   mobileVerified?: boolean;
   isStaff?: boolean;
+  /** Cities a staff member is limited to; null = every city. */
+  cityIds?: string[] | null;
   pendingAction?: PendingStaffAction | null;
   lastLoginAt: string | null;
   createdAt: string;
@@ -56,6 +59,7 @@ export type SystemOverviewData = {
 
 export function useAdminUsers(
   params: { role?: Role | undefined; q?: string | undefined; page?: number | undefined } = {},
+  enabled = true,
 ) {
   const sp = new URLSearchParams();
   if (params.role) sp.set("role", params.role);
@@ -67,6 +71,7 @@ export function useAdminUsers(
 
   return useQuery({
     queryKey: ["admin", "users", params],
+    enabled,
     queryFn: () =>
       api<{ items: AdminUserItem[]; total: number; page: number; pageSize: number }>(
         `/admin/users${query}`,
@@ -77,12 +82,7 @@ export function useAdminUsers(
 export function useCreateStaffUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: {
-      fullName: string;
-      email: string;
-      mobile: string;
-      role: "admin" | "finance" | "growth_partner" | "verifier" | "ops" | "auditor";
-    }) =>
+    mutationFn: (body: CreateStaffUserInput) =>
       api<{ user: AdminUserItem; inviteSent: boolean; devInviteLink?: string }>("/admin/users", {
         method: "POST",
         body,
@@ -162,11 +162,31 @@ export function useRevokeSession() {
   });
 }
 
+/** Limits a staff member to some cities, or opens every city (null). Works on their next request. */
+export function useAssignUserCities() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      userId,
+      ...body
+    }: {
+      userId: string;
+      cityIds: string[] | null;
+      reason: string;
+    }) => api<AdminUserItem>(`/admin/users/${userId}/cities`, { method: "PUT", body }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      void qc.invalidateQueries({ queryKey: ["admin", "cities"] });
+    },
+  });
+}
+
+type RoleAssign = { role: Role; reason: string; cityIds?: string[] | null | undefined };
 export function useAssignUserRole() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId, role, reason }: { userId: string; role: Role; reason: string }) =>
-      api<AdminUserItem>(`/admin/users/${userId}/role`, { method: "POST", body: { role, reason } }),
+    mutationFn: ({ userId, ...body }: { userId: string } & RoleAssign) =>
+      api<AdminUserItem & { pending?: boolean }>(`/admin/users/${userId}/role`, { body }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin", "users"] });
     },

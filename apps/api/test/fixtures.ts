@@ -10,8 +10,8 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 export const png = (n: number) => Buffer.concat([PNG, Buffer.from(`#${n}`)]);
 
 /** Registers a vendor, uploads PAN and has Admin approve KYC. */
-export async function approvedVendor(app: Express, adminToken: string) {
-  const res = await request(app).post("/api/v1/vendors/register").set("x-auth-mode", "token").send(vendorPayload());
+export async function approvedVendor(app: Express, adminToken: string, o: Record<string, unknown> = {}) {
+  const res = await request(app).post("/api/v1/vendors/register").set("x-auth-mode", "token").send(vendorPayload(o));
   expect(res.status).toBe(201);
   const v = { token: res.body.data.token as string, vendorId: res.body.data.vendorId as string };
   // PAN is required for KYC approval
@@ -69,10 +69,10 @@ export async function liveListing(app: Express, vendorToken: string, adminToken:
 export const dayPlus = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Runs the full chain: listing → client inquiry → review/assign → quote → release → client approval → booking → work order. */
-export async function bookedWorkOrder(app: Express, adminToken: string, vendor: { token: string; vendorId: string }, o: { from?: string; to?: string } = {}) {
+export async function bookedWorkOrder(app: Express, adminToken: string, vendor: { token: string; vendorId: string }, o: { from?: string; to?: string; listing?: Record<string, unknown> } = {}) {
   const { registerClient } = await import("./helpers.js");
   const A = bearer(adminToken);
-  const inv = await liveListing(app, vendor.token, adminToken);
+  const inv = await liveListing(app, vendor.token, adminToken, o.listing ?? {});
   await request(app).patch(`/api/v1/vendors/me/inventory/${inv}/availability-mode`).set(bearer(vendor.token)).send({ mode: "managed" });
   const client = await registerClient(app);
   const from = o.from ?? dayPlus(10);

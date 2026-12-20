@@ -16,8 +16,8 @@ import { hashPassword } from "../src/services/session.js";
 
 const { values } = parseArgs({ options: { role: { type: "string" }, email: { type: "string" }, name: { type: "string" }, mobile: { type: "string" } } });
 const role = values.role as Role;
-if (!["admin", "finance", "verifier", "ops", "auditor"].includes(role ?? "")) {
-  throw new Error("--role must be admin, finance, verifier, ops or auditor");
+if (!["founder", "director", "admin", "finance", "verifier", "ops", "auditor"].includes(role ?? "")) {
+  throw new Error("--role must be founder, director, admin, finance, verifier, ops or auditor (add City Managers and Field Executives from the Users screen, with their cities)");
 }
 const email = emailSchema.parse(values.email);
 const mobile = mobileSchema.parse(values.mobile);

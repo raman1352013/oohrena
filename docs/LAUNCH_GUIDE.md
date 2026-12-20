@@ -104,17 +104,11 @@ Point `oohrena.com` at it. Before launch, remove the demo store and demo banner 
 
 ## 9. Backups & restore drill (T-14 — must be done before go-live)
 
-1. Confirm Atlas snapshots exist. Independently, run a scheduled export and keep it off-site (different provider/account), encrypted:
-   ```sh
-   mongodump --uri "$MONGODB_URI" --archive=oohrena-$(date +%F).gz --gzip
-   ```
-   Back up the file bucket (versioning + replication) together with the database.
-2. **Restore drill** into staging (never into production):
-   ```sh
-   mongorestore --uri "$STAGING_ADMIN_URI" --archive=oohrena-YYYY-MM-DD.gz --gzip --drop
-   ```
-   Use the **same `DATA_ENCRYPTION_KEY`** as the source environment for that drill, otherwise encrypted fields/files can't be read. Then log in, open a booking, its proof, its reconciliation, and the audit log. Record date, operator, backup used and result as a `restore` system event and in the handover report.
-3. Repeat the drill on a schedule (e.g. monthly) and after major releases.
+Follow [`BACKUP_RESTORE_RUNBOOK.md`](BACKUP_RESTORE_RUNBOOK.md):
+
+1. Confirm Atlas snapshots exist, and set `BACKUP_S3_BUCKET` so the app keeps its own encrypted daily copy with another provider.
+2. Back up the file bucket too (versioning + replication).
+3. Run one **restore drill** into a separate staging database, check it, and write the result in the runbook. Repeat every month and after major releases.
 
 ## 10. Rollback
 

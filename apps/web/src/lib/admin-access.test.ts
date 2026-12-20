@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { ADMIN_SIDE_ROLES } from "./auth";
+import { ADMIN_TABS, canOpen, firstTab, reportTabsFor } from "./admin-access";
+
+const tabs = (role: (typeof ADMIN_SIDE_ROLES)[number], cityIds: string[] | null = null) =>
+  ADMIN_TABS.filter((t) => canOpen({ role, cityIds }, t));
+
+describe("admin menu follows the role", () => {
+  it("Admin and Founder see every section the API opens for them", () => {
+    expect(tabs("admin")).toEqual([...ADMIN_TABS]);
+    expect(tabs("founder")).toEqual(ADMIN_TABS.filter((t) => t !== "verify"));
+  });
+
+  it("a Director gets no system, settings or verification work", () => {
+    const t = tabs("director");
+    for (const x of ["system", "locations", "verify"]) expect(t).not.toContain(x);
+    for (const x of ["overview", "approvals", "users", "campaigns", "vendors"])
+      expect(t).toContain(x);
+  });
+
+  it("a City Manager gets the city's work, no staff list and no company settings", () => {
+    const t = tabs("city_manager", ["CTY-000001"]);
+    for (const x of ["overview", "inbox", "campaigns", "listings", "issues", "cities"])
+      expect(t).toContain(x);
+    for (const x of ["users", "system", "locations", "rates"]) expect(t).not.toContain(x);
+  });
+
+  it("company-wide sections close for an auditor limited to a city", () => {
+    expect(tabs("auditor")).toContain("system");
+    expect(tabs("auditor", ["CTY-000001"])).not.toContain("system");
+    expect(reportTabsFor({ role: "auditor" }).map((t) => t.id)).toContain("audit");
+    expect(reportTabsFor({ role: "auditor", cityIds: ["CTY-000001"] }).map((t) => t.id)).toEqual([
+      "funnel",
+      "revenue",
+      "exceptions",
+      "vendors",
+      "proofs",
+    ]);
+  });
+
+  it("lands each role on a section it may open", () => {
+    for (const role of ADMIN_SIDE_ROLES) {
+      const t = firstTab({ role, cityIds: null });
+      if (t) expect(canOpen({ role, cityIds: null }, t)).toBe(true);
+    }
+    expect(firstTab({ role: "verifier", cityIds: null })).toBe("approvals");
+    expect(canOpen({ role: "admin", cityIds: null }, "nonsense")).toBe(false);
+  });
+});

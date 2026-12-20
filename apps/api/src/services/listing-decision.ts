@@ -42,6 +42,8 @@ export async function decideListing(
   if (to === "approved") {
     const v = await Vendor.findById(i.vendorId).session(session).lean();
     if (v?.kycStatus !== "approved") throw new AppError(409, "CONFLICT", "Approve the vendor's KYC before approving their listings");
+    // Priority 1: a live listing always belongs to a city of the master (filters, reports and city limits depend on it).
+    if (decision === "approve" && !i.cityId) throw new AppError(409, "CONFLICT", `"${i.city}" isn't linked to the city master yet. Link it in Cities, then approve`);
     await assertPermitValidToday(i._id, session);
     // V1.9: a new listing needs its GPS captured, and a typed or far pin needs a field check first.
     if (decision === "approve") await assertGpsReady(i, session);

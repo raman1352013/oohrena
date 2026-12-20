@@ -22,6 +22,7 @@ import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { writeHistory } from "./inventory.js";
 import { notify, type Recipient } from "./notifications.js";
 import { getSetting } from "./settings.js";
+import { staffForListing } from "./city-scope.js";
 
 const dayOf = (d: Date | null | undefined) => (d ? fromDay(d.getTime()) : null);
 
@@ -40,10 +41,7 @@ async function vendorRecipients(vendorId: string): Promise<Recipient[]> {
   const users = await User.find({ orgId: vendorId, status: "active" }).select("_id email mobile").lean();
   return users.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
 }
-async function staffRecipients(): Promise<Recipient[]> {
-  const users = await User.find({ role: { $in: ["admin", "ops", "verifier"] }, status: "active" }).select("_id email mobile").lean();
-  return users.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
-}
+const staffRecipients = (inventoryId: string): Promise<Recipient[]> => staffForListing(["admin", "ops", "verifier"], inventoryId);
 
 /**
  * Every approval (console round, one-click approve, or a passed re-verification round) starts a new cycle:
@@ -101,7 +99,7 @@ const LIST_FIELDS = "_id title city vendorId status";
  * (vendor or Admin), and listings that expired because the date passed. `vendorId` limits it to one vendor
  * (the vendor's own page), which also lists every live listing with its date.
  */
-export async function reverifyOverview(vendorId?: string): Promise<ReverifyOverview> {
+export async function reverifyOverview(vendorId?: string, cities: Record<string, unknown> = {}): Promise<ReverifyOverview> {
   const windowDays = Math.max(0, ...(await reminderDays()));
   const cycle = await cycleDays();
   const horizon = new Date(toDay(todayIST()) + windowDays * dayMs);
@@ -109,13 +107,13 @@ export async function reverifyOverview(vendorId?: string): Promise<ReverifyOverv
   const schedules = await AssetReverify.find(
     vendorId ? { vendorId } : { $or: [{ dueOn: { $lte: horizon } }, { requestedAt: { $ne: null } }, { expiredFor: { $ne: null } }] },
   ).lean<AssetReverifyDoc[]>();
-  const listings = await Inventory.find({ _id: { $in: schedules.map((s) => s._id) }, ...scope, status: { $in: ["approved", "expired"] } })
+  const listings = await Inventory.find({ _id: { $in: schedules.map((s) => s._id) }, ...scope, ...cities, status: { $in: ["approved", "expired"] } })
     .select(LIST_FIELDS)
     .lean<InventoryDoc[]>();
   // An expired listing counts here only when re-verification expired it (a lapsed permit has its own page).
   const relevant = listings.filter((l) => l.status === "approved" || schedules.find((s) => s._id === l._id)?.expiredFor);
   const scheduled = await AssetReverify.find({ ...scope }).select("_id").lean();
-  const withoutDate = await Inventory.countDocuments({ ...scope, status: "approved", _id: { $nin: scheduled.map((s) => s._id) } });
+  const withoutDate = await Inventory.countDocuments({ ...scope, ...cities, status: "approved", _id: { $nin: scheduled.map((s) => s._id) } });
   const items = await toItems(relevant, schedules, windowDays);
   items.sort((a, b) => (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || (b.requestedAt ?? "").localeCompare(a.requestedAt ?? ""));
   return { items, withoutDate, windowDays, cycleDays: cycle };
@@ -150,7 +148,7 @@ export async function requestReverify(req: Request, i: InventoryDoc, source: Rev
   );
   await audit(req, { action: "reverify.request", entity: "inventory", entityId: i._id, after: { source, requestedAt: now.toISOString() }, reason });
   const ctx = { inventoryId: i._id, title: i.title, source, reason: reason ?? "" };
-  await notify("reverify.requested", source === "vendor" ? await staffRecipients() : [...(await vendorRecipients(i.vendorId)), ...(await staffRecipients())], ctx);
+  await notify("reverify.requested", source === "vendor" ? await staffRecipients(i._id) : [...(await vendorRecipients(i.vendorId)), ...(await staffRecipients(i._id))], ctx);
   return reverifyItem(i._id);
 }
 
@@ -230,7 +228,7 @@ export async function runReverification(now = new Date()) {
     if (!expired) continue;
     // Running bookings are not changed (Blueprint V1.17); Ops is told how many there are.
     const running = await Booking.countDocuments({ status: { $in: ["confirmed", "live"] }, "items.inventoryId": l._id });
-    await notify("reverify.expired", [...(await vendorRecipients(l.vendorId)), ...(await staffRecipients())], { ...ctx, runningBookings: running });
+    await notify("reverify.expired", [...(await vendorRecipients(l.vendorId)), ...(await staffRecipients(l._id))], { ...ctx, runningBookings: running });
     await audit(null, { action: "reverify.expired", entity: "inventory", entityId: l._id, after: { dueOn, runningBookings: running }, userId: null, role: "system" });
     processed++;
   }

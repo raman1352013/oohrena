@@ -1,5 +1,6 @@
 import { Schema, model } from "mongoose";
 import { CREATIVE_STATUSES, QC_RESULTS, SWO_STATUSES, SWO_TYPES } from "@oohrena/shared";
+import { citiesFromBooking } from "./booking-cities.js";
 
 /**
  * P-6 typed service work order (SWO-2026-000001). References Booking, Inventory and the partner's
@@ -65,6 +66,8 @@ const serviceWorkOrderSchema = new Schema(
 serviceWorkOrderSchema.index({ vendorId: 1, createdAt: -1 });
 serviceWorkOrderSchema.index({ bookingId: 1, type: 1 });
 serviceWorkOrderSchema.index({ status: 1, type: 1, createdAt: -1 });
+
+serviceWorkOrderSchema.plugin(citiesFromBooking);
 
 export const ServiceWorkOrder = model("ServiceWorkOrder", serviceWorkOrderSchema);
 

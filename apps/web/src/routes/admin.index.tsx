@@ -49,6 +49,11 @@ import {
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 import { VerifierConsole } from "@/components/app/admin/VerifierConsole";
+import { ApprovalQueue } from "@/components/app/admin/ApprovalQueue";
+import { CityFilter } from "@/components/app/admin/CityFilter";
+import { CommandCentre } from "@/components/app/admin/CommandCentre";
+import { NO_CITY_TABS, canOpen, firstTab, type AdminTab } from "@/lib/admin-access";
+import { useCan, useSession } from "@/lib/auth";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
@@ -59,6 +64,7 @@ export const Route = createFileRoute("/admin/")({
 
 const TITLES = {
   overview: "Overview",
+  approvals: "Approvals",
   inbox: "Inbox",
   bookings: "Bookings",
   campaigns: "Campaigns",
@@ -105,8 +111,29 @@ const age = (d: string) => {
 };
 
 function AdminTower() {
-  const { tab = "overview", vendor } = useSearch({ from: "/admin" });
-  const nav = useNavigate();
+  const { tab: asked, vendor } = useSearch({ from: "/admin" });
+  const user = useSession().data;
+  if (!user) return <Loading />;
+  const tab = asked ?? firstTab(user);
+  return (
+    <main className="max-w-[1280px] mx-auto p-4 md:p-8 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[22px] font-semibold">{tab ? TITLES[tab] : "Welcome"}</h1>
+        {tab && !NO_CITY_TABS.includes(tab) && <CityFilter />}
+      </div>
+      {!tab ? (
+        <Empty title="No section is open for your role yet" />
+      ) : canOpen(user, tab) ? (
+        <Section tab={tab} vendor={vendor} />
+      ) : (
+        <Empty title="This section isn't part of your role" />
+      )}
+    </main>
+  );
+}
+
+/** Operations' own figures; management roles get the command centre instead. */
+function WorkStats() {
   const dash = useDashboard();
   const d = dash.data;
   const kpis: StatItem[] = [
@@ -163,17 +190,22 @@ function AdminTower() {
           : undefined,
     },
   ];
+  return <Stats items={kpis} />;
+}
+
+function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined }) {
+  const nav = useNavigate();
+  const management = useCan("management.view");
   return (
-    <main className="max-w-[1280px] mx-auto p-4 md:p-8 space-y-5">
-      <h1 className="text-[22px] font-semibold">{TITLES[tab]}</h1>
+    <>
       {tab === "overview" && (
         <>
           <PilotBanner />
-          <Stats items={kpis} />
-          <InventoryDashboard hideTiles />
+          {management ? <CommandCentre /> : <WorkStats />}
         </>
       )}
-      {tab === "inbox" && <Stats items={kpis} />}
+      {tab === "approvals" && <ApprovalQueue />}
+      {tab === "inbox" && <WorkStats />}
       {tab === "inbox" && <Inbox />}
       {tab === "bookings" && <Bookings />}
       {tab === "campaigns" && <CampaignBoard />}
@@ -200,7 +232,7 @@ function AdminTower() {
       {tab === "rates" && <RateCardsAdmin />}
       {tab === "ownership" && <OwnershipAdmin />}
       {tab === "system" && <SystemOverview />}
-    </main>
+    </>
   );
 }
 

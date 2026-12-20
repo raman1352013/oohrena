@@ -16,6 +16,7 @@ import { MonitoringInspection } from "../models/monitoring.js";
 import { ServiceWorkOrder } from "../models/service-work-order.js";
 import { assertNeverUsed } from "./evidence.js";
 import { gpsFor } from "./installation-proof.js";
+import { allOf, byBooking, cityScopeOf } from "./city-scope.js";
 
 type Upload = Express.Multer.File;
 const findLean = (id: string) => MonitoringInspection.findById(id).lean();
@@ -148,7 +149,7 @@ export async function decideInspection(cfg: Config, req: Request, id: string, in
 export async function listInspections(cfg: Config, req: Request, filter: Record<string, unknown>) {
   const u = req.user!;
   const f = { ...filter, ...(isStaffRole(u.role) ? {} : { vendorId: u.orgId ?? "-" }) };
-  const rows = await MonitoringInspection.find(f).sort({ createdAt: -1 }).limit(500).lean();
+  const rows = await MonitoringInspection.find(allOf(f, await byBooking(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(500).lean();
   return rows.map((r) => monitoringView(cfg, r));
 }
 

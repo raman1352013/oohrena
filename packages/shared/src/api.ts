@@ -46,4 +46,6 @@ export type SessionUser = {
   emailVerified?: boolean;
   mobileVerified?: boolean;
   isStaff?: boolean;
+  /** Staff only: the cities this person may work in (CTY- ids). null = every city. */
+  cityIds?: string[] | null;
 };

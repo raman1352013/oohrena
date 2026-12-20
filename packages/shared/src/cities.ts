@@ -75,4 +75,80 @@ export type CityRolloutItem = {
   status: CityStatus;
   updatedAt: string;
   history: { from: CityStatus | null; to: CityStatus; by: string; at: string; reason: string }[];
+  /** true = the system made this row when the first record in the city was saved; nobody has set it up yet. */
+  auto: boolean;
+  managerId: string | null;
+  managerName: string | null;
+  readiness: CityReadinessReview | null;
 };
+
+/* ---------- Priority 1: set up a city from the screen, then review it before it opens ---------- */
+/** What a city needs before it opens (Mandate Part 4, steps 3–8). The first five are counted from records. */
+export const CITY_READINESS_CHECKS = ["manager", "territories", "staff", "verifier", "vendors", "process", "support"] as const;
+export type CityReadinessCheck = (typeof CITY_READINESS_CHECKS)[number];
+export const CITY_READINESS_LABEL: Record<CityReadinessCheck, string> = {
+  manager: "City manager assigned",
+  territories: "Areas added in the location master",
+  staff: "Staff assigned to the city",
+  verifier: "A verifier covers the city",
+  vendors: "At least one approved vendor",
+  process: "Team trained on onboarding, verification and proof",
+  support: "Support contact shared with vendors",
+};
+/** Checks a person confirms; the rest come from the records. */
+export const MANUAL_READINESS_CHECKS: readonly CityReadinessCheck[] = ["process", "support"];
+
+export type CityReadinessReview = {
+  checks: Partial<Record<CityReadinessCheck, boolean>>;
+  note: string;
+  passed: boolean;
+  by: string;
+  at: string;
+};
+export type CityReadinessView = {
+  cityId: string;
+  city: string;
+  checks: { key: CityReadinessCheck; label: string; ok: boolean; detail: string; manual: boolean }[];
+  ready: boolean;
+  review: CityReadinessReview | null;
+};
+
+export const cityReadinessInput = z
+  .object({ process: z.boolean(), support: z.boolean(), note: z.string().trim().min(3, "Write what was checked").max(1000) })
+  .strict();
+export type CityReadinessInput = z.infer<typeof cityReadinessInput>;
+
+export const cityManagerInput = z
+  .object({ userId: z.string().trim().regex(/^USR-\d{6}$/, "Choose a person").nullable(), reason })
+  .strict();
+export type CityManagerInput = z.infer<typeof cityManagerInput>;
+
+/** Statuses that open a city to people outside the company; they need a passed readiness review. */
+export const REVIEWED_CITY_STATUSES: readonly CityStatus[] = ["pilot", "public"];
+
+/* ---------- Priority 1: every record is linked to a city in the master ---------- */
+export type UnlinkedCityRecord = {
+  kind: "inventory" | "vendor" | "lead";
+  id: string;
+  title: string;
+  cityText: string | null;
+  /** unknown = the name isn't in the location master; ambiguous = two states have a city with this name. */
+  reason: "unknown" | "ambiguous" | "missing";
+  options: { stateCode: string; city: string; district: string }[];
+};
+type LinkCounts = { inventory: number; vendors: number; leads: number; quotes: number; bookings: number; workOrders: number; campaigns: number };
+export type CityLinkSummary = { linked: LinkCounts; unlinked: LinkCounts; records: UnlinkedCityRecord[] };
+
+export const cityLinkInput = z
+  .object({
+    kind: z.enum(["inventory", "vendor", "lead"]),
+    id: z.string().trim().min(3).max(40),
+    stateCode: z.enum(STATE_CODES, { error: "Choose a state" }),
+    city: z.string().trim().min(2, "Choose a city").max(80),
+    reason,
+  })
+  .strict();
+export type CityLinkInput = z.infer<typeof cityLinkInput>;
+
+/** A city the signed-in person may filter by. */
+export type CityOption = { cityId: string; city: string; stateCode: string; status: CityStatus };

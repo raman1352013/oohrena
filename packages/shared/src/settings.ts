@@ -76,6 +76,11 @@ export const DEFAULT_SYSTEM_SETTINGS = {
 
   // City rollout (Master MVP Blueprint Part 3). Off until Admin has entered the live cities.
   "marketplace.city_gating": false as boolean,
+  // Priority 1 (Mandate Part 4): a city opens (Pilot / Public) only after a passed readiness review.
+  "city.readiness_required": true as boolean,
+
+  // Module 1 alerts on the management dashboard.
+  "alerts.approval_wait_h": 48,
 
   // Referral coins (docs/VENDOR_ONBOARDING_ARCHITECTURE.md §3.5). Coins have no rupee value.
   "referral.enabled": true as boolean,

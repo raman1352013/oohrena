@@ -219,10 +219,11 @@ export type QuoteItemInput = {
 };
 
 /* ---------- Admin ---------- */
-export const useDashboard = () =>
+export const useDashboard = (enabled = true) =>
   useQuery({
     queryKey: ["admin", "dashboard"],
     queryFn: () => api<Dashboard>("/admin/dashboard"),
+    enabled,
     refetchInterval: 60_000,
   });
 export const useInbox = (status?: LeadStatus) =>

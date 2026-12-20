@@ -186,6 +186,7 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
         {t.issueId && <span className="font-mono text-[12px] text-destructive">{t.issueId}</span>}
         {audience === "staff" && ALL_CLEAR_DEADLINE_OPEN.includes(t.status) && (
           <Btn
+            needs="allclear.decide"
             variant="ghost"
             size="sm"
             disabled={act.deadline.isPending}
@@ -195,7 +196,13 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
           </Btn>
         )}
         {canSend && !open && (
-          <Btn variant="secondary" size="sm" className="ml-auto" onClick={() => setOpen(true)}>
+          <Btn
+            needs="allclear.submit"
+            variant="secondary"
+            size="sm"
+            className="ml-auto"
+            onClick={() => setOpen(true)}
+          >
             <Camera size={13} />
             {audience === "staff"
               ? "Record for owner"
@@ -266,6 +273,7 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
       {audience === "staff" && t.status === "submitted" && (
         <div className="flex gap-2">
           <Btn
+            needs="allclear.decide"
             variant="secondary"
             size="sm"
             disabled={act.decide.isPending}
@@ -274,6 +282,7 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
             Send back…
           </Btn>
           <Btn
+            needs="allclear.decide"
             variant="dark"
             size="sm"
             disabled={act.decide.isPending}

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { LEAD_SOURCES, LEAD_STATUSES, capacityFor, daysInclusive, fromDay, leadCreateInput, minDaysFor, toDay, type LeadCreateInput } from "@oohrena/shared";
+import { can, LEAD_SOURCES, LEAD_STATUSES, capacityFor, daysInclusive, fromDay, leadCreateInput, minDaysFor, toDay, type LeadCreateInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
@@ -15,6 +15,7 @@ import { toPublic } from "../services/inventory.js";
 import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 import { notify } from "../services/notifications.js";
 import { summariesFor } from "../services/availability.js";
+import { allOf, cityScopeOf, duplicateScope, recordScope } from "../services/city-scope.js";
 
 type LeadDoc = { _id: string; source: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; category?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; status: string; contact?: { name?: string; email?: string; mobile?: string; company?: string } | null; createdAt: Date; updatedAt: Date };
 const view = (l: LeadDoc, admin = false) => ({
@@ -105,7 +106,7 @@ export function leadRoutes() {
   /** Own lead only for clients (another client's ID → 404); Admin sees all. */
   r.get("/:id", requirePermission("leads.read"), async (req, res) => {
     const l = await Lead.findById(String(req.params.id)).lean<LeadDoc>();
-    const isAdmin = req.user!.role === "admin";
+    const isAdmin = can(req.user!.role, "deals.read");
     if (!l || (!isAdmin && (req.user!.role !== "client" || l.clientId !== req.user!.orgId))) throw notFound("Lead not found");
     const items = await Inventory.find({ _id: { $in: l.inventoryIds } }).lean<InventoryDoc[]>();
     // Live test 17 Dec (C3): a site inquiry takes its city from the sites, as in the list.
@@ -118,7 +119,7 @@ export function leadRoutes() {
 /** Module 3 (inbox read side): every lead from every source in one queue. Assignment and quoting come next. */
 export function adminLeadRoutes() {
   const r = Router();
-  r.get("/leads", requirePermission("leads.assign"), async (req, res) => {
+  r.get("/leads", requirePermission("deals.read"), async (req, res) => {
     const q = parseQuery(z.object({
       status: z.enum(LEAD_STATUSES).optional(), source: z.enum(LEAD_SOURCES).optional(),
       page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(50),
@@ -126,11 +127,12 @@ export function adminLeadRoutes() {
     const filter: Record<string, unknown> = {};
     if (q.status) filter.status = q.status;
     if (q.source) filter.source = q.source;
+    const where = allOf(filter, recordScope(cityScopeOf(req)));
     const [items, total] = await Promise.all([
-      Lead.find(filter).sort({ createdAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean<LeadDoc[]>(),
-      Lead.countDocuments(filter),
+      Lead.find(where).sort({ createdAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean<LeadDoc[]>(),
+      Lead.countDocuments(where),
     ]);
-    const dups = await DuplicateFlag.find({ entityType: "lead", resolution: "open", $or: [{ entityA: { $in: items.map((i) => i._id) } }, { entityB: { $in: items.map((i) => i._id) } }] }).lean();
+    const dups = await DuplicateFlag.find(allOf({ entityType: "lead", resolution: "open", $or: [{ entityA: { $in: items.map((i) => i._id) } }, { entityB: { $in: items.map((i) => i._id) } }] }, await duplicateScope({ own: req.user!.cityIds ?? null, asked: null }))).lean();
     res.json({ data: { items: items.map((l) => ({ ...view(l, true), possibleDuplicates: dups.filter((d) => d.entityA === l._id || d.entityB === l._id).map((d) => (d.entityA === l._id ? d.entityB : d.entityA)) })), total, page: q.page, pageSize: q.pageSize } });
   });
   return r;

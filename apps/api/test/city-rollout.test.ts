@@ -2,7 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AuditLog } from "../src/models/audit-log.js";
 import { approvedVendor, liveListing } from "./fixtures.js";
-import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { bearer, createStaff, overrideSettings, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 /** Master MVP Blueprint A09 / TC39: city rollout status gates what each viewer sees. */
 describe("City rollout (Inactive / Internal / Pilot / Public)", () => {
@@ -22,6 +22,8 @@ describe("City rollout (Inactive / Internal / Pilot / Public)", () => {
 
   beforeAll(async () => {
     await startTestDb();
+    // This file is about who sees which city; the readiness review before opening is covered in city-link.test.ts.
+    await overrideSettings({ "city.readiness_required": false });
     admin = (await createStaff(app, cfg, "admin")).token;
     admin2 = (await createStaff(app, cfg, "admin")).token;
     ops = (await createStaff(app, cfg, "ops")).token;
@@ -66,7 +68,8 @@ describe("City rollout (Inactive / Internal / Pilot / Public)", () => {
 
     const list = await request(app).get("/api/v1/admin/cities").set(bearer(auditor));
     expect(list.status).toBe(200);
-    expect(list.body.data).toHaveLength(2);
+    // Gwalior came from its listing: linked to the city master, and Inactive until someone sets it up.
+    expect(list.body.data.map((c: { city: string; status: string; auto: boolean }) => [c.city, c.status, c.auto])).toEqual([["Gwalior", "inactive", true], ["Jhansi", "public", false], ["Orai", "internal", false]]);
   });
 
   it("turning gating on needs a second admin (maker-checker)", async () => {
@@ -79,7 +82,7 @@ describe("City rollout (Inactive / Internal / Pilot / Public)", () => {
     expect(ok.body.data.value).toBe(true);
   });
 
-  it("TC39: public sees Public only; staff also see Internal; a city with no row is hidden", async () => {
+  it("TC39: public sees Public only; staff also see Internal; a city nobody has opened is hidden", async () => {
     const anon = await request(app).get("/api/v1/inventory/search");
     expect(ids(anon.body)).toEqual([jhansiId]);
 
@@ -106,7 +109,7 @@ describe("City rollout (Inactive / Internal / Pilot / Public)", () => {
   it("Pilot cities are visible to signed-in clients but not to anonymous visitors", async () => {
     const res = await request(app).patch(`/api/v1/admin/cities/${oraiCity}/status`).set(bearer(admin)).send({ status: "pilot", reason: "Orai stage 1 gate passed" });
     expect(res.status).toBe(200);
-    expect(res.body.data.history.map((h: { to: string }) => h.to)).toEqual(["internal", "pilot"]);
+    expect(res.body.data.history.map((h: { to: string }) => h.to)).toEqual(["inactive", "internal", "pilot"]);
 
     expect(ids((await request(app).get("/api/v1/inventory/search")).body)).toEqual([jhansiId]);
     expect(ids((await request(app).get("/api/v1/inventory/search").set(bearer(client))).body).sort()).toEqual([oraiId, jhansiId].sort());

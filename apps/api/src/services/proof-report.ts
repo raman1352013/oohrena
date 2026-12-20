@@ -17,6 +17,7 @@ import { MonitoringInspection } from "../models/monitoring.js";
 import { ProofReport } from "../models/proof-report.js";
 import { Creative, ServiceWorkOrder } from "../models/service-work-order.js";
 import { campaignVerification, loadCampaignFor } from "./verification.js";
+import { allOf, cityScopeOf, isLimited, recordScope } from "./city-scope.js";
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 const L3_RANK: Record<string, number> = { verified: 3, submitted: 2, rejected: 1 };
@@ -118,7 +119,9 @@ export async function listProofReports(req: Request, campaignId: string) {
 export async function listAllProofReports(req: Request) {
   const u = req.user!;
   const filter = isStaffRole(u.role) ? {} : { clientId: u.orgId ?? "__none__" };
-  const rows = await ProofReport.find(filter).sort({ campaignId: 1, version: -1 }).select("-snapshot").limit(2000).lean();
+  const scope = cityScopeOf(req);
+  const cities = isLimited(scope) ? { campaignId: { $in: await Campaign.distinct("_id", recordScope(scope)) } } : {};
+  const rows = await ProofReport.find(allOf(filter, cities)).sort({ campaignId: 1, version: -1 }).select("-snapshot").limit(2000).lean();
   const seen = new Set<string>();
   return rows
     .filter((r) => (seen.has(r.campaignId) ? false : (seen.add(r.campaignId), true)))

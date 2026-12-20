@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { settingApproveInput, settingUpdateInput } from "@oohrena/shared";
+import { settingApproveInput, settingRejectInput, settingUpdateInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { requirePermission } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
@@ -8,6 +8,7 @@ import {
   approveSetting,
   getAllSettings,
   proposeOrUpdateSetting,
+  rejectSetting,
   removeUnknownSetting,
   settingsDrift,
 } from "../services/settings.js";
@@ -46,7 +47,7 @@ export function settingsRoutes() {
     res.json({ data: item });
   });
 
-  r.post("/:key/approve", requirePermission("settings.manage"), validateBody(settingApproveInput), async (req, res) => {
+  r.post("/:key/approve", requirePermission("settings.approve"), validateBody(settingApproveInput), async (req, res) => {
     const key = String(req.params.key);
     const { reason } = req.body ?? {};
     const item = await approveSetting(key, req.user!.userId, reason);
@@ -58,6 +59,14 @@ export function settingsRoutes() {
       reason: reason ?? null,
     });
     res.json({ data: item });
+  });
+
+  r.post("/:key/reject", requirePermission("settings.approve"), validateBody(settingRejectInput), async (req, res) => {
+    const key = String(req.params.key);
+    const { reason } = req.body as { reason: string };
+    const out = await rejectSetting(key);
+    await audit(req, { action: "setting.reject", entity: "system_setting", entityId: key, before: { pendingValue: out.rejected, proposedBy: out.proposedBy }, after: { value: out.item.value }, reason });
+    res.json({ data: out.item });
   });
 
   return r;

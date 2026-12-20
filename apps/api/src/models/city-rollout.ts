@@ -22,6 +22,12 @@ const cityRolloutSchema = new Schema(
     status: { type: String, enum: CITY_STATUSES, required: true, index: true },
     history: { type: [historySchema], default: [] },
     createdBy: { type: String, required: true },
+    /** Made by the system with the first record in the city; a person's create or status change clears it. */
+    auto: { type: Boolean, default: false },
+    /** City manager (USR-). */
+    managerId: { type: String, default: null },
+    /** Latest readiness review (Mandate Part 4): needed before Pilot / Public. Older ones stay in the audit log. */
+    readiness: { type: Schema.Types.Mixed, default: null },
   },
   { collection: "city_rollouts", timestamps: true },
 );

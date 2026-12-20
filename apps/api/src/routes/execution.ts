@@ -1,7 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
-import { CREATIVE_MIME, ISSUE_STATUSES, installationDecisionInput, installationProofInput, layer1StatusOf, MAX_CREATIVE_BYTES, MAX_PROOF_BYTES, PROOF_STATUSES, fromDay, issueCreateInput, issueUpdateInput, proofDecisionInput, proofMetaInput, workOrderStatusInput } from "@oohrena/shared";
+import { can, CREATIVE_MIME, ISSUE_STATUSES, installationDecisionInput, installationProofInput, layer1StatusOf, MAX_CREATIVE_BYTES, MAX_PROOF_BYTES, PROOF_STATUSES, fromDay, issueCreateInput, issueUpdateInput, proofDecisionInput, proofMetaInput, workOrderStatusInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
@@ -14,6 +14,7 @@ import { Client, Vendor } from "../models/foundation.js";
 import { decideInstallationProof, submitInstallationProof } from "../services/installation-proof.js";
 import { withIdempotency } from "../lib/idempotency.js";
 import { changeWorkOrderStatus, decideProof, loadWorkOrderFor, overdueSlots, proofView, raiseIssue, updateIssue, uploadProof } from "../services/execution.js";
+import { allOf, byBooking, cityScopeOf, recordScope } from "../services/city-scope.js";
 
 const creativeUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 } });
 const proofUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 20 } });
@@ -98,12 +99,12 @@ export function executionRoutes(cfg: Config) {
   });
 
   /* ---------- Admin verification ---------- */
-  r.get("/admin/proofs", requirePermission("proofs.decide"), async (req, res) => {
+  r.get("/admin/proofs", requirePermission("proofs.read"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(PROOF_STATUSES).default("uploaded"), bookingId: z.string().trim().optional() }), req);
     // Layer 1 photos are decided as a set in /admin/installation-proofs, never one by one.
     const filter: Record<string, unknown> = { status: q.status, submissionId: null };
     if (q.bookingId) filter.bookingId = q.bookingId;
-    const items = await Proof.find(filter).sort({ uploadedAt: 1 }).limit(200).lean();
+    const items = await Proof.find(allOf(filter, await byBooking(cityScopeOf(req)))).sort({ uploadedAt: 1 }).limit(200).lean();
     res.json({ data: items.map((p) => proofView(cfg, p as never, "admin")) });
   });
 
@@ -113,9 +114,9 @@ export function executionRoutes(cfg: Config) {
   });
 
   /** Layer 1 queue: one row per before/after set with the given status (default: waiting for review). */
-  r.get("/admin/installation-proofs", requirePermission("proofs.decide"), async (req, res) => {
+  r.get("/admin/installation-proofs", requirePermission("proofs.read"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(PROOF_STATUSES).default("uploaded") }), req);
-    const items = await Proof.find({ submissionId: { $ne: null }, status: q.status }).sort({ uploadedAt: 1 }).limit(500).lean();
+    const items = await Proof.find(allOf({ submissionId: { $ne: null }, status: q.status }, await byBooking(cityScopeOf(req)))).sort({ uploadedAt: 1 }).limit(500).lean();
     const sets = new Map<string, typeof items>();
     for (const p of items) sets.set(p.submissionId!, [...(sets.get(p.submissionId!) ?? []), p]);
     res.json({
@@ -136,19 +137,20 @@ export function executionRoutes(cfg: Config) {
     res.json({ data: await decideInstallationProof(req, String(req.params.id), decision, reason) });
   });
 
-  r.get("/admin/proofs/overdue", requirePermission("proofs.decide"), async (_req, res) => {
-    res.json({ data: (await overdueSlots()).map(slotView) });
+  r.get("/admin/proofs/overdue", requirePermission("proofs.read"), async (req, res) => {
+    res.json({ data: (await overdueSlots(await byBooking(cityScopeOf(req)))).map(slotView) });
   });
 
   /* ---------- Client gallery: verified proof only, own bookings only ---------- */
   r.get("/bookings/:id/proofs", requireAuth, async (req, res) => {
     const b = await Booking.findById(String(req.params.id)).select("_id clientId").lean();
     const u = req.user!;
-    if (!b || !(u.role === "admin" || (u.role === "client" && b.clientId === u.orgId))) throw notFound("Booking not found");
-    const filter: Record<string, unknown> = u.role === "admin" ? { bookingId: b._id } : { bookingId: b._id, status: "verified" };
+    const staff = can(u.role, "proofs.read");
+    if (!b || !(staff || (u.role === "client" && b.clientId === u.orgId))) throw notFound("Booking not found");
+    const filter: Record<string, unknown> = staff ? { bookingId: b._id } : { bookingId: b._id, status: "verified" };
     const items = await Proof.find(filter).sort({ uploadedAt: 1 }).lean();
     const campaign = await Campaign.findOne({ bookingId: b._id }).select("_id status").lean();
-    res.json({ data: { bookingId: b._id, campaignId: campaign?._id ?? null, campaignStatus: campaign?.status ?? null, proofs: items.map((p) => proofView(cfg, p as never, u.role === "admin" ? "admin" : "client")) } });
+    res.json({ data: { bookingId: b._id, campaignId: campaign?._id ?? null, campaignStatus: campaign?.status ?? null, proofs: items.map((p) => proofView(cfg, p as never, staff ? "admin" : "client")) } });
   });
 
   /* ---------- Issues ---------- */
@@ -157,9 +159,9 @@ export function executionRoutes(cfg: Config) {
     res.status(201).json({ data: issueView(i as never) });
   });
 
-  r.get("/admin/issues", requirePermission("issues.manage"), async (req, res) => {
+  r.get("/admin/issues", requirePermission("issues.read"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(ISSUE_STATUSES).optional() }), req);
-    const items = await Issue.find(q.status ? { status: q.status } : { status: { $ne: "resolved" } }).sort({ createdAt: -1 }).limit(200).lean();
+    const items = await Issue.find(allOf(q.status ? { status: q.status } : { status: { $ne: "resolved" } }, await byBooking(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(200).lean();
     res.json({ data: items.map((i) => issueView(i as never)) });
   });
 
@@ -173,7 +175,7 @@ export function executionRoutes(cfg: Config) {
    */
   r.get("/admin/campaigns", requirePermission("campaigns.monitor"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(["active", "all"]).default("active") }), req);
-    const campaigns = await Campaign.find(q.status === "active" ? { status: { $in: ["scheduled", "live"] } } : {})
+    const campaigns = await Campaign.find(allOf(q.status === "active" ? { status: { $in: ["scheduled", "live"] } } : {}, recordScope(cityScopeOf(req))))
       .sort({ start: 1 })
       .limit(300)
       .lean();
@@ -228,7 +230,7 @@ export function executionRoutes(cfg: Config) {
   r.get("/campaigns/by-booking/:bookingId", requireAuth, async (req, res) => {
     const c = await Campaign.findOne({ bookingId: String(req.params.bookingId) }).lean();
     const u = req.user!;
-    const ok = c && (u.role === "admin" || (u.role === "client" && c.clientId === u.orgId) || (u.role === "vendor" && (await WorkOrder.exists({ bookingId: c.bookingId, vendorId: u.orgId }))));
+    const ok = c && (can(u.role, "campaigns.monitor") || (u.role === "client" && c.clientId === u.orgId) || (u.role === "vendor" && (await WorkOrder.exists({ bookingId: c.bookingId, vendorId: u.orgId }))));
     if (!ok) throw notFound("Campaign not found");
     res.json({ data: { campaignId: c._id, bookingId: c.bookingId, status: c.status, start: fromDay(c.start.getTime()), end: fromDay(c.end.getTime()) } });
   });

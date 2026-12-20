@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Globe, HelpCircle, MapPin, type LucideIcon } from "lucide-react";
+import { can } from "@oohrena/shared";
 import { useSession } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { usePilotCityNames } from "@/lib/cities-api";
@@ -118,7 +119,7 @@ export function WorkspaceShell({
       className="md:grid md:grid-cols-[248px_minmax(0,1fr)] min-h-screen"
     >
       {/* Full-height Deep Navy SaaS Sidebar */}
-      <aside className="no-print hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto bg-navy text-navy-foreground px-3.5 py-4 gap-1 border-r border-white/10">
+      <aside className="no-print hidden md:flex flex-col sticky top-0 h-screen overflow-y-auto [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent] bg-navy text-navy-foreground px-3.5 py-4 gap-1 border-r border-white/10">
         <Link to="/" className="flex items-center gap-2.5 px-2 pb-4 mb-2 border-b border-white/10">
           <PinLogo size={30} />
           <div className="min-w-0 leading-tight">
@@ -133,7 +134,7 @@ export function WorkspaceShell({
           <button
             type="button"
             onClick={action.onClick}
-            className="mb-3 h-9 px-3 rounded-lg bg-saffron text-primary-foreground text-[13px] font-semibold flex items-center gap-2 hover:bg-saffron-deep transition-colors shadow-xs"
+            className="mb-3 h-9 shrink-0 px-3 rounded-lg bg-saffron text-primary-foreground text-[13px] font-semibold flex items-center gap-2 hover:bg-saffron-deep transition-colors shadow-xs"
           >
             <action.icon size={16} strokeWidth={2} />
             {action.label}
@@ -183,7 +184,7 @@ export function WorkspaceShell({
               <span>Pilot: {pilotCities.join(" · ")}</span>
             </div>
           )}
-          {user?.role === "admin" && <LeadQuickSearch />}
+          {user && can(user.role, "deals.read") && <LeadQuickSearch />}
           <div className="ml-auto flex items-center gap-3">
             <Link
               to="/marketplace"

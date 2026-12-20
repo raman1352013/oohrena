@@ -6,6 +6,7 @@ import { ask } from "@/components/app/ask";
 import { fmtDate } from "@/lib/format";
 import {
   useApproveSetting,
+  useRejectSetting,
   useRemoveUnknownSetting,
   useSettingsDrift,
   useSystemSettings,
@@ -71,6 +72,7 @@ function SettingsDrift() {
           }
           v={
             <Btn
+              needs="settings.manage"
               variant="ghost"
               size="sm"
               disabled={remove.isPending}
@@ -95,6 +97,7 @@ function SettingsDrift() {
           v={
             s.pendingValue === null ? (
               <Btn
+                needs="settings.manage"
                 variant="ghost"
                 size="sm"
                 disabled={update.isPending}
@@ -114,6 +117,7 @@ export function SettingsPanel() {
   const { data: settings, isLoading, isError, error } = useSystemSettings();
   const update = useUpdateSetting();
   const approve = useApproveSetting();
+  const reject = useRejectSetting();
   const [filter, setFilter] = useState("");
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<string>("");
@@ -205,6 +209,23 @@ export function SettingsPanel() {
     );
   }
 
+  async function handleReject(item: SystemSettingItem) {
+    const res = await ask({
+      title: `Refuse the change to ${item.key}`,
+      action: "Refuse",
+      danger: true,
+      body: `${formatVal(item.value)} stays. Asked for: ${formatVal(item.pendingValue)}`,
+    });
+    if (!res) return;
+    reject.mutate(
+      { key: item.key, reason: res.reason },
+      {
+        onSuccess: () => toast.success("Change refused"),
+        onError: (e) => toast.error(e.message),
+      },
+    );
+  }
+
   return (
     <div className="space-y-5">
       <SettingsDrift />
@@ -272,11 +293,27 @@ export function SettingsPanel() {
 
                     <div className="flex items-center gap-2">
                       {isPending && (
-                        <Btn size="sm" variant="primary" onClick={() => void handleApprove(s)}>
-                          Approve
-                        </Btn>
+                        <>
+                          <Btn
+                            needs="settings.approve"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void handleReject(s)}
+                          >
+                            Refuse
+                          </Btn>
+                          <Btn
+                            needs="settings.approve"
+                            size="sm"
+                            variant="primary"
+                            onClick={() => void handleApprove(s)}
+                          >
+                            Approve
+                          </Btn>
+                        </>
                       )}
                       <Btn
+                        needs="settings.manage"
                         size="sm"
                         variant="secondary"
                         onClick={() => (isEditing ? setEditingKey(null) : startEdit(s))}

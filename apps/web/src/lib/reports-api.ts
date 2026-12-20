@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { withCityFilter } from "./city-filter";
 import { api, assetUrl } from "./api";
 
 export type CampaignReportView = {
@@ -173,7 +174,7 @@ export const reportDownloadUrl = (
   for (const [k, v] of Object.entries(params)) {
     if (v) q.set(k, v);
   }
-  return assetUrl(`/api/v1/reports/${reportPath}?${q.toString()}`);
+  return assetUrl(`/api/v1${withCityFilter(`/reports/${reportPath}?${q.toString()}`)}`);
 };
 
 export function useCampaignReport(campaignId: string | undefined) {

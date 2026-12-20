@@ -367,6 +367,7 @@ export function AdminMonitoring() {
             {m.status === "submitted" && (
               <div className="flex gap-2">
                 <Btn
+                  needs="monitoring.decide"
                   variant="secondary"
                   size="sm"
                   disabled={act.decide.isPending}
@@ -375,6 +376,7 @@ export function AdminMonitoring() {
                   Send back…
                 </Btn>
                 <Btn
+                  needs="monitoring.decide"
                   variant="dark"
                   size="sm"
                   disabled={act.decide.isPending}

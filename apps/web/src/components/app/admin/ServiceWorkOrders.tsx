@@ -14,6 +14,7 @@ import { ask } from "@/components/app/ask";
 import { ArtworkVersions } from "@/components/app/ArtworkVersions";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { assetUrl } from "@/lib/api";
+import { useCan } from "@/lib/auth";
 import { useAdminBookings, useBookingWorkOrders } from "@/lib/deals-api";
 import { fmtDate, selectCls } from "@/lib/format";
 import {
@@ -41,7 +42,7 @@ export function ServiceWorkOrders() {
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <Btn size="sm" onClick={() => setIssuing((v) => !v)}>
+        <Btn needs="serviceorders.manage" size="sm" onClick={() => setIssuing((v) => !v)}>
           {issuing ? "Close" : "Issue work order"}
         </Btn>
       </div>
@@ -297,6 +298,8 @@ function IssueForm({ onDone }: { onDone: () => void }) {
 }
 
 function WorkOrderCard({ w }: { w: SwoItem }) {
+  const manage = useCan("serviceorders.manage");
+  const decideArtwork = useCan("creatives.decide");
   const [open, setOpen] = useState(false);
   const a = useServiceWorkOrderAdmin();
   const [qcFiles, setQcFiles] = useState<File[]>([]);
@@ -464,10 +467,11 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
           )}
 
           {(w.type === "printing" || w.type === "design") && (
-            <ArtworkVersions bookingId={w.bookingId} canUpload canDecide />
+            <ArtworkVersions bookingId={w.bookingId} canUpload={manage} canDecide={decideArtwork} />
           )}
 
-          {isPrinting &&
+          {manage &&
+            isPrinting &&
             w.status === "completed" &&
             (w.qc.result === "pending" || (w.qc.result === "failed" && w.quantity === null)) && (
               <div className="space-y-2 border-t border-line pt-4">
@@ -515,11 +519,16 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
             {isPrinting &&
               (w.qc.result === "passed" || w.qc.result === "partial") &&
               !w.dispatch && (
-                <Btn size="sm" loading={a.dispatch.isPending} onClick={() => void dispatch()}>
+                <Btn
+                  needs="serviceorders.manage"
+                  size="sm"
+                  loading={a.dispatch.isPending}
+                  onClick={() => void dispatch()}
+                >
                   Dispatch
                 </Btn>
               )}
-            {isPrinting && w.dispatch && !w.delivery && (
+            {manage && isPrinting && w.dispatch && !w.delivery && (
               <>
                 <input
                   type="file"
@@ -542,12 +551,22 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
             {isPrinting &&
               (w.status === "issued" || w.status === "accepted") &&
               !w.creativeException && (
-                <Btn size="sm" variant="secondary" onClick={() => void exception()}>
+                <Btn
+                  needs="serviceorders.manage"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void exception()}
+                >
                   Artwork exception
                 </Btn>
               )}
             {active && (
-              <Btn size="sm" variant="danger" onClick={() => void cancel()}>
+              <Btn
+                needs="serviceorders.manage"
+                size="sm"
+                variant="danger"
+                onClick={() => void cancel()}
+              >
                 Cancel
               </Btn>
             )}

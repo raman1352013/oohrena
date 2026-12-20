@@ -32,6 +32,7 @@ import { currentVendor, upload } from "../middleware/upload.js";
 import { validateBody } from "../middleware/validate.js";
 import { Vendor } from "../models/foundation.js";
 import { OfficialPartnerApplication } from "../models/official-partner.js";
+import { allOf, byVendor, cityScopeOf } from "../services/city-scope.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = any;
@@ -265,7 +266,7 @@ export function officialPartnerAdminRoutes() {
     const filter: Record<string, unknown> = { status: { $ne: "draft" } };
     if (q.data.status) filter.status = q.data.status;
     if (q.data.category) filter.category = q.data.category;
-    const rows = await OfficialPartnerApplication.find(filter as never).sort({ submittedAt: 1, createdAt: 1 }).limit(500).lean();
+    const rows = await OfficialPartnerApplication.find(allOf(filter, await byVendor(cityScopeOf(req))) as never).sort({ submittedAt: 1, createdAt: 1 }).limit(500).lean();
     res.json({ data: await withVendors(rows) });
   });
 

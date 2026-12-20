@@ -7,6 +7,7 @@ import { RedisStore } from "rate-limit-redis";
 import Redis from "ioredis";
 import type { Config } from "./config.js";
 import { csrfGuard, loadSession, restrictPrivilegedIps } from "./middleware/auth.js";
+import { cityGuard } from "./middleware/city-guard.js";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
 import { authRoutes } from "./routes/auth.js";
 import { clientRoutes } from "./routes/clients.js";
@@ -38,6 +39,7 @@ import { referralRoutes, walletRoutes } from "./routes/referrals.js";
 import { adminLocationRoutes, publicLocationRoutes } from "./routes/locations.js";
 import { adminCityRoutes, publicCityRoutes } from "./routes/cities.js";
 import { allClearRoutes } from "./routes/all-clear.js";
+import { managementRoutes } from "./routes/management.js";
 import { monitoringAdminRoutes } from "./routes/monitoring.js";
 import { verificationRoutes } from "./routes/verification.js";
 
@@ -101,6 +103,7 @@ export function createApp(cfg: Config) {
   v1.use(loadSession());
   v1.use(restrictPrivilegedIps(cfg));
   v1.use(csrfGuard(cfg));
+  v1.use(cityGuard());
   v1.use("/system", healthRoutes());
   v1.use("/auth", authRoutes(cfg, authLimiter));
   v1.use("/clients", clientRoutes());
@@ -118,6 +121,7 @@ export function createApp(cfg: Config) {
   v1.use("/admin/vendors", adminVendorRoutes());
   v1.use("/admin/cities", adminCityRoutes());
   v1.use("/cities", publicCityRoutes());
+  v1.use("/management", managementRoutes());
   v1.use("/all-clears", allClearRoutes(cfg));
   v1.use("/admin/monitoring-inspections", monitoringAdminRoutes(cfg));
   v1.use("/", verificationRoutes());

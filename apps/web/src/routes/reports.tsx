@@ -4,7 +4,9 @@ import { VendorShell } from "@/components/app/vendor/VendorShell";
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { dayRange, inr } from "@/lib/format";
-import { useCurrentUser } from "@/lib/auth";
+import { REPORT_TABS, reportTabsFor, type ReportTab } from "@/lib/admin-access";
+import { ROLE_HOME, isAdminSide, useCurrentUser } from "@/lib/auth";
+import { CityFilter } from "@/components/app/admin/CityFilter";
 import { AdminShell } from "@/components/app/admin/AdminShell";
 import { useMyBookings } from "@/lib/deals-api";
 import {
@@ -26,24 +28,13 @@ const pct = (n: number | null) => (n === null ? "No data yet" : `${n}%`);
 
 export const Route = createFileRoute("/reports")({
   // Live test 17 Dec (A23): the open report tab lives in the URL, so reload keeps it.
-  validateSearch: (s: Record<string, unknown>): { tab?: AdminTab | undefined } =>
-    ADMIN_TABS.some((t) => t.id === s["tab"]) ? { tab: s["tab"] as AdminTab } : {},
+  validateSearch: (s: Record<string, unknown>): { tab?: ReportTab | undefined } =>
+    REPORT_TABS.some((t) => t.id === s["tab"]) ? { tab: s["tab"] as ReportTab } : {},
   head: () => ({
     meta: [{ title: "Reports — OOHRENA" }],
   }),
   component: ReportsScreen,
 });
-
-type AdminTab = "funnel" | "revenue" | "exceptions" | "vendors" | "proofs" | "audit";
-
-const ADMIN_TABS = [
-  { id: "funnel", label: "Funnel" },
-  { id: "revenue", label: "Revenue" },
-  { id: "exceptions", label: "Exceptions" },
-  { id: "vendors", label: "Vendors" },
-  { id: "proofs", label: "Proof reports" },
-  { id: "audit", label: "Audit log" },
-] as const;
 
 const pageCls = "max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-5";
 
@@ -97,12 +88,14 @@ function ReportsScreen() {
     // PT4: partners have no reports; the menu no longer links here.
     return <Navigate to="/partner" replace />;
   }
-  return role === "admin" ? (
+  const tabs = reportTabsFor(session.data!);
+  if (!tabs.length) return <Navigate to={ROLE_HOME[role]} replace />;
+  return isAdminSide(role) ? (
     <AdminShell tab="inbox">
-      <AdminReportsView />
+      <AdminReportsView tabs={tabs} />
     </AdminShell>
   ) : (
-    <AdminReportsView />
+    <AdminReportsView tabs={tabs} />
   );
 }
 
@@ -262,16 +255,19 @@ function VendorReportsView() {
 /* Admin & Finance View: Control Tower Reports & Audit Trail                  */
 /* ========================================================================== */
 
-function AdminReportsView() {
-  const tab = Route.useSearch().tab ?? "funnel";
+function AdminReportsView({ tabs }: { tabs: ReturnType<typeof reportTabsFor> }) {
+  const asked = Route.useSearch().tab;
+  const tab = tabs.find((t) => t.id === asked)?.id ?? tabs[0]!.id;
   const nav = useNavigate({ from: "/reports" });
-  const setTab = (t: AdminTab) =>
-    void nav({ search: t === "funnel" ? {} : { tab: t }, replace: true });
+  const setTab = (t: ReportTab) => void nav({ search: { tab: t }, replace: true });
 
   return (
     <main className={pageCls}>
-      <h1 className="text-[22px] font-semibold">Reports</h1>
-      <Tabs tabs={ADMIN_TABS} value={tab} onChange={setTab} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[22px] font-semibold">Reports</h1>
+        {tab !== "audit" && <CityFilter />}
+      </div>
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === "funnel" && <FunnelReportTab />}
       {tab === "revenue" && <RevenueReportTab />}

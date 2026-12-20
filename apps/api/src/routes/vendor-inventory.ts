@@ -10,6 +10,7 @@ import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { parseCsv } from "../lib/csv.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
+import { resolveCityId } from "../lib/city-resolver.js";
 import { computePerceptualHash } from "../lib/phash.js";
 import { saveUpload } from "../lib/storage.js";
 import { withTransaction } from "../lib/tx.js";
@@ -240,6 +241,7 @@ export function vendorInventoryRoutes(cfg: Config) {
       const critical = changes.some((c) => (CRITICAL_FIELDS as readonly string[]).includes(c.field) || categoryDef(cur.category)?.attributes.some((a) => "critical" in a && a.critical && c.field === `attributes.${a.key}`));
       const set: Record<string, unknown> = { ...toDoc(check.data, cur.vendorId, cur.createdBy), version: cur.version + 1 };
       delete set.status; delete set.createdBy; delete set.vendorId; delete set.category;
+      if (!cur.cityId || changes.some((c) => c.field === "city")) set.cityId = await resolveCityId(check.data.city, { pin: check.data.pin });
       let newStatus: string = cur.status;
       if (cur.status === "rejected") newStatus = "draft";
       if (cur.status === "approved" && critical) newStatus = "pending";

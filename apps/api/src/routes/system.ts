@@ -1,3 +1,5 @@
+import { createReadStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
@@ -5,11 +7,13 @@ import { consentInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { buildInfo } from "../lib/build-info.js";
 import type { Config } from "../config.js";
+import { AppError } from "../lib/errors.js";
 import { bytesExist } from "../lib/storage.js";
 import { StoredFile } from "../models/files.js";
-import { requireAuth, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requirePermission, requireRecentAuth } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
 import { Consent, SystemEvent } from "../models/foundation.js";
+import { backupName, backupStatus, runBackup, verifyBackupFile, withTempBackup } from "../services/backup.js";
 
 /** GET /api/v1/system/health — no sensitive data. */
 export function healthRoutes() {
@@ -81,10 +85,37 @@ export function adminSystemRoutes(cfg: Config) {
     res.json({ data: { checked: files.length, missing } });
   });
 
-  /** Record deploy or backup event (e.g. from CI or backup job). */
+  /* ---------- Priority 1: backups ---------- */
+  r.get("/system/backups", requirePermission("system.deployments.read"), async (_req, res) => {
+    res.json({ data: await backupStatus(cfg) });
+  });
+  r.post("/system/backups/run", requirePermission("system.backup"), requireRecentAuth(), async (req, res) => {
+    const r2 = await runBackup(cfg, req.user!.userId);
+    await audit(req, { action: "system.backup.run", entity: "system", after: r2 });
+    if (!r2.ok) throw new AppError(409, "CONFLICT", "No backup storage is set on the server. Download a backup instead, or set BACKUP_S3_BUCKET.");
+    res.status(201).json({ data: await backupStatus(cfg) });
+  });
+  /**
+   * An encrypted copy of the database to keep outside the server. It can only be opened with the server's
+   * DATA_ENCRYPTION_KEY, so the file alone reveals nothing. Recent re-authentication and audit.
+   */
+  r.post("/system/backups/download", requirePermission("system.backup"), requireRecentAuth(), async (req, res) => {
+    await withTempBackup(cfg, async (file, r2) => {
+      await verifyBackupFile(cfg, file);
+      const name = backupName();
+      await audit(req, { action: "system.backup.download", entity: "system", after: { name, bytes: r2.bytes, sha256: r2.sha256, documents: r2.documents } });
+      await SystemEvent.create({ type: "backup", detail: { ok: true, by: req.user!.userId, where: "download", key: name, bytes: r2.bytes, sha256: r2.sha256, documents: r2.documents, collections: r2.collections.length, consistent: r2.consistent, durationMs: r2.durationMs } });
+      res.setHeader("Content-Type", "application/octet-stream");
+      res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+      res.setHeader("Content-Length", String(r2.bytes));
+      await pipeline(createReadStream(file), res);
+    });
+  });
+
+  /** Record deploy or backup event (e.g. from CI or backup job). Admin only: these rows are evidence. */
   r.post(
     "/system/events",
-    requirePermission("system.deployments.read"),
+    requirePermission("jobs.manage"),
     validateBody(
       z.object({
         type: z.enum(["deploy", "backup", "restore", "error"]),

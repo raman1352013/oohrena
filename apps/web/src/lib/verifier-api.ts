@@ -12,9 +12,10 @@ import type {
 import { api } from "./api";
 
 /** V1.13 verifier console. */
-export const useVerifyQueue = () =>
+export const useVerifyQueue = (enabled = true) =>
   useQuery({
     queryKey: ["verify-queue"],
+    enabled,
     queryFn: () => api<VerifyQueueItem[]>("/admin/verifications/queue"),
   });
 

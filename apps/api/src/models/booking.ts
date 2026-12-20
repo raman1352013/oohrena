@@ -1,5 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 import { BOOKING_STATUSES, PRICING_UNITS, QUOTE_STATUSES, WORK_ORDER_STATUSES } from "@oohrena/shared";
+import { citiesFromItems } from "./city-link.js";
 
 /** Module 3: lead → approved vendor assignment history. */
 const assignmentSchema = new Schema(
@@ -94,6 +95,7 @@ const quoteSchema = new Schema(
   { timestamps: true, versionKey: false },
 );
 quoteSchema.index({ quoteNo: 1, version: 1 }, { unique: true });
+quoteSchema.plugin(citiesFromItems);
 export const Quote = mongoose.model("Quote", quoteSchema, "quotes");
 
 /** Created only from an approved quote. */
@@ -118,6 +120,7 @@ const bookingSchema = new Schema(
   },
   { timestamps: true, versionKey: false },
 );
+bookingSchema.plugin(citiesFromItems);
 export const Booking = mongoose.model("Booking", bookingSchema, "bookings");
 
 const bookingHistorySchema = new Schema(
@@ -170,6 +173,7 @@ const workOrderSchema = new Schema(
   { timestamps: true, versionKey: false },
 );
 workOrderSchema.index({ bookingId: 1, vendorId: 1 }, { unique: true });
+workOrderSchema.plugin(citiesFromItems);
 export const WorkOrder = mongoose.model("WorkOrder", workOrderSchema, "work_orders");
 
 /** Admin overrides: reason is mandatory and the row is permanent (also mirrored to the audit log). */

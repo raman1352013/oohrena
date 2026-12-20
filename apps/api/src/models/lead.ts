@@ -1,5 +1,7 @@
 import mongoose, { Schema } from "mongoose";
 import { CATEGORY_IDS, LEAD_SOURCES, LEAD_STATUSES } from "@oohrena/shared";
+import { resolveCityId, uniqueIds } from "../lib/city-resolver.js";
+import { cityIdsOfListings } from "./city-link.js";
 
 /** Module 1/3: every inquiry, from any source, gets one never-reused Lead ID. */
 const leadSchema = new Schema(
@@ -11,6 +13,8 @@ const leadSchema = new Schema(
     createdBy: { type: String, required: true },
     inventoryIds: { type: [String], default: [] },
     city: { type: String, default: null },
+    /** City master links: the cities of the chosen sites plus the typed city. */
+    cityIds: { type: [String], default: [], index: true },
     category: { type: String, enum: [...CATEGORY_IDS, null], default: null },
     from: { type: Date, required: true },
     to: { type: Date, required: true },
@@ -23,4 +27,12 @@ const leadSchema = new Schema(
   { timestamps: true, versionKey: false },
 );
 leadSchema.index({ createdAt: -1 });
+leadSchema.pre("save", async function () {
+  if (this.isNew || this.isModified("inventoryIds") || this.isModified("city")) {
+    const sites = await cityIdsOfListings(this.inventoryIds, this.$session());
+    const typed = this.city ? await resolveCityId(this.city) : null;
+    // A site without a city link keeps the whole lead "not linked" (see cityIdsOfListings).
+    this.cityIds = this.inventoryIds.length && !sites.length ? [] : uniqueIds([...sites, typed]);
+  }
+});
 export const Lead = mongoose.model("Lead", leadSchema, "leads");

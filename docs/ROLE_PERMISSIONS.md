@@ -1,71 +1,131 @@
-# OOHRENA — Role-Permission Matrix
+# Roles and permissions
 
-This document is generated directly from the single source of truth: `packages/shared/src/roles.ts`.
-Every endpoint in the OOHRENA platform enforces this matrix on the server. Foreign-ID requests return **HTTP 404** (not 403) so IDs cannot be probed. Hiding a UI button is never security.
+Written from `packages/shared/src/roles.ts` (the one source of truth) by `role-matrix.test.ts`. Don't edit by hand.
 
-## The Five Roles
+The API checks every request on the server. Another person's record answers **404**, a role without the permission **403**. Hiding a button is never the protection.
 
-| Role Key | Role Label | Description |
-|----------|------------|-------------|
-| `client` | Client / Agency | Finds media, requests quotes, approves quotations, views certified campaign execution proof & reports. |
-| `vendor` | Vendor / Media Owner | Lists verified inventory, manages holds/calendar, executes work orders, uploads geotagged display proof, receives payables. |
-| `admin` | Central Admin | Oversees the entire marketplace: vendor KYC verification, listing approval, quotation creation/pricing, work orders, exceptions, overrides. |
-| `growth_partner` | Growth Partner | External partners bringing client inquiries; access strictly limited to own leads and partner earnings. |
-| `finance` | Finance / Audit | Maker-checker financial control: verifies client receipts, executes vendor payouts, issues GST invoices and reconciliation reports. |
+## Roles
 
----
+| Role | Key | Cities | Work |
+| --- | --- | --- | --- |
+| Founder | `founder` | All | Owner's view: command centre, every city, audit log. Approves staff changes, sensitive settings and city opening. No daily operations |
+| Director | `director` | All | Management view of every city. Approves staff changes and city opening. No audit log, settings or system pages |
+| Central Admin | `admin` | All | Runs the marketplace: KYC, listings, quotes, bookings, work orders, settings, staff |
+| City Manager | `city_manager` | Own cities (at least one) | Runs one or more cities: that city's command centre, inquiries, campaigns, issues |
+| Field Executive | `field_executive` | Own cities (at least one) | Own field work in their city |
+| Finance / Audit | `finance` | All, or limited to some | Records and verifies money (never their own entry), invoices, payouts, reconciliation |
+| Asset & KYC Verifier | `verifier` | All, or limited to some | Vendor KYC, listing and ownership verification |
+| Operations | `ops` | All, or limited to some | Campaign operations: work orders, proof, All Clear, monitoring, issues |
+| Auditor (Read-only) | `auditor` | All, or limited to some | Reads records, reports and the audit log. Changes nothing |
+| Growth Partner | `growth_partner` | Own records only | Own inquiries and commission |
+| Client / Agency | `client` | Own records only | Own inquiries, quotes, bookings, payments and proof |
+| Vendor / Media Owner | `vendor` | Own records only | Own media, bookings, work orders, proof and payables |
 
-## Role-Permission Matrix Table
+## Rules on top of the table
 
-*Scopes*:
-- **all**: Unrestricted access across all marketplace records.
-- **own**: Restricted strictly to records created by or belonging to the caller's organization.
-- **assigned**: Restricted strictly to records explicitly assigned to this vendor or user.
-- **—**: No access (HTTP 403 Forbidden).
+- **City limit.** A person limited to cities gets only those cities' records in every list, count, report, file and search. Any other ID answers 404 and is written to the audit log (`access.city_denied`). A new API route is closed for them until its city filter is written (`middleware/city-guard.ts`).
+- **A deal or campaign with sites in two cities** is open to a limited person only if both cities are theirs.
+- **Second person.** A role change to or from Asset & KYC Verifier, Operations, Auditor (Read-only), Founder, Director, City Manager waits for another approver; nobody approves their own request or a change to their own account.
+- **First Founder.** An Admin can create the very first Founder account. After that a person becomes Founder only through a role change that a Founder approves.
+- **Maker and checker.** Whoever records a payment, proposes a rate or changes a sensitive setting can't approve it.
+- **Password again.** Payment verification, bank details, role and city changes, overrides and backups ask for the password once more (10 minutes).
+- **Two-factor sign-in** can be made compulsory (`REQUIRE_2FA_PRIVILEGED=true`) for Central Admin, Finance / Audit, Asset & KYC Verifier, Operations, Auditor (Read-only), Founder, Director, City Manager.
 
-| Permission | Module | Client | Vendor | Admin | Growth Partner | Finance | Description |
-|------------|--------|:------:|:------:|:-----:|:--------------:|:-------:|-------------|
-| `users.manage` | Module 10 | — | — | **all** | — | — | Create staff users, suspend/reactivate accounts, manage sessions. |
-| `users.role.assign` | Module 10 | — | — | **all** | — | — | Reassign user roles with mandatory reason and recent re-authentication. |
-| `audit.read` | Module 10 | — | — | **all** | — | **all** | Query and export append-only immutable audit trail logs. |
-| `system.deployments.read` | Module 10 | — | — | **all** | — | — | View CI/CD deployment history, backup/restore events and system health. |
-| `client.profile` | Module 1 | **own** | — | — | — | — | Manage own company profile, GSTIN, contacts and billing addresses. |
-| `leads.create` | Module 1/3 | **own** | — | **all** | **own** | — | Submit new inquiries/leads into the Central Admin inbox. |
-| `leads.read` | Module 1/3 | **own** | — | **all** | **own** | — | Read inquiries/leads (scoped to own submissions). |
-| `partner.earnings.read` | Module 10 | — | — | **all** | **own** | **all** | View Growth Partner commission earnings, conversion rates and payouts. |
-| `quotes.decide` | Module 1/6 | **own** | — | — | — | — | Accept, reject or request revisions on quotations. |
-| `shortlist.manage` | Module 1 | **own** | — | — | — | — | Add, compare and remove inventory items from candidate shortlists. |
-| `vendor.profile` | Module 2 | — | **own** | — | — | — | Manage media owner profile, legal name, PAN and GSTIN. |
-| `vendor.bank.read` | Module 2/8 | — | **own** | — | — | **all** | View bank details (Finance sees full unmasked with re-auth; masked for others). |
-| `inventory.manage` | Module 2/4 | — | **own** | **all** | — | — | Create, edit and submit inventory listings for admin verification. |
-| `workorders.read` | Module 6/7 | **own** | **assigned** | **all** | — | — | View campaign work orders and scheduled proof milestones. |
-| `workorders.execute` | Module 7 | — | **assigned** | **all** | — | — | Advance work order states (Printing, Mounting, Live) and upload display proofs. |
-| `proofs.decide` | Module 7 | — | — | **all** | — | — | Verify or reject uploaded proof photos/videos with mandatory reasons. |
-| `issues.manage` | Module 7 | — | — | **all** | — | — | Log, track, reassign and resolve campaign execution issues. |
-| `vendors.kyc.decide` | Module 3 | — | — | **all** | — | — | Approve, reject, suspend or reinstate vendor KYC with mandatory reasons. |
-| `inventory.decide` | Module 3/4 | — | — | **all** | — | — | Approve, reject, suspend or reinstate listings with indicative pricing. |
-| `leads.assign` | Module 3 | — | — | **all** | — | — | Assign verified vendors to client inquiries. |
-| `quotes.manage` | Module 3/6 | — | — | **all** | — | — | Draft, price, revise and release quotations with 48h holds. |
-| `overrides.create` | Module 3 | — | — | **all** | — | — | Execute operational overrides with mandatory reason and permanent audit log. |
-| `holds.manage` | Module 5 | — | — | **all** | — | — | Place and manage 48-hour transactional holds on inventory. |
-| `availability.block` | Module 5 | — | **own** | **all** | — | — | Block calendar dates for maintenance, outages or private bookings. |
-| `availability.respond` | Module 5 | — | **own** | — | — | — | Confirm or reject availability requests within SLA windows. |
-| `finance.manage` | Module 8 | — | — | — | — | **all** | Complete financial operations, reconciliation and billing ledger views. |
-| `finance.record` | Module 8 | — | — | **all** | — | **all** | Record client payment receipts or vendor payouts (Maker). |
-| `finance.verify` | Module 8 | — | — | — | — | **all** | Verify recorded payments with maker-checker separation (Checker only). |
-| `payables.read` | Module 8 | — | **own** | — | — | **all** | View vendor payable dues, invoice numbers and payout statuses. |
-| `payments.read.own` | Module 8 | **own** | — | — | — | — | View own payment receipts, advance milestones and invoice balance. |
-| `finance.status.read` | Module 8 | — | — | **all** | — | **all** | View payment status indicators without unmasked banking details. |
-| `reports.admin` | Module 9 | — | — | **all** | — | **all** | Generate Funnel, Revenue & Margins, Exceptions, and Vendor Performance reports. |
-| `reports.client_campaign` | Module 9 | **own** | — | **all** | — | **all** | Download certified Campaign Execution Dossiers (PDF/CSV) with verified proofs. |
-| `reports.vendor_performance` | Module 9 | — | **own** | **all** | — | **all** | Access Vendor Performance Scorecards (hold SLA, proof rejection rate, issues). |
-| `notifications.manage` | Module 9 | — | — | **all** | — | — | Edit and configure event notification templates (email, SMS, WhatsApp). |
-| `notifications.read` | Module 9 | — | — | **all** | — | — | Audit notification delivery logs and status across all channels. |
+## Permissions
 
----
+`all` = every record (inside the person's cities), `assigned` = records given to them, `own` = their own records, `–` = no access.
 
-## Privileged Security Controls
-- **Mandatory 2FA (TOTP)**: Admin and Finance accounts require RFC 6238 two-factor authentication and hashed one-time recovery codes in production (`REQUIRE_2FA_PRIVILEGED=true`).
-- **Recent Re-Authentication (`requireRecentAuth`)**: Actions involving financial verification, role changes, operational overrides, KYC decisions, listing approval, unmasked bank details, and data exports require password + 2FA re-authentication within the past 10 minutes.
-- **Maker-Checker Separation**: A user who records a payment (`finance.record`) cannot verify that payment (`finance.verify`).
-- **Append-Only Audit**: All sensitive views and state mutations write immutable entries to `audit_logs`.
+| Permission | Founder | Director | Admin | City Mgr | Field Exec | Finance | Verifier | Ops | Auditor | Partner | Client | Vendor |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| `allclear.decide` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `allclear.read` | all | all | all | all | – | – | all | all | all | – | – | assigned |
+| `allclear.submit` | – | – | all | – | – | – | – | all | – | – | – | assigned |
+| `approvals.read` | all | all | all | all | – | all | all | all | – | – | – | – |
+| `audit.read` | all | – | all | – | – | all | – | – | all | – | – | – |
+| `availability.block` | – | – | all | – | – | – | – | all | – | – | – | own |
+| `availability.respond` | – | – | – | – | – | – | – | – | – | – | – | own |
+| `campaigns.monitor` | all | all | all | all | – | – | – | all | – | – | – | – |
+| `campaigns.verification.read` | all | all | all | all | – | – | all | all | all | – | own | – |
+| `campaigns.verify` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `catalogue.manage` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `catalogue.read` | all | all | all | all | – | all | all | all | all | – | – | all |
+| `cities.approve` | all | all | all | – | – | – | – | – | – | – | – | – |
+| `cities.manage` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `cities.mine` | all | all | all | all | all | all | all | all | all | – | – | – |
+| `cities.read` | all | all | all | all | – | – | all | all | all | – | – | – |
+| `client.profile` | – | – | – | – | – | – | – | – | – | – | own | – |
+| `creatives.decide` | – | – | all | – | – | – | – | – | – | – | own | – |
+| `creatives.read` | all | all | all | all | – | – | – | all | all | – | own | – |
+| `deals.read` | all | all | all | all | – | – | – | all | – | – | – | – |
+| `finance.manage` | – | – | – | – | – | all | – | – | – | – | – | – |
+| `finance.record` | – | – | all | – | – | all | – | – | – | – | – | – |
+| `finance.status.read` | all | all | all | – | – | all | – | – | all | – | – | – |
+| `finance.verify` | – | – | – | – | – | all | – | – | – | – | – | – |
+| `holds.manage` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `inventory.decide` | – | – | all | – | – | – | all | – | – | – | – | – |
+| `inventory.manage` | – | – | all | – | – | – | – | – | – | – | – | own |
+| `inventory.read` | all | all | all | all | – | – | all | – | – | – | – | – |
+| `issues.manage` | – | – | all | all | – | – | – | all | – | – | – | – |
+| `issues.read` | all | all | all | all | – | – | – | all | – | – | – | – |
+| `jobs.manage` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `jobs.read` | all | – | all | – | – | – | – | – | all | – | – | – |
+| `leads.assign` | – | – | all | all | – | – | – | all | – | – | – | – |
+| `leads.create` | – | – | all | – | – | – | – | – | – | own | own | – |
+| `leads.read` | all | all | all | all | – | – | – | all | – | own | own | – |
+| `management.view` | all | all | all | all | – | – | – | – | – | – | – | – |
+| `monitoring.decide` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `monitoring.read` | all | all | all | all | – | – | all | all | all | – | – | – |
+| `notifications.manage` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `notifications.read` | all | – | all | – | – | – | – | all | – | – | – | – |
+| `overrides.create` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `ownership.declare` | – | – | – | – | – | – | – | – | – | – | – | own |
+| `ownership.read` | all | all | all | all | – | – | all | all | all | – | – | own |
+| `ownership.verify` | – | – | all | – | – | – | all | – | – | – | – | – |
+| `partner.earnings.read` | all | – | all | – | – | all | – | – | all | own | – | – |
+| `partners.apply` | – | – | – | – | – | – | – | – | – | – | – | own |
+| `partners.approve` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `partners.read` | all | all | all | all | – | – | all | all | all | – | – | own |
+| `partners.review` | – | – | all | – | – | – | all | all | – | – | – | – |
+| `payables.read` | – | – | – | – | – | all | – | – | all | – | – | own |
+| `payments.read.own` | – | – | – | – | – | – | – | – | – | – | own | – |
+| `proofreports.accept` | – | – | – | – | – | – | – | – | – | – | own | – |
+| `proofreports.generate` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `proofreports.read` | all | all | all | all | – | – | – | all | all | – | own | – |
+| `proofs.decide` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `proofs.read` | all | all | all | all | – | – | – | all | – | – | – | – |
+| `quotes.decide` | – | – | – | – | – | – | – | – | – | – | own | – |
+| `quotes.manage` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `rates.approve` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `rates.negotiate` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `rates.propose` | – | – | – | – | – | – | – | – | – | – | – | own |
+| `rates.read` | all | all | all | – | – | all | – | all | all | – | – | own |
+| `referral.read` | – | – | all | – | – | – | – | – | – | own | own | own |
+| `reports.admin` | all | all | all | all | – | all | – | – | all | – | – | – |
+| `reports.client_campaign` | all | all | all | – | – | all | – | – | all | – | own | – |
+| `reports.finance` | all | all | all | – | – | all | – | – | all | – | – | – |
+| `reports.vendor_performance` | all | all | all | all | – | all | – | – | all | – | – | own |
+| `serviceorders.execute` | – | – | – | – | – | – | – | – | – | – | – | assigned |
+| `serviceorders.manage` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `serviceorders.read` | all | all | all | all | – | – | – | all | all | – | – | assigned |
+| `settings.approve` | all | – | all | – | – | – | – | – | – | – | – | – |
+| `settings.manage` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `settings.read` | all | – | all | – | – | – | – | – | all | – | – | – |
+| `shortlist.manage` | – | – | – | – | – | – | – | – | – | – | own | – |
+| `system.backup` | all | – | all | – | – | – | – | – | – | – | – | – |
+| `system.deployments.read` | all | – | all | – | – | – | – | – | all | – | – | – |
+| `users.approve` | all | all | all | – | – | – | – | – | – | – | – | – |
+| `users.cities.assign` | all | – | all | – | – | – | – | – | – | – | – | – |
+| `users.manage` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `users.read` | all | all | all | – | – | – | – | – | – | – | – | – |
+| `users.role.assign` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `vendor.bank.read` | – | – | – | – | – | all | – | – | all | – | – | own |
+| `vendor.onboarding` | – | – | – | – | – | – | – | – | – | – | – | own |
+| `vendor.profile` | – | – | – | – | – | – | – | – | – | – | – | own |
+| `vendor.review` | – | – | all | – | – | – | all | – | – | – | – | – |
+| `vendors.kyc.decide` | – | – | all | – | – | – | all | – | – | – | – | – |
+| `vendors.read` | all | all | all | all | – | – | all | – | – | – | – | – |
+| `wallet.adjust` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `wallet.read` | all | – | all | – | – | all | – | – | all | own | own | own |
+| `workorders.execute` | – | – | all | – | – | – | – | – | – | – | – | assigned |
+| `workorders.manage` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `workorders.read` | all | all | all | all | – | – | – | all | – | – | own | assigned |

@@ -1,5 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 import { COST_PARTIES, FINAL_VERIFICATION_STATUSES, ISSUE_CATEGORIES, ISSUE_STATUSES, PROOF_STATUSES, PROOF_TYPES, WORK_ORDER_STATUSES } from "@oohrena/shared";
+import { citiesFromBooking } from "./booking-cities.js";
 
 /** One campaign per booking, created when execution starts (first work order). */
 const campaignSchema = new Schema(
@@ -29,6 +30,7 @@ const campaignSchema = new Schema(
   },
   { timestamps: true, versionKey: false },
 );
+campaignSchema.plugin(citiesFromBooking);
 export const Campaign = mongoose.model("Campaign", campaignSchema, "campaigns");
 
 /** Expected proof per site: before / periodic / after, each with a due date. */

@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { toast } from "sonner";
+import { Download } from "lucide-react";
 import { useMissingFiles, useSystemOverview } from "@/lib/admin-users-api";
+import { useBackupActions, useBackups } from "@/lib/management-api";
 import { fmtDate } from "@/lib/format";
-import { Btn, Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Notice, Pill, Row, Stats } from "@/components/app/kit";
 import { SettingsPanel } from "./SettingsPanel";
 
 const str = (d: Record<string, unknown>, k: string) =>
@@ -46,6 +49,114 @@ function MissingFiles() {
             v={fmtDate(f.uploadedAt)}
           />
         ))
+      )}
+    </KCard>
+  );
+}
+
+const size = (bytes: number) =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** Priority 1: the daily encrypted backup, the last restore test, and a copy to keep outside the server. */
+function Backups() {
+  const q = useBackups();
+  const a = useBackupActions();
+  const fail = (e: Error) => toast.error(e.message);
+  return (
+    <KCard
+      title="Backups"
+      bodyClass="px-5 divide-y divide-line"
+      right={
+        <>
+          <Btn
+            needs="system.backup"
+            size="sm"
+            variant="secondary"
+            loading={a.save.isPending}
+            onClick={() => a.save.mutate(undefined, { onError: fail })}
+          >
+            <Download size={14} />
+            Download
+          </Btn>
+          <Btn
+            needs="system.backup"
+            size="sm"
+            loading={a.run.isPending}
+            disabled={!q.data?.configured}
+            onClick={() =>
+              a.run.mutate(undefined, {
+                onSuccess: () => toast.success("Backup saved and checked"),
+                onError: fail,
+              })
+            }
+          >
+            Back up now
+          </Btn>
+        </>
+      }
+    >
+      {q.isPending ? (
+        <Loading rows={2} />
+      ) : q.isError ? (
+        <Empty title={q.error.message} />
+      ) : (
+        <>
+          {!q.data.configured && (
+            <div className="py-3">
+              <Notice tone="hold">
+                No backup storage is set on the server, so the daily backup can't run.
+              </Notice>
+            </div>
+          )}
+          <Row
+            k="Last good backup"
+            v={
+              q.data.lastGood ? (
+                <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                  {q.data.stale && <Pill tone="danger">Older than a day</Pill>}
+                  {fmtDate(q.data.lastGood.at)} · {size(q.data.lastGood.bytes)} ·{" "}
+                  {q.data.lastGood.documents.toLocaleString("en-IN")} records
+                </span>
+              ) : (
+                <Pill tone="danger">None</Pill>
+              )
+            }
+          />
+          <Row
+            k="Last restore test"
+            v={
+              q.data.lastRestoreTest ? (
+                <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                  <Pill tone={q.data.lastRestoreTest.ok ? "verified" : "danger"}>
+                    {q.data.lastRestoreTest.ok ? "Passed" : "Failed"}
+                  </Pill>
+                  {fmtDate(q.data.lastRestoreTest.at)}
+                </span>
+              ) : (
+                <Pill tone="danger">None</Pill>
+              )
+            }
+          />
+          {q.data.events.slice(0, 8).map((e) => {
+            const ok = e.detail["ok"] !== false;
+            const bytes = Number(e.detail["bytes"] ?? e.detail["sizeBytes"]);
+            return (
+              <Row
+                key={`${e.type}${e.at}`}
+                k={
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Pill tone={ok ? "neutral" : "danger"}>{e.type}</Pill>
+                    {bytes > 0 && size(bytes)}
+                    {str(e.detail, "error") ?? str(e.detail, "where")}
+                  </span>
+                }
+                v={fmtDate(e.at)}
+              />
+            );
+          })}
+        </>
       )}
     </KCard>
   );
@@ -103,28 +214,7 @@ export function SystemOverview() {
         )}
       </KCard>
 
-      <KCard title="Backups" bodyClass="px-5 divide-y divide-line">
-        {data.backups.length ? (
-          data.backups.map((b) => {
-            const bytes = Number(b.detail["sizeBytes"]);
-            return (
-              <Row
-                key={b._id}
-                k={
-                  <span className="flex items-center gap-2">
-                    <Pill tone={b.type === "restore" ? "hold" : "verified"}>{b.type}</Pill>
-                    {bytes > 0 && `${Math.round(bytes / 1024)} KB`}
-                    {str(b.detail, "status")}
-                  </span>
-                }
-                v={fmtDate(b.at)}
-              />
-            );
-          })
-        ) : (
-          <Empty title="No backups" />
-        )}
-      </KCard>
+      <Backups />
 
       <MissingFiles />
 

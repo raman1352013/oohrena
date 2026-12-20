@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SystemSettingItem } from "@oohrena/shared";
 import { api } from "./api";
 
-export function useSystemSettings() {
+export function useSystemSettings(enabled = true) {
   return useQuery({
     queryKey: ["admin", "settings"],
+    enabled,
     queryFn: () => api<SystemSettingItem[]>("/admin/settings"),
   });
 }
@@ -52,5 +53,20 @@ export function useRemoveUnknownSetting() {
     mutationFn: ({ key, reason }: { key: string; reason: string }) =>
       api(`/admin/settings/${encodeURIComponent(key)}`, { method: "DELETE", body: { reason } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "settings"] }),
+  });
+}
+
+/** A second person refuses a proposed change; the old value stays. */
+export function useRejectSetting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ key, reason }: { key: string; reason: string }) =>
+      api<SystemSettingItem>(`/admin/settings/${encodeURIComponent(key)}/reject`, {
+        body: { reason },
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin", "settings"] });
+      void qc.invalidateQueries({ queryKey: ["management"] });
+    },
   });
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ROLES } from "../roles.js";
+import { ROLES, isCentralRole, isCityBoundRole } from "../roles.js";
 import { REFERRAL_CODE_RE } from "../referral.js";
 import { SELECTABLE_VENDOR_CATEGORIES } from "../vendor.js";
 
@@ -129,6 +129,8 @@ export const clientProfileUpdate = z
 export const roleAssignInput = z.object({
   role: z.enum(ROLES),
   reason: trimmed(500),
+  /** Needed when the new role belongs to a city (City Manager, Field Executive). */
+  cityIds: z.array(z.string().trim().regex(/^CTY-\d{6}$/, "Choose a city from the list")).max(200).nullable().optional(),
 });
 
 /** POST /admin/users/:id/suspend — a reason is mandatory (MVP rule: suspend needs a reason). */
@@ -173,12 +175,39 @@ export const reauthInput = z.object({
   code: z.string().trim().optional(),
 });
 
-export const createStaffUserInput = z.object({
-  fullName: nameText(120),
-  email,
-  mobile,
-  role: z.enum(["admin", "finance", "growth_partner", "verifier", "ops", "auditor"]),
-});
+const cityIdText = z.string().trim().regex(/^CTY-\d{6}$/, "Choose a city from the list");
+/** The cities a staff account may work in; null = every city. */
+export const staffCityIds = z.array(cityIdText).max(200).refine((a) => new Set(a).size === a.length, "Remove duplicates").nullable();
+
+/** Roles an admin can create. Founder / Director accounts need the extra checks in the API. */
+export const CREATABLE_STAFF_ROLES = ["founder", "director", "admin", "city_manager", "field_executive", "ops", "verifier", "finance", "auditor", "growth_partner"] as const;
+export type CreatableStaffRole = (typeof CREATABLE_STAFF_ROLES)[number];
+
+/** Founder, Director and Admin always cover every city; City Manager and Field Executive need at least one. */
+export function staffCityProblem(role: string, cityIds: string[] | null | undefined): string | null {
+  if (isCityBoundRole(role) && !cityIds?.length) return "Choose at least one city for this role";
+  if ((isCentralRole(role) || role === "growth_partner") && cityIds) return "This role works across all cities";
+  if (cityIds && !cityIds.length) return "Choose at least one city, or all cities";
+  return null;
+}
+
+export const createStaffUserInput = z
+  .object({
+    fullName: nameText(120),
+    email,
+    mobile,
+    role: z.enum(CREATABLE_STAFF_ROLES),
+    cityIds: staffCityIds.optional(),
+  })
+  .superRefine((v, ctx) => {
+    const problem = staffCityProblem(v.role, v.cityIds);
+    if (problem) ctx.addIssue({ code: "custom", path: ["cityIds"], message: problem });
+  });
+
+
+/** PUT /admin/users/:id/cities — applies to the person's very next request. */
+export const staffCitiesInput = z.object({ cityIds: staffCityIds, reason: z.string().trim().min(3, "Give a reason").max(500) }).strict();
+export type StaffCitiesInput = z.infer<typeof staffCitiesInput>;
 
 export const forgotPasswordInput = z.object({
   email,

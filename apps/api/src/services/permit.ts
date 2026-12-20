@@ -24,6 +24,7 @@ import { Campaign, Issue } from "../models/execution.js";
 import { User } from "../models/foundation.js";
 import { notify, type Recipient } from "./notifications.js";
 import { getSetting } from "./settings.js";
+import { staffForListing } from "./city-scope.js";
 
 type PermitDoc = {
   _id: string; vendorId: string; required: boolean; permitNumber?: string | null; authority?: string | null;
@@ -110,10 +111,11 @@ export async function assertPermitValidToday(inventoryId: string, session?: Clie
   await assertPermitCovers(inventoryId, todayIST(), session);
 }
 
-export async function listPermits(state?: "expiring" | "expired") {
+/** `scope` filters by listing (`_id`) for staff limited to some cities. */
+export async function listPermits(state?: "expiring" | "expired", scope: Record<string, unknown> = {}) {
   const warn = await warnDays();
   const today = todayIST();
-  const rows = await AssetPermit.find({ required: true }).sort({ validTo: 1 }).limit(2000).lean<PermitDoc[]>();
+  const rows = await AssetPermit.find({ required: true, ...scope }).sort({ validTo: 1 }).limit(2000).lean<PermitDoc[]>();
   return rows
     .map((p) => permitView(p._id, p, warn, today))
     .filter((v) => (state ? v.state === state : v.state === "expiring" || v.state === "expired"));
@@ -123,10 +125,7 @@ async function vendorRecipients(vendorId: string): Promise<Recipient[]> {
   const users = await User.find({ orgId: vendorId, status: "active" }).select("_id email mobile").lean();
   return users.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
 }
-async function staffRecipients(): Promise<Recipient[]> {
-  const users = await User.find({ role: { $in: ["admin", "ops"] }, status: "active" }).select("_id email mobile").lean();
-  return users.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
-}
+const staffRecipients = (inventoryId: string): Promise<Recipient[]> => staffForListing(["admin", "ops"], inventoryId);
 
 /**
  * T-019 daily job: reminders at the configured days before expiry (vendor + Admin/Ops), then on expiry an
@@ -147,7 +146,7 @@ export async function runPermitExpiry(now = new Date()) {
       if (!due.length) continue;
       const claimed = await AssetPermit.updateOne({ _id: p._id, validTo: p.validTo, remindersSent: { $nin: due } }, { $addToSet: { remindersSent: { $each: due } } });
       if (!claimed.modifiedCount) continue;
-      await notify("permit.expiring", [...(await vendorRecipients(p.vendorId)), ...(await staffRecipients())], { ...ctxBase, daysLeft: left });
+      await notify("permit.expiring", [...(await vendorRecipients(p.vendorId)), ...(await staffRecipients(p._id))], { ...ctxBase, daysLeft: left });
       await audit(null, { action: "permit.reminder", entity: "inventory", entityId: p._id, after: { validTo: p.validTo, daysLeft: left, reminderDays: due }, userId: null, role: "system" });
       processed++;
       continue;
@@ -191,7 +190,7 @@ export async function runPermitExpiry(now = new Date()) {
       await audit(null, { action: "inventory.expired", entity: "inventory", entityId: p._id, before: { status: "approved" }, after: { status: "expired" }, reason: `Permit expired on ${p.validTo}`, userId: null, role: "system" }, session);
       return true;
     });
-    await notify("permit.expired", [...(await vendorRecipients(p.vendorId)), ...(await staffRecipients())], { ...ctxBase, issues: issueIds.length ? issueIds.join(", ") : "none" });
+    await notify("permit.expired", [...(await vendorRecipients(p.vendorId)), ...(await staffRecipients(p._id))], { ...ctxBase, issues: issueIds.length ? issueIds.join(", ") : "none" });
     await audit(null, { action: "permit.expired", entity: "inventory", entityId: p._id, after: { validTo: p.validTo, issues: issueIds, listingExpired }, userId: null, role: "system" });
     processed++;
   }

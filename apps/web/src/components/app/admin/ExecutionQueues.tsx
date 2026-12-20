@@ -14,6 +14,7 @@ import {
 import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { ProofTile } from "@/components/app/ProofMedia";
+import { useCan } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { IssueActions } from "@/components/app/Verification";
 import { UserName } from "@/components/app/admin/UserName";
@@ -100,6 +101,7 @@ export function ProofQueue() {
                 {p.note && <div className="text-mute">Vendor note: {p.note}</div>}
                 <div className="flex gap-2 pt-2">
                   <Btn
+                    needs="proofs.decide"
                     variant="secondary"
                     className="h-8 px-3 text-[12px]"
                     disabled={act.decide.isPending}
@@ -108,6 +110,7 @@ export function ProofQueue() {
                     Reject…
                   </Btn>
                   <Btn
+                    needs="proofs.decide"
                     variant="dark"
                     className="h-8 px-3 text-[12px]"
                     disabled={act.decide.isPending}
@@ -222,6 +225,7 @@ function InstallationQueue() {
             </div>
             <div className="flex gap-2">
               <Btn
+                needs="proofs.decide"
                 variant="secondary"
                 size="sm"
                 disabled={act.decideInstallation.isPending}
@@ -230,6 +234,7 @@ function InstallationQueue() {
                 Ask for correction…
               </Btn>
               <Btn
+                needs="proofs.decide"
                 variant="dark"
                 size="sm"
                 disabled={act.decideInstallation.isPending}
@@ -288,6 +293,7 @@ export function IssueTracker() {
 
 function IssueRow({ i }: { i: IssueView }) {
   const { updateIssue } = useAdminExecution();
+  const manage = useCan("issues.manage");
   const [f, setF] = useState({
     owner: i.owner ?? "",
     dueDate: i.dueDate ?? "",
@@ -334,7 +340,7 @@ function IssueRow({ i }: { i: IssueView }) {
         </Pill>
       </div>
       <p>{i.description}</p>
-      {i.status !== "resolved" && (
+      {i.status !== "resolved" && manage && (
         <IssueActions
           issueId={i.issueId}
           inventoryId={i.inventoryId ?? null}
@@ -343,7 +349,7 @@ function IssueRow({ i }: { i: IssueView }) {
       )}
       {i.status === "resolved" ? (
         <p className="text-verified text-[12px]">Resolved: {i.resolutionNote}</p>
-      ) : (
+      ) : !manage ? null : (
         <div className="grid sm:grid-cols-[1fr_150px_150px_auto] gap-2 items-start">
           <input
             className={cell}

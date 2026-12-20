@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
 import { ImageOff, Inbox, LoaderCircle, MapPin, type LucideIcon } from "lucide-react";
+import type { Permission } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useCan } from "@/lib/auth";
 import { usePilotCityNames } from "@/lib/cities-api";
 
 export function KCard({
@@ -102,7 +104,23 @@ export function btnClass({
   );
 }
 
-export function Btn({
+type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "dark" | "ghost" | "danger";
+  size?: "md" | "sm";
+  /** Shows a spinner and blocks clicks while a request is in flight. The width stays the same. */
+  loading?: boolean | undefined;
+};
+
+/** `needs`: the button is only there for people whose role has this permission. */
+export function Btn({ needs, ...p }: BtnProps & { needs?: Permission | undefined }) {
+  return needs ? <GatedBtn needs={needs} {...p} /> : <PlainBtn {...p} />;
+}
+
+function GatedBtn({ needs, ...p }: BtnProps & { needs: Permission }) {
+  return useCan(needs) ? <PlainBtn {...p} /> : null;
+}
+
+function PlainBtn({
   variant = "primary",
   size = "md",
   loading = false,
@@ -110,12 +128,7 @@ export function Btn({
   children,
   disabled,
   ...p
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "dark" | "ghost" | "danger";
-  size?: "md" | "sm";
-  /** Shows a spinner and blocks clicks while a request is in flight. The width stays the same. */
-  loading?: boolean | undefined;
-}) {
+}: BtnProps) {
   return (
     <button
       {...p}
@@ -200,7 +213,7 @@ export function Stats({ items }: { items: StatItem[] }) {
     <div
       className={cn(
         "grid grid-cols-2 gap-3",
-        COLS[items.length] ?? "sm:grid-cols-3 lg:grid-cols-6",
+        COLS[items.length] ?? "sm:grid-cols-3 xl:grid-cols-6",
       )}
     >
       {items.map((x) => {
@@ -241,6 +254,8 @@ export function Stats({ items }: { items: StatItem[] }) {
               <div
                 className={cn(
                   "text-2xl font-bold mt-0.5 tabular-nums tracking-tight animate-in fade-in duration-300",
+                  // A long amount (₹12,44,08,300) stays inside its card.
+                  typeof x.value === "string" && x.value.length > 9 && "text-lg leading-8",
                   x.tone && tone[x.tone],
                 )}
               >

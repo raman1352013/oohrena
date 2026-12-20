@@ -24,6 +24,7 @@ import { User, Vendor } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { MediaRate } from "../models/media-rate.js";
 import { registerApprovalSource } from "./approvals.js";
+import { writeHistory } from "./inventory.js";
 import { allOf, byListing, listingScope, type CityScope } from "./city-scope.js";
 import { getSetting } from "./settings.js";
 
@@ -134,6 +135,44 @@ export async function mediaRateView(l: Listing, forVendor: boolean): Promise<Med
   return (await shape([{ l, rate: (await loadRate(l._id)) ?? undefined }], forVendor))[0]!;
 }
 
+export type UsableRate = { version: number; negotiated: number; clientRate: number; validUntil: string };
+/** The approved rate in use today for each listing; a listing without one is missing from the map. */
+export async function currentMediaRates(inventoryIds: string[]): Promise<Map<string, UsableRate>> {
+  const [listings, rates] = await Promise.all([
+    Inventory.find({ _id: { $in: inventoryIds } }).select("pricingUnit").lean(),
+    MediaRate.find({ _id: { $in: inventoryIds } }).lean(),
+  ]);
+  const unit = new Map(listings.map((l) => [l._id, l.pricingUnit as PricingUnit]));
+  const today = todayIST();
+  const out = new Map<string, UsableRate>();
+  for (const r of rates) {
+    const on = unit.has(r._id) ? mediaRateOn(dated(r.versions), today, unit.get(r._id)!) : null;
+    const v = on && r.versions.find((x) => x.version === on.version);
+    if (v && v.negotiated != null && v.clientRate != null) out.set(r._id, { version: v.version, negotiated: v.negotiated, clientRate: v.clientRate, validUntil: v.validUntil });
+  }
+  return out;
+}
+
+/**
+ * The marketplace shows the client rate in use, so clients see the price they will be quoted. Runs after an approval and
+ * once an hour for rates that start later. A listing without a rate in use keeps its price.
+ */
+export async function runMediaRateSync(only?: string[], by = "system") {
+  const ids = only ?? (await MediaRate.distinct("_id", { "versions.status": "approved" }));
+  const rates = await currentMediaRates(ids as string[]);
+  const listings = await Inventory.find({ _id: { $in: [...rates.keys()] }, indicativePrice: { $ne: null } }).select("indicativePrice version").lean();
+  let processedCount = 0;
+  for (const l of listings) {
+    const price = rates.get(l._id)!.clientRate;
+    if (l.indicativePrice === price) continue;
+    const done = await Inventory.updateOne({ _id: l._id, indicativePrice: l.indicativePrice }, { $set: { indicativePrice: price } });
+    if (!done.modifiedCount) continue;
+    await writeHistory(l._id, [{ field: "indicativePrice", old: l.indicativePrice, new: price }], by, l.version ?? 1);
+    processedCount++;
+  }
+  return { processedCount };
+}
+
 /** Compare-and-set on the latest version; 409 if somebody else changed it first. */
 async function updateLatest(rate: RateDoc, expected: string, update: Record<string, unknown>) {
   const idx = rate.versions.length - 1;
@@ -219,6 +258,7 @@ export async function decideMediaRate(req: Request, l: Listing, input: RateDecis
     action: `media_rate.${status}`, entity: "media_rate", entityId: l._id, before: { version: v.version, status: "pending_approval" },
     after: { version: v.version, status, vendorRate: v.vendorRate, negotiated: v.negotiated, clientRate: v.clientRate, validFrom: v.validFrom, validUntil: v.validUntil }, ...(input.reason ? { reason: input.reason } : {}),
   });
+  if (approve) await runMediaRateSync([l._id], req.user!.userId);
 }
 
 registerApprovalSource({

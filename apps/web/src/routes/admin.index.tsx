@@ -46,6 +46,7 @@ import {
   RateCardsAdmin,
   ServiceCatalogueAdmin,
 } from "@/components/app/admin/PartnerNetworkAdmin";
+import { MediaRates } from "@/components/app/media/MediaRates";
 import { CampaignBoard } from "@/components/app/admin/CampaignBoard";
 import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 import { VerifierConsole } from "@/components/app/admin/VerifierConsole";
@@ -87,7 +88,8 @@ const TITLES = {
   partners: "Official Partners",
   work: "Service Work Orders",
   catalogue: "Service Catalogue",
-  rates: "Rate Cards",
+  "media-rates": "Media Rates",
+  rates: "Partner Rates",
   ownership: "Site Ownership",
   employees: "Employees",
   users: "Users",
@@ -241,6 +243,7 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
       {tab === "partners" && <PartnerReview />}
       {tab === "work" && <ServiceWorkOrders />}
       {tab === "catalogue" && <ServiceCatalogueAdmin />}
+      {tab === "media-rates" && <MediaRates />}
       {tab === "rates" && <RateCardsAdmin />}
       {tab === "ownership" && <OwnershipAdmin />}
       {tab === "system" && <SystemOverview />}

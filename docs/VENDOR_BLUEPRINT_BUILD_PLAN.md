@@ -58,6 +58,7 @@ These conflict with `AGENTS.md` / the MVP document. Product owner must decide; w
 | D34 | Changing a role's permissions on screen | Mandate UAT-AC-03: Admin changes a role permission and it is logged | Permissions are in the code (`roles.ts`) and reviewed with it; Admin changes who has which role | Keep in code for the pilot: a wrong click can't open KYC or finance |
 | D35 | An Admin without KYC, finance and security rights | Mandate 3.4 and UAT-AC-02 expect an ordinary Admin who can't open them | One Admin role opens KYC documents and the audit log | Use Operations for ordinary administrators; add a separate role only with Founder decision D-11 |
 | D36 | Load test thresholds (OD-12) | To be measurable and approved before testing; no numbers given | None | Pilot: 25 people at once, 95 % of list pages under 2 s, no failed uploads |
+| D37 | Which day a media rate must be valid on | Scope Clarification Module 08: only approved rates "within their validity" can be used in quotations; it doesn't say whether that means the day of the quote or the campaign dates | Built: valid on the day the quote is saved and sent; a sent quote keeps its price | Keep: the validity is the price offer, like on a printed rate card |
 
 ---
 

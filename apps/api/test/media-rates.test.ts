@@ -4,6 +4,7 @@ import { todayIST, type ApprovalItem, type MediaRateItem, type MediaRateList } f
 import { AuditLog } from "../src/models/audit-log.js";
 import { Inventory } from "../src/models/inventory.js";
 import { MediaRate } from "../src/models/media-rate.js";
+import { runMediaRateSync } from "../src/services/media-rates.js";
 import { approvedVendor, dayPlus, liveListing } from "./fixtures.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
@@ -29,6 +30,7 @@ describe("media rates per listing (acceptance 7)", () => {
     vB = await approvedVendor(app, admin);
     inv = await liveListing(app, vA.token, admin);
     inv2 = await liveListing(app, vA.token, admin);
+    await MediaRate.deleteMany({}); // the fixture gives every live listing a rate; here it goes through the real steps
   });
   afterAll(stopTestDb);
 
@@ -96,7 +98,11 @@ describe("media rates per listing (acceptance 7)", () => {
     expect(now.currentVersion).toBe(2);
     expect(now.versions.map((v) => [v.state, v.clientRate])).toEqual([["superseded", 50000], ["current", 65000]]);
     // The listing itself is untouched (VBCC is not re-shaped).
-    expect(await Inventory.findById(inv).lean()).toMatchObject({ rate: 40000, status: "approved" });
+    expect(await Inventory.findById(inv).lean()).toMatchObject({ rate: 40000, status: "approved", indicativePrice: 50000 });
+    // The marketplace price follows once the new rate has started.
+    expect(await runMediaRateSync()).toEqual({ processedCount: 1 });
+    expect(await Inventory.findById(inv).lean()).toMatchObject({ rate: 40000, indicativePrice: 65000 });
+    expect(await runMediaRateSync()).toEqual({ processedCount: 0 });
   });
 
   it("a rejected version keeps its reason and changes nothing in use", async () => {

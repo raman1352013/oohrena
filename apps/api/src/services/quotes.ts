@@ -16,6 +16,7 @@ import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { OfficialPartnerApplication } from "../models/official-partner.js";
 import { RateCard, ServiceItem } from "../models/partner-network.js";
+import { currentMediaRates } from "./media-rates.js";
 import { placeHold, releaseHoldIds } from "./availability.js";
 import { notify } from "./notifications.js";
 import { getSetting } from "./settings.js";
@@ -23,7 +24,7 @@ import { getSetting } from "./settings.js";
 type ItemIn = z.infer<typeof quoteItemInput>;
 export type QuoteDoc = {
   _id: string; quoteNo: string; version: number; leadId: string; clientId?: string | null; status: string; validUntil: Date;
-  items: { inventoryId: string; vendorId: string; title: string; category: string; city: string; pricingUnit: string; from: Date; to: Date; qty: number; rate: number; billableUnits: number; production: number; installation: number; media: number; lineTotal: number; vendorCost: number; description?: string | null }[];
+  items: { inventoryId: string; vendorId: string; title: string; category: string; city: string; pricingUnit: string; from: Date; to: Date; qty: number; rate: number; mediaRateVersion?: number | null; billableUnits: number; production: number; installation: number; media: number; lineTotal: number; vendorCost: number; description?: string | null }[];
   services?: QuoteServiceLine[];
   mediaTotal: number; productionTotal: number; installationTotal: number; servicesTotal?: number; subtotal: number; serviceFeePct: number; serviceFee: number; taxable: number; cgst: number; sgst: number; gst: number; total: number;
   currency: string; terms?: string | null; holdIds: string[]; releasedAt?: Date | null; decision?: string | null; decisionComment?: string | null; decidedAt?: Date | null; createdAt: Date; updatedAt: Date;
@@ -62,7 +63,7 @@ export function quoteView(q: QuoteDoc, audience: "admin" | "client") {
       inventoryId: i.inventoryId, title: i.title, category: i.category, city: i.city, pricingUnit: i.pricingUnit,
       from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty, rate: i.rate, billableUnits: i.billableUnits,
       media: i.media, production: i.production, installation: i.installation, lineTotal: i.lineTotal, description: i.description ?? null,
-      ...(audience === "admin" ? { vendorId: i.vendorId, vendorCost: i.vendorCost } : {}),
+      ...(audience === "admin" ? { vendorId: i.vendorId, vendorCost: i.vendorCost, mediaRateVersion: i.mediaRateVersion ?? null } : {}),
     })),
     services: (q.services ?? []).map((l) => serviceLineView(l, audience)),
     mediaTotal: q.mediaTotal, productionTotal: q.productionTotal, installationTotal: q.installationTotal, servicesTotal: q.servicesTotal ?? 0, subtotal: q.subtotal,
@@ -73,10 +74,6 @@ export function quoteView(q: QuoteDoc, audience: "admin" | "client") {
   };
 }
 
-/**
- * Prices each line server-side from the listing (client-sent totals are never used):
- * the item must be approved + VERIFIED, its vendor KYC-approved and assigned to this lead.
- */
 /**
  * P-5: prices service lines from each partner's CURRENT approved rate version (never from the request).
  * The partner application must still be approved/active and the service still in the catalogue.
@@ -119,10 +116,24 @@ async function staleServiceLines(q: Pick<QuoteDoc, "services">) {
     .map((l) => `${l.itemName}: rate v${l.rateVersion} is no longer the approved version`);
 }
 
+/** Media lines whose stored rate version is no longer the one in use. */
+async function staleMediaLines(q: Pick<QuoteDoc, "items">) {
+  const inUse = await currentMediaRates(q.items.map((i) => i.inventoryId));
+  return q.items
+    .filter((i) => inUse.get(i.inventoryId)?.version !== i.mediaRateVersion)
+    .map((i) => `${i.title}: ${i.mediaRateVersion ? `media rate v${i.mediaRateVersion} is no longer in use` : "priced before media rates were approved"}`);
+}
+
+/**
+ * Prices each line server-side (client-sent totals are never used): the item must be approved + VERIFIED, its vendor
+ * KYC-approved and assigned to this lead, and the listing needs an approved media rate in use today. A rate or vendor
+ * cost typed by hand is refused unless it is the approved one, so nobody goes around the second person's approval.
+ */
 async function priceItems(leadId: string, items: ItemIn[], serviceFeePct: number, services: QuoteServiceInput[] = []) {
   const inv = await Inventory.find({ _id: { $in: items.map((i) => i.inventoryId) } }).lean<InventoryDoc[]>();
   const assigned = new Set((await LeadAssignment.find({ leadId, status: "active" }).lean()).map((a) => a.vendorId));
   const vendors = await Vendor.find({ _id: { $in: inv.map((i) => i.vendorId) } }).select("_id kycStatus").lean();
+  const mediaRates = await currentMediaRates(inv.map((i) => i._id));
   const problems: string[] = [];
   const lines = items.map((it) => {
     const l = inv.find((x) => x._id === it.inventoryId);
@@ -132,13 +143,17 @@ async function priceItems(leadId: string, items: ItemIn[], serviceFeePct: number
     if (!assigned.has(l.vendorId)) problems.push(`${it.inventoryId}: assign vendor ${l.vendorId} to this lead first`);
     const unit = l.pricingUnit as PricingUnit;
     const billableUnits = it.billableUnits ?? defaultBillableUnits(unit, it.from, it.to, l.attributes as Record<string, unknown>);
-    const rate = it.rate ?? l.indicativePrice ?? 0;
-    if (!(rate > 0)) problems.push(`${it.inventoryId}: enter a client rate`);
+    const approved = mediaRates.get(l._id);
+    if (!approved) { problems.push(`${it.inventoryId}: no approved media rate is in use today`); return null; }
+    const rate = approved.clientRate;
+    const vendorCost = Math.round(approved.negotiated * it.qty * billableUnits);
+    if (it.rate !== undefined && it.rate !== rate) problems.push(`${it.inventoryId}: the approved client rate is ₹${rate}; a different rate needs a new version in Media Rates`);
+    if (it.vendorCost !== undefined && it.vendorCost !== vendorCost) problems.push(`${it.inventoryId}: the vendor cost at the approved rate is ₹${vendorCost}`);
     return {
       inventoryId: l._id, vendorId: l.vendorId, title: l.title, category: l.category, city: l.city, pricingUnit: unit,
-      from: new Date(toDay(it.from)), to: new Date(toDay(it.to)), qty: it.qty, rate, billableUnits,
+      from: new Date(toDay(it.from)), to: new Date(toDay(it.to)), qty: it.qty, rate, mediaRateVersion: approved.version, billableUnits,
       production: it.production, installation: it.installation,
-      vendorCost: it.vendorCost ?? Math.round(l.rate * it.qty * billableUnits), description: it.description ?? null,
+      vendorCost, description: it.description ?? null,
     };
   });
   const svc = await priceServices(services, new Set(items.map((i) => i.inventoryId)));
@@ -183,7 +198,7 @@ export async function updateDraft(req: Request, id: string, patch: { validUntil?
   if (!q) throw notFound("Quote not found");
   if (q.status !== "draft") throw new AppError(409, "CONFLICT", `Only drafts can be edited — this version is ${effectiveStatus(q)}. Create a revision instead.`);
   if (patch.validUntil) checkValidity(patch.validUntil);
-  const items: ItemIn[] = patch.items ?? q.items.map((i) => ({ inventoryId: i.inventoryId, from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty, rate: i.rate, billableUnits: i.billableUnits, production: i.production, installation: i.installation, vendorCost: i.vendorCost, ...(i.description ? { description: i.description } : {}) }));
+  const items: ItemIn[] = patch.items ?? q.items.map((i) => ({ inventoryId: i.inventoryId, from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty, billableUnits: i.billableUnits, production: i.production, installation: i.installation, ...(i.description ? { description: i.description } : {}) }));
   const priced = await priceItems(q.leadId, items, patch.serviceFeePct ?? q.serviceFeePct, patch.services ?? serviceInputsOf(q));
   const set: Record<string, unknown> = { ...priced };
   if (patch.validUntil) set.validUntil = new Date(toDay(patch.validUntil));
@@ -200,8 +215,10 @@ export async function releaseQuote(req: Request, cfg: Parameters<typeof placeHol
   if (q.status !== "draft") throw new AppError(409, "INVALID_TRANSITION", `Only a draft can be released (this one is ${effectiveStatus(q)})`);
   if (toDay(fromDay(q.validUntil.getTime())) < toDay(todayIST())) throw new AppError(409, "CONFLICT", "Validity date has passed — update it before releasing");
   // Re-price at release so nothing stale (listing withdrawn, vendor suspended, assignment removed) reaches the client.
-  await priceItems(q.leadId, q.items.map((i) => ({ inventoryId: i.inventoryId, from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty, rate: i.rate, billableUnits: i.billableUnits, production: i.production, installation: i.installation, vendorCost: i.vendorCost })), q.serviceFeePct, serviceInputsOf(q));
-  // The client gets exactly the rate versions stored on the draft; if a partner rate changed since, the draft is saved again first.
+  await priceItems(q.leadId, q.items.map((i) => ({ inventoryId: i.inventoryId, from: fromDay(i.from.getTime()), to: fromDay(i.to.getTime()), qty: i.qty, billableUnits: i.billableUnits, production: i.production, installation: i.installation })), q.serviceFeePct, serviceInputsOf(q));
+  // The client gets exactly the rate versions stored on the draft; if a rate changed since, the draft is saved again first.
+  const staleMedia = await staleMediaLines(q);
+  if (staleMedia.length) throw new AppError(409, "CONFLICT", "A media rate changed since this draft was priced. Save the draft again to use the new rate.", { problems: staleMedia });
   const stale = await staleServiceLines(q);
   if (stale.length) throw new AppError(409, "CONFLICT", "A partner rate changed since this draft was priced. Save the draft again to use the new rate.", { problems: stale });
   // Older versions' holds give way to this version's holds.

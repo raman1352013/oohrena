@@ -115,6 +115,13 @@ const DEFAULT_TEMPLATES: Array<{
       body: "Work order {{workOrderId}} has been issued for booking {{bookingId}}. Instructions: {{instructions}}.",
     },
     {
+      templateId: "TPL-AGREEMENT-ISSUED-EMAIL",
+      event: "agreement.issued",
+      channel: "email",
+      subject: "Agreement {{agreementId}} is ready for you",
+      body: "OOHRENA has sent you agreement {{agreementId}}, from {{effectiveFrom}} until {{expiresOn}}. Read and accept it in your workspace under Agreement.",
+    },
+    {
       templateId: "TPL-HOLD-REQUESTED-EMAIL",
       event: "hold.requested",
       channel: "email",

@@ -43,6 +43,8 @@ export const ID_FORMATS = {
   DRP: { yearly: true, pad: 6 }, // DRP-2026-000001 (daily report)
   SLD: { yearly: true, pad: 6 }, // SLD-2026-000001 (sales lead: media owner or advertiser to win; a client inquiry is LD-)
   APT: { yearly: true, pad: 6 }, // APT-2026-000001 (appointment or field visit)
+  AGT: { yearly: false, pad: 6 }, // AGT-000001 (agreement text, one per version)
+  AGR: { yearly: true, pad: 6 }, // AGR-2026-000001 (agreement with a vendor)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

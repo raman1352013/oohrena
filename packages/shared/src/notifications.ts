@@ -39,6 +39,7 @@ export const NOTIFICATION_EVENTS = [
   "task.returned",
   "task.escalated",
   "crm.assigned",
+  "agreement.issued",
   "vendor.invited",
   "user.invited",
   "user.password_reset",

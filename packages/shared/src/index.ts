@@ -22,6 +22,7 @@ export * from "./official-partner";
 export * from "./partner-network";
 export * from "./media-rate";
 export * from "./campaign-stages";
+export * from "./agreements";
 export * from "./service-work-order";
 export * from "./all-clear";
 export * from "./monitoring";

@@ -11,7 +11,7 @@ import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { AreaField, problemsOf } from "@/components/app/fields";
 import { Btn, Empty, KCard, Loading, Notice, Pill, Stats } from "@/components/app/kit";
 import { ApiError } from "@/lib/api";
-import { useSession } from "@/lib/auth";
+import { useCan, useSession } from "@/lib/auth";
 import { fmtDate, fmtDay } from "@/lib/format";
 import { useDailyReports, useMyDailyReport, useSendDailyReport } from "@/lib/tasks-api";
 
@@ -102,8 +102,9 @@ function MyReport() {
 function TeamReports() {
   const [day, setDay] = useState(todayIST());
   const q = useDailyReports(day);
+  const all = useCan("dailyreports.read");
   // Only a manager has a team; for everybody else there is nothing to show.
-  if (q.error instanceof ApiError && q.error.status === 403) return null;
+  if (!all && (q.isPending || (q.error instanceof ApiError && q.error.status === 403))) return null;
   const items = q.data?.items ?? [];
   const sent = items.filter((r) => r.reportId).length;
   const columns: ColumnDef<DailyReportItem>[] = [

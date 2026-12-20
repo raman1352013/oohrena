@@ -112,6 +112,8 @@ export const useDailyReports = (day: string) =>
   useQuery({
     queryKey: [...REPORTS, day],
     queryFn: () => api<{ day: string; items: DailyReportItem[] }>(`/daily-reports?day=${day}`),
+    // 403 = this person has no team; asking again changes nothing.
+    retry: false,
   });
 export function useSendDailyReport() {
   const qc = useQueryClient();

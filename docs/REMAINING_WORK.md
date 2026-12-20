@@ -19,8 +19,32 @@ Plan: `docs/MVP_PRIORITY_PLAN_20DEC.md`.
 - [x] **P2 Employee master** (departments, designations, reporting line, exit with handover) — `employees.test.ts`
 - [x] **P2 Tasks and daily reports** (assign → accept → submit → independent review, evidence, escalation) — `tasks.test.ts`
 - [x] **P2 Sales CRM** (media owner / advertiser leads, follow-ups, visits, consent, conversion, report) — `crm.test.ts`
-- [ ] P3 Media rate cards, planning stage, advance payment control, proof rules
-- [ ] P4 Test evidence, UAT, security review, CA sign-off, management sign-off
+
+Next pieces, in order. One small branch each, pushed as soon as it typechecks (owner, 20 Dec 2026). Full test runs come later; until then only the tests of the changed part.
+
+Can be built now:
+
+- [ ] **P3-1 Media rates, API** — vendor, negotiated and client rate per listing, validity, second-person approval, history
+- [ ] **P3-2 Media rates, screens** — vendor and Admin
+- [ ] **P3-3 Quotes use only an approved rate inside its validity**
+- [ ] **P3-4 Campaign stages, API** — one Campaign ID from the inquiry on, Inquiry → … → Completion in order, with person and time
+- [ ] **P3-5 Campaign stages, screens**
+- [ ] **P3-6 Proof rules** — approved minimums can't be set lower; nobody approves their own evidence
+- [ ] **Docs G-11 / G-12** — full API inventory, schema and ERD
+- [ ] **P4-1 Test evidence report** — made from a real test run, per module and acceptance item
+- [ ] **P4-2 UAT script** for the Orai team
+- [ ] **P4-3 Security review** — findings, fixes, retest
+- [ ] **P4-4 Acceptance register** 1–16, left blank for management
+
+Wait for the owner:
+
+- [ ] **P3-7 Advance before booking** — D15
+- [ ] **P3-8 Cancellation stages** — D16 (names of the six stages)
+- [ ] **P3-9 Monitoring switched on by itself** — C-04 (triggers and the ₹ threshold)
+- [ ] **P4-5 Production finance switch** — D17
+- [ ] Confirm D19–D31 (D29 consent text before live use)
+
+Only people can close: UAT by Orai users, CA letter, management sign-off, real field proof and one real campaign, backup bucket, email / SMS provider, live data clean-up.
 
 ## Master + Completion Blueprints (Dec 2026)
 

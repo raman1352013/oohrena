@@ -17,6 +17,7 @@ import { ServiceWorkOrder } from "../models/service-work-order.js";
 import { assertNeverUsed } from "./evidence.js";
 import { gpsFor } from "./installation-proof.js";
 import { allOf, byBooking, cityScopeOf } from "./city-scope.js";
+import { assertNotOwn } from "./own-work.js";
 
 type Upload = Express.Multer.File;
 const findLean = (id: string) => MonitoringInspection.findById(id).lean();
@@ -131,6 +132,7 @@ export async function decideInspection(cfg: Config, req: Request, id: string, in
   const to: MonitoringStatus = input.decision === "verify" ? "verified" : "rejected";
   if (!MONITORING_TRANSITIONS[d.status as MonitoringStatus].includes(to)) throw new AppError(409, "INVALID_TRANSITION", `Can't ${input.decision} an inspection that is ${d.status}`);
   const latest = d.submissions[d.submissions.length - 1]!;
+  assertNotOwn(req, latest.by);
   if (to === "verified" && (latest.flags ?? []).length > 0 && !(input.reason && input.reason.length >= 5)) {
     throw badRequest("This report has a GPS flag; give a reason to verify it", { fieldErrors: { reason: ["Required"] } });
   }

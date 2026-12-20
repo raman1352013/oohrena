@@ -16,6 +16,7 @@ import { Campaign, ExecutionUpdate, Issue, Proof, ProofSchedule } from "../model
 import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
 import { campaignIdFor } from "./campaign-stages.js";
+import { assertNotOwn } from "./own-work.js";
 import { syncPayables } from "./finance.js";
 import { notify } from "./notifications.js";
 import { assertFreshEvidence, gpsFor } from "./installation-proof.js";
@@ -161,6 +162,7 @@ export async function decideProof(req: Request, id: string, decision: "verify" |
   const p = await Proof.findById(id).lean();
   if (!p) throw notFound("Proof not found");
   if (p.status !== "uploaded") throw new AppError(409, "INVALID_TRANSITION", `This proof is already ${p.status}`);
+  assertNotOwn(req, p.uploadedBy);
   if (p.submissionId) throw new AppError(409, "CONFLICT", `This photo is part of installation proof ${p.submissionId}; decide the whole set`);
   const status = decision === "verify" ? "verified" : "rejected";
   await Proof.updateOne({ _id: id, status: "uploaded" }, { $set: { status, verifiedBy: req.user!.userId, decidedAt: new Date(), rejectReason: decision === "reject" ? reason : null } });

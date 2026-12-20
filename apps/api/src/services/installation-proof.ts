@@ -20,6 +20,7 @@ import { syncPayables } from "./finance.js";
 import { haversineM, loadWorkOrderFor, markLiveOnInstallation } from "./execution.js";
 import { notify } from "./notifications.js";
 import { getSetting } from "./settings.js";
+import { assertNotOwn } from "./own-work.js";
 
 type Upload = Express.Multer.File;
 type Flag = { code: ProofFlag; detail: string | null; refProofId: string | null };
@@ -155,6 +156,7 @@ export async function decideInstallationProof(req: Request, submissionId: string
   const proofs = await Proof.find({ submissionId }).lean();
   if (!proofs.length) throw notFound("Installation proof not found");
   if (proofs.some((p) => p.status !== "uploaded")) throw new AppError(409, "INVALID_TRANSITION", "This installation proof is already decided");
+  for (const p of proofs) assertNotOwn(req, p.uploadedBy);
   const flagged = proofs.some((p) => (p.flags ?? []).length > 0);
   if (decision === "approve" && flagged && !(reason && reason.length >= 3)) {
     throw badRequest("This proof has flags; give a reason to approve it", { fieldErrors: { reason: ["Required when approving flagged proof"] } });

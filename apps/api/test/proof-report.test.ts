@@ -7,7 +7,7 @@ import { AuditLog } from "../src/models/audit-log.js";
 import { AllClear } from "../src/models/all-clear.js";
 import { ProofReport } from "../src/models/proof-report.js";
 import { approveInstallation, approvedVendor, bookedWorkOrder, installationProof, png } from "./fixtures.js";
-import { setPhotoMinimums, bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-f2-"));
 const { app, cfg } = testApp({ UPLOAD_DIR: uploadDir });
@@ -27,7 +27,7 @@ const accept = (id: string, token: string, body: Record<string, unknown>) => req
 /** One site taken through Layer 1 and Layer 2; optionally finally verified. */
 async function campaign(verify: boolean) {
   const x = await bookedWorkOrder(app, admin, vendor);
-  const ins = await installationProof(app, vendor.token, x.woId, x.inv, {}, { before: 1, after: 1 });
+  const ins = await installationProof(app, vendor.token, x.woId, x.inv);
   await approveInstallation(app, admin, ins.body.data.submissionId);
   const alc = (await AllClear.findOne({ workOrderId: x.woId }).lean())!;
   let r = request(app).post(`/api/v1/all-clears/${alc._id}/submit`).set(bearer(vendor.token));
@@ -40,7 +40,6 @@ async function campaign(verify: boolean) {
 
 beforeAll(async () => {
   await startTestDb();
-  await setPhotoMinimums(1, 1);
   admin = (await createStaff(app, cfg, "admin")).token;
   ops = (await createStaff(app, cfg, "ops")).token;
   vendor = await approvedVendor(app, admin);
@@ -59,7 +58,7 @@ describe("F-2 Campaign Completion & Digital Proof Report", () => {
     expect(r.body.data.reportId).toMatch(/^PRR-\d{4}-\d{6}$/);
     const snap = (await ProofReport.findById(r.body.data.reportId).lean())!.snapshot as { blockers: string[]; sites: { layer1: { status: string; afterPhotos: number }; layer2: { status: string } }[] };
     expect(snap.blockers).toEqual(["Admin final verification pending"]);
-    expect(snap.sites[0]).toMatchObject({ layer1: { status: "approved", afterPhotos: 1 }, layer2: { status: "verified" } });
+    expect(snap.sites[0]).toMatchObject({ layer1: { status: "approved", afterPhotos: 3 }, layer2: { status: "verified" } });
     const file = await pdf(r.body.data.reportId);
     expect(file.status).toBe(200);
     expect((file.body as Buffer).subarray(0, 4).toString()).toBe("%PDF");

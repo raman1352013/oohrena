@@ -36,6 +36,8 @@ export type ApprovalSource = { permission: Permission; load: (s: CityScope, req:
 
 const LIMIT = 300;
 type Filter = Record<string, unknown>;
+/** The sender of the latest report; they can't decide it themselves. */
+const sentBy = (s: { by: string }[]) => ({ requestedBy: s[s.length - 1]?.by ?? null, notBy: [s[s.length - 1]?.by] });
 const when = (d: unknown) => (d instanceof Date ? d : new Date());
 
 const SOURCES: ApprovalSource[] = [
@@ -50,7 +52,7 @@ const SOURCES: ApprovalSource[] = [
     permission: "inventory.decide",
     load: async (s) =>
       (await Inventory.find(allOf({ status: "pending" }, listingScope(s))).sort({ submittedAt: 1 }).limit(LIMIT).select("title cityId createdBy submittedAt updatedAt").lean()).map((i) => ({
-        type: "listing", typeLabel: "Media listing", id: i._id, title: i.title, cityIds: [i.cityId], requestedBy: i.createdBy, requestedAt: when(i.submittedAt ?? i.updatedAt), permission: "inventory.decide", tab: "verify",
+        type: "listing", typeLabel: "Media listing", id: i._id, title: i.title, cityIds: [i.cityId], requestedBy: i.createdBy, notBy: [i.createdBy], requestedAt: when(i.submittedAt ?? i.updatedAt), permission: "inventory.decide", tab: "verify",
       })),
   },
   {
@@ -59,7 +61,7 @@ const SOURCES: ApprovalSource[] = [
       const rows = await AssetOwnership.find(allOf({ status: "declared" }, await byListing(s, "_id")) as never).sort({ updatedAt: 1 }).limit(LIMIT).lean();
       const inv = new Map((await Inventory.find({ _id: { $in: rows.map((o) => o._id) } }).select("title cityId").lean()).map((i) => [i._id, i]));
       return rows.filter((o) => inv.has(o._id)).map((o) => ({
-        type: "ownership", typeLabel: "Site ownership", id: o._id, title: inv.get(o._id)!.title, cityIds: [inv.get(o._id)!.cityId], requestedBy: o.declaredBy, requestedAt: when((o as { updatedAt?: Date }).updatedAt), permission: "ownership.verify", tab: "ownership",
+        type: "ownership", typeLabel: "Site ownership", id: o._id, title: inv.get(o._id)!.title, cityIds: [inv.get(o._id)!.cityId], requestedBy: o.declaredBy, notBy: [o.declaredBy], requestedAt: when((o as { updatedAt?: Date }).updatedAt), permission: "ownership.verify", tab: "ownership",
       }));
     },
   },
@@ -69,7 +71,7 @@ const SOURCES: ApprovalSource[] = [
       const rows = await OfficialPartnerApplication.find(allOf({ status: { $in: ["submitted", "under_review"] } }, await byVendor(s)) as never).sort({ submittedAt: 1 }).limit(LIMIT).lean();
       const names = await vendorNames(rows.map((a) => a.vendorId));
       return rows.map((a) => ({
-        type: "partner_application", typeLabel: "Official Partner", id: a._id, title: names.get(a.vendorId)?.legalName ?? a.vendorId, detail: a.category as string, cityIds: [names.get(a.vendorId)?.cityId], requestedBy: a.createdBy, requestedAt: when(a.submittedAt ?? (a as { createdAt?: Date }).createdAt), permission: "partners.review", tab: "partners",
+        type: "partner_application", typeLabel: "Official Partner", id: a._id, title: names.get(a.vendorId)?.legalName ?? a.vendorId, detail: a.category as string, cityIds: [names.get(a.vendorId)?.cityId], requestedBy: a.createdBy, notBy: [a.createdBy], requestedAt: when(a.submittedAt ?? (a as { createdAt?: Date }).createdAt), permission: "partners.review", tab: "partners",
       }));
     },
   },
@@ -111,7 +113,7 @@ const SOURCES: ApprovalSource[] = [
     load: async (s) => {
       const rows = await AllClear.find(allOf({ status: "submitted" }, await byBooking(s)) as never).sort({ updatedAt: 1 }).limit(LIMIT).lean();
       const inv = new Map((await Inventory.find({ _id: { $in: rows.map((a) => a.inventoryId) } }).select("title cityId").lean()).map((i) => [i._id, i]));
-      return rows.map((a) => ({ type: "all_clear", typeLabel: "All Clear", id: a._id, title: inv.get(a.inventoryId)?.title ?? a.inventoryId, cityIds: [inv.get(a.inventoryId)?.cityId], requestedBy: null, requestedAt: when((a as { updatedAt?: Date }).updatedAt), permission: "allclear.decide" as const, tab: "allclear" }));
+      return rows.map((a) => ({ type: "all_clear", typeLabel: "All Clear", id: a._id, title: inv.get(a.inventoryId)?.title ?? a.inventoryId, cityIds: [inv.get(a.inventoryId)?.cityId], ...sentBy(a.submissions), requestedAt: when((a as { updatedAt?: Date }).updatedAt), permission: "allclear.decide" as const, tab: "allclear" }));
     },
   },
   {
@@ -119,7 +121,7 @@ const SOURCES: ApprovalSource[] = [
     load: async (s) => {
       const rows = await MonitoringInspection.find(allOf({ status: "submitted" }, await byBooking(s)) as never).sort({ createdAt: 1 }).limit(LIMIT).lean();
       const inv = new Map((await Inventory.find({ _id: { $in: rows.map((a) => a.inventoryId) } }).select("title cityId").lean()).map((i) => [i._id, i]));
-      return rows.map((a) => ({ type: "monitoring", typeLabel: "Monitoring report", id: a._id, title: inv.get(a.inventoryId)?.title ?? a.inventoryId, cityIds: [inv.get(a.inventoryId)?.cityId], requestedBy: null, requestedAt: when((a as { createdAt?: Date }).createdAt), permission: "monitoring.decide" as const, tab: "monitoring" }));
+      return rows.map((a) => ({ type: "monitoring", typeLabel: "Monitoring report", id: a._id, title: inv.get(a.inventoryId)?.title ?? a.inventoryId, cityIds: [inv.get(a.inventoryId)?.cityId], ...sentBy(a.submissions), requestedAt: when((a as { createdAt?: Date }).createdAt), permission: "monitoring.decide" as const, tab: "monitoring" }));
     },
   },
   {

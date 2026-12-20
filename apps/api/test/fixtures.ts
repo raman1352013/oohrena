@@ -114,6 +114,10 @@ export function installationProof(app: Express, token: string, woId: string, inv
   return r;
 }
 
+/** Adds fresh photos to a set built by hand with one before and one after photo, up to the approved minimum. */
+export const restOfSet = (r: request.Test) =>
+  (["before", "after", "after"] as const).reduce((x, phase, i) => x.attach(phase, png(Math.random()), { filename: `more-${i}.png`, contentType: "image/png" }), r);
+
 /** Admin approves a Layer 1 set (a reason is given so flagged sets pass too). */
 export const approveInstallation = (app: Express, adminToken: string, submissionId: string) =>
   request(app).post(`/api/v1/admin/installation-proofs/${submissionId}/decision`).set(bearer(adminToken)).send({ decision: "approve", reason: "Checked on review" });

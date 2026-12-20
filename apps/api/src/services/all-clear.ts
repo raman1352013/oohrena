@@ -22,6 +22,7 @@ import { gpsFor } from "./installation-proof.js";
 import { notify, type Recipient } from "./notifications.js";
 import { getSetting } from "./settings.js";
 import { allOf, byBooking, cityScopeOf, staffForListing } from "./city-scope.js";
+import { assertNotOwn } from "./own-work.js";
 
 type Upload = Express.Multer.File;
 const findLean = (id: string) => AllClear.findById(id).lean();
@@ -142,6 +143,7 @@ export async function decideAllClear(cfg: Config, req: Request, id: string, inpu
   const to: AllClearStatus = input.decision === "verify" ? "verified" : "rejected";
   if (!canMoveAllClear(doc.status as AllClearStatus, to)) throw new AppError(409, "INVALID_TRANSITION", `Can't ${input.decision} an All Clear that is ${doc.status}`);
   const latest = doc.submissions[doc.submissions.length - 1]!;
+  assertNotOwn(req, latest.by);
   const concerns = ALL_CLEAR_CHECKS.some((k) => !latest.checks?.[k]) || (latest.flags ?? []).length > 0;
   if (to === "verified" && concerns && !(input.reason && input.reason.length >= 5)) {
     throw badRequest("This report has a failed check or a GPS flag; give a reason to verify it", { fieldErrors: { reason: ["Required"] } });

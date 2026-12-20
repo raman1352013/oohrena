@@ -33,6 +33,7 @@ import { validateBody } from "../middleware/validate.js";
 import { Vendor } from "../models/foundation.js";
 import { OfficialPartnerApplication } from "../models/official-partner.js";
 import { allOf, byVendor, cityScopeOf } from "../services/city-scope.js";
+import { assertNotOwn } from "../services/own-work.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = any;
@@ -310,6 +311,7 @@ export function officialPartnerAdminRoutes() {
     const input = req.body as PartnerDecisionInput;
     const adminOnly: PartnerAppStatus[] = ["approved", "rejected", "active", "suspended", "deactivated"];
     if (adminOnly.includes(input.to) && req.user!.role !== "admin") throw forbidden("Only Central Admin can make this decision");
+    if (input.to === "approved") assertNotOwn(req, app.createdBy);
 
     const set: Record<string, unknown> = {};
     if (input.to === "approved") {

@@ -100,10 +100,3 @@ export async function overrideSettings(values: Record<string, unknown>) {
   }
   await initSettings();
 }
-
-/**
- * Tests that build Layer 1 requests by hand with one before and one after photo set the minimums to 1/1
- * (the default is the Appendix G 2/3, covered in installation-proof.test.ts).
- */
-export const setPhotoMinimums = (before: number, after: number) =>
-  overrideSettings({ "proof.layer1.min_before_photos": before, "proof.layer1.min_after_photos": after });

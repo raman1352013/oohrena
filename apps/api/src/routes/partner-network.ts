@@ -43,6 +43,7 @@ import { Inventory } from "../models/inventory.js";
 import { OfficialPartnerApplication } from "../models/official-partner.js";
 import { AssetOwnership, RateCard, ServiceItem } from "../models/partner-network.js";
 import { allOf, byListing, byVendor, cityScopeOf, listingScope } from "../services/city-scope.js";
+import { assertNotOwn } from "../services/own-work.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = any;
@@ -566,6 +567,7 @@ export function assetOwnershipRoutes(cfg: Config) {
     const o = await AssetOwnership.findById(id).lean();
     if (!o) throw notFound("No ownership declaration for this listing");
     if (o.status !== "declared") throw new AppError(409, "INVALID_TRANSITION", "Only a new declaration can be verified");
+    assertNotOwn(req, o.declaredBy);
     if (input.result === "verified" && !(o.documents ?? []).length) throw new AppError(409, "CONFLICT", "No ownership document attached yet; the vendor must upload one before it can be verified");
     const after = await AssetOwnership.findOneAndUpdate(
       { _id: id, status: "declared" },

@@ -6,7 +6,7 @@ import { Booking } from "../src/models/booking.js";
 import { Issue } from "../src/models/execution.js";
 import { runStartWithoutInstall } from "../src/services/start-alert.js";
 import { approveInstallation, approvedVendor, bookedWorkOrder, installationProof } from "./fixtures.js";
-import { createStaff, setPhotoMinimums, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-f13-"));
 const { app, cfg } = testApp({ UPLOAD_DIR: uploadDir });
@@ -15,7 +15,6 @@ let vendor: { token: string; vendorId: string };
 
 beforeAll(async () => {
   await startTestDb();
-  await setPhotoMinimums(1, 1);
   admin = (await createStaff(app, cfg, "admin")).token;
   vendor = await approvedVendor(app, admin);
 });
@@ -48,7 +47,7 @@ describe("F13 booking started with nothing installed", () => {
     expect(await Issue.countDocuments({ bookingId: x.bookingId, category: "delayed_execution" })).toBe(0);
 
     const y = await bookedWorkOrder(app, admin, vendor);
-    const ins = await installationProof(app, vendor.token, y.woId, y.inv, {}, { before: 1, after: 1 });
+    const ins = await installationProof(app, vendor.token, y.woId, y.inv);
     await approveInstallation(app, admin, ins.body.data.submissionId);
     await Booking.updateOne({ _id: y.bookingId }, { $set: { status: "confirmed" } }); // even if it hadn't turned Live
     await runStartWithoutInstall(await dayAfterStart(y.bookingId));

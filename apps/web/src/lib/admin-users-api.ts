@@ -3,7 +3,8 @@ import type { CreateStaffUserInput, Role } from "@oohrena/shared";
 import { api } from "./api";
 
 export type PendingStaffAction = {
-  type: "role_change" | "suspend" | "reactivate";
+  type: "role_change" | "suspend" | "reactivate" | "exit";
+  exit?: { lastDay: string; reason: string; handoverTo: string | null } | null;
   targetRole?: Role | null;
   targetCityIds?: string[] | null;
   reason: string;
@@ -173,7 +174,11 @@ export function useAssignUserCities() {
       userId: string;
       cityIds: string[] | null;
       reason: string;
-    }) => api<AdminUserItem>(`/admin/users/${userId}/cities`, { method: "PUT", body }),
+    }) =>
+      api<AdminUserItem & { leftBehind: { tasks: number; leads: number } }>(
+        `/admin/users/${userId}/cities`,
+        { method: "PUT", body },
+      ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["admin", "users"] });
       void qc.invalidateQueries({ queryKey: ["admin", "cities"] });

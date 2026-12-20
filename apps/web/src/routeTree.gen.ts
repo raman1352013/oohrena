@@ -28,6 +28,8 @@ import { Route as VendorRouteImport } from './routes/vendor'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as VVendorIdRouteImport } from './routes/v.$vendorId'
 import { Route as AdminLeadsLeadIdRouteImport } from './routes/admin.leads.$leadId'
+import { Route as AdminSalesSalesLeadIdRouteImport } from './routes/admin.sales.$salesLeadId'
+import { Route as AdminTasksTaskIdRouteImport } from './routes/admin.tasks.$taskId'
 import { Route as AdminVendorsVendorIdRouteImport } from './routes/admin.vendors.$vendorId'
 import { Route as PrintDossierCampaignIdRouteImport } from './routes/print.dossier.$campaignId'
 import { Route as PrintQuoteQuoteIdRouteImport } from './routes/print.quote.$quoteId'
@@ -127,6 +129,16 @@ const AdminLeadsLeadIdRoute = AdminLeadsLeadIdRouteImport.update({
   path: '/leads/$leadId',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSalesSalesLeadIdRoute = AdminSalesSalesLeadIdRouteImport.update({
+  id: '/sales/$salesLeadId',
+  path: '/sales/$salesLeadId',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminTasksTaskIdRoute = AdminTasksTaskIdRouteImport.update({
+  id: '/tasks/$taskId',
+  path: '/tasks/$taskId',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminVendorsVendorIdRoute = AdminVendorsVendorIdRouteImport.update({
   id: '/vendors/$vendorId',
   path: '/vendors/$vendorId',
@@ -163,6 +175,8 @@ export interface FileRoutesByFullPath {
   '/v/$vendorId': typeof VVendorIdRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/leads/$leadId': typeof AdminLeadsLeadIdRoute
+  '/admin/sales/$salesLeadId': typeof AdminSalesSalesLeadIdRoute
+  '/admin/tasks/$taskId': typeof AdminTasksTaskIdRoute
   '/admin/vendors/$vendorId': typeof AdminVendorsVendorIdRoute
   '/print/dossier/$campaignId': typeof PrintDossierCampaignIdRoute
   '/print/quote/$quoteId': typeof PrintQuoteQuoteIdRoute
@@ -186,6 +200,8 @@ export interface FileRoutesByTo {
   '/v/$vendorId': typeof VVendorIdRoute
   '/admin': typeof AdminIndexRoute
   '/admin/leads/$leadId': typeof AdminLeadsLeadIdRoute
+  '/admin/sales/$salesLeadId': typeof AdminSalesSalesLeadIdRoute
+  '/admin/tasks/$taskId': typeof AdminTasksTaskIdRoute
   '/admin/vendors/$vendorId': typeof AdminVendorsVendorIdRoute
   '/print/dossier/$campaignId': typeof PrintDossierCampaignIdRoute
   '/print/quote/$quoteId': typeof PrintQuoteQuoteIdRoute
@@ -211,6 +227,8 @@ export interface FileRoutesById {
   '/v/$vendorId': typeof VVendorIdRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/leads/$leadId': typeof AdminLeadsLeadIdRoute
+  '/admin/sales/$salesLeadId': typeof AdminSalesSalesLeadIdRoute
+  '/admin/tasks/$taskId': typeof AdminTasksTaskIdRoute
   '/admin/vendors/$vendorId': typeof AdminVendorsVendorIdRoute
   '/print/dossier/$campaignId': typeof PrintDossierCampaignIdRoute
   '/print/quote/$quoteId': typeof PrintQuoteQuoteIdRoute
@@ -237,6 +255,8 @@ export interface FileRouteTypes {
     | '/v/$vendorId'
     | '/admin/'
     | '/admin/leads/$leadId'
+    | '/admin/sales/$salesLeadId'
+    | '/admin/tasks/$taskId'
     | '/admin/vendors/$vendorId'
     | '/print/dossier/$campaignId'
     | '/print/quote/$quoteId'
@@ -260,6 +280,8 @@ export interface FileRouteTypes {
     | '/v/$vendorId'
     | '/admin'
     | '/admin/leads/$leadId'
+    | '/admin/sales/$salesLeadId'
+    | '/admin/tasks/$taskId'
     | '/admin/vendors/$vendorId'
     | '/print/dossier/$campaignId'
     | '/print/quote/$quoteId'
@@ -284,6 +306,8 @@ export interface FileRouteTypes {
     | '/v/$vendorId'
     | '/admin/'
     | '/admin/leads/$leadId'
+    | '/admin/sales/$salesLeadId'
+    | '/admin/tasks/$taskId'
     | '/admin/vendors/$vendorId'
     | '/print/dossier/$campaignId'
     | '/print/quote/$quoteId'
@@ -446,6 +470,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLeadsLeadIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/sales/$salesLeadId': {
+      id: '/admin/sales/$salesLeadId'
+      path: '/sales/$salesLeadId'
+      fullPath: '/admin/sales/$salesLeadId'
+      preLoaderRoute: typeof AdminSalesSalesLeadIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/tasks/$taskId': {
+      id: '/admin/tasks/$taskId'
+      path: '/tasks/$taskId'
+      fullPath: '/admin/tasks/$taskId'
+      preLoaderRoute: typeof AdminTasksTaskIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/vendors/$vendorId': {
       id: '/admin/vendors/$vendorId'
       path: '/vendors/$vendorId'
@@ -473,12 +511,16 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminLeadsLeadIdRoute: typeof AdminLeadsLeadIdRoute
+  AdminSalesSalesLeadIdRoute: typeof AdminSalesSalesLeadIdRoute
+  AdminTasksTaskIdRoute: typeof AdminTasksTaskIdRoute
   AdminVendorsVendorIdRoute: typeof AdminVendorsVendorIdRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminLeadsLeadIdRoute: AdminLeadsLeadIdRoute,
+  AdminSalesSalesLeadIdRoute: AdminSalesSalesLeadIdRoute,
+  AdminTasksTaskIdRoute: AdminTasksTaskIdRoute,
   AdminVendorsVendorIdRoute: AdminVendorsVendorIdRoute,
 }
 

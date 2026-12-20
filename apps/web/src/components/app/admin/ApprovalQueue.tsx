@@ -5,6 +5,7 @@ import type { ApprovalItem } from "@oohrena/shared";
 import { ask } from "@/components/app/ask";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { Btn, Empty, KCard, Pill, Tabs, btnClass } from "@/components/app/kit";
+import { TaskLink } from "@/components/app/work/TaskBits";
 import { canOpen, type AdminTab } from "@/lib/admin-access";
 import { useCan, useSession } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
@@ -72,7 +73,12 @@ export function ApprovalQueue() {
           Approve
         </Btn>
       )}
-      {!i.approve && user && canOpen(user, i.tab) && (
+      {i.type === "task" && user?.role !== "finance" && (
+        <TaskLink taskId={i.id} className={btnClass({ variant: "secondary", size: "sm" })}>
+          Open
+        </TaskLink>
+      )}
+      {i.type !== "task" && !i.approve && user && canOpen(user, i.tab) && (
         <Link
           to="/admin"
           search={{ tab: i.tab as AdminTab }}

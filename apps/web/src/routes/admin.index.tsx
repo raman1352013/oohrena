@@ -51,6 +51,10 @@ import { InventoryDashboard } from "@/components/app/admin/InventoryDashboard";
 import { VerifierConsole } from "@/components/app/admin/VerifierConsole";
 import { ApprovalQueue } from "@/components/app/admin/ApprovalQueue";
 import { CityFilter } from "@/components/app/admin/CityFilter";
+import { Employees } from "@/components/app/admin/Employees";
+import { SalesCrm } from "@/components/app/crm/SalesCrm";
+import { DailyReports } from "@/components/app/work/DailyReports";
+import { TaskBoard } from "@/components/app/work/TaskBoard";
 import { CommandCentre } from "@/components/app/admin/CommandCentre";
 import { NO_CITY_TABS, canOpen, firstTab, type AdminTab } from "@/lib/admin-access";
 import { useCan, useSession } from "@/lib/auth";
@@ -65,6 +69,9 @@ export const Route = createFileRoute("/admin/")({
 const TITLES = {
   overview: "Overview",
   approvals: "Approvals",
+  tasks: "Tasks",
+  "reports-daily": "Daily reports",
+  crm: "Sales leads",
   inbox: "Inbox",
   bookings: "Bookings",
   campaigns: "Campaigns",
@@ -82,6 +89,7 @@ const TITLES = {
   catalogue: "Service Catalogue",
   rates: "Rate Cards",
   ownership: "Site Ownership",
+  employees: "Employees",
   users: "Users",
   locations: "Location Masters",
   cities: "Cities",
@@ -205,6 +213,9 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
         </>
       )}
       {tab === "approvals" && <ApprovalQueue />}
+      {tab === "tasks" && <TaskBoard />}
+      {tab === "reports-daily" && <DailyReports />}
+      {tab === "crm" && <SalesCrm />}
       {tab === "inbox" && <WorkStats />}
       {tab === "inbox" && <Inbox />}
       {tab === "bookings" && <Bookings />}
@@ -223,6 +234,7 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
       {tab === "permits" && <AdminPermits />}
       {tab === "monitoring" && <AdminMonitoring />}
       {tab === "issues" && <IssueTracker />}
+      {tab === "employees" && <Employees />}
       {tab === "users" && <UserManagement />}
       {tab === "locations" && <LocationMasters />}
       {tab === "cities" && <CityRollout />}

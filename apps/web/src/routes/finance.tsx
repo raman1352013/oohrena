@@ -1,15 +1,18 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertCircle,
+  ArrowLeft,
   CalendarCheck,
+  ClipboardList,
   Download,
   Eye,
   FileText,
   HandCoins,
   Landmark,
   ListChecks,
+  NotebookPen,
   ReceiptIndianRupee,
   RotateCcw,
   ShieldCheck,
@@ -50,14 +53,31 @@ import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { DailyReports } from "@/components/app/work/DailyReports";
+import { TaskBoard } from "@/components/app/work/TaskBoard";
+import { TaskPage } from "@/components/app/work/TaskPage";
+import { useTasks } from "@/lib/tasks-api";
 import { cn } from "@/lib/utils";
 
-const FINANCE_TABS = ["queue", "bookings", "payables", "banks", "refunds", "all"] as const;
+const FINANCE_TABS = [
+  "queue",
+  "bookings",
+  "payables",
+  "banks",
+  "refunds",
+  "all",
+  "work",
+  "daily",
+] as const;
 type Tab = (typeof FINANCE_TABS)[number];
 
 export const Route = createFileRoute("/finance")({
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab | undefined } =>
-    FINANCE_TABS.includes(s["tab"] as Tab) ? { tab: s["tab"] as Tab } : {},
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tab?: Tab | undefined; task?: string | undefined } => ({
+    ...(FINANCE_TABS.includes(s["tab"] as Tab) ? { tab: s["tab"] as Tab } : {}),
+    ...(typeof s["task"] === "string" && /^TSK-/.test(s["task"]) ? { task: s["task"] } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Finance & Reconciliation — OOHRENA" },
@@ -82,6 +102,7 @@ function FinancePage() {
   const search = Route.useSearch();
   // An unknown ?tab= (old link, typo) opens the default list, never an empty page (local test 18 Dec).
   const tab: Tab = search.tab && FINANCE_TABS.includes(search.tab) ? search.tab : "queue";
+  const tasks = useTasks("mine").data?.counts;
   const navigate = useNavigate();
   // Each number opens the list behind it (test report 14 Dec).
   const open = (t: Tab) => () =>
@@ -155,11 +176,32 @@ function FinancePage() {
           ],
         },
         { label: "Records", items: [item("all", "All payments", ListChecks)] },
+        {
+          label: "My work",
+          items: [
+            item("work", "Tasks", ClipboardList, tasks && tasks.mine + tasks.review),
+            item("daily", "Daily report", NotebookPen),
+          ],
+        },
       ]}
     >
       <main className="max-w-[1280px] mx-auto p-4 md:p-6 space-y-5">
-        <h1 className="text-[22px] font-semibold">{TAB_TITLE[tab]}</h1>
-        <Stats items={kpis} />
+        {tab === "work" && search.task ? (
+          <Link
+            to="/finance"
+            search={{ tab: "work" }}
+            className="text-[13px] text-mute flex items-center gap-1 hover:text-ink"
+          >
+            <ArrowLeft size={14} aria-hidden />
+            Tasks
+          </Link>
+        ) : (
+          <h1 className="text-[22px] font-semibold">{TAB_TITLE[tab]}</h1>
+        )}
+        {tab !== "work" && tab !== "daily" && <Stats items={kpis} />}
+        {tab === "work" &&
+          (search.task ? <TaskPage key={search.task} taskId={search.task} /> : <TaskBoard />)}
+        {tab === "daily" && <DailyReports />}
         {tab === "queue" && <PaymentList status="unverified" />}
         {tab === "bookings" && <Bookings />}
         {tab === "payables" && <Payables />}
@@ -183,6 +225,8 @@ const TAB_TITLE: Record<Tab, string> = {
   banks: "Bank accounts",
   refunds: "Refunds",
   all: "All payments",
+  work: "Tasks",
+  daily: "Daily report",
 };
 
 function PaymentList({

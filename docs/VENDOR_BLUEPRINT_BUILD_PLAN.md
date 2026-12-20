@@ -59,6 +59,7 @@ These conflict with `AGENTS.md` / the MVP document. Product owner must decide; w
 | D35 | An Admin without KYC, finance and security rights | Mandate 3.4 and UAT-AC-02 expect an ordinary Admin who can't open them | One Admin role opens KYC documents and the audit log | Use Operations for ordinary administrators; add a separate role only with Founder decision D-11 |
 | D36 | Load test thresholds (OD-12) | To be measurable and approved before testing; no numbers given | None | Pilot: 25 people at once, 95 % of list pages under 2 s, no failed uploads |
 | D37 | Which day a media rate must be valid on | Scope Clarification Module 08: only approved rates "within their validity" can be used in quotations; it doesn't say whether that means the day of the quote or the campaign dates | Built: valid on the day the quote is saved and sent; a sent quote keeps its price | Keep: the validity is the price offer, like on a printed rate card |
+| D38 | What campaign planning must contain | Scope Clarification Module 10 names the Planning stage, not its contents | Built: planning is done when a vendor is chosen for the inquiry (a quote needs that); a written plan can be added until the client approves | Keep the written plan optional for the pilot |
 
 ---
 

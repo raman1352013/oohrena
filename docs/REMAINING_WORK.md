@@ -28,8 +28,8 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 - [x] **P3-1 Media rates, API** (vendor, negotiated and client rate per listing, validity, second-person approval, history) — `media-rates.test.ts`
 - [x] **P3-2 Media rates, screens** — Vendor → Rates, Admin → Media Rates, approval queue
 - [x] **P3-3 Quotes use only an approved rate inside its validity** (rate and vendor cost come from the approved version; typed ones are refused; the marketplace price follows the rate in use) — `quote-media-rates.test.ts`
-- [ ] **P3-4 Campaign stages, API** — one Campaign ID from the inquiry on, Inquiry → … → Completion in order, with person and time
-- [ ] **P3-5 Campaign stages, screens**
+- [x] **P3-4 Campaign stages, API** — one Campaign ID from the inquiry on, Inquiry → … → Completion in order, with person and time — `campaign-stages.test.ts`
+- [x] **P3-5 Campaign stages, screens** — Admin → Campaigns → By stage, the inquiry page, the client's inquiry list
 - [ ] **P3-6 Proof rules** — approved minimums can't be set lower; nobody approves their own evidence
 
 **Build Now items of the Mandate that don't exist in the code yet (P3B)**

@@ -102,8 +102,8 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
         </div>
 
         <div className="lg:sticky lg:top-20 space-y-4">
-          <ReviewForm v={v} />
           <VendorAgreementCard vendorId={v.vendorId} />
+          <ReviewForm v={v} />
         </div>
       </div>
 

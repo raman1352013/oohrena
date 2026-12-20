@@ -16,7 +16,9 @@ Plan: `docs/MVP_PRIORITY_PLAN_20DEC.md`.
 - [x] **P1 City master linking** — `city-link.test.ts`
 - [x] **P1 Backup and restore** (tool + automated restore test) — `backup-restore.test.ts`; staging drill is a hosting step
 - [x] **P1 Second city by configuration only** — `second-city.test.ts`
-- [ ] P2 Employee master, tasks, sales CRM
+- [x] **P2 Employee master** (departments, designations, reporting line, exit with handover) — `employees.test.ts`
+- [x] **P2 Tasks and daily reports** (assign → accept → submit → independent review, evidence, escalation) — `tasks.test.ts`
+- [x] **P2 Sales CRM** (media owner / advertiser leads, follow-ups, visits, consent, conversion, report) — `crm.test.ts`
 - [ ] P3 Media rate cards, planning stage, advance payment control, proof rules
 - [ ] P4 Test evidence, UAT, security review, CA sign-off, management sign-off
 

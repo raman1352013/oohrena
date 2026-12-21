@@ -2,15 +2,19 @@ import type { Request } from "express";
 import {
   agreementOn,
   agreementState,
+  mediaRateOn,
   todayIST,
   type AgreementAcceptInput,
   type AgreementIssueInput,
   type AgreementItem,
+  type AgreementRate,
   type AgreementStatus,
   type AgreementTemplate,
   type AgreementTemplateDecisionInput,
   type AgreementTemplateInput,
   type AgreementTemplateStatus,
+  type PricingUnit,
+  type RateVersionStatus,
   type VendorActivationInput,
   type VendorActivationView,
 } from "@oohrena/shared";
@@ -22,6 +26,7 @@ import { recordCities, registerCityFinder } from "../middleware/city-guard.js";
 import { AgreementTemplateDoc, VendorActivation, VendorAgreement } from "../models/agreement.js";
 import { User, Vendor } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
+import { MediaRate } from "../models/media-rate.js";
 import { registerApprovalSource } from "./approvals.js";
 import { notify } from "./notifications.js";
 import { assertNotOwn } from "./own-work.js";
@@ -105,7 +110,37 @@ async function load(id: string, vendorId?: string) {
   if (!a || (vendorId && a.vendorId !== vendorId)) throw notFound("Agreement not found");
   return a;
 }
-export const agreementView = async (id: string, vendorId?: string) => (await shape([await load(id, vendorId)], !vendorId, true))[0]!;
+export async function agreementView(id: string, vendorId?: string): Promise<AgreementItem> {
+  const a = await load(id, vendorId);
+  const [item] = await shape([a], !vendorId, true);
+  return { ...item!, rates: await ratesUnder(a._id, a.vendorId, !vendorId) };
+}
+
+/** The vendor's agreement in force on a day (AGR-), or null. Media rates approved that day are linked to it. */
+export async function agreementInForce(vendorId: string, day: string): Promise<string | null> {
+  const rows = await VendorAgreement.find({ vendorId }).select("-body").lean<Row[]>();
+  return agreementOn(rows.map(dated), day)?.agreementId ?? null;
+}
+
+/** Acceptance item 7: the media rates approved while this agreement was in force, newest version first per site. */
+async function ratesUnder(agreementId: string, vendorId: string, staff: boolean): Promise<AgreementRate[]> {
+  const rates = await MediaRate.find({ vendorId, "versions.agreementId": agreementId }).lean();
+  if (!rates.length) return [];
+  const sites = new Map((await Inventory.find({ _id: { $in: rates.map((r) => r._id) } }).select("title pricingUnit").lean()).map((i) => [i._id, i]));
+  const today = todayIST();
+  return rates.flatMap((r) => {
+    const site = sites.get(r._id);
+    const all = r.versions.map((v) => ({ version: v.version, status: v.status as RateVersionStatus, unit: v.unit as PricingUnit, validFrom: v.validFrom, validUntil: v.validUntil }));
+    const inUse = site ? mediaRateOn(all, today, site.pricingUnit as PricingUnit)?.version ?? null : null;
+    return r.versions
+      .filter((v) => v.agreementId === agreementId)
+      .sort((a, b) => b.version - a.version)
+      .map((v) => ({
+        inventoryId: r._id, title: site?.title ?? r._id, version: v.version, unit: v.unit, vendorRate: v.vendorRate, negotiated: v.negotiated ?? null,
+        validFrom: v.validFrom, validUntil: v.validUntil, inUse: inUse === v.version, ...(staff ? { clientRate: v.clientRate ?? null } : {}),
+      }));
+  });
+}
 
 export async function issueAgreement(req: Request, input: AgreementIssueInput) {
   const [v, t] = await Promise.all([Vendor.findById(input.vendorId).lean(), AgreementTemplateDoc.findById(input.templateId).lean()]);
@@ -150,6 +185,17 @@ export async function agreementPdf(a: AgreementItem) {
   return renderPdf(`Agreement ${a.agreementId}`, `${a.templateName}, version ${a.templateVersion}`, [
     { kind: "kv", rows: [["Vendor", `${a.vendorName} (${a.vendorId})`], ["From", a.effectiveFrom], ["Until", a.expiresOn], ["Accepted by", a.acceptedName ? `${a.acceptedName}, ${a.acceptedAt!.slice(0, 10)}` : "Not accepted yet"], ...(a.endedAt ? [["Ended", `${a.endedAt.slice(0, 10)}: ${a.endReason ?? ""}`] as [string, string]] : [])] },
     ...plain(a.body ?? "").split(/\n{2,}/).map((text) => ({ kind: "text" as const, text })),
+    ...(a.rates?.length
+      ? [
+          { kind: "heading" as const, text: "Media rates approved under this agreement" },
+          {
+            kind: "table" as const,
+            head: ["Site", "Version", "Vendor rate (Rs.)", "Agreed (Rs.)", "Valid"],
+            rows: a.rates.map((r) => [`${r.title} (${r.inventoryId})`, r.version, r.vendorRate, r.negotiated ?? "-", `${r.validFrom} to ${r.validUntil}`]),
+            widths: [190, 50, 80, 80, 115],
+          },
+        ]
+      : []),
   ]);
 }
 

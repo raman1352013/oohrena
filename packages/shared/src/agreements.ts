@@ -94,6 +94,22 @@ export type AgreementItem = Dated & {
   issuedByName?: string | null | undefined;
   /** In the detail only. */
   body?: string | undefined;
+  /** In the detail only: media rates approved while this agreement was in force (acceptance item 7). */
+  rates?: AgreementRate[] | undefined;
+};
+export type AgreementRate = {
+  inventoryId: string;
+  title: string;
+  version: number;
+  unit: string;
+  vendorRate: number;
+  negotiated: number | null;
+  validFrom: string;
+  validUntil: string;
+  /** This version is the rate in use today. */
+  inUse: boolean;
+  /** Staff only. */
+  clientRate?: number | null | undefined;
 };
 
 /* ---------- Activation: Registered, Verified and Active are separate ---------- */

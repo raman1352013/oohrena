@@ -23,6 +23,7 @@ import { AppError, badRequest, conflict, forbidden, notFound } from "../lib/erro
 import { User, Vendor } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { MediaRate } from "../models/media-rate.js";
+import { agreementInForce } from "./agreements.js";
 import { registerApprovalSource } from "./approvals.js";
 import { writeHistory } from "./inventory.js";
 import { allOf, byListing, listingScope, type CityScope } from "./city-scope.js";
@@ -89,7 +90,7 @@ async function shape(rows: { l: Listing; rate: RateDoc | undefined }[], forVendo
           version: v.version, status: v.status as RateVersionStatus, state: mediaRateState(d, d[i]!, today, l.pricingUnit as PricingUnit), unit: v.unit as PricingUnit,
           vendorRate: v.vendorRate, negotiated: v.negotiated ?? null, validFrom: v.validFrom, validUntil: v.validUntil,
           offers: (v.offers ?? []).map((o) => ({ side: o.side as "vendor" | "oohrena", amount: o.amount, note: o.note ?? null, at: iso(o.at)! })),
-          reason: v.reason ?? null, createdAt: iso(v.createdAt)!, decidedAt: iso(v.decidedAt),
+          reason: v.reason ?? null, createdAt: iso(v.createdAt)!, decidedAt: iso(v.decidedAt), agreementId: v.agreementId ?? null,
           ...(forVendor ? {} : {
             clientRate: v.clientRate ?? null, changePct, bigChange: changePct !== null && Math.abs(changePct) > guard,
             pricedBy: v.pricedBy ?? null, pricedByName: v.pricedBy ? (person.get(v.pricedBy) ?? null) : null,
@@ -253,10 +254,14 @@ export async function decideMediaRate(req: Request, l: Listing, input: RateDecis
   if (approve && v.validUntil < todayIST()) throw conflict("The dates of this rate have passed; it can't be approved");
   if (approve && v.unit !== l.pricingUnit) throw conflict("The listing's pricing unit changed after this rate was made. Reject it and start a new one.");
   const status = approve ? "approved" : "rejected";
-  await updateLatest(rate, "pending_approval", { $set: { [`${at}.status`]: status, [`${at}.decidedBy`]: req.user!.userId, [`${at}.decidedAt`]: new Date(), [`${at}.reason`]: input.reason ?? null } });
+  // Module 06 / acceptance item 7: the rate is approved under the vendor's agreement in force today, if there is one.
+  const agreementId = approve ? await agreementInForce(l.vendorId, todayIST()) : null;
+  await updateLatest(rate, "pending_approval", {
+    $set: { [`${at}.status`]: status, [`${at}.decidedBy`]: req.user!.userId, [`${at}.decidedAt`]: new Date(), [`${at}.reason`]: input.reason ?? null, [`${at}.agreementId`]: agreementId },
+  });
   await audit(req, {
     action: `media_rate.${status}`, entity: "media_rate", entityId: l._id, before: { version: v.version, status: "pending_approval" },
-    after: { version: v.version, status, vendorRate: v.vendorRate, negotiated: v.negotiated, clientRate: v.clientRate, validFrom: v.validFrom, validUntil: v.validUntil }, ...(input.reason ? { reason: input.reason } : {}),
+    after: { version: v.version, status, vendorRate: v.vendorRate, negotiated: v.negotiated, clientRate: v.clientRate, validFrom: v.validFrom, validUntil: v.validUntil, agreementId }, ...(input.reason ? { reason: input.reason } : {}),
   });
   if (approve) await runMediaRateSync([l._id], req.user!.userId);
 }

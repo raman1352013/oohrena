@@ -42,7 +42,7 @@ import {
   useVendorActivation,
 } from "@/lib/agreements-api";
 import { useSession } from "@/lib/auth";
-import { fmtDate, fmtDay } from "@/lib/format";
+import { fmtDate, fmtDay, inr } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type Tone = "neutral" | "saffron" | "hold" | "verified" | "danger";
@@ -381,6 +381,38 @@ function AgreementDialog({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="max-h-[45vh] overflow-y-auto whitespace-pre-wrap rounded-lg border border-line p-4 leading-6">
               {a.body}
             </div>
+            {a.rates && a.rates.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="font-semibold">Media rates under this agreement</h3>
+                <ul className="divide-y divide-line rounded-lg border border-line">
+                  {a.rates.map((r) => (
+                    <li
+                      key={`${r.inventoryId}-${r.version}`}
+                      className="flex flex-wrap items-start justify-between gap-2 px-3 py-2"
+                    >
+                      <div>
+                        <div className="font-semibold">{r.title}</div>
+                        <div className="font-mono text-[12px] text-mute">
+                          {r.inventoryId} · version {r.version}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div>
+                          {inr(r.negotiated ?? r.vendorRate)}
+                          {r.clientRate != null && (
+                            <span className="text-mute"> · client {inr(r.clientRate)}</span>
+                          )}
+                        </div>
+                        <div className="text-[12px] text-mute">
+                          {fmtDay(r.validFrom)} to {fmtDay(r.validUntil)}
+                          {r.inUse && " · in use"}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {owner && a.status === "issued" && <AcceptForm a={a} />}
             {me?.role !== "vendor" && a.status !== "terminated" && (
               <Btn

@@ -39,7 +39,7 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 - [x] **P3B-2 Vendor activation** (UAT-AV-01/02, VO-03) — Registered, Verified and Active are separate; Active needs KYC, an agreement in force and a verified site, and stops when one of them ends. Shown only: it blocks no listing or booking — `agreements.test.ts`
 - [x] **P3B-3 Support tickets** (UAT-SP-01…03, Mandate 5.11) — vendors, advertisers and employees raise `TKT-` tickets (support can type one for a caller); assign to a department and a person, escalate to the department head and up the line, resolve, the raiser confirms or reopens with a reason; append-only history, internal notes, files; SLA job and report (D39) — `support.test.ts`
 - [ ] **P3B-4 Site survey by field staff** (new; EMP-006) — a Field Executive records a vendor's site with photos and location; the vendor still owns the listing and somebody else verifies it
-- [ ] **P3B-5 My Dashboard for field staff** (new; EMP-001) — today's tasks, visits, late follow-ups
+- [x] **P3B-5 My Dashboard for field staff** (EMP-001) — Admin → My day (the landing page of field and operations staff; management keeps the command centre): today's and overdue tasks, today's visits, late and due follow-ups, open leads by stage, daily report sent, own tickets, today's figures — all from the person's own records — `my-day.test.ts`
 - [ ] **P3B-6 Vendor training records** (new; gate G7)
 - [ ] **P3B-7 Emergency access** (new; Mandate 3.6) — reason, two-factor, time limit, ends by itself, reviewed afterwards
 - [ ] **P3B-8 Security incidents and Founder risk view** (new; FND-005, FND-003 / DIR-003 department figures)

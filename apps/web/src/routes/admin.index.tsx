@@ -58,6 +58,7 @@ import { SalesCrm } from "@/components/app/crm/SalesCrm";
 import { SupportDesk } from "@/components/app/support/Support";
 import { DailyReports } from "@/components/app/work/DailyReports";
 import { TaskBoard } from "@/components/app/work/TaskBoard";
+import { MyDay } from "@/components/app/work/MyDay";
 import { CommandCentre } from "@/components/app/admin/CommandCentre";
 import { NO_CITY_TABS, canOpen, firstTab, type AdminTab } from "@/lib/admin-access";
 import { useCan, useSession } from "@/lib/auth";
@@ -71,6 +72,7 @@ export const Route = createFileRoute("/admin/")({
 
 const TITLES = {
   overview: "Overview",
+  "my-day": "My day",
   approvals: "Approvals",
   tasks: "Tasks",
   "reports-daily": "Daily reports",
@@ -218,6 +220,7 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
           {management ? <CommandCentre /> : <WorkStats />}
         </>
       )}
+      {tab === "my-day" && <MyDay />}
       {tab === "approvals" && <ApprovalQueue />}
       {tab === "tasks" && <TaskBoard />}
       {tab === "reports-daily" && <DailyReports />}

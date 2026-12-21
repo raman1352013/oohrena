@@ -28,6 +28,7 @@ import {
   Server,
   ShieldCheck,
   Store,
+  Sun,
   Tag,
   Users,
   Wrench,
@@ -92,6 +93,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
     {
       items: [
         ...to("overview", "Overview", LayoutDashboard),
+        ...to("my-day", "My day", Sun),
         ...to("approvals", "Approvals", Gavel, approvals?.items.length),
         ...to("tasks", "Tasks", ClipboardList, tasks?.mine),
         ...to("reports-daily", "Daily reports", NotebookPen),

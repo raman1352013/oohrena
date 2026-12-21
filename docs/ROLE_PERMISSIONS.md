@@ -132,6 +132,9 @@ The API checks every request on the server. Another person's record answers **40
 | `tasks.assign` | all | all | all | all | – | – | – | all | – | – | – | – |
 | `tasks.read` | all | all | all | all | – | – | – | – | all | – | – | – |
 | `tasks.work` | own | own | own | own | own | own | own | own | own | – | – | – |
+| `training.manage` | – | – | all | – | – | – | – | all | – | – | – | – |
+| `training.read` | all | all | all | all | own | – | – | all | all | – | – | own |
+| `training.record` | – | – | all | all | own | – | – | all | – | – | – | – |
 | `users.approve` | all | all | all | – | – | – | – | – | – | – | – | – |
 | `users.cities.assign` | all | – | all | – | – | – | – | – | – | – | – | – |
 | `users.manage` | – | – | all | – | – | – | – | – | – | – | – | – |

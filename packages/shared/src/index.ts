@@ -40,3 +40,4 @@ export * from "./crm";
 export * from "./support";
 export * from "./my-day";
 export * from "./survey";
+export * from "./training";

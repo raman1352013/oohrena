@@ -21,7 +21,7 @@ export function sniffMime(buf: Buffer): string | null {
 }
 
 export type SaveOpts = {
-  kind: "kyc_document" | "inventory_photo" | "proof" | "payment_proof" | "creative" | "permit_document" | "vendor_logo" | "ownership_document" | "task_evidence" | "visit_photo" | "support_file";
+  kind: "kyc_document" | "inventory_photo" | "proof" | "payment_proof" | "creative" | "permit_document" | "vendor_logo" | "ownership_document" | "task_evidence" | "visit_photo" | "support_file" | "training_evidence";
   allowed: readonly string[];
   maxBytes: number;
   encryptAtRest: boolean;

@@ -117,6 +117,10 @@ export const PERMISSIONS = {
   "surveys.work": { field_executive: "own", city_manager: "all", ops: "all", admin: "all" },
   "surveys.read": { field_executive: "own", city_manager: "all", ops: "all", admin: "all", verifier: "all", auditor: "all", founder: "all", director: "all" },
   "surveys.review": { admin: "all", verifier: "all", city_manager: "all" },
+  // P3B-6 training records (Mandate 5.2 / 5.5, gate G7). Field executives record the vendor training they give.
+  "training.read": { vendor: "own", field_executive: "own", admin: "all", ops: "all", city_manager: "all", founder: "all", director: "all", auditor: "all" },
+  "training.record": { field_executive: "own", admin: "all", ops: "all", city_manager: "all" },
+  "training.manage": { admin: "all", ops: "all" },
   "partners.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all", founder: "all", director: "all", city_manager: "all" },
   "partners.review": { admin: "all", ops: "all", verifier: "all" },
   "partners.approve": { admin: "all" },

@@ -3,6 +3,7 @@ import { can, type Permission, type Role, type SessionUser } from "@oohrena/shar
 /** The sections of the admin workspace, in menu order. The open one lives in `/admin?tab=`. */
 export const ADMIN_TABS = [
   "overview",
+  "my-day",
   "approvals",
   "tasks",
   "reports-daily",
@@ -38,6 +39,7 @@ export type AdminTab = (typeof ADMIN_TABS)[number];
 /** What a person needs to open a section (any one of these). The API checks every call again. */
 const TAB_NEEDS: Record<AdminTab, readonly Permission[]> = {
   overview: ["management.view", "deals.read"],
+  "my-day": ["tasks.work"],
   approvals: ["approvals.read"],
   tasks: ["tasks.work"],
   "reports-daily": ["tasks.work"],
@@ -72,12 +74,14 @@ const TAB_NEEDS: Record<AdminTab, readonly Permission[]> = {
 /** Company-wide sections: closed for someone limited to some cities (the API answers 403). */
 const COMPANY_TABS: readonly AdminTab[] = ["users", "locations", "system"];
 /** Screens where a city choice would change nothing. */
-export const NO_CITY_TABS: readonly AdminTab[] = [...COMPANY_TABS, "cities", "catalogue"];
+export const NO_CITY_TABS: readonly AdminTab[] = [...COMPANY_TABS, "cities", "catalogue", "my-day"];
 
 export type Viewer = Pick<SessionUser, "role" | "cityIds">;
 export function canOpen(user: Viewer, tab: string) {
   const needs = TAB_NEEDS[tab as AdminTab] as readonly Permission[] | undefined;
   if (!needs?.some((p) => can(user.role, p))) return false;
+  // P3B-5: "My day" is the field and operations staff's own page; management has the command centre.
+  if (tab === "my-day" && can(user.role, "management.view")) return false;
   return !(user.cityIds && COMPANY_TABS.includes(tab as AdminTab));
 }
 

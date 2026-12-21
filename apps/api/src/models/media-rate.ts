@@ -32,6 +32,8 @@ const versionSchema = new Schema(
     pricedAt: { type: Date, default: null },
     decidedBy: { type: String, default: null },
     decidedAt: { type: Date, default: null },
+    /** Acceptance item 7 / Module 06: the vendor's agreement in force when this version was approved (AGR-), if any. */
+    agreementId: { type: String, default: null },
     reason: { type: String, default: null },
     createdBy: { type: String, required: true },
     createdAt: { type: Date, required: true },

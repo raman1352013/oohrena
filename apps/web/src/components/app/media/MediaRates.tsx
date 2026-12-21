@@ -318,6 +318,9 @@ function VersionCard({ i, v, vendor }: { i: MediaRateItem; v: MediaRateVersion; 
           <Row k="Until" v={fmtDay(v.validUntil)} />
           {v.pricedByName && <Row k="Priced by" v={v.pricedByName} />}
           {v.decidedByName && <Row k="Decided by" v={v.decidedByName} />}
+          {v.agreementId && (
+            <Row k="Agreement" v={<span className="font-mono">{v.agreementId}</span>} />
+          )}
         </div>
       </div>
       <ul className="mt-2 space-y-1 text-[12px] text-mute">

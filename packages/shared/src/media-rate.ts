@@ -96,6 +96,8 @@ export type MediaRateVersion = {
   reason: string | null;
   createdAt: string;
   decidedAt: string | null;
+  /** The vendor's agreement in force when this version was approved. */
+  agreementId: string | null;
   /** Staff only from here; left out for vendors. */
   clientRate?: number | null | undefined;
   /** Client rate against the one in use when this version was priced. */

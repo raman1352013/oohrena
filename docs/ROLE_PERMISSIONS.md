@@ -37,6 +37,9 @@ The API checks every request on the server. Another person's record answers **40
 
 | Permission | Founder | Director | Admin | City Mgr | Field Exec | Finance | Verifier | Ops | Auditor | Partner | Client | Vendor |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| `agreements.accept` | – | – | – | – | – | – | – | – | – | – | – | own |
+| `agreements.manage` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `agreements.read` | all | all | all | all | – | – | all | all | all | – | – | own |
 | `allclear.decide` | – | – | all | – | – | – | – | all | – | – | – | – |
 | `allclear.read` | all | all | all | all | – | – | all | all | all | – | – | assigned |
 | `allclear.submit` | – | – | all | – | – | – | – | all | – | – | – | assigned |
@@ -132,6 +135,7 @@ The API checks every request on the server. Another person's record answers **40
 | `vendor.onboarding` | – | – | – | – | – | – | – | – | – | – | – | own |
 | `vendor.profile` | – | – | – | – | – | – | – | – | – | – | – | own |
 | `vendor.review` | – | – | all | – | – | – | all | – | – | – | – | – |
+| `vendors.activate` | – | – | all | – | – | – | – | – | – | – | – | – |
 | `vendors.kyc.decide` | – | – | all | – | – | – | all | – | – | – | – | – |
 | `vendors.read` | all | all | all | all | – | – | all | – | – | – | – | – |
 | `wallet.adjust` | – | – | all | – | – | – | – | – | – | – | – | – |

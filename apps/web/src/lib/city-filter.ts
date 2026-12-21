@@ -39,7 +39,7 @@ export const useCityFilter = () =>
 
 /** The lists the server can narrow to one city. */
 const FILTERED =
-  /^\/(admin\/(leads|dashboard|quotes|bookings|vendors|inventory|permits|verifications|proofs|installation-proofs|issues|campaigns|employees|service-work-orders|duplicates|official-partners|monitoring-inspections)|management|tasks|daily-reports|crm|all-clears|asset-ownership|rate-cards|media-rates|reports)(\/|\?|$)/;
+  /^\/(admin\/(leads|dashboard|quotes|bookings|vendors|inventory|permits|verifications|proofs|installation-proofs|issues|campaigns|employees|service-work-orders|duplicates|official-partners|monitoring-inspections)|management|tasks|daily-reports|crm|all-clears|asset-ownership|rate-cards|media-rates|campaign-stages|agreements|reports)(\/|\?|$)/;
 
 export function withCityFilter(path: string) {
   if (!city || !FILTERED.test(path) || /[?&]cityId=/.test(path)) return path;

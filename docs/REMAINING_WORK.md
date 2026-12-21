@@ -34,8 +34,9 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 
 **Build Now items of the Mandate that don't exist in the code yet (P3B)**
 
-- [ ] **P3B-1 Vendor agreements** (new; Module 06, UAT-AG-01…03) — template versions, issued / accepted / active / expired / terminated, dates, earlier versions kept, linked to the vendor and its rates
-- [ ] **P3B-2 Vendor activation** (new; UAT-AV-01/02, VO-03) — Registered, Verified and Active are separate; Active needs KYC, an agreement and a verified site
+- [x] **P3B-1 Vendor agreements** (Module 06, UAT-AG-01…03) — text in versions approved by a second Admin; issued / accepted / active / expired / replaced / terminated, dates, the accepted text kept; Admin → Agreements, the vendor page, Vendor → Agreement, PDF — `agreements.test.ts`
+- [ ] **P3B-1b** Show the vendor's approved media rates with the agreement (Module 06 links the two; today they are separate)
+- [x] **P3B-2 Vendor activation** (UAT-AV-01/02, VO-03) — Registered, Verified and Active are separate; Active needs KYC, an agreement in force and a verified site, and stops when one of them ends. Shown only: it blocks no listing or booking — `agreements.test.ts`
 - [ ] **P3B-3 Vendor support tickets** (new; UAT-SP-01…03) — raise, assign to a department, escalate, resolve, vendor confirms, reopen with reason
 - [ ] **P3B-4 Site survey by field staff** (new; EMP-006) — a Field Executive records a vendor's site with photos and location; the vendor still owns the listing and somebody else verifies it
 - [ ] **P3B-5 My Dashboard for field staff** (new; EMP-001) — today's tasks, visits, late follow-ups

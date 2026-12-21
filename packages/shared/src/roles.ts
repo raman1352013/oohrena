@@ -100,6 +100,11 @@ export const PERMISSIONS = {
   "crm.report": { founder: "all", director: "all", admin: "all", auditor: "all", city_manager: "all" },
   // Official Partner programme (Printing / Execution / Monitoring). Approval and activation: Central Admin only (Q-05 pending).
   "partners.apply": { vendor: "own" },
+  // Module 06: vendor agreements and activation. The text needs a second Admin.
+  "agreements.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all", founder: "all", director: "all", city_manager: "all" },
+  "agreements.manage": { admin: "all" },
+  "agreements.accept": { vendor: "own" },
+  "vendors.activate": { admin: "all" },
   "partners.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all", founder: "all", director: "all", city_manager: "all" },
   "partners.review": { admin: "all", ops: "all", verifier: "all" },
   "partners.approve": { admin: "all" },

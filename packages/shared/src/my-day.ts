@@ -32,6 +32,8 @@ export type MyDay = {
   visits: MyDayVisit[];
   followUps: { late: MyDayFollowUp[]; today: MyDayFollowUp[] };
   leads: { open: number; byStage: { stage: string; n: number }[] };
+  /** This person's site surveys still being worked on, returned for correction, or waiting for a decision. */
+  surveys: { draft: number; returned: number; submitted: number };
   dailyReport: { sent: boolean; at: string | null };
   tickets: { mine: number; pastSla: number };
   /** Counted from records, the same figures the daily report carries. */

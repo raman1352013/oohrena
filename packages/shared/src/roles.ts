@@ -112,6 +112,11 @@ export const PERMISSIONS = {
   },
   "support.read": { admin: "all", ops: "all", founder: "all", director: "all", city_manager: "all", auditor: "all" },
   "support.manage": { admin: "all", ops: "all", city_manager: "all" },
+  // P3B-4 site survey (Mandate EMP-006): field staff record a vendor's site; somebody else accepts it, which gives a new site
+  // its Site ID as the vendor's draft listing. Nobody accepts their own survey.
+  "surveys.work": { field_executive: "own", city_manager: "all", ops: "all", admin: "all" },
+  "surveys.read": { field_executive: "own", city_manager: "all", ops: "all", admin: "all", verifier: "all", auditor: "all", founder: "all", director: "all" },
+  "surveys.review": { admin: "all", verifier: "all", city_manager: "all" },
   "partners.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all", founder: "all", director: "all", city_manager: "all" },
   "partners.review": { admin: "all", ops: "all", verifier: "all" },
   "partners.approve": { admin: "all" },

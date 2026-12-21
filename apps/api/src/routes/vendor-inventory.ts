@@ -27,7 +27,7 @@ import { SiteGps } from "../models/site-gps.js";
 import { getPermitView, savePermit } from "../services/permit.js";
 import { AssetPermit } from "../models/asset-permit.js";
 import { AssetOwnership } from "../models/partner-network.js";
-import { detectDuplicates, diff, flatten, nextInventoryId, photoKindProblems, submitProblems, toOwnerView, writeHistory } from "../services/inventory.js";
+import { detectDuplicates, diff, flatten, nextInventoryId, photoKindProblems, submitProblems, toDoc, toOwnerView, writeHistory } from "../services/inventory.js";
 
 const listQuery = z.object({
   status: z.enum(LISTING_STATUSES).optional(),
@@ -35,23 +35,6 @@ const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
-
-function toDoc(input: InventoryCreateInput, vendorId: string, userId: string) {
-  return {
-    vendorId, category: input.category, title: input.title, description: input.description ?? null,
-    city: input.city, locality: input.locality, landmark: input.landmark ?? null, address: input.address, pin: input.pin,
-    location: { type: "Point" as const, coordinates: [input.lng, input.lat] },
-    attributes: normaliseAttributes(input.category, input.attributes), rate: input.rate, pricingUnit: input.pricingUnit,
-    quantity: input.quantity,
-    faces: input.faces ?? null, faceDirection: input.faceDirection ?? null, trafficSide: input.trafficSide ?? null,
-    illumination: input.illumination ?? null, minBookingDays: input.minBookingDays ?? null, leadTimeDays: input.leadTimeDays ?? null,
-    nextFreeDate: input.nextFreeDate ?? null, ownership: input.ownership ?? null, rateIncludes: input.rateIncludes ?? null,
-    printingRate: input.printingRate ?? null, mountingRate: input.mountingRate ?? null,
-    gstApplicable: input.gstApplicable ?? null, gstRatePct: input.gstRatePct ?? null,
-    rateValidUntil: input.rateValidUntil ?? null, minBookingValue: input.minBookingValue ?? null,
-    status: "draft" as const, createdBy: userId,
-  };
-}
 
 /** Loads a listing owned by the signed-in vendor. Another vendor's ID returns 404 (never 403) so existence isn't revealed. */
 async function ownListing(vendorId: string, id: string) {

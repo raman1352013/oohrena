@@ -124,6 +124,9 @@ The API checks every request on the server. Another person's record answers **40
 | `support.manage` | – | – | all | all | – | – | – | all | – | – | – | – |
 | `support.raise` | own | own | own | own | own | own | own | own | own | – | own | own |
 | `support.read` | all | all | all | all | – | – | – | all | all | – | – | – |
+| `surveys.read` | all | all | all | all | own | – | all | all | all | – | – | – |
+| `surveys.review` | – | – | all | all | – | – | all | – | – | – | – | – |
+| `surveys.work` | – | – | all | all | own | – | – | all | – | – | – | – |
 | `system.backup` | all | – | all | – | – | – | – | – | – | – | – | – |
 | `system.deployments.read` | all | – | all | – | – | – | – | – | all | – | – | – |
 | `tasks.assign` | all | all | all | all | – | – | – | all | – | – | – | – |

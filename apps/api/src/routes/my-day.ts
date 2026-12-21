@@ -7,6 +7,7 @@ import { Appointment, SalesLead } from "../models/crm.js";
 import { SupportTicket, type SupportTicketDoc } from "../models/support.js";
 import { DailyReport, Task, type TaskDoc } from "../models/task.js";
 import { getSetting } from "../services/settings.js";
+import { mySurveyCounts } from "../services/survey.js";
 import { dailyFigures, taskViews } from "../services/tasks.js";
 
 /** Only the person's own records, so the answer is the same whatever cities they work in. */
@@ -21,7 +22,7 @@ export function myDayRoutes() {
     const today = istDay(day);
     const now = new Date();
     const open = { assigneeId: me, status: { $in: [...TASK_OPEN] } };
-    const [overdueRows, dueRows, blocked, toReview, openCount, visits, leads, stages, report, tickets, responseH, resolveH, figures] = await Promise.all([
+    const [overdueRows, dueRows, blocked, toReview, openCount, visits, leads, stages, report, tickets, responseH, resolveH, figures, surveys] = await Promise.all([
       Task.find({ ...open, dueAt: { $lt: now } }).sort({ dueAt: 1 }).limit(100).lean<TaskDoc[]>(),
       Task.find({ ...open, dueAt: { $gte: now, $lt: today.$lt } }).sort({ dueAt: 1 }).limit(100).lean<TaskDoc[]>(),
       Task.countDocuments({ assigneeId: me, status: "pending_information" }),
@@ -35,6 +36,7 @@ export function myDayRoutes() {
       getSetting("support.first_response_h"),
       getSetting("support.resolve_h"),
       dailyFigures(me, day),
+      mySurveyCounts(me),
     ]);
     const names = new Map(
       (await SalesLead.find({ _id: { $in: visits.map((v) => v.salesLeadId) } }).select("businessName").lean()).map((l) => [l._id, l.businessName]),
@@ -54,6 +56,7 @@ export function myDayRoutes() {
       })),
       followUps: { late: followUps.filter((f) => f.dueAt < now.toISOString()), today: followUps.filter((f) => f.dueAt >= now.toISOString()) },
       leads: { open: stages.reduce((s, x) => s + x.n, 0), byStage: stages.map((x) => ({ stage: x._id, n: x.n })) },
+      surveys,
       dailyReport: { sent: !!report, at: report?.submittedAt ? report.submittedAt.toISOString() : null },
       tickets: { mine: tickets.length, pastSla: tickets.filter((t) => isTicketPastSla(t, Number(responseH), Number(resolveH))).length },
       figures,

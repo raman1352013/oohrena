@@ -187,6 +187,19 @@ export function MyDay() {
             {d.leads.byStage.length > 0 &&
               ` (${d.leads.byStage.map((s) => `${s.stage} ${s.n}`).join(", ")})`}
           </div>
+          {d.surveys.draft + d.surveys.returned + d.surveys.submitted > 0 && (
+            <Link
+              to="/admin"
+              search={{ tab: "surveys" }}
+              className={cn(
+                "block text-[12px] hover:underline",
+                d.surveys.returned ? "text-destructive font-semibold" : "text-mute",
+              )}
+            >
+              Site surveys: {d.surveys.draft} draft · {d.surveys.returned} returned ·{" "}
+              {d.surveys.submitted} waiting
+            </Link>
+          )}
         </KCard>
       </div>
     </div>

@@ -49,6 +49,7 @@ import { campaignStageRoutes } from "./routes/campaign-stages.js";
 import { agreementRoutes, vendorActivationRoutes } from "./routes/agreements.js";
 import { supportRoutes } from "./routes/support.js";
 import { myDayRoutes } from "./routes/my-day.js";
+import { surveyRoutes } from "./routes/surveys.js";
 import { verificationRoutes } from "./routes/verification.js";
 
 const limitHandler: Parameters<typeof rateLimit>[0] = {
@@ -149,6 +150,7 @@ export function createApp(cfg: Config) {
   v1.use("/agreements", agreementRoutes());
   v1.use("/support", supportRoutes(cfg));
   v1.use("/my-day", myDayRoutes());
+  v1.use("/surveys", surveyRoutes(cfg));
   v1.use("/vendor-activation", vendorActivationRoutes());
   v1.use("/asset-ownership", assetOwnershipRoutes(cfg));
   v1.use("/admin", adminUserRoutes(cfg));

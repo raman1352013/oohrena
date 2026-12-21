@@ -24,6 +24,7 @@ import { WalletPanel } from "@/components/app/WalletPanel";
 import { GiftBox } from "@/components/app/GiftBox";
 import { ServiceWorkOrdersCard } from "@/components/app/vendor/ServiceWorkOrdersCard";
 import { MyAgreement } from "@/components/app/agreements/Agreements";
+import { MySupport } from "@/components/app/support/Support";
 import { MediaRates } from "@/components/app/media/MediaRates";
 import { ExternalBookingsPanel } from "@/components/app/vendor/ExternalBookingsPanel";
 
@@ -215,6 +216,7 @@ function VendorHub() {
         {currentTab === "ownership" && (isOwner || isManager) && <SiteOwnership />}
         {currentTab === "rates" && !isField && <MediaRates />}
         {currentTab === "agreement" && (isOwner || isManager) && <MyAgreement />}
+        {currentTab === "support" && <MySupport />}
         {currentTab === "all-clear" && (isOwner || isManager) && <VendorAllClear />}
       </div>
       <GiftBox

@@ -18,6 +18,7 @@ import {
   Inbox,
   Layers,
   LayoutDashboard,
+  LifeBuoy,
   ListChecks,
   MapPin,
   NotebookPen,
@@ -43,6 +44,7 @@ import { useOwnershipQueue } from "@/lib/partner-network-api";
 import { useAdminInventory, useAdminVendors } from "@/lib/inventory-api";
 import { useApprovals } from "@/lib/management-api";
 import { useTasks } from "@/lib/tasks-api";
+import { useTickets } from "@/lib/support-api";
 import { WorkspaceShell, type NavGroup, type NavItem } from "@/components/app/WorkspaceShell";
 import { NewLeadDialog } from "./NewLeadDialog";
 
@@ -56,6 +58,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
   const d = useDashboard(open("inbox")).data;
   const approvals = useApprovals(true, open("approvals")).data;
   const tasks = useTasks("mine", "open", open("tasks")).data?.counts;
+  const support = useTickets("all", "open", open("support")).data?.counts;
   const kyc = useAdminVendors("pending", open("vendors")).data;
   const listings = useAdminInventory("pending", open("listings")).data;
   // Live test 17 Dec (A13): these queues showed no count in the menu.
@@ -93,6 +96,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
         ...to("tasks", "Tasks", ClipboardList, tasks?.mine),
         ...to("reports-daily", "Daily reports", NotebookPen),
         ...to("crm", "Sales leads", Handshake),
+        ...to("support", "Support", LifeBuoy, support?.pastSla || undefined),
       ],
     },
     {

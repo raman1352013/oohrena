@@ -9,6 +9,7 @@ import {
   Handshake,
   Inbox,
   Layers,
+  LifeBuoy,
   MapPinned,
   ShieldCheck,
   Store,
@@ -35,6 +36,7 @@ export const VENDOR_TABS = [
   "team",
   "partner",
   "ownership",
+  "support",
 ] as const;
 export type VendorTab = (typeof VENDOR_TABS)[number];
 
@@ -118,6 +120,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
                   to("ownership", "Site Ownership", MapPinned),
                 ]
               : []),
+            to("support", "Support", LifeBuoy),
           ],
         },
       ]}

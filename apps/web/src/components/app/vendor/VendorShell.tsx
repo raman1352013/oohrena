@@ -6,6 +6,7 @@ import {
   CalendarCheck,
   CreditCard,
   FileCheck,
+  GraduationCap,
   Handshake,
   Inbox,
   Layers,
@@ -37,6 +38,7 @@ export const VENDOR_TABS = [
   "partner",
   "ownership",
   "support",
+  "training",
 ] as const;
 export type VendorTab = (typeof VENDOR_TABS)[number];
 
@@ -121,6 +123,7 @@ export function VendorShell({ tab, vendorRole, counts, children }: VendorShellPr
                 ]
               : []),
             to("support", "Support", LifeBuoy),
+            ...(can("owner", "manager") ? [to("training", "Training", GraduationCap)] : []),
           ],
         },
       ]}

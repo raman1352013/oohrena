@@ -14,6 +14,7 @@ import { expireHolds } from "./availability.js";
 import { runPermitExpiry } from "./permit.js";
 import { runReverification } from "./reverification.js";
 import { runStartWithoutInstall } from "./start-alert.js";
+import { runSupportSla } from "./support.js";
 import { runTaskEscalation } from "./tasks.js";
 
 export const DEFAULT_INSTANCE_ID = `${os.hostname()}:${process.pid}:${crypto.randomBytes(4).toString("hex")}`;
@@ -254,6 +255,14 @@ export function registerDefaultJobs() {
     intervalMs: 60 * 60 * 1000,
     lockTtlMs: 10 * 60 * 1000,
     handler: () => runTaskEscalation(),
+  });
+
+  // 5d-2b. support_sla: hourly, a ticket nobody took up is flagged to support managers; one past its resolution time goes up the line (P3B-3)
+  registerJob({
+    name: "support_sla",
+    intervalMs: 60 * 60 * 1000,
+    lockTtlMs: 10 * 60 * 1000,
+    handler: () => runSupportSla(),
   });
 
   // 5d-3. media_rate_sync: hourly, an approved rate that starts today becomes the marketplace price (Module 08)

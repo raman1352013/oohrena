@@ -121,6 +121,9 @@ The API checks every request on the server. Another person's record answers **40
 | `settings.manage` | – | – | all | – | – | – | – | – | – | – | – | – |
 | `settings.read` | all | – | all | – | – | – | – | – | all | – | – | – |
 | `shortlist.manage` | – | – | – | – | – | – | – | – | – | – | own | – |
+| `support.manage` | – | – | all | all | – | – | – | all | – | – | – | – |
+| `support.raise` | own | own | own | own | own | own | own | own | own | – | own | own |
+| `support.read` | all | all | all | all | – | – | – | all | all | – | – | – |
 | `system.backup` | all | – | all | – | – | – | – | – | – | – | – | – |
 | `system.deployments.read` | all | – | all | – | – | – | – | – | all | – | – | – |
 | `tasks.assign` | all | all | all | all | – | – | – | all | – | – | – | – |

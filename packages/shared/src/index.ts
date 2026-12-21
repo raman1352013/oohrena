@@ -37,3 +37,4 @@ export * from "./management";
 export * from "./employees";
 export * from "./tasks";
 export * from "./crm";
+export * from "./support";

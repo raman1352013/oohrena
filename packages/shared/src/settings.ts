@@ -91,6 +91,11 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   // Sales CRM pipeline (steps between a new lead and converted / lost), in order.
   "crm.vendor_stages": ["New", "Contacted", "Appointment fixed", "Visited", "Interested", "Documents awaited"] as string[],
   "crm.advertiser_stages": ["New", "Contacted", "Requirement taken", "Proposal discussed"] as string[],
+  // P3B-3 support tickets (D39, owner to confirm): somebody takes a ticket up within this many hours, resolves it within
+  // this many (counted again from a reopening); past that it goes to the department head, then one level up each time.
+  "support.first_response_h": 24,
+  "support.resolve_h": 72,
+  "support.escalate_next_level_h": 24,
 
   // Referral coins (docs/VENDOR_ONBOARDING_ARCHITECTURE.md §3.5). Coins have no rupee value.
   "referral.enabled": true as boolean,

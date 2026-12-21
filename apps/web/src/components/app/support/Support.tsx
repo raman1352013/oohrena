@@ -891,6 +891,7 @@ function SlaReport() {
         keyExtractor={(x) => x.key}
         emptyTitle="No tickets"
         hideToolbar
+        defaultColumnFilters={false}
         exportable
         exportFilename={`support-sla-${title.toLowerCase()}.csv`}
       />

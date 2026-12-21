@@ -47,6 +47,8 @@ export const ID_FORMATS = {
   AGR: { yearly: true, pad: 6 }, // AGR-2026-000001 (agreement with a vendor)
   TKT: { yearly: true, pad: 6 }, // TKT-2026-000001 (support ticket: vendor, advertiser or employee)
   SRV: { yearly: true, pad: 6 }, // SRV-2026-000001 (site survey by field staff)
+  TRT: { yearly: false, pad: 6 }, // TRT-000001 (training topic)
+  TRR: { yearly: true, pad: 6 }, // TRR-2026-000001 (training record: a vendor's team or an employee trained on a topic)
 } as const;
 
 export type IdPrefix = keyof typeof ID_FORMATS;

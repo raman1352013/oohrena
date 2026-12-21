@@ -25,6 +25,7 @@ import { GiftBox } from "@/components/app/GiftBox";
 import { ServiceWorkOrdersCard } from "@/components/app/vendor/ServiceWorkOrdersCard";
 import { MyAgreement } from "@/components/app/agreements/Agreements";
 import { MySupport } from "@/components/app/support/Support";
+import { TrainingRecords } from "@/components/app/training/Training";
 import { MediaRates } from "@/components/app/media/MediaRates";
 import { ExternalBookingsPanel } from "@/components/app/vendor/ExternalBookingsPanel";
 
@@ -217,6 +218,7 @@ function VendorHub() {
         {currentTab === "rates" && !isField && <MediaRates />}
         {currentTab === "agreement" && (isOwner || isManager) && <MyAgreement />}
         {currentTab === "support" && <MySupport />}
+        {currentTab === "training" && (isOwner || isManager) && <TrainingRecords />}
         {currentTab === "all-clear" && (isOwner || isManager) && <VendorAllClear />}
       </div>
       <GiftBox

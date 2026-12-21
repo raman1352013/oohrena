@@ -122,6 +122,13 @@ const DEFAULT_TEMPLATES: Array<{
       body: "OOHRENA has sent you agreement {{agreementId}}, from {{effectiveFrom}} until {{expiresOn}}. Read and accept it in your workspace under Agreement.",
     },
     {
+      templateId: "TPL-SURVEY-ACCEPTED-EMAIL",
+      event: "survey.accepted",
+      channel: "email",
+      subject: "Your site {{inventoryId}} is in your inventory",
+      body: "The OOHRENA field team surveyed your site \"{{title}}\" on {{day}}. It is now in your inventory as a draft ({{inventoryId}}). Check the details and the rate, declare the permit and the site owner, and send it for verification.",
+    },
+    {
       templateId: "TPL-SUPPORT-ASSIGNED-EMAIL",
       event: "support.assigned",
       channel: "email",

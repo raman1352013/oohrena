@@ -45,6 +45,7 @@ export const NOTIFICATION_EVENTS = [
   "support.reply",
   "support.resolved",
   "support.reopened",
+  "survey.accepted",
   "vendor.invited",
   "user.invited",
   "user.password_reset",

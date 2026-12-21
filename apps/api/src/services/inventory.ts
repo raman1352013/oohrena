@@ -1,9 +1,27 @@
 import type { ClientSession } from "mongoose";
-import { PHOTO_KIND_LABEL, categoryDef, formatInventoryId, missingPhotoKinds, type PublicListing } from "@oohrena/shared";
+import { PHOTO_KIND_LABEL, categoryDef, formatInventoryId, missingPhotoKinds, normaliseAttributes, type InventoryCreateInput, type PublicListing } from "@oohrena/shared";
 import { arePhotosSimilar } from "../lib/phash.js";
 import { Counter } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { getSetting } from "./settings.js";
+
+/** A new listing record from what was typed (vendor form, CSV import, or an accepted site survey). Always a draft. */
+export function toDoc(input: InventoryCreateInput, vendorId: string, userId: string) {
+  return {
+    vendorId, category: input.category, title: input.title, description: input.description ?? null,
+    city: input.city, locality: input.locality, landmark: input.landmark ?? null, address: input.address, pin: input.pin,
+    location: { type: "Point" as const, coordinates: [input.lng, input.lat] },
+    attributes: normaliseAttributes(input.category, input.attributes), rate: input.rate, pricingUnit: input.pricingUnit,
+    quantity: input.quantity,
+    faces: input.faces ?? null, faceDirection: input.faceDirection ?? null, trafficSide: input.trafficSide ?? null,
+    illumination: input.illumination ?? null, minBookingDays: input.minBookingDays ?? null, leadTimeDays: input.leadTimeDays ?? null,
+    nextFreeDate: input.nextFreeDate ?? null, ownership: input.ownership ?? null, rateIncludes: input.rateIncludes ?? null,
+    printingRate: input.printingRate ?? null, mountingRate: input.mountingRate ?? null,
+    gstApplicable: input.gstApplicable ?? null, gstRatePct: input.gstRatePct ?? null,
+    rateValidUntil: input.rateValidUntil ?? null, minBookingValue: input.minBookingValue ?? null,
+    status: "draft" as const, createdBy: userId,
+  };
+}
 
 export async function nextInventoryId(category: string, session?: ClientSession) {
   const def = categoryDef(category);

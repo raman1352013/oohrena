@@ -39,3 +39,4 @@ export * from "./tasks";
 export * from "./crm";
 export * from "./support";
 export * from "./my-day";
+export * from "./survey";

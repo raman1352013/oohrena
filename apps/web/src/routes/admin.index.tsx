@@ -56,6 +56,7 @@ import { CityFilter } from "@/components/app/admin/CityFilter";
 import { Employees } from "@/components/app/admin/Employees";
 import { SalesCrm } from "@/components/app/crm/SalesCrm";
 import { SupportDesk } from "@/components/app/support/Support";
+import { SiteSurveys } from "@/components/app/surveys/Surveys";
 import { DailyReports } from "@/components/app/work/DailyReports";
 import { TaskBoard } from "@/components/app/work/TaskBoard";
 import { MyDay } from "@/components/app/work/MyDay";
@@ -77,6 +78,7 @@ const TITLES = {
   tasks: "Tasks",
   "reports-daily": "Daily reports",
   crm: "Sales leads",
+  surveys: "Site surveys",
   support: "Support",
   inbox: "Inbox",
   bookings: "Bookings",
@@ -226,6 +228,7 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
       {tab === "reports-daily" && <DailyReports />}
       {tab === "crm" && <SalesCrm />}
       {tab === "support" && <SupportDesk />}
+      {tab === "surveys" && <SiteSurveys />}
       {tab === "inbox" && <WorkStats />}
       {tab === "inbox" && <Inbox />}
       {tab === "bookings" && <Bookings />}

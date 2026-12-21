@@ -6,6 +6,7 @@ import {
   FileText,
   Inbox,
   LayoutDashboard,
+  LifeBuoy,
   MapPin,
   ReceiptIndianRupee,
   Search,
@@ -17,6 +18,7 @@ import { CampaignStepper, MyBookings, MyQuotations } from "@/components/app/clie
 import { ClientPayments } from "@/components/app/FinanceCards";
 import { ClientProfileCard } from "@/components/app/client/ClientProfileCard";
 import { WalletPanel } from "@/components/app/WalletPanel";
+import { MySupport } from "@/components/app/support/Support";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { Btn, Empty, KCard, Loading, Notice, Pill, PilotBanner, Stats } from "@/components/app/kit";
 import { QuotePill } from "@/components/app/QuoteBreakdown";
@@ -31,6 +33,7 @@ const CLIENT_TABS = [
   "quotations",
   "bookings",
   "payments",
+  "support",
   "wallet",
   "profile",
 ] as const;
@@ -86,6 +89,7 @@ function ClientPortal() {
         {
           label: "Account",
           items: [
+            item("support", "Support", LifeBuoy),
             item("wallet", "Wallet", Wallet),
             item("profile", "Profile", UserRound),
             { id: "reports", label: "Reports", icon: BarChart3, to: "/reports", active: false },
@@ -95,8 +99,8 @@ function ClientPortal() {
     >
       <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-5">
         <ClientHeading />
-        {tab !== "profile" && tab !== "wallet" && <BillingDetailsNotice />}
-        {tab !== "profile" && tab !== "wallet" && <ClientSummary />}
+        {tab !== "profile" && tab !== "wallet" && tab !== "support" && <BillingDetailsNotice />}
+        {tab !== "profile" && tab !== "wallet" && tab !== "support" && <ClientSummary />}
         {tab === "overview" && <ClientOverview />}
         {tab === "inquiries" && <MyInquiries />}
         {tab === "quotations" && <MyQuotations />}
@@ -104,6 +108,7 @@ function ClientPortal() {
         {tab === "payments" && <ClientPayments />}
         {tab === "wallet" && <WalletPanel role="client" />}
         {tab === "profile" && <ClientProfileCard />}
+        {tab === "support" && <MySupport />}
       </div>
     </WorkspaceShell>
   );

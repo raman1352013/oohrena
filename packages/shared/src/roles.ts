@@ -105,6 +105,13 @@ export const PERMISSIONS = {
   "agreements.manage": { admin: "all" },
   "agreements.accept": { vendor: "own" },
   "vendors.activate": { admin: "all" },
+  // P3B-3 support (Mandate 5.11): everyone may raise a ticket and see their own; the department it is given to works it;
+  // support managers assign, escalate and resolve any ticket in their cities.
+  "support.raise": {
+    vendor: "own", client: "own", founder: "own", director: "own", admin: "own", city_manager: "own", field_executive: "own", finance: "own", verifier: "own", ops: "own", auditor: "own",
+  },
+  "support.read": { admin: "all", ops: "all", founder: "all", director: "all", city_manager: "all", auditor: "all" },
+  "support.manage": { admin: "all", ops: "all", city_manager: "all" },
   "partners.read": { vendor: "own", admin: "all", ops: "all", verifier: "all", auditor: "all", founder: "all", director: "all", city_manager: "all" },
   "partners.review": { admin: "all", ops: "all", verifier: "all" },
   "partners.approve": { admin: "all" },

@@ -60,6 +60,7 @@ These conflict with `AGENTS.md` / the MVP document. Product owner must decide; w
 | D36 | Load test thresholds (OD-12) | To be measurable and approved before testing; no numbers given | None | Pilot: 25 people at once, 95 % of list pages under 2 s, no failed uploads |
 | D37 | Which day a media rate must be valid on | Scope Clarification Module 08: only approved rates "within their validity" can be used in quotations; it doesn't say whether that means the day of the quote or the campaign dates | Built: valid on the day the quote is saved and sent; a sent quote keeps its price | Keep: the validity is the price offer, like on a printed rate card |
 | D38 | What campaign planning must contain | Scope Clarification Module 10 names the Planning stage, not its contents | Built: planning is done when a vendor is chosen for the inquiry (a quote needs that); a written plan can be added until the client approves | Keep the written plan optional for the pilot |
+| D39 | Support ticket response and resolution times | Mandate 5.11 asks for SLA reporting and escalation; no hours given | Built (21 Dec 2026): settings `support.first_response_h` 24, `support.resolve_h` 72 (counted again from a reopening), `support.escalate_next_level_h` 24. A ticket nobody takes up is flagged to Admin / Operations / the city's City Manager; a late one goes to the department head, then up the reporting line | Keep 24 / 72 / 24 for the pilot; Admin can change them in Settings |
 
 ---
 

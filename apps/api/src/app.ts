@@ -47,6 +47,7 @@ import { monitoringAdminRoutes } from "./routes/monitoring.js";
 import { mediaRateRoutes } from "./routes/media-rates.js";
 import { campaignStageRoutes } from "./routes/campaign-stages.js";
 import { agreementRoutes, vendorActivationRoutes } from "./routes/agreements.js";
+import { supportRoutes } from "./routes/support.js";
 import { verificationRoutes } from "./routes/verification.js";
 
 const limitHandler: Parameters<typeof rateLimit>[0] = {
@@ -145,6 +146,7 @@ export function createApp(cfg: Config) {
   v1.use("/media-rates", mediaRateRoutes());
   v1.use("/campaign-stages", campaignStageRoutes());
   v1.use("/agreements", agreementRoutes());
+  v1.use("/support", supportRoutes(cfg));
   v1.use("/vendor-activation", vendorActivationRoutes());
   v1.use("/asset-ownership", assetOwnershipRoutes(cfg));
   v1.use("/admin", adminUserRoutes(cfg));

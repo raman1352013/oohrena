@@ -11,6 +11,7 @@ import {
   FileText,
   HandCoins,
   Landmark,
+  LifeBuoy,
   ListChecks,
   NotebookPen,
   ReceiptIndianRupee,
@@ -55,6 +56,7 @@ import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { DailyReports } from "@/components/app/work/DailyReports";
 import { TaskBoard } from "@/components/app/work/TaskBoard";
+import { SupportDesk } from "@/components/app/support/Support";
 import { TaskPage } from "@/components/app/work/TaskPage";
 import { useTasks } from "@/lib/tasks-api";
 import { cn } from "@/lib/utils";
@@ -68,6 +70,7 @@ const FINANCE_TABS = [
   "all",
   "work",
   "daily",
+  "support",
 ] as const;
 type Tab = (typeof FINANCE_TABS)[number];
 
@@ -181,6 +184,7 @@ function FinancePage() {
           items: [
             item("work", "Tasks", ClipboardList, tasks && tasks.mine + tasks.review),
             item("daily", "Daily report", NotebookPen),
+            item("support", "Support", LifeBuoy),
           ],
         },
       ]}
@@ -198,10 +202,11 @@ function FinancePage() {
         ) : (
           <h1 className="text-[22px] font-semibold">{TAB_TITLE[tab]}</h1>
         )}
-        {tab !== "work" && tab !== "daily" && <Stats items={kpis} />}
+        {tab !== "work" && tab !== "daily" && tab !== "support" && <Stats items={kpis} />}
         {tab === "work" &&
           (search.task ? <TaskPage key={search.task} taskId={search.task} /> : <TaskBoard />)}
         {tab === "daily" && <DailyReports />}
+        {tab === "support" && <SupportDesk />}
         {tab === "queue" && <PaymentList status="unverified" />}
         {tab === "bookings" && <Bookings />}
         {tab === "payables" && <Payables />}
@@ -227,6 +232,7 @@ const TAB_TITLE: Record<Tab, string> = {
   all: "All payments",
   work: "Tasks",
   daily: "Daily report",
+  support: "Support",
 };
 
 function PaymentList({

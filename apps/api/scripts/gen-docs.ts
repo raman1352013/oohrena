@@ -12,6 +12,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import mongoose, { type Schema, type SchemaType } from "mongoose";
+import * as shared from "@oohrena/shared";
 import { CENTRAL_ROLES, CITY_BOUND_ROLES, PERMISSIONS, ROLES, ROLE_LABELS, STAFF_ROLES, VENDOR_ROLES, VENDOR_ROLE_LABELS } from "@oohrena/shared";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -233,9 +234,41 @@ function ids() {
   return rows.length;
 }
 
+/* ------------------------------------------------------------------ authority matrix */
+function authority() {
+  const perms = PERMISSIONS as Record<string, Partial<Record<string, string>>>;
+  const cols = ["founder", "director", "admin", "city_manager"] as const;
+  const decides = /(approve|decide|verify|manage|assign|override|close|activate|accept|negotiate|issue|exit|suspend)/;
+  const rows = Object.keys(perms).sort().filter((p) => cols.some((c) => perms[p]![c]));
+  let md = header("Founder / Director / Admin authority matrix", "`packages/shared/src/roles.ts`");
+  md += `\nWhat the management roles may see and decide, as the server enforces it (Mandate Part 3). Rows marked **decides** are actions that change a record's state (approve, decide, verify, manage, assign, override, …). Full matrix for every role: [RBAC_MATRIX.md](RBAC_MATRIX.md).\n\n`;
+  md += `Rules on top of the matrix (enforced in code, tested): nobody decides their own record (listing, ownership, survey, KYC they uploaded, proof, All Clear, monitoring report, task, payment); second-person approval for media rates, agreement text, city gating, staff role changes / suspension / reinstatement, payments, wallet adjustments over the limit; every override needs a reason and is audited; a City Manager acts only inside their cities.\n\n`;
+  md += table(["Permission", "Kind", ...cols], rows.map((p) => [`\`${p}\``, decides.test(p) ? "decides" : "reads", ...cols.map((c) => perms[p]![c] ?? "")]));
+  md += "\n";
+  writeFileSync(path.join(outDir, "AUTHORITY_MATRIX.md"), md);
+  return rows.length;
+}
+
+/* ------------------------------------------------------------------ workflows (status transitions) */
+function workflows() {
+  const maps = Object.entries(shared as Record<string, unknown>).filter(([k, v]) => /TRANSITIONS$/.test(k) && v && typeof v === "object") as [string, Record<string, readonly string[]>][];
+  const id = (s: string) => s.replace(/[^A-Za-z0-9_]/g, "_");
+  let md = header("Workflows — status transitions", "the `*_TRANSITIONS` tables in `packages/shared/src`");
+  md += `\nEvery status change goes through one of these tables on the server; any other jump answers **409 INVALID_TRANSITION**. Each change is audited with the person, the time and (for reject / cancel / override) the reason. Rendered by GitHub as Mermaid state diagrams.\n`;
+  for (const [name, map] of maps.sort(([a], [b]) => a.localeCompare(b))) {
+    const edges = Object.entries(map).flatMap(([from, tos]) => (tos ?? []).map((to) => `  ${id(from)} --> ${id(to)}`));
+    const rowsOf = Object.entries(map).map(([f, t]) => ["`" + f + "`", (t ?? []).map((x) => "`" + x + "`").join(", ") || "— (final)"]);
+    md += `\n## ${name.replace(/_TRANSITIONS$/, "").replace(/_/g, " ").toLowerCase()} (\`${name}\`)\n\n${table(["From", "Can move to"], rowsOf)}\n\n\`\`\`mermaid\nstateDiagram-v2\n${edges.join("\n")}\n\`\`\`\n`;
+  }
+  writeFileSync(path.join(outDir, "WORKFLOWS.md"), md);
+  return maps.length;
+}
+
 const p = rbac();
 const s = await schema();
 const a = api();
 const i = ids();
-console.log(`docs/generated: RBAC ${p} permissions · ${s.collections} collections, ${s.relations} relations · ${a.endpoints} endpoints (${a.public} public) · ${i} ID prefixes`);
+const au = authority();
+const wf = workflows();
+console.log(`docs/generated: authority ${au} rows · ${wf} workflows · RBAC ${p} permissions · ${s.collections} collections, ${s.relations} relations · ${a.endpoints} endpoints (${a.public} public) · ${i} ID prefixes`);
 process.exit(0);

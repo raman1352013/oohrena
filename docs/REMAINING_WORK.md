@@ -49,7 +49,7 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 
 - [x] **P4-1 Test evidence report** — made from a real test run, per module, acceptance item 1–16 and the 88 UAT cases — `docs/P4_TEST_EVIDENCE.md` (CI + E2E; the manual Duet run and UAT results get attached)
 - [ ] **P4-2 UAT script** for the Orai team
-- [ ] **P4-3 Security review** — findings, fixes, retest
+- [x] **P4-3 Security review** — findings, fixes, retest — `docs/P4_SECURITY_REVIEW.md`: no critical / high; CSV formula injection, web CSP `unsafe-eval`, `partnerId` validation and nested log redaction fixed (`security-review.test.ts`); 2FA switch on production stays a hosting step
 - [x] **P4-4 Acceptance register** 1–16 and gates G1–G10, left blank for management — `docs/P4_ACCEPTANCE_REGISTER.md` (also the Mandate's 19-feature register and the Go decision)
 - [ ] **P4-5 Load test** (new; UAT-LP-01…04) — tool and measured results; thresholds wait for D36
 - [ ] **P4-6 Deliverables** (new; Mandate Part 16, 29 documents) — API catalogue and schema / ERD (G-11, G-12), screen blueprint, Admin / Employee / Vendor manuals, deployment and rollback plan, risk register, handover

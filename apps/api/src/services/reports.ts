@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import { csvSafe } from "../lib/csv.js";
 import { fromDay, gpsLabel, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
@@ -21,7 +22,7 @@ export function toCsvRow(cells: (string | number | null | undefined)[]): string 
   return cells
     .map((c) => {
       if (c === null || c === undefined) return '""';
-      const s = String(c).replace(/"/g, '""');
+      const s = (typeof c === "number" ? String(c) : csvSafe(String(c))).replace(/"/g, '""');
       return `"${s}"`;
     })
     .join(",");

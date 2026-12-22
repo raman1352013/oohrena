@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { Router, type Request } from "express";
+import { z } from "zod";
 import { fromDay, partnerLeadInput, todayIST, type PartnerLeadInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
@@ -11,6 +12,15 @@ import { Lead } from "../models/lead.js";
 import { notify } from "../services/notifications.js";
 import { allOf, cityScopeOf, recordScope } from "../services/city-scope.js";
 
+/** Staff may name a partner in ?partnerId=; it must be one plain ID, never a list or an object (P4-3). */
+const partnerIdOf = (req: Request): string | undefined => {
+  const v = req.query.partnerId;
+  if (v === undefined || v === "") return undefined;
+  const p = z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9_-]+$/).safeParse(v);
+  if (!p.success) throw badRequest("partnerId must be one partner ID", { field: "partnerId" });
+  return p.data;
+};
+
 /** Module 10 / B.7: Growth Partner portal routes. */
 export function partnerRoutes(cfg: Config) {
   const r = Router();
@@ -20,7 +30,7 @@ export function partnerRoutes(cfg: Config) {
     const input = req.body as PartnerLeadInput;
     let partnerId = req.user!.orgId;
     if (req.user!.role !== "growth_partner") {
-      partnerId = (req.query.partnerId as string) || partnerId;
+      partnerId = partnerIdOf(req) ?? partnerId;
     }
     if (!partnerId) throw forbidden("No partner profile associated with this account");
 
@@ -77,8 +87,8 @@ export function partnerRoutes(cfg: Config) {
     if (req.user!.role === "growth_partner") {
       if (!req.user!.orgId) throw forbidden("No partner profile found");
       filter.partnerId = req.user!.orgId;
-    } else if (req.query.partnerId) {
-      filter.partnerId = req.query.partnerId;
+    } else if (partnerIdOf(req)) {
+      filter.partnerId = partnerIdOf(req);
     }
 
     const leads = await Lead.find(allOf(filter, recordScope(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(100).lean();
@@ -118,8 +128,8 @@ export function partnerRoutes(cfg: Config) {
     if (req.user!.role === "growth_partner") {
       if (!partnerId) throw forbidden("No partner profile found");
       filter.partnerId = partnerId;
-    } else if (req.query.partnerId) {
-      partnerId = req.query.partnerId as string;
+    } else if (partnerIdOf(req)) {
+      partnerId = partnerIdOf(req)!;
       filter.partnerId = partnerId;
     }
 

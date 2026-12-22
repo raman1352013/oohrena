@@ -36,7 +36,7 @@ Every API test file states which rule it proves (test names quoted below). Each 
 
 ## 3. The 88 UAT cases
 
-Summary: **70 automated test · 3 E2E script · 3 manual check · 6 partly (owner decision or gap) · 3 not built (load test) · 3 need people or hosting.**
+Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owner decision or gap) · 3 not built (load test) · 2 need people or hosting.**
 
 "Actual result", "Pass / Fail" and "Defect ref." are left blank for the UAT run, as the Mandate asks.
 
@@ -101,12 +101,12 @@ Summary: **70 automated test · 3 E2E script · 3 manual check · 6 partly (owne
 | UAT-AL-02 | Audit logs can't be edited | audit-chain: “AT-AUD-02: app-level immutability”; DB role insert + find only on audit_logs | Automated test | — |  |  |  |
 | UAT-AL-03 | Approval reasons captured | verifier-console reason codes; closure override reason; finance reject reason | Automated test | — |  |  |  |
 | UAT-SC-01 | Session revocation | foundation: “logs out and the token stops working”; role change revokes sessions; security-auth B.3/B.4 | Automated test | — |  |  |  |
-| UAT-SC-02 | Encryption in transit | HTTPS on Render and Vercel; secure cookies in staging / production (config.ts) | People / hosting | Check on the live site (P4-3). |  |  |  |
+| UAT-SC-02 | Encryption in transit | P4-3: live testing site checked 22 Dec — HTTP redirects to HTTPS, HSTS 1 year; secure cookies in staging / production | Manual check | Re-check on the production servers. |  |  |  |
 | UAT-SC-03 | Secure document storage | vendor-inventory: KYC files private (404 to others); file-storage: encrypted at rest | Automated test | — |  |  |  |
 | UAT-SC-04 | Sample backend authorization | role-matrix; staff-roles; city-scope | Automated test | — |  |  |  |
 | UAT-DE-01 | Export authorization | external-bookings: field staff and clients get 403 on export | Automated test | — |  |  |  |
 | UAT-DE-02 | Export logging | reports-notifications: “logs every report … export in report_exports” | Automated test | — |  |  |  |
-| UAT-DE-03 | Restricted data excluded from exports | PAN and bank numbers masked in views (foundation, vendor-inventory) | Partly — see note | Exports to be reviewed field by field in P4-3. |  |  |  |
+| UAT-DE-03 | Restricted data excluded from exports | P4-3 review: no export carries bank or PAN fields; PAN / bank masked in views (foundation, vendor-inventory); exports formula-safe (security-review) | Manual check | Show in UAT with a restricted user. |  |  |  |
 | UAT-EX-01 | Revoke access on exit | employees (UAT-EX-01…03) | Automated test | — |  |  |  |
 | UAT-EX-02 | Task handover | employees (UAT-EX-01…03) | Automated test | — |  |  |  |
 | UAT-EX-03 | Revoked device and session | employees (UAT-EX-01…03) | Automated test | — |  |  |  |

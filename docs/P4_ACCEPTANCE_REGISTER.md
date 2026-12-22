@@ -65,7 +65,7 @@ Mandate status scale: 01 Requirement Documented · 02 Development Started · 03 
 | G6 | Workforce Control Verified | Tablet workspace, tasks, daily reports, review and HQ reporting work | Acceptance 3; my-day, management-roles | Evidence ready |  |
 | G7 | Vendor Relationship Verified | Agreement, activation, support and training records work | agreements, support, training | Evidence ready — agreement text from legal |  |
 | G8 | Replication Verified | Second dummy city uses the same process without a separate application or database | Acceptance 16 | Evidence ready |  |
-| G9 | Security Verified | Access restrictions, audit, session revocation, document security and recovery arrangements tested | auth-hardening, security-auth, city-scope, file-storage, backup-restore | Partly ready — P4-3 security review and the staging restore drill |  |
+| G9 | Security Verified | Access restrictions, audit, session revocation, document security and recovery arrangements tested | docs/P4_SECURITY_REVIEW.md (no critical / high; F1, F2, F4, F5 fixed); auth-hardening, security-auth, city-scope, file-storage, backup-restore | Partly ready — 2FA switch on production (F3) and the staging restore drill |  |
 | G10 | Business Workflow Verified | At least one controlled real-world campaign completes its approved workflow with genuine evidence and finance reconciliation | E2E on test data (99 steps) | Open — needs the real controlled campaign and its approvals (OD-14) |  |
 
 If a gate is not passed, the Mandate asks to mark the project **HOLD** or **REWORK** and not hide incomplete items.
@@ -75,8 +75,8 @@ If a gate is not passed, the Mandate asks to mark the project **HOLD** or **REWO
 | Requirement | Where it stands (development team) | Confirmed (management) |
 |---|---|---|
 | QA evidence | Automated: ~564 tests green on CI; E2E 99/99 steps, 41/41 checks. Manual QA run: docs/CLAUDE_DUET_TEST_PROMPT.md — not run yet |  |
-| UAT evidence | 88 UAT cases mapped (P4_TEST_EVIDENCE.md): 70 automated, 3 by the E2E script, 3 manual, 6 partly, 3 not built, 3 people / hosting. UAT by the Orai team not started |  |
-| No unresolved critical security or data-integrity defects | P4-3 security review in progress |  |
+| UAT evidence | 88 UAT cases mapped (P4_TEST_EVIDENCE.md): 70 automated, 3 by the E2E script, 5 manual, 5 partly, 3 not built, 2 people / hosting. UAT by the Orai team not started |  |
+| No unresolved critical security or data-integrity defects | P4-3 review done (docs/P4_SECURITY_REVIEW.md): no critical or high finding; Medium F1 / F2 fixed, F3 is the 2FA switch on production. External penetration test not done |  |
 | Required operational readiness | Production servers, email, buckets, staff logins: docs/PRODUCTION_SETUP.md, docs/GO_LIVE_RUNBOOK.md |  |
 | Legal and finance readiness | Agreement text, privacy / terms, consent wording (D29), CA letter |  |
 | Founder / authorized management acceptance | This register |  |

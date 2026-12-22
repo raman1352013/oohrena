@@ -112,8 +112,14 @@ chain.push(await run("1. Vendor lists a site, Admin verifies it", async () => {
   });
   ids.inv = inv.inventoryId;
   await step("Vendor A (media owner)", "Upload 3 site photos", T.vendor, "POST", `/vendors/me/inventory/${ids.inv}/photos`, fd({}, [["photos", png(), "s1.png"], ["photos", png(), "s2.png"], ["photos", png(), "s3.png"]]));
-  await step("Vendor A (media owner)", "Submit listing for review", T.vendor, "POST", `/vendors/me/inventory/${ids.inv}/submit`);
+  // A listing leaves Draft only with permit, site owner and site GPS declared (14–15 Dec rules).
+  await deny("Vendor A (media owner)", "Submit without permit / owner / GPS → 400", T.vendor, "POST", `/vendors/me/inventory/${ids.inv}/submit`, undefined, 400);
+  await step("Vendor A (media owner)", "Declare permit (not required)", T.vendor, "PUT", `/vendors/me/inventory/${ids.inv}/permit`, fd({ required: "false" }));
   await step("Vendor A (media owner)", "Declare ownership (self)", T.vendor, "PUT", `/asset-ownership/me/${ids.inv}`, { ownerType: "self" });
+  await step("Vendor A (media owner)", "Attach ownership document", T.vendor, "POST", `/asset-ownership/me/${ids.inv}/documents`, fd({}, [["file", PDF, "ownership.pdf"]]));
+  await step("Vendor A (media owner)", "Capture site GPS on the device", T.vendor, "PUT", `/vendors/me/inventory/${ids.inv}/gps`, { source: "device", lat, lng, accuracyM: 8 });
+  await step("Vendor A (media owner)", "Submit listing for review", T.vendor, "POST", `/vendors/me/inventory/${ids.inv}/submit`);
+  await step("Verifier", "Verify ownership declaration", T.verifier, "POST", `/asset-ownership/${ids.inv}/verify`, { result: "verified" });
   await deny("Vendor B (KYC pending)", "Other vendor edits this listing → 404", T.vendor2, "POST", `/vendors/me/inventory/${ids.inv}/submit`, undefined, 404);
   await deny("Client A", "Client approves a listing → 403", T.client, "POST", `/admin/inventory/${ids.inv}/decision`, { decision: "approve", indicativePrice: 1 }, 403);
   await deny("Admin", "Reject listing without reason → 400", T.admin, "POST", `/admin/inventory/${ids.inv}/decision`, { decision: "reject" }, 400);

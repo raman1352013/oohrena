@@ -28,13 +28,8 @@ Har step ke saamne naam likho kisne kiya aur kab. Koi step fail ho to **wahi ruk
 
 Secrets (password, keys) kabhi chat, WhatsApp, GitHub ya is file mein mat likho. Sirf Render / Vercel ke dashboard mein.
 
-### 1.1 Database — pehle yeh decide karo (D40)
-Live database mein abhi test vendors, test bookings, test payments aur 13 test listings hain.
-
-- **Option A (suggested): naya saaf database.** Atlas mein naya database / cluster banao, Render ka `MONGODB_URI` usse badlo. Purana database chhod do (delete mat karo) — wapas jaana pade to kaam aayega. Sirf tab chuno jab purane database mein koi asli vendor / site data na ho.
-- **Option B: purana database saaf karo** (§3). Asli data bacha rehta hai, lekin test bookings / payments reports mein dikhte rahenge.
-
-Atlas tier check karo: **free M0 (512 MB) launch ke liye nahi chalega** — backup nahi hota aur photos se jaldi bhar jaata hai. Kam se kam M10, region Mumbai, Cloud Backup on.
+### 1.1 Database (D40 — decided 22 Dec 2026)
+Live database **testing environment hai** — kuch saaf nahi karna, naya database nahi. Test ke liye nayi entries banao (naam mein "TEST" rakho taaki pehchaan rahe). Asli clients ke liye alag production database tab banega jab owner kahe.
 
 ### 1.2 Email (SMTP) — zaroori
 Bina email ke password reset aur staff invite nahi jaate.
@@ -84,19 +79,9 @@ Ek hi aadmi har kaam nahi kar sakta: jo survey karta hai woh accept nahi karta, 
 
 ---
 
-## 3. Live data saaf karna (sirf Option B mein)
+## 3. Live data
 
-1. List nikalo (sirf padhta hai, kuch nahi badalta), live `MONGODB_URI` ke saath:
-   ```powershell
-   npx tsx apps/api/scripts/list-suspect-listings.ts
-   ```
-2. Har test listing: **Admin → Listings** → Suspend, reason "Test data — launch clean-up". (Suspend audited hai; delete nahi karna.)
-3. Test vendors: **Admin → Vendors** → KYC Suspend (unki saari live listings khud chhup jaati hain).
-4. Test client / staff logins: **Admin → Users** → Suspend.
-5. Galat city wale naam ("delhi", "KUALA LUMPUR"): listing suspend karo; city list **Admin → Cities** se saaf.
-6. Check: signed out hokar home + marketplace — sirf asli sites.
-
-Abhi live par public listings (22 Dec): INV-HRD-000009, INV-HRD-000007 (TEST E2E), INV-MTR-000001 (delhi "metro"), INV-WLW-000001 ("listing title by vendor"), INV-HRD-000001…000004, INV-LED-000001, INV-LVN-000001, INV-IND-000001, INV-TRN-000001, INV-UNP-000001 (demo sites — Mumbai, Pune, Bengaluru, …). Inme se jo asli hai sirf use rakho.
+D40 (owner, 22 Dec 2026): live database testing ke liye hai, isme test data rehna theek hai. Koi clean-up nahi. G1 sirf production database par lagega.
 
 ---
 

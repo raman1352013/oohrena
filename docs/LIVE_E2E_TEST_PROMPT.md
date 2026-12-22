@@ -1,6 +1,6 @@
 # Prompt for a browser agent: live end-to-end test
 
-Paste the text below into the browser agent. Replace `<LIVE_URL>` with the live web address.
+Paste the text below into the browser agent. Replace `<LIVE_URL>` with the live web address (testing site: `https://oohrena-kappa.vercel.app`). Updated 22 Dec 2026 for the listing rules of 14–20 Dec (permit, owner + document, GPS, media rate).
 
 ---
 
@@ -14,13 +14,14 @@ You are testing the live OOHRENA website at <LIVE_URL> in the browser. Run ONE c
 - Client A: client@test.oohrena.local
 - Client B: client2@test.oohrena.local
 - Vendor A: vendor@test.oohrena.local
+- Verifier: verifier@test.oohrena.local
 - Monitoring partner: e2e-monitor-…@test.oohrena.local (the vendor whose name starts "TEST E2E … Monitoring Services")
 
 Start every name you type with "TEST LIVE" so the records are easy to find later.
 
 **Steps, in this order. For each step note the user, the screen, what you did, the record ID shown (LD-, QT-, BK-, CMP-, WO-, SWO-, PAY-, INS-, ALC-, MON-, ISS-, PRR-), pass or fail, and about how many seconds the screen took:**
-1. **Vendor A:** add a hoarding listing in Gwalior with 3 photos and GPS. Submit it, and declare ownership as self.
-2. **Admin:** approve the listing. Check that it shows in the public marketplace search for Gwalior.
+1. **Vendor A:** add a hoarding listing in Gwalior with 3 photos. Declare the permit (or mark it not required), declare the site owner as self and attach an ownership document (PDF / JPG), capture GPS on the phone at the site (or type the pin). Check that Submit lists what is missing before you do these, then submit.
+2. **Verifier:** verify the ownership declaration (Site Ownership). **Admin:** approve the listing. **Vendor A:** propose a media rate (Rates); **Ops:** set the negotiated and client rate; **Admin:** approve the rate (Ops can't). Check that the listing shows in the public marketplace search for Gwalior.
 3. **Client A:** search Gwalior, open the listing, and send an inquiry for dates about one week from today.
 4. **Admin:** move the inquiry to under review, assign it to Vendor A, build a quote and release it.
 5. **Client A:** open the quote, download its PDF, and approve it.

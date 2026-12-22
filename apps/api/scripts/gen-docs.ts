@@ -1,6 +1,6 @@
 /**
  * Writes the reference documents that must always match the code (Mandate Part 16: #4 RBAC matrix, #7 database
- * schema, #8 ER diagram, #13 API catalogue) into docs/generated/. Never edit those files by hand: change the code
+ * schema, #8 ER diagram, #9 unique IDs, #13 API catalogue) into docs/generated/. Never edit those files by hand: change the code
  * and run this again.
  *
  *   npm run docs:gen -w @oohrena/api
@@ -203,8 +203,39 @@ function api() {
   return { endpoints: routes.length, public: publicOnes.length };
 }
 
+/* ------------------------------------------------------------------ ID registry */
+function ids() {
+  const src = readFileSync(path.join(repo, "packages/shared/src/ids.ts"), "utf8").replace(/\r\n/g, "\n");
+  const rows: { prefix: string; yearly: boolean; pad: number; note: string }[] = [];
+  for (const m of src.matchAll(/^\s+([A-Z]{2,4}):\s*\{\s*yearly:\s*(true|false),\s*pad:\s*(\d+)\s*\},?\s*(?:\/\/\s*(.*))?$/gm)) {
+    rows.push({ prefix: m[1]!, yearly: m[2] === "true", pad: Number(m[3]), note: (m[4] ?? "").trim() });
+  }
+  const used = new Map<string, Set<string>>();
+  const scan = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) scan(full);
+      else if (e.name.endsWith(".ts")) {
+        const t = readFileSync(full, "utf8");
+        for (const m of t.matchAll(/nextId\(\s*"([A-Z]{2,4})"/g)) used.set(m[1]!, (used.get(m[1]!) ?? new Set()).add(path.relative(repo, full).replace(/\\/g, "/")));
+      }
+    }
+  };
+  scan(path.join(apiDir, "src"));
+  // Where ids.ts carries only an example in its comment.
+  const NAME: Record<string, string> = { USR: "user account (client, vendor, staff, partner)", VND: "vendor organisation", LD: "client inquiry (lead)", BK: "booking", WO: "vendor work order", CMP: "campaign (from the inquiry on)", PAY: "payment (client receipt, refund or vendor payout)" };
+  const example = (r: (typeof rows)[number]) => `${r.prefix}-${r.yearly ? "2026-" : ""}${"1".padStart(r.pad, "0")}`;
+  let md = header("ID registry", "`packages/shared/src/ids.ts` (formats) and the `nextId()` calls in `apps/api/src`");
+  md += `\nEvery business record gets a human-readable ID from the server (\`nextId(PREFIX)\` → an atomic counter per prefix and year). IDs are never typed by a user, never edited and never reused; gaps can appear when a transaction is rolled back. Listings use \`INV-<category code>-000001\` (e.g. \`INV-HRD-000001\`) from their own counter; quote versions add \`-V<n>\`. One sequence serves every city, so IDs stay unique across cities (UAT-ID-03).\n\n`;
+  md += table(["Prefix", "Format", "Example", "What it identifies", "Created in"], rows.map((r) => [`\`${r.prefix}\``, r.yearly ? `${r.prefix}-YYYY-${"0".repeat(r.pad)}` : `${r.prefix}-${"0".repeat(r.pad)}`, `\`${example(r)}\``, r.note.replace(/^[A-Z]{2,4}-[\d-]+\s*/, "").replace(/^\((.*)\)$/, "$1") || NAME[r.prefix] || "—", [...(used.get(r.prefix) ?? [])].sort().join(", ") || "—"]));
+  md += "\n";
+  writeFileSync(path.join(outDir, "ID_REGISTRY.md"), md);
+  return rows.length;
+}
+
 const p = rbac();
 const s = await schema();
 const a = api();
-console.log(`docs/generated: RBAC ${p} permissions · ${s.collections} collections, ${s.relations} relations · ${a.endpoints} endpoints (${a.public} public)`);
+const i = ids();
+console.log(`docs/generated: RBAC ${p} permissions · ${s.collections} collections, ${s.relations} relations · ${a.endpoints} endpoints (${a.public} public) · ${i} ID prefixes`);
 process.exit(0);

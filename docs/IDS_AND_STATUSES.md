@@ -1,6 +1,8 @@
 # OOHRENA — IDs and Status Transition Specifications
 
 Source of truth: `packages/shared/src/ids.ts` and domain status models.
+
+**Complete list of every ID prefix (46), generated from the code:** [`generated/ID_REGISTRY.md`](generated/ID_REGISTRY.md). The table below explains the main ones.
 Core principle: **Client Transparency First** — every inquiry, quote, booking, work order, proof and payment has a unique, traceable, non-reusable identifier and strict state transitions.
 
 ---

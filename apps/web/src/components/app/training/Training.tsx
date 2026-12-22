@@ -3,6 +3,8 @@ import { Plus } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  TRAINING_AUDIENCES,
+  TRAINING_AUDIENCE_LABEL,
   TRAINING_MODES,
   TRAINING_MODE_LABEL,
   TRAINING_STATUS_LABEL,
@@ -13,7 +15,7 @@ import {
 } from "@oohrena/shared";
 import { Field } from "@/components/app/AuthShell";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
-import { FormDialog, SelectField, problemsOf } from "@/components/app/fields";
+import { AreaField, FormDialog, SelectField, problemsOf } from "@/components/app/fields";
 import { Btn, Empty, KCard, Pill } from "@/components/app/kit";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/auth";
@@ -106,7 +108,198 @@ export function TrainingRecords() {
         )}
       </KCard>
       {adding && <RecordDialog onClose={() => setAdding(false)} />}
+      {role && can(role, "training.manage") && <TrainingTopics />}
     </>
+  );
+}
+
+/** Topics list for Admin / Operations: add, rename, switch off or on (with a reason). */
+function TrainingTopics() {
+  const q = useTopics();
+  const [editing, setEditing] = useState<TrainingTopic | "new" | null>(null);
+  const [toggling, setToggling] = useState<TrainingTopic | null>(null);
+  const columns: ColumnDef<TrainingTopic>[] = [
+    {
+      id: "name",
+      header: "Topic",
+      minWidth: 220,
+      accessorFn: (t) => `${t.name} ${t.topicId}`,
+      sortable: true,
+      cell: (t) => (
+        <div>
+          <div className="font-semibold">{t.name}</div>
+          <div className="font-mono text-[12px] text-mute">{t.topicId}</div>
+        </div>
+      ),
+    },
+    { id: "audience", header: "For", accessorFn: (t) => TRAINING_AUDIENCE_LABEL[t.audience] },
+    { id: "sessions", header: "Sessions", accessorKey: "sessions", align: "right", sortable: true },
+    {
+      id: "active",
+      header: "Status",
+      accessorFn: (t) => (t.active ? "Active" : "Off"),
+      cell: (t) => (
+        <Pill tone={t.active ? "verified" : "neutral"}>{t.active ? "Active" : "Off"}</Pill>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      cell: (t) => (
+        <div className="flex justify-end gap-2">
+          <Btn size="sm" variant="ghost" onClick={() => setEditing(t)}>
+            Edit
+          </Btn>
+          <Btn size="sm" variant="ghost" onClick={() => setToggling(t)}>
+            {t.active ? "Switch off" : "Switch on"}
+          </Btn>
+        </div>
+      ),
+    },
+  ];
+  return (
+    <>
+      <KCard
+        title="Training topics"
+        className="mt-4"
+        bodyClass="p-4"
+        right={
+          <Btn size="sm" onClick={() => setEditing("new")}>
+            <Plus size={15} aria-hidden />
+            Add topic
+          </Btn>
+        }
+      >
+        {q.isError ? (
+          <Empty title={q.error.message} />
+        ) : (
+          <DataTable
+            data={q.data ?? []}
+            columns={columns}
+            keyExtractor={(t) => t.topicId}
+            loading={q.isPending}
+            emptyTitle="No topics yet"
+          />
+        )}
+      </KCard>
+      {editing && (
+        <TopicDialog topic={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
+      )}
+      {toggling && <ToggleTopicDialog topic={toggling} onClose={() => setToggling(null)} />}
+    </>
+  );
+}
+
+function TopicDialog({ topic, onClose }: { topic: TrainingTopic | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [f, setF] = useState({
+    name: topic?.name ?? "",
+    audience: topic?.audience ?? "",
+    description: topic?.description ?? "",
+    reason: "",
+  });
+  const save = useMutation({
+    mutationFn: () =>
+      topic
+        ? api(`/training/topics/${topic.topicId}`, {
+            method: "PATCH",
+            body: { name: f.name, description: f.description, reason: f.reason },
+          })
+        : api<{ topicId: string }>("/training/topics", {
+            body: { name: f.name, audience: f.audience, description: f.description },
+          }),
+    onSuccess: () => {
+      toast.success(topic ? "Topic saved" : "Topic added");
+      void qc.invalidateQueries({ queryKey: ["training"] });
+      onClose();
+    },
+  });
+  const p = save.error ? problemsOf(save.error) : undefined;
+  return (
+    <FormDialog
+      title={topic ? `Edit ${topic.topicId}` : "Add topic"}
+      action="Save"
+      busy={save.isPending}
+      error={p?.message}
+      onClose={onClose}
+      onSubmit={() => save.mutate()}
+    >
+      <Field
+        id="trt-name"
+        label="Name"
+        required
+        value={f.name}
+        onChange={(e) => setF({ ...f, name: e.target.value })}
+        error={p?.fields["name"]}
+      />
+      {!topic && (
+        <SelectField
+          id="trt-audience"
+          label="For"
+          required
+          empty="Select"
+          value={f.audience}
+          onChange={(v) => setF({ ...f, audience: v })}
+          options={TRAINING_AUDIENCES.map((a) => ({ value: a, label: TRAINING_AUDIENCE_LABEL[a] }))}
+          error={p?.fields["audience"]}
+        />
+      )}
+      <AreaField
+        id="trt-desc"
+        label="Description"
+        value={f.description}
+        onChange={(v) => setF({ ...f, description: v })}
+        error={p?.fields["description"]}
+      />
+      {topic && (
+        <Field
+          id="trt-reason"
+          label="Reason for the change"
+          required
+          value={f.reason}
+          onChange={(e) => setF({ ...f, reason: e.target.value })}
+          error={p?.fields["reason"]}
+        />
+      )}
+    </FormDialog>
+  );
+}
+
+function ToggleTopicDialog({ topic, onClose }: { topic: TrainingTopic; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [reason, setReason] = useState("");
+  const save = useMutation({
+    mutationFn: () =>
+      api(`/training/topics/${topic.topicId}`, {
+        method: "PATCH",
+        body: { active: !topic.active, reason },
+      }),
+    onSuccess: () => {
+      toast.success(topic.active ? "Topic switched off" : "Topic switched on");
+      void qc.invalidateQueries({ queryKey: ["training"] });
+      onClose();
+    },
+  });
+  const p = save.error ? problemsOf(save.error) : undefined;
+  return (
+    <FormDialog
+      title={`${topic.active ? "Switch off" : "Switch on"} ${topic.name}`}
+      action={topic.active ? "Switch off" : "Switch on"}
+      danger={topic.active}
+      busy={save.isPending}
+      error={p?.message}
+      onClose={onClose}
+      onSubmit={() => save.mutate()}
+    >
+      <Field
+        id="trt-toggle-reason"
+        label="Reason"
+        required
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        error={p?.fields["reason"]}
+      />
+    </FormDialog>
   );
 }
 

@@ -1,12 +1,20 @@
-// End-to-end run of one campaign through the real API (localhost:4000 -> Atlas DB).
-// Usage: node run.mjs <path-to-apps/api/.env> <out.json>
+// End-to-end run of one campaign through the real API (default localhost:4000, e.g. `npm run dev:api:memory`).
+// Usage: node apps/api/scripts/e2e-campaign.mjs <path-to-apps/api/.env | -> <out.json>
+//   SEED_PASSWORD comes from that .env file, or from the environment when the path is "-" or missing.
+//   E2E_API (default http://localhost:4000/api/v1) points at another API.
+//   E2E_AUTH_WAIT=0 skips the pause every 9 logins (use it when the API's AUTH_RATE_LIMIT_PER_MINUTE is raised).
+// Exits with code 1 when any flow step or check fails, so CI can rely on it.
 import fs from "node:fs";
 import { deflateSync } from "node:zlib";
 
-const [, , envPath, outPath] = process.argv;
-const env = Object.fromEntries(fs.readFileSync(envPath, "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).replace(/^"|"$/g, "")]));
-const PW = env.SEED_PASSWORD;
-const API = "http://localhost:4000/api/v1";
+const [, , envPath, outPath = "e2e-result.json"] = process.argv;
+const env = envPath && envPath !== "-" && fs.existsSync(envPath)
+  ? Object.fromEntries(fs.readFileSync(envPath, "utf8").split(/\r?\n/).filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).replace(/^"|"$/g, "")]))
+  : {};
+const PW = env.SEED_PASSWORD ?? process.env.SEED_PASSWORD;
+if (!PW) throw new Error("Set SEED_PASSWORD (in the .env file given as the first argument, or in the environment)");
+const API = process.env.E2E_API ?? "http://localhost:4000/api/v1";
+const AUTH_WAIT = process.env.E2E_AUTH_WAIT !== "0";
 const RUN = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
 const results = [];
 const ids = {};
@@ -75,7 +83,7 @@ async function run(name, fn) {
 
 let nLogin = 0;
 async function login(role, email) {
-  if (++nLogin % 9 === 0) { console.log("   (waiting 61s: auth rate limit is 10/min per IP)"); await new Promise((r) => setTimeout(r, 61_000)); }
+  if (AUTH_WAIT && ++nLogin % 9 === 0) { console.log("   (waiting 61s: auth rate limit is 10/min per IP)"); await new Promise((r) => setTimeout(r, 61_000)); }
   const d = await step(role, `Login (${email})`, null, "POST", "/auth/login", { email, password: PW });
   if (!d.token) throw new Error(`No token for ${email} (2FA?) ${JSON.stringify(d).slice(0, 200)}`);
   return d.token;
@@ -142,7 +150,7 @@ chain.push(await run("2. Official partners (printing, execution, monitoring)", a
   const docs = { printing: ["facility_photo", "equipment_list", "work_sample"], execution: ["team_list", "work_sample"], monitoring: ["team_list"] };
   // A separate monitoring vendor: the installer may not be the only verifier (Layer 3 rule).
   const mob = "+9198" + String(Math.floor(Math.random() * 1e8)).padStart(8, "0");
-  console.log("   (waiting 61s: registration shares the auth rate limit)"); await new Promise((r) => setTimeout(r, 61_000));
+  if (AUTH_WAIT) { console.log("   (waiting 61s: registration shares the auth rate limit)"); await new Promise((r) => setTimeout(r, 61_000)); }
   const reg = await step("New vendor (monitoring)", "Self-register as vendor", null, "POST", "/vendors/register", {
     fullName: "TEST E2E Monitor", email: `e2e-monitor-${RUN}@test.oohrena.local`, mobile: mob, password: PW,
     legalName: `TEST E2E ${RUN} Monitoring Services`, categories: ["media_owner"], city: "Gwalior", acceptTerms: true,
@@ -318,3 +326,4 @@ fs.writeFileSync(outPath, JSON.stringify(out, null, 2));
 const flow = results.filter((r) => r.kind === "flow"), checks = results.filter((r) => r.kind === "check");
 console.log(`\nFlow steps: ${flow.filter((r) => r.ok).length}/${flow.length} passed · Checks: ${checks.filter((r) => r.ok).length}/${checks.length} passed · Sections stopped: ${results.filter((r) => r.kind === "stopped").length} · ${Math.round(out.totalMs / 1000)}s`);
 console.log(JSON.stringify(ids));
+if (flow.some((r) => !r.ok) || checks.some((r) => !r.ok) || results.some((r) => r.kind === "stopped")) process.exitCode = 1;

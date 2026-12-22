@@ -58,3 +58,7 @@ graphify-out/cost.json
 graphify-out/.graphify_python
 graphify-out/.graphify_root
 graphify-out/.spec_path
+
+# end-to-end script output (npm run e2e)
+e2e-result*.json
+e2e-result*.pdf

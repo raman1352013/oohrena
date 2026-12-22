@@ -1,0 +1,16 @@
+# Keep LF in the repository and in every working copy (Windows machines with core.autocrlf=true
+# otherwise warn "LF will be replaced by CRLF" on every file and show unchanged files as modified).
+* text=auto eol=lf
+
+# Binary files: never touch their bytes.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.7z binary
+*.zip binary

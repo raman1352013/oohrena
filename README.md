@@ -52,6 +52,8 @@ skips the chain if it has already been seeded.
 ```
 
 Tests: `npm test` (API tests start an in-memory MongoDB replica set; no external DB needed).
+Before every push: `npm run check` (typecheck + web lint + web tests). End to end: `npm run dev:api:memory`, then `npm run e2e` (one whole campaign through the API; CI runs it on every push).
+If the in-memory MongoDB hangs on your machine, run the API tests against your own replica set: `docker compose up -d mongo`, then set `TEST_MONGODB_URI=mongodb://localhost:27017/?replicaSet=rs0&directConnection=true` and run `npm run test:api` (each test file gets its own database, dropped afterwards).
 
 ## API conventions
 

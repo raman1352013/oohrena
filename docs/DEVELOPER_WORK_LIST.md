@@ -67,12 +67,12 @@ Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availabilit
 
 ## 5. Improve (known issues, no product decision)
 
-1. **Local API tests hang on Windows** — in-memory `mongod` stops after loading `Schannel.dll` (and inside tool sandboxes). CI on GitHub is the reliable runner. Worth a look: pin another `mongodb-memory-server` binary version, or allow a local Docker MongoDB via an env var.
-2. **E2E script is not in CI** — `e2e-campaign.mjs` broke silently when the 14–17 Dec listing rules arrived (fixed 22 Dec). Add a CI job that starts `dev:api:memory` and runs it, failing on any `FAIL`.
-3. **CI stayed red 21–22 Dec unnoticed** — a web test wasn't updated with My day; later steps (builds, lint) were skipped meanwhile. Run `npm run test:web` and `npm run lint -w @oohrena/web` before every push, and look at the CI result after.
-4. **GitHub Actions on Node 20** — `actions/checkout@v4`, `setup-node@v4`, `cache@v4` print a deprecation notice; move to the current major versions.
-5. **18 web lint warnings** — 15 `react-refresh/only-export-components`, 3 `react-hooks/exhaustive-deps`. Fix the hooks ones first (real stale-closure risk).
-6. **Line endings** — `apps/web/src/routeTree.gen.ts` shows as modified on Windows from LF/CRLF only. Add a `.gitattributes` (`* text=auto eol=lf`) in its own branch.
+1. ~~Local API tests hang on Windows~~ — **done 22 Dec:** set `TEST_MONGODB_URI` to your own replica set (`docker compose up -d mongo`) and the API tests use it, one database per file, dropped after (README → Tests).
+2. ~~E2E script is not in CI~~ — **done 22 Dec:** CI job "End-to-end campaign" runs it on every push and fails on any failed step; results kept 14 days as an artifact. Locally: `npm run e2e`.
+3. ~~CI stayed red 21–22 Dec unnoticed~~ — **done 22 Dec:** test fixed; `npm run check` before every push; CI now lints before testing so a red test can't hide lint errors. Still: look at the CI result after each push.
+4. ~~GitHub Actions on Node 20~~ — **done 22 Dec:** checkout v7, setup-node v7, cache v6, upload-artifact v7; the MongoDB binary cache now actually works.
+5. ~~18 web lint warnings~~ — **done 22 Dec:** 0 warnings (hooks fixed, helpers moved to `lib/`, shadcn `ui/` exempt).
+6. ~~Line endings~~ — **done 22 Dec:** `.gitattributes` keeps LF everywhere, binaries untouched.
 7. **Verifier landing page** — since My day (21 Dec) verifiers land on My day, not Approvals. The test now locks this in; confirm with the owner that it's wanted.
 8. **Scale-out** — rate limits are in memory; set `REDIS_URL` before running 2+ API instances. SMS OTP returns `503 SMS_NOT_CONFIGURED` until a DLT-registered sender is integrated.
 9. **Old live photos** — some early photos were lost on Render's wiped disk; Admin → System → Missing files lists them; vendors re-upload. New files go to MongoDB GridFS (or S3 once `S3_BUCKET` is set).
@@ -81,14 +81,12 @@ Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availabilit
 ## 6. How to verify any change
 
 ```sh
-npm run typecheck
-npm run lint -w @oohrena/web
-npm run test:web
-npm run test:api            # or rely on GitHub CI if mongod hangs locally
+npm run check               # typecheck + web lint + web tests
+npm run test:api            # if mongod hangs locally: TEST_MONGODB_URI (README → Tests), or GitHub CI
 npm run build -w @oohrena/api && npm run build -w @oohrena/web
 # end to end, API only:
 npm run dev:api:memory      # terminal 1, wait for the demo data
-node apps/api/scripts/e2e-campaign.mjs apps/api/.env out.json   # terminal 2
+npm run e2e                 # terminal 2: 99 steps, 41 checks, exits 1 on any failure
 # browser: npm run dev:web → http://localhost:8080, seeded accounts (password = SEED_PASSWORD in apps/api/.env)
 ```
 

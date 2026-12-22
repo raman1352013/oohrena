@@ -13,7 +13,26 @@ import { backupStatus, configureBackup, restoreBackup, runBackup, verifyBackupFi
 import { executeJob, registerDefaultJobs, registerJob, runDueJobs } from "../src/services/job-runner.js";
 import { JobRun } from "../src/models/job-runner.js";
 import { approvedVendor, liveListing } from "./fixtures.js";
-import { GOOD_PW, bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { EXTERNAL_TEST_DB, GOOD_PW, bearer, createStaff, startTestDb, stopTestDb, testApp, withDb } from "./helpers.js";
+
+/** Stands in for a second server when the tests run on TEST_MONGODB_URI; drops the databases it handed out. */
+function externalOther(uri: string): Pick<MongoMemoryServer, "getUri" | "stop"> {
+  const used = new Set<string>();
+  return {
+    getUri: (db?: string) => {
+      if (db) used.add(db);
+      return withDb(uri, db ?? "");
+    },
+    stop: async () => {
+      for (const db of used) {
+        const c = await mongoose.createConnection(withDb(uri, db)).asPromise();
+        await c.dropDatabase().catch(() => undefined);
+        await c.close();
+      }
+      return true;
+    },
+  } as Pick<MongoMemoryServer, "getUri" | "stop">;
+}
 
 /** Priority 1, Backup & Restore (acceptance 15, G-16): restored into a separate database server and checked there. */
 describe("Backup and restore", () => {
@@ -21,7 +40,7 @@ describe("Backup and restore", () => {
   const { app, cfg: base } = testApp({ FILE_STORAGE: "mongo" });
   const uriOf = (c: typeof mongoose.connection) => `mongodb://${c.host}:${c.port}/${c.name}?directConnection=true`;
   let cfg = base;
-  let other: MongoMemoryServer;
+  let other: Pick<MongoMemoryServer, "getUri" | "stop">;
   let dir = "";
   let file = "";
   let admin: { token: string; userId: string; email: string };
@@ -31,7 +50,8 @@ describe("Backup and restore", () => {
 
   beforeAll(async () => {
     await startTestDb();
-    other = await MongoMemoryServer.create(); // the separate environment
+    // The separate environment: its own server, or other databases on TEST_MONGODB_URI's server.
+    other = EXTERNAL_TEST_DB ? externalOther(EXTERNAL_TEST_DB) : await MongoMemoryServer.create();
     cfg = { ...base, MONGODB_URI: uriOf(mongoose.connection) };
     dir = await mkdtemp(path.join(os.tmpdir(), "oohrena-test-"));
     file = path.join(dir, "one.oohbkp");

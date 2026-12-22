@@ -70,6 +70,8 @@ Asli value: **har cheez ka saboot** — site sach mein hai ya nahi (permit, owne
 2. Phir [`CLAUDE_DUET_TEST_PROMPT.md`](CLAUDE_DUET_TEST_PROMPT.md) — 25 modules, ~100 cases, har case mein likha hai kya karna hai aur kya dikhna chahiye.
 3. Official acceptance ke liye [`P4_UAT_SCRIPT.md`](P4_UAT_SCRIPT.md) — Mandate ke 88 cases, result likhne ke columns ke saath.
 
+**Result kahan likhna hai:** Excel sheet [`uat/OOHRENA_UAT_SHEET.xlsx`](uat/OOHRENA_UAT_SHEET.xlsx) — "Duet manual cases" aur "UAT cases" mein har case ki line, sirf peele cells bharo (Actual result, Status dropdown se, Defect ID, Record IDs, Tested by, Date). Bugs "Defect log" sheet mein. "Summary" sheet pass / fail khud ginti karti hai.
+
 **Har screen par yeh dekho:**
 - Koi error ya khaali / tuta hua page to nahi?
 - Naam ki jagah code to nahi dikh raha (`USR-…`, `undefined`, `NaN`)?

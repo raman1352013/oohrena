@@ -1,6 +1,6 @@
 # Prompt for Claude Duet: manual test of every OOHRENA feature (browser)
 
-**Owner ke liye (Hinglish):** `---` ke neeche ka poora text Claude Duet ko paste karo. Duet testing site par browser mein ek QA tester ki tarah har feature haath se click karega — har role se, har module mein — aur har case ka pass / fail, record ID aur screenshot ke saath report dega. Kuch bhi delete ya "saaf" nahi karega (live database testing ke liye hai, D40). Ek baar mein poora na ho to module wise chalao (jaise "sirf M01–M08 karo").
+**Owner ke liye (Hinglish):** `---` ke neeche ka poora text Claude Duet ko paste karo. Duet testing site par browser mein ek QA tester ki tarah har feature haath se click karega — har role se, har module mein — aur har case ka pass / fail, record ID aur screenshot ke saath report dega. Kuch bhi delete ya "saaf" nahi karega (live database testing ke liye hai, D40). Ek baar mein poora na ho to module wise chalao (jaise "sirf M01–M08 karo"). Results bharne ke liye Excel: [`uat/OOHRENA_UAT_SHEET.xlsx`](uat/OOHRENA_UAT_SHEET.xlsx) — sheet "Duet manual cases" (har case ki ek line) aur "Defect log"; "Summary" khud ginti karta hai.
 
 Last updated: 22 Dec 2026 (`main` = `c7af5d1`). Developer-side automated tests GitHub CI par chalte hain — woh is prompt ka hissa nahi hain.
 
@@ -196,7 +196,9 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 
 ## Report
 
-Write one report (Markdown) and give it to the owner:
+Fill the workbook `docs/uat/OOHRENA_UAT_SHEET.xlsx`: one row per case in the sheet **"Duet manual cases"** (Actual result, Status from the list, Defect ID, Record IDs, Seconds, Tested by, Date, Notes) and one row per bug in **"Defect log"**. Change only the yellow cells. If the owner also asks for the official run, fill **"UAT cases"** the same way.
+
+Then write one short report (Markdown) for the owner:
 
 1. **Summary** — date, site, API commit from the health page, cases run / passed / failed / blocked, and the 3 most serious failures.
 2. **Results table per module** — case ID · user · result · record ID · seconds · note.

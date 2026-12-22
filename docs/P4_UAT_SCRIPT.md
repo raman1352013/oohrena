@@ -1,6 +1,6 @@
 # OOHRENA MVP — UAT script for the Orai team (P4-2)
 
-Prepared 22 Dec 2026. The **88 UAT cases of the Global-Ready MVP Mandate**, written as steps on OOHRENA's own screens. Evidence that each case already passes the automated tests: [`P4_TEST_EVIDENCE.md`](P4_TEST_EVIDENCE.md). Results go into [`P4_ACCEPTANCE_REGISTER.md`](P4_ACCEPTANCE_REGISTER.md).
+Prepared 22 Dec 2026. The **88 UAT cases of the Global-Ready MVP Mandate**, written as steps on OOHRENA's own screens. Evidence that each case already passes the automated tests: [`P4_TEST_EVIDENCE.md`](P4_TEST_EVIDENCE.md). Results go into [`P4_ACCEPTANCE_REGISTER.md`](P4_ACCEPTANCE_REGISTER.md). **Fill-in Excel version of these 88 cases:** [`uat/OOHRENA_UAT_SHEET.xlsx`](uat/OOHRENA_UAT_SHEET.xlsx) (sheet "UAT cases", with a status list, a defect log and a summary that counts by itself).
 
 ## How to run it
 

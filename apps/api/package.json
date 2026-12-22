@@ -15,6 +15,7 @@
     "create-staff": "tsx scripts/create-staff.ts",
     "backup": "tsx scripts/backup-restore.ts",
     "docs:gen": "tsx scripts/gen-docs.ts",
+    "load-test": "node scripts/load-test.mjs",
     "backup:prod": "node dist/scripts/backup-restore.js",
     "migrate:pan-index": "tsx scripts/migrate-pan-index.ts",
     "typecheck": "tsc --noEmit",

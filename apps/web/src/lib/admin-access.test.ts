@@ -7,8 +7,19 @@ const tabs = (role: (typeof ADMIN_SIDE_ROLES)[number], cityIds: string[] | null 
 
 describe("admin menu follows the role", () => {
   it("Admin and Founder see every section the API opens for them", () => {
-    expect(tabs("admin")).toEqual([...ADMIN_TABS]);
-    expect(tabs("founder")).toEqual(ADMIN_TABS.filter((t) => t !== "verify"));
+    // P3B-5: "My day" is for field and operations staff; management keeps the command centre.
+    expect(tabs("admin")).toEqual(ADMIN_TABS.filter((t) => t !== "my-day"));
+    expect(tabs("founder")).toEqual(ADMIN_TABS.filter((t) => t !== "verify" && t !== "my-day"));
+  });
+
+  it("My day is for staff without the command centre", () => {
+    for (const role of ["founder", "director", "admin"] as const)
+      expect(tabs(role), role).not.toContain("my-day");
+    expect(tabs("city_manager", ["CTY-000001"])).not.toContain("my-day");
+    for (const role of ["field_executive", "ops", "verifier", "auditor"] as const)
+      expect(tabs(role, role === "field_executive" ? ["CTY-000001"] : null), role).toContain(
+        "my-day",
+      );
   });
 
   it("a Director gets no system, settings or verification work", () => {
@@ -33,7 +44,7 @@ describe("admin menu follows the role", () => {
     expect(tabs("field_executive", ["CTY-000001"])).not.toContain("employees");
     expect(tabs("city_manager", ["CTY-000001"])).toContain("employees");
     for (const x of ["crm", "employees"]) expect(tabs("verifier")).not.toContain(x);
-    expect(firstTab({ role: "field_executive", cityIds: ["CTY-000001"] })).toBe("tasks");
+    expect(firstTab({ role: "field_executive", cityIds: ["CTY-000001"] })).toBe("my-day");
   });
 
   it("company-wide sections close for an auditor limited to a city", () => {
@@ -54,7 +65,9 @@ describe("admin menu follows the role", () => {
       const t = firstTab({ role, cityIds: null });
       if (t) expect(canOpen({ role, cityIds: null }, t)).toBe(true);
     }
-    expect(firstTab({ role: "verifier", cityIds: null })).toBe("approvals");
+    expect(firstTab({ role: "verifier", cityIds: null })).toBe("my-day");
+    for (const role of ["founder", "director", "admin"] as const)
+      expect(firstTab({ role, cityIds: null }), role).toBe("overview");
     expect(canOpen({ role: "admin", cityIds: null }, "nonsense")).toBe(false);
   });
 });

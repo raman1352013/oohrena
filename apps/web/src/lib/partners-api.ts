@@ -10,6 +10,21 @@ import type {
 } from "@oohrena/shared";
 import { api } from "./api";
 
+export const PARTNER_TONE: Record<
+  PartnerAppStatus,
+  "neutral" | "hold" | "saffron" | "verified" | "danger" | "navy"
+> = {
+  draft: "neutral",
+  submitted: "saffron",
+  under_review: "saffron",
+  documents_required: "hold",
+  approved: "navy",
+  rejected: "danger",
+  active: "verified",
+  suspended: "danger",
+  deactivated: "neutral",
+};
+
 /* ---------- vendor ---------- */
 const MINE = ["official-partners", "me"] as const;
 

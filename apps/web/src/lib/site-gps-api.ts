@@ -4,6 +4,16 @@ import { api } from "./api";
 
 export type { SiteGpsView };
 
+/** What the record says, exactly as captured — never "GPS verified" (AGENTS §4.8). */
+export function gpsDetail(g: SiteGpsView): string {
+  if (g.source === "manual") return "Pin entered by hand";
+  if (g.source !== "device") return "";
+  const acc = g.accuracyM !== null ? ` (±${Math.round(g.accuracyM)} m)` : "";
+  return g.distanceM !== null
+    ? `Captured by device${acc} · ${g.distanceM} m from the pin`
+    : `Captured by device${acc}`;
+}
+
 /** How the pin of one of the vendor's own listings was captured (V1.9). */
 export const useMySiteGps = (inventoryId: string | undefined) =>
   useQuery({

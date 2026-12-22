@@ -87,6 +87,7 @@ const BTN_VARIANT = {
 };
 
 /** Btn's look for a link (a Link or <a> styled as a button, never a button inside a link). */
+// eslint-disable-next-line react-refresh/only-export-components -- link styling shared with Btn, used in many screens
 export function btnClass({
   variant = "primary",
   size = "md",

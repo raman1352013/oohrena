@@ -32,6 +32,7 @@ const emit = () => listeners.forEach((l) => l());
  * Ask for a reason (and optionally a date) in a dialog. Resolves to null if the user cancels.
  * Use it instead of window.prompt/confirm: `const r = await ask({ title: "Reject proof", action: "Reject", danger: true })`.
  */
+// eslint-disable-next-line react-refresh/only-export-components -- ask() opens the dialog that AskHost renders; both share module state, used in 30+ files
 export function ask(opts: AskOptions): Promise<AskResult | null> {
   pending?.resolve(null);
   return new Promise((resolve) => {

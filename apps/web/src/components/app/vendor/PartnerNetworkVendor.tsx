@@ -27,7 +27,8 @@ import {
   useServiceCatalogue,
   type MyAssetRow,
 } from "@/lib/partner-network-api";
-import { OwnershipDocs, RATE_TONE, rs } from "@/components/app/admin/PartnerNetworkAdmin";
+import { OwnershipDocs } from "@/components/app/admin/PartnerNetworkAdmin";
+import { RATE_TONE, rs } from "@/lib/partner-network-api";
 
 /* =====================================================================
  * Partner rates (P-4): shown inside an approved / active Official Partner application.

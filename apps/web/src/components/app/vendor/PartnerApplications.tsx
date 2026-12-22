@@ -38,24 +38,10 @@ import {
   useStartPartnerApplication,
   useSubmitPartnerApplication,
   useUploadPartnerDoc,
+  PARTNER_TONE,
 } from "@/lib/partners-api";
 import { cn } from "@/lib/utils";
 import { PartnerRates } from "@/components/app/vendor/PartnerNetworkVendor";
-
-export const PARTNER_TONE: Record<
-  PartnerAppStatus,
-  "neutral" | "hold" | "saffron" | "verified" | "danger" | "navy"
-> = {
-  draft: "neutral",
-  submitted: "saffron",
-  under_review: "saffron",
-  documents_required: "hold",
-  approved: "navy",
-  rejected: "danger",
-  active: "verified",
-  suspended: "danger",
-  deactivated: "neutral",
-};
 
 /** Official Partner programme: one application per category, built on top of the vendor account. */
 export function PartnerApplications({ kycApproved }: { kycApproved: boolean }) {

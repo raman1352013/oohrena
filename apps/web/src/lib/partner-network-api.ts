@@ -17,6 +17,23 @@ import type {
 } from "@oohrena/shared";
 import { api } from "./api";
 
+/** ₹ with paise when needed (rates are often ₹8.50 / sq ft). */
+export const rs = (n: number | null | undefined) =>
+  n === null || n === undefined
+    ? "—"
+    : `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+export const RATE_TONE: Record<
+  RateVersionStatus,
+  "neutral" | "saffron" | "hold" | "verified" | "danger"
+> = {
+  negotiating: "saffron",
+  pending_approval: "hold",
+  approved: "verified",
+  rejected: "danger",
+  superseded: "neutral",
+};
+
 /* ---------- service catalogue ---------- */
 const CAT = ["service-catalogue"] as const;
 

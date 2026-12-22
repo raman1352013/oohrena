@@ -5,7 +5,6 @@ import {
   districtsForState,
   findLocationByCity,
   INDIAN_STATES,
-  STATE_CODES,
   type StateCode,
 } from "@oohrena/shared";
 import { Label } from "@/components/ui/label";
@@ -390,14 +389,4 @@ export function MasterCitySelect({
       ))}
     </select>
   );
-}
-
-export function resolveStateCode(value?: string | null): StateCode | "" {
-  if (!value) return "";
-  const v = value.trim().toLowerCase();
-  const hit = INDIAN_STATES.find((s) => s.code.toLowerCase() === v || s.name.toLowerCase() === v);
-  if (hit) return hit.code;
-  return (STATE_CODES as readonly string[]).includes(value.toUpperCase())
-    ? (value.toUpperCase() as StateCode)
-    : "";
 }

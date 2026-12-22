@@ -737,7 +737,7 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
   const [file, setFile] = useState<File>();
   const [err, setErr] = useState<string>();
   // New key each time the dialog opens for a booking; kept across retries of this one entry.
-  const idempotencyKey = useMemo(() => `pay-${crypto.randomUUID()}`, [rec]);
+  const idempotencyKey = useMemo(() => (rec ? `pay-${crypto.randomUUID()}` : ""), [rec]);
   if (!rec) return null;
   const title =
     rec.kind === "payments"

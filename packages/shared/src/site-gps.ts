@@ -18,13 +18,15 @@ export const ROAD_SIDES = ["left", "right", "median"] as const;
 export type RoadSide = (typeof ROAD_SIDES)[number];
 export const ROAD_SIDE_LABEL: Record<RoadSide, string> = { left: "Left", right: "Right", median: "Median" };
 
-export const SITE_GPS_STATES = ["not_declared", "captured", "field_check_pending", "field_checked"] as const;
+/** approved_without_gps (D43, owner 22 Dec 2026): an Admin approved the listing from the office without a verified site GPS, with a note. */
+export const SITE_GPS_STATES = ["not_declared", "captured", "field_check_pending", "field_checked", "approved_without_gps"] as const;
 export type SiteGpsState = (typeof SITE_GPS_STATES)[number];
 export const SITE_GPS_STATE_LABEL: Record<SiteGpsState, string> = {
   not_declared: "GPS not captured",
   captured: "GPS captured at site",
   field_check_pending: "GPS field check pending",
   field_checked: "GPS field checked",
+  approved_without_gps: "Approved without a GPS check",
 };
 
 const num = (min: number, max: number, msg: string) => z.coerce.number({ message: msg }).min(min, msg).max(max, msg);
@@ -50,6 +52,9 @@ export const siteGpsInput = z
   });
 export type SiteGpsInput = z.infer<typeof siteGpsInput>;
 
+/** D43: the note an Admin gives to approve a listing whose site GPS isn't verified (office / desk check). */
+export const gpsNote = z.string().trim().min(5, "Say how the pin was checked (at least 5 characters)").max(500);
+
 /** POST /admin/inventory/:id/gps/field-check */
 export const gpsFieldCheckInput = z.object({ note: z.string().trim().min(3, "Say what was checked").max(500) }).strict();
 
@@ -66,6 +71,8 @@ export type SiteGpsView = {
   sideOfRoad: RoadSide | null;
   visibilityDistanceM: number | null;
   fieldCheck: { by: string; at: string; note: string } | null;
+  /** D43: Admin approved without a verified site GPS (who, when, the note). */
+  waiver: { by: string; at: string; note: string } | null;
 };
 
 /**
@@ -73,11 +80,12 @@ export type SiteGpsView = {
  * the field check (more than `pinLimitM` from where it was checked) needs a field check.
  */
 export function siteGpsStateOf(
-  r: { source: GpsSource; distanceM: number | null; checkedDistanceM: number | null; checked: boolean } | null,
+  r: { source: GpsSource; distanceM: number | null; checkedDistanceM: number | null; checked: boolean; waived?: boolean } | null,
   pinLimitM: number,
 ): SiteGpsState {
   if (!r) return "not_declared";
   if (r.checked && r.checkedDistanceM !== null && r.checkedDistanceM <= pinLimitM) return "field_checked";
   if (r.source === "device" && r.distanceM !== null && r.distanceM <= pinLimitM) return "captured";
+  if (r.waived) return "approved_without_gps";
   return "field_check_pending";
 }

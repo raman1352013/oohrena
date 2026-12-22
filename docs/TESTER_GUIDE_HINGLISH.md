@@ -40,8 +40,8 @@ Asli value: **har cheez ka saboot** — site sach mein hai ya nahi (permit, owne
 
 ## 3. Ek campaign ki poori kahani (yahi asli flow hai)
 
-1. **Vendor site daalta hai** — Vendor → Inventory: title, city, size, rate, photos. Phir **permit** (ya "zaroorat nahi"), **site ka maalik + document**, aur **GPS** (site par phone se). Tabhi "Submit" hota hai.
-2. **Verifier check karta hai** — Site Ownership (document) verify, phir Verify listings mein approve.
+1. **Vendor site daalta hai** — Vendor → Inventory: title, city, size, rate, photos. Phir **permit** (ya "zaroorat nahi") aur **site ka maalik + document**. **GPS** (site par phone se) optional hai. Tabhi "Submit" hota hai.
+2. **Verifier / Admin check karta hai** — Site Ownership (document) verify, phir approve. Site GPS verify na ho to Admin office se ek **GPS note** likh kar approve kar sakta hai (jaise "map par pin check kiya") — listing par "Approved without a GPS check" dikhega.
 3. **Rate fix hota hai** — vendor rate propose karta hai → Operations client rate set karta hai → **doosra Admin approve** karta hai. Bina approved rate ke us site ka quote nahi ban sakta.
 4. **Client inquiry bhejta hai** — marketplace mein site dekhkar dates ke saath.
 5. **Admin quote banata hai** → client approve karta hai → Admin **booking** banata hai → vendor ko **work order**.
@@ -86,7 +86,8 @@ Asli value: **har cheez ka saboot** — site sach mein hai ya nahi (permit, owne
 
 | Kya hota hai | Kyun |
 |---|---|
-| Permit, maalik ya GPS ke bina site submit nahi hoti | Bina saboot site live nahi hogi |
+| Permit ya maalik ke bina site submit nahi hoti | Bina saboot site live nahi hogi |
+| Site GPS verify na ho to Approve par "GPS note" maangta hai | Office se approve ho sakta hai, par kaaran likhna padta hai (D43) |
 | Jisne kaam kiya / document daala, wahi approve nahi kar sakta | Do-aadmi niyam (maker-checker) |
 | Finance 1 apna hi payment verify nahi kar sakta | Doosra Finance user karega |
 | Bina approved rate ke site ka quote nahi banta | Rate pehle approve hona zaroori |

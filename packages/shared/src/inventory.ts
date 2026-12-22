@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { gpsNote } from "./site-gps";
 
 /** Module 4 — media categories, ID codes and category-specific attribute templates. */
 export type AttrType = "number" | "text" | "boolean";
@@ -166,6 +167,8 @@ export const listingDecisionInput = z
     reason: z.string().trim().max(1000).optional(),
     /** Client-facing indicative price set by admin on approval (vendor rate stays private). */
     indicativePrice: z.coerce.number().positive().max(1e10).optional(),
+    /** D43: needed to approve when the site GPS isn't verified. */
+    gpsNote: gpsNote.optional(),
   })
   .refine((v) => v.decision === "approve" || v.decision === "reinstate" || (v.reason && v.reason.length >= 3), { path: ["reason"], message: "Give a reason (at least 3 characters)" });
 

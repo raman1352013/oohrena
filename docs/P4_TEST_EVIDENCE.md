@@ -82,7 +82,7 @@ Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owne
 | UAT-ID-02 | ID stability | IDs are server-generated and never edited (AGENTS rule); unknown fields refused (vendor-review) | Manual check | Show in UAT: edit a record, the ID stays. |  |  |  |
 | UAT-ID-03 | IDs unique across cities | second-city: Orai and Jhansi records share one ID sequence | Automated test | — |  |  |  |
 | UAT-VF-01 | Independent site verification | verifier-console; proof-rules: nobody decides their own listing | Automated test | — |  |  |  |
-| UAT-VF-02 | Photos or GPS alone don't verify | site-gps: typed / far pin needs a field check; verifier-console: approve only after every item passes | Automated test | — |  |  |  |
+| UAT-VF-02 | Photos or GPS alone don't verify | site-gps: approving without a verified site GPS needs a GPS note (D43), kept and audited; verifier-console: approve only after every item passes | Automated test | — |  |  |  |
 | UAT-VF-03 | Permission review separate from ownership | permit; ownership-document (separate records, separate checks) | Automated test | — |  |  |  |
 | UAT-VF-04 | Verification history | listing-status-d8: “history + audit kept”; verifier-console | Automated test | — |  |  |  |
 | UAT-AG-01 | Approved agreement template | agreements (UAT-AG-01) | Automated test | Real agreement text from legal still needed. |  |  |  |

@@ -1853,6 +1853,9 @@ Model `SiteGps` · apps/api/src/models/site-gps.ts · indexes: `vendorId`
 | `fieldCheckNote` | String |  |  |  |
 | `fieldCheckedLat` | Number |  |  |  |
 | `fieldCheckedLng` | Number |  |  |  |
+| `waivedBy` | String |  |  |  |
+| `waivedAt` | Date |  |  |  |
+| `waiverNote` | String |  |  |  |
 | `createdAt` | Date |  |  |  |
 | `updatedAt` | Date |  |  |  |
 

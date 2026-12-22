@@ -13,6 +13,7 @@ type GpsDoc = {
   roadName: string | null; roadType: RoadType | null; sideOfRoad: RoadSide | null; visibilityDistanceM: number | null;
   fieldCheckedBy: string | null; fieldCheckedAt: Date | null; fieldCheckNote: string | null;
   fieldCheckedLat: number | null; fieldCheckedLng: number | null;
+  waivedBy?: string | null; waivedAt?: Date | null; waiverNote?: string | null;
 };
 
 const pinOf = (i: Pin) => {
@@ -27,7 +28,7 @@ const dist = (lat: number | null, lng: number | null, i: Pin) => {
 export function siteGpsView(i: Pin, g: GpsDoc | null, pinLimitM: number): SiteGpsView {
   const distanceM = g ? dist(g.lat, g.lng, i) : null;
   const checked = !!g?.fieldCheckedAt;
-  const state = siteGpsStateOf(g ? { source: g.source, distanceM, checked, checkedDistanceM: checked ? dist(g.fieldCheckedLat, g.fieldCheckedLng, i) : null } : null, pinLimitM);
+  const state = siteGpsStateOf(g ? { source: g.source, distanceM, checked, checkedDistanceM: checked ? dist(g.fieldCheckedLat, g.fieldCheckedLng, i) : null, waived: !!g.waivedAt } : null, pinLimitM);
   return {
     inventoryId: i._id,
     state,
@@ -40,6 +41,7 @@ export function siteGpsView(i: Pin, g: GpsDoc | null, pinLimitM: number): SiteGp
     sideOfRoad: g?.sideOfRoad ?? null,
     visibilityDistanceM: g?.visibilityDistanceM ?? null,
     fieldCheck: g?.fieldCheckedAt ? { by: g.fieldCheckedBy!, at: g.fieldCheckedAt.toISOString(), note: g.fieldCheckNote ?? "" } : null,
+    waiver: g?.waivedAt ? { by: g.waivedBy!, at: g.waivedAt.toISOString(), note: g.waiverNote ?? "" } : null,
   };
 }
 
@@ -81,6 +83,7 @@ export async function saveSiteGps(req: Request, i: Pin, input: SiteGpsInput) {
     sideOfRoad: input.sideOfRoad ?? null,
     visibilityDistanceM: input.visibilityDistanceM ?? null,
     fieldCheckedBy: null, fieldCheckedAt: null, fieldCheckNote: null, fieldCheckedLat: null, fieldCheckedLng: null,
+    waivedBy: null, waivedAt: null, waiverNote: null,
   };
   const after = await SiteGps.findOneAndUpdate({ _id: i._id }, { $set: set }, { upsert: true, returnDocument: "after" }).lean<GpsDoc>();
   const view = siteGpsView(i, after, await getSetting("gps.photo_pin_max_m"));
@@ -111,9 +114,30 @@ export async function fieldCheckSiteGps(req: Request, i: Pin, note: string) {
   return view;
 }
 
-/** Approval gate: a listing with a captured GPS record must not be waiting on a field check. */
-export async function assertGpsReady(i: Pin, session: ClientSession) {
+/**
+ * Approval gate. A device fix at the pin or a field-checked pin passes. Otherwise (no site GPS, a typed pin or a far
+ * fix) an Admin may still approve from the office with a note — decision D43 (owner, 22 Dec 2026) — and the
+ * listing shows "Approved without a GPS check"; the note, the person and the time are kept and audited.
+ */
+export async function assertGpsReady(req: Request, i: Pin, session: ClientSession, note?: string | null) {
   const v = await getSiteGpsView(i, session);
-  if (v.state === "not_declared") throw new AppError(409, "CONFLICT", "The vendor hasn't captured this site's GPS");
-  if (v.state === "field_check_pending") throw new AppError(409, "CONFLICT", "GPS field check pending: confirm the pin at the site before approving");
+  if (v.state !== "not_declared" && v.state !== "field_check_pending") return v;
+  if (!note) {
+    const why = v.state === "not_declared" ? "The site GPS hasn't been captured" : "The site GPS needs a field check";
+    throw new AppError(409, "GPS_NOTE_REQUIRED", `${why}. Add a GPS note (how you checked the pin, e.g. on the map) to approve without it`, {
+      fieldErrors: { gpsNote: ["Say how the pin was checked"] },
+    });
+  }
+  const now = new Date();
+  await SiteGps.updateOne(
+    { _id: i._id },
+    {
+      $set: { waivedBy: req.user!.userId, waivedAt: now, waiverNote: note },
+      // No GPS record yet: the listing's own pin counts as typed by hand.
+      $setOnInsert: { vendorId: i.vendorId, source: "manual", lat: null, lng: null, accuracyM: null, capturedAt: now, capturedBy: req.user!.userId },
+    },
+    { upsert: true, session },
+  );
+  await audit(req, { action: "inventory.gps.waived", entity: "inventory", entityId: i._id, before: { state: v.state }, after: { state: "approved_without_gps" }, reason: note });
+  return getSiteGpsView(i, session);
 }

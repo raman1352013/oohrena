@@ -62,6 +62,7 @@ function DecisionDialog({
   title,
   decision,
   price,
+  gpsNeeded,
   busy,
   onClose,
   onConfirm,
@@ -70,22 +71,29 @@ function DecisionDialog({
   title: string;
   decision: Decision;
   price?: number | undefined;
+  /** D43: the site GPS isn't verified — approving needs a GPS note. */
+  gpsNeeded?: boolean | undefined;
   busy: boolean;
   onClose: () => void;
-  onConfirm: (v: { reason?: string; indicativePrice?: number }) => void;
+  onConfirm: (v: { reason?: string; indicativePrice?: number; gpsNote?: string }) => void;
 }) {
   const [reason, setReason] = useState("");
+  const [gps, setGps] = useState("");
   const [p, setP] = useState(price ? String(price) : "");
   const [err, setErr] = useState<string>();
   const needsReason = decision === "reject" || decision === "suspend";
+  const askGps = decision === "approve" && !!gpsNeeded;
   function go() {
     if (needsReason && reason.trim().length < 3)
       return setErr("Give a reason (at least 3 characters). The vendor will see it.");
     const n = Number(p);
     if (price !== undefined && !(n > 0)) return setErr("Enter the client-facing indicative price");
+    if (askGps && gps.trim().length < 5)
+      return setErr("Say how you checked the pin (at least 5 characters)");
     onConfirm({
       ...(reason.trim() ? { reason: reason.trim() } : {}),
       ...(price !== undefined ? { indicativePrice: n } : {}),
+      ...(askGps ? { gpsNote: gps.trim() } : {}),
     });
     return undefined;
   }
@@ -114,6 +122,15 @@ function DecisionDialog({
               inputMode="decimal"
               value={p}
               onChange={(e) => setP(e.target.value)}
+            />
+          )}
+          {askGps && (
+            <Field
+              id="gps-note"
+              label="GPS note — site GPS not verified (how you checked the pin)"
+              placeholder="Pin checked on the map"
+              value={gps}
+              onChange={(e) => setGps(e.target.value)}
             />
           )}
           <div className="space-y-1.5">
@@ -875,12 +892,12 @@ export function ListingReviewQueue({
                   needs="inventory.decide"
                   variant="dark"
                   className="h-8 px-2.5 text-[12px]"
-                  disabled={vendorBlocked || gpsBlocked}
+                  disabled={vendorBlocked}
                   title={
                     vendorBlocked
                       ? "Approve the vendor's KYC first"
-                      : gpsBlocked && l.gps
-                        ? SITE_GPS_STATE_LABEL[l.gps.state]
+                      : gpsBlocked
+                        ? `${l.gps ? SITE_GPS_STATE_LABEL[l.gps.state] : "GPS not captured"} — approving asks for a GPS note (D43)`
                         : undefined
                   }
                   onClick={() => setDlg({ l, decision: "approve" })}
@@ -1020,6 +1037,9 @@ export function ListingReviewQueue({
           busy={decide.isPending}
           price={
             dlg.decision === "approve" ? (dlg.l.indicativePrice ?? dlg.l.suggestedPrice) : undefined
+          }
+          gpsNeeded={
+            !dlg.l.gps || ["not_declared", "field_check_pending"].includes(dlg.l.gps.state)
           }
           onClose={() => setDlg(undefined)}
           onConfirm={(x) =>

@@ -33,15 +33,31 @@ async function draft(token = vendor.token) {
 const putGps = (id: string, body: Record<string, unknown>, token = vendor.token) => request(app).put(`/api/v1/vendors/me/inventory/${id}/gps`).set(bearer(token)).send(body);
 const submit = (id: string) => request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendor.token));
 const approve = (id: string) => request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(admin.token)).send({ decision: "approve", indicativePrice: 50000 });
+const approveWith = (id: string, gpsNote: string) => request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(admin.token)).send({ decision: "approve", indicativePrice: 50000, gpsNote });
 const fieldCheck = (id: string, body: Record<string, unknown> = { note: "Visited the site, pin matches" }, token = admin.token) =>
   request(app).post(`/api/v1/admin/inventory/${id}/gps/field-check`).set(bearer(token)).send(body);
 
 describe("V1.9 Site GPS capture (AT-INV-04)", () => {
-  it("submit needs the GPS declared", async () => {
-    const { id } = await draft();
-    const r = await submit(id);
-    expect(r.status).toBe(400);
-    expect(r.body.error.details.problems).toContain("Capture the site GPS, or say the pin was entered by hand");
+  it("D43: submit works without site GPS; approving then needs a GPS note, which is kept, audited and cleared by a later capture", async () => {
+    const { id, lat, lng } = await draft();
+    expect((await submit(id)).status).toBe(200);
+
+    const blocked = await approve(id);
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.code).toBe("GPS_NOTE_REQUIRED");
+    expect(blocked.body.error.details.fieldErrors.gpsNote).toBeTruthy();
+    expect((await approveWith(id, "abc")).status).toBe(400); // note too short
+
+    const ok = await approveWith(id, "Pin checked on the map from the office");
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body.data.status).toBe("approved");
+    const view = await request(app).get(`/api/v1/admin/inventory/${id}/gps`).set(bearer(admin.token));
+    expect(view.body.data).toMatchObject({ state: "approved_without_gps", waiver: { note: "Pin checked on the map from the office" } });
+    expect(await AuditLog.exists({ action: "inventory.gps.waived", entityId: id, reason: "Pin checked on the map from the office" })).toBeTruthy();
+
+    // A real capture later replaces the waiver.
+    const g = await putGps(id, { source: "device", lat, lng, accuracyM: 10 });
+    expect(g.body.data).toMatchObject({ state: "captured", waiver: null });
   });
 
   it("a device fix at the pin within the accuracy limit needs no field check and the listing can be approved", async () => {
@@ -71,7 +87,7 @@ describe("V1.9 Site GPS capture (AT-INV-04)", () => {
     expect((await submit(id)).status).toBe(200);
     const blocked = await approve(id);
     expect(blocked.status).toBe(409);
-    expect(blocked.body.error.message).toMatch(/field check pending/);
+    expect(blocked.body.error.message).toMatch(/needs a field check/);
 
     // The admin list carries the state so the queue can show it.
     const list = await request(app).get(`/api/v1/admin/inventory?vendorId=${vendor.vendorId}&status=pending`).set(bearer(admin.token));

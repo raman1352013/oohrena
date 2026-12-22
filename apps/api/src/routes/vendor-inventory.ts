@@ -23,7 +23,6 @@ import { AvailabilityBlock } from "../models/availability.js";
 import { permitInput, photoKindInput, reverifyRequestInput, siteGpsInput, type PhotoKind, type ReverifyRequestInput, type SiteGpsInput } from "@oohrena/shared";
 import { ownLiveListing, requestReverify, reverifyOverview } from "../services/reverification.js";
 import { getSiteGpsView, saveSiteGps } from "../services/site-gps.js";
-import { SiteGps } from "../models/site-gps.js";
 import { getPermitView, savePermit } from "../services/permit.js";
 import { AssetPermit } from "../models/asset-permit.js";
 import { AssetOwnership } from "../models/partner-network.js";
@@ -357,10 +356,10 @@ export function vendorInventoryRoutes(cfg: Config) {
     const problems = [...submitProblems(i), ...(await photoKindProblems(i))];
     // Test report 14 Dec: a listing reached review with "Permit: Not declared" and no owner, and then
     // could never be approved. Both declarations are asked for before it leaves Draft.
-    const [permit, owner, gps] = await Promise.all([AssetPermit.exists({ _id: i._id }), AssetOwnership.exists({ _id: i._id }), SiteGps.exists({ _id: i._id })]);
+    const [permit, owner] = await Promise.all([AssetPermit.exists({ _id: i._id }), AssetOwnership.exists({ _id: i._id })]);
     if (!permit) problems.push("Declare the permit, or mark it not required");
     if (!owner) problems.push("Declare who owns the site");
-    if (!gps) problems.push("Capture the site GPS, or say the pin was entered by hand");
+    // D43 (owner, 22 Dec 2026): site GPS is optional at submit; without it an Admin approves with a GPS note.
     if (permit && (await getPermitView(i._id)).state === "expired") problems.push("Upload the renewed permit");
     if (problems.length) throw badRequest("Complete the listing before submitting", { problems });
     const updated = await Inventory.findOneAndUpdate(

@@ -20,6 +20,7 @@ const TONE: Record<SiteGpsState, "verified" | "hold" | "neutral"> = {
   not_declared: "neutral",
   captured: "verified",
   field_check_pending: "hold",
+  approved_without_gps: "hold",
   field_checked: "verified",
 };
 

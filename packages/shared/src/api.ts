@@ -33,6 +33,7 @@ export type ErrorCode =
   | "PERMIT_EXPIRED"
   | "POSSIBLE_DUPLICATE"
   | "CONSENT_REQUIRED"
+  | "GPS_NOTE_REQUIRED"
   | "INTERNAL_ERROR";
 
 export type SessionUser = {

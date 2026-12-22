@@ -1,0 +1,891 @@
+# API catalogue
+
+Generated 2026-12-22 by `apps/api/scripts/gen-docs.ts` from `apps/api/src/app.ts` and `apps/api/src/routes/*.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+
+427 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
+
+**Guard** is what the server checks before the handler: a permission from [RBAC_MATRIX.md](RBAC_MATRIX.md), a vendor-team role, or "password again" for sensitive actions. Inside the handler every route also checks the record itself. "public" routes need no sign-in (24: sign-up / sign-in, public marketplace, public vendor profile, health, signed file links).
+
+Clients send the session cookie (web app) or `Authorization: Bearer <token>` with `x-auth-mode: token`. Money-moving POSTs accept an `Idempotency-Key` header.
+
+## Areas
+
+| Area | Endpoints |
+|---|---|
+| [admin/audit-logs](#admin-audit-logs) | 2 |
+| [admin/bookings](#admin-bookings) | 6 |
+| [admin/campaigns](#admin-campaigns) | 6 |
+| [admin/cities](#admin-cities) | 9 |
+| [admin/dashboard](#admin-dashboard) | 1 |
+| [admin/departments](#admin-departments) | 3 |
+| [admin/duplicates](#admin-duplicates) | 2 |
+| [admin/employees](#admin-employees) | 7 |
+| [admin/installation-proofs](#admin-installation-proofs) | 2 |
+| [admin/inventory](#admin-inventory) | 11 |
+| [admin/issues](#admin-issues) | 4 |
+| [admin/jobs](#admin-jobs) | 4 |
+| [admin/leads](#admin-leads) | 6 |
+| [admin/locations](#admin-locations) | 3 |
+| [admin/monitoring-inspections](#admin-monitoring-inspections) | 2 |
+| [admin/notification-templates](#admin-notification-templates) | 3 |
+| [admin/official-partners](#admin-official-partners) | 4 |
+| [admin/overrides](#admin-overrides) | 2 |
+| [admin/permits](#admin-permits) | 1 |
+| [admin/proofs](#admin-proofs) | 3 |
+| [admin/quotes](#admin-quotes) | 6 |
+| [admin/service-work-orders](#admin-service-work-orders) | 9 |
+| [admin/settings](#admin-settings) | 6 |
+| [admin/system](#admin-system) | 6 |
+| [admin/users](#admin-users) | 12 |
+| [admin/vendors](#admin-vendors) | 4 |
+| [admin/verifications](#admin-verifications) | 8 |
+| [admin/work-orders](#admin-work-orders) | 1 |
+| [agreements](#agreements) | 8 |
+| [all-clears](#all-clears) | 5 |
+| [asset-ownership](#asset-ownership) | 6 |
+| [audit-logs](#audit-logs) | 2 |
+| [auth](#auth) | 19 |
+| [availability-requests](#availability-requests) | 2 |
+| [bookings](#bookings) | 4 |
+| [campaign-stages](#campaign-stages) | 4 |
+| [campaigns](#campaigns) | 4 |
+| [cities](#cities) | 2 |
+| [clients](#clients) | 4 |
+| [consents](#consents) | 2 |
+| [creatives](#creatives) | 3 |
+| [crm](#crm) | 25 |
+| [daily-reports](#daily-reports) | 3 |
+| [files](#files) | 2 |
+| [finance](#finance) | 22 |
+| [geo](#geo) | 1 |
+| [holds](#holds) | 3 |
+| [inventory](#inventory) | 9 |
+| [leads](#leads) | 3 |
+| [management](#management) | 4 |
+| [me](#me) | 1 |
+| [media-rates](#media-rates) | 6 |
+| [my-day](#my-day) | 1 |
+| [notifications](#notifications) | 1 |
+| [official-partners](#official-partners) | 3 |
+| [partner](#partner) | 3 |
+| [proof-reports](#proof-reports) | 3 |
+| [public](#public) | 2 |
+| [quotes](#quotes) | 3 |
+| [rate-cards](#rate-cards) | 7 |
+| [referrals](#referrals) | 1 |
+| [reports](#reports) | 6 |
+| [service-catalogue](#service-catalogue) | 4 |
+| [shortlists](#shortlists) | 3 |
+| [staff](#staff) | 2 |
+| [support](#support) | 9 |
+| [surveys](#surveys) | 12 |
+| [system](#system) | 1 |
+| [tasks](#tasks) | 10 |
+| [training](#training) | 11 |
+| [vendor-activation](#vendor-activation) | 3 |
+| [vendors](#vendors) | 2 |
+| [vendors/me](#vendors-me) | 55 |
+| [wallet](#wallet) | 3 |
+| [work-orders](#work-orders) | 5 |
+
+### admin/audit-logs
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/audit-logs` | audit.read | apps/api/src/routes/audit.ts:40 |
+| GET | `/api/v1/admin/audit-logs/verify-chain` | audit.read | apps/api/src/routes/audit.ts:27 |
+
+### admin/bookings
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/bookings` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:175 |
+| POST | `/api/v1/admin/bookings` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:201 |
+| POST | `/api/v1/admin/bookings/:id/reschedule` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:277 |
+| POST | `/api/v1/admin/bookings/:id/work-order` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:246 |
+| GET | `/api/v1/admin/bookings/awaiting` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:187 |
+| GET | `/api/v1/admin/bookings/work-orders` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:181 |
+
+### admin/campaigns
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/campaigns` | campaigns.monitor | apps/api/src/routes/execution.ts:176 |
+| POST | `/api/v1/admin/campaigns/:id/close` | campaigns.verify | apps/api/src/routes/verification.ts:30 |
+| GET | `/api/v1/admin/campaigns/:id/closure` | campaigns.verification.read | apps/api/src/routes/verification.ts:26 |
+| POST | `/api/v1/admin/campaigns/:id/final-verification` | campaigns.verify | apps/api/src/routes/verification.ts:34 |
+| POST | `/api/v1/admin/campaigns/:id/proof-reports` | proofreports.generate | apps/api/src/routes/verification.ts:47 |
+| POST | `/api/v1/admin/campaigns/:id/verification-config` | campaigns.verify | apps/api/src/routes/verification.ts:21 |
+
+### admin/cities
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/cities` | cities.read | apps/api/src/routes/cities.ts:125 |
+| POST | `/api/v1/admin/cities` | cities.manage | apps/api/src/routes/cities.ts:134 |
+| PUT | `/api/v1/admin/cities/:id/manager` | cities.manage | apps/api/src/routes/cities.ts:214 |
+| GET | `/api/v1/admin/cities/:id/readiness` | cities.read | apps/api/src/routes/cities.ts:230 |
+| POST | `/api/v1/admin/cities/:id/readiness` | cities.approve | apps/api/src/routes/cities.ts:233 |
+| PATCH | `/api/v1/admin/cities/:id/status` | cities.manage | apps/api/src/routes/cities.ts:186 |
+| GET | `/api/v1/admin/cities/links` | cities.manage | apps/api/src/routes/cities.ts:174 |
+| POST | `/api/v1/admin/cities/links` | cities.manage | apps/api/src/routes/cities.ts:182 |
+| POST | `/api/v1/admin/cities/links/run` | cities.manage | apps/api/src/routes/cities.ts:177 |
+
+### admin/dashboard
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/dashboard` | deals.read | apps/api/src/routes/admin-tower.ts:332 |
+
+### admin/departments
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/departments` | employees.read | apps/api/src/routes/employees.ts:43 |
+| POST | `/api/v1/admin/departments` | employees.manage | apps/api/src/routes/employees.ts:46 |
+| PATCH | `/api/v1/admin/departments/:id` | employees.manage | apps/api/src/routes/employees.ts:55 |
+
+### admin/duplicates
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/duplicates` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:197 |
+| POST | `/api/v1/admin/duplicates/:id/resolve` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:203 |
+
+### admin/employees
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/employees` | employees.read | apps/api/src/routes/employees.ts:74 |
+| POST | `/api/v1/admin/employees` | employees.manage | apps/api/src/routes/employees.ts:93 |
+| GET | `/api/v1/admin/employees/:id` | employees.read | apps/api/src/routes/employees.ts:125 |
+| PATCH | `/api/v1/admin/employees/:id` | employees.manage | apps/api/src/routes/employees.ts:129 |
+| POST | `/api/v1/admin/employees/:id/activate` | employees.manage | apps/api/src/routes/employees.ts:157 |
+| POST | `/api/v1/admin/employees/:id/exit` | employees.manage; password again (recent sign-in) | apps/api/src/routes/employees.ts:166 |
+| POST | `/api/v1/admin/employees/:id/rejoin` | employees.manage; password again (recent sign-in) | apps/api/src/routes/employees.ts:184 |
+
+### admin/installation-proofs
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/installation-proofs` | proofs.read | apps/api/src/routes/execution.ts:117 |
+| POST | `/api/v1/admin/installation-proofs/:id/decision` | proofs.decide | apps/api/src/routes/execution.ts:135 |
+
+### admin/inventory
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/inventory` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:58 |
+| GET | `/api/v1/admin/inventory/:id/availability` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:179 |
+| POST | `/api/v1/admin/inventory/:id/block` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:187 |
+| DELETE | `/api/v1/admin/inventory/:id/block/:blockId` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:193 |
+| PATCH | `/api/v1/admin/inventory/:id/data-type` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:167 |
+| POST | `/api/v1/admin/inventory/:id/decision` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:156 |
+| GET | `/api/v1/admin/inventory/:id/gps` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:47 |
+| POST | `/api/v1/admin/inventory/:id/gps/field-check` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:52 |
+| GET | `/api/v1/admin/inventory/:id/history` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:148 |
+| GET | `/api/v1/admin/inventory/:id/permit` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:40 |
+| GET | `/api/v1/admin/inventory/summary` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:97 |
+
+### admin/issues
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/issues` | issues.read | apps/api/src/routes/execution.ts:162 |
+| PATCH | `/api/v1/admin/issues/:id` | issues.manage | apps/api/src/routes/execution.ts:168 |
+| POST | `/api/v1/admin/issues/:id/corrective` | issues.manage | apps/api/src/routes/verification.ts:42 |
+| POST | `/api/v1/admin/issues/:id/triage` | issues.manage | apps/api/src/routes/verification.ts:38 |
+
+### admin/jobs
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/jobs` | jobs.read | apps/api/src/routes/jobs.ts:21 |
+| POST | `/api/v1/admin/jobs/:name/run` | jobs.manage | apps/api/src/routes/jobs.ts:52 |
+| POST | `/api/v1/admin/jobs/check-overdue-proofs` | leads.assign | apps/api/src/routes/admin-tower.ts:376 |
+| GET | `/api/v1/admin/jobs/runs` | jobs.read | apps/api/src/routes/jobs.ts:26 |
+
+### admin/leads
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/leads` | deals.read | apps/api/src/routes/leads.ts:126 |
+| POST | `/api/v1/admin/leads` | leads.assign | apps/api/src/routes/admin-tower.ts:46 |
+| GET | `/api/v1/admin/leads/:id` | deals.read | apps/api/src/routes/admin-tower.ts:70 |
+| POST | `/api/v1/admin/leads/:id/assign` | leads.assign | apps/api/src/routes/admin-tower.ts:119 |
+| DELETE | `/api/v1/admin/leads/:id/assign/:vendorId` | leads.assign | apps/api/src/routes/admin-tower.ts:137 |
+| POST | `/api/v1/admin/leads/:id/status` | leads.assign | apps/api/src/routes/admin-tower.ts:108 |
+
+### admin/locations
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/locations` | settings.read | apps/api/src/routes/locations.ts:49 |
+| POST | `/api/v1/admin/locations` | settings.manage | apps/api/src/routes/locations.ts:54 |
+| PATCH | `/api/v1/admin/locations/:id` | settings.manage | apps/api/src/routes/locations.ts:123 |
+
+### admin/monitoring-inspections
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/monitoring-inspections` | monitoring.read | apps/api/src/routes/monitoring.ts:12 |
+| POST | `/api/v1/admin/monitoring-inspections/:id/decision` | monitoring.decide | apps/api/src/routes/monitoring.ts:20 |
+
+### admin/notification-templates
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/notification-templates` | notifications.manage | apps/api/src/routes/notifications.ts:16 |
+| POST | `/api/v1/admin/notification-templates` | notifications.manage | apps/api/src/routes/notifications.ts:22 |
+| PUT | `/api/v1/admin/notification-templates/:id` | notifications.manage | apps/api/src/routes/notifications.ts:39 |
+
+### admin/official-partners
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/official-partners` | partners.read | apps/api/src/routes/official-partners.ts:264 |
+| GET | `/api/v1/admin/official-partners/:id` | partners.read | apps/api/src/routes/official-partners.ts:274 |
+| POST | `/api/v1/admin/official-partners/:id/checks` | partners.review | apps/api/src/routes/official-partners.ts:281 |
+| POST | `/api/v1/admin/official-partners/:id/decision` | partners.review | apps/api/src/routes/official-partners.ts:308 |
+
+### admin/overrides
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/overrides` | overrides.create | apps/api/src/routes/admin-tower.ts:326 |
+| POST | `/api/v1/admin/overrides` | overrides.create; password again (recent sign-in) | apps/api/src/routes/admin-tower.ts:302 |
+
+### admin/permits
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/permits` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-inventory.ts:36 |
+
+### admin/proofs
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/proofs` | proofs.read | apps/api/src/routes/execution.ts:102 |
+| POST | `/api/v1/admin/proofs/:id/decision` | proofs.decide | apps/api/src/routes/execution.ts:111 |
+| GET | `/api/v1/admin/proofs/overdue` | proofs.read | apps/api/src/routes/execution.ts:140 |
+
+### admin/quotes
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/quotes` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:146 |
+| POST | `/api/v1/admin/quotes` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:159 |
+| GET | `/api/v1/admin/quotes/:id` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:154 |
+| PATCH | `/api/v1/admin/quotes/:id` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:162 |
+| POST | `/api/v1/admin/quotes/:id/approve` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:166 |
+| POST | `/api/v1/admin/quotes/:id/revise` | read deals.read / write quotes.manage | apps/api/src/routes/admin-tower.ts:169 |
+
+### admin/service-work-orders
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/service-work-orders` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:165 |
+| POST | `/api/v1/admin/service-work-orders` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:189 |
+| GET | `/api/v1/admin/service-work-orders/:id` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:183 |
+| POST | `/api/v1/admin/service-work-orders/:id/cancel` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:194 |
+| POST | `/api/v1/admin/service-work-orders/:id/creative-exception` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:201 |
+| POST | `/api/v1/admin/service-work-orders/:id/delivery` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:272 |
+| POST | `/api/v1/admin/service-work-orders/:id/dispatch` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:252 |
+| POST | `/api/v1/admin/service-work-orders/:id/qc` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:214 |
+| GET | `/api/v1/admin/service-work-orders/partners` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:174 |
+
+### admin/settings
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/settings` | settings.read | apps/api/src/routes/settings.ts:19 |
+| DELETE | `/api/v1/admin/settings/:key` | settings.manage | apps/api/src/routes/settings.ts:29 |
+| PUT | `/api/v1/admin/settings/:key` | settings.manage | apps/api/src/routes/settings.ts:36 |
+| POST | `/api/v1/admin/settings/:key/approve` | settings.approve | apps/api/src/routes/settings.ts:50 |
+| POST | `/api/v1/admin/settings/:key/reject` | settings.approve | apps/api/src/routes/settings.ts:64 |
+| GET | `/api/v1/admin/settings/drift` | settings.read | apps/api/src/routes/settings.ts:24 |
+
+### admin/system
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/system/backups` | system.deployments.read | apps/api/src/routes/system.ts:89 |
+| POST | `/api/v1/admin/system/backups/download` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:102 |
+| POST | `/api/v1/admin/system/backups/run` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:92 |
+| GET | `/api/v1/admin/system/deployments` | system.deployments.read | apps/api/src/routes/system.ts:51 |
+| GET | `/api/v1/admin/system/missing-files` | system.deployments.read | apps/api/src/routes/system.ts:76 |
+| GET | `/api/v1/admin/system/overview` | system.deployments.read | apps/api/src/routes/system.ts:57 |
+
+### admin/users
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/users` | users.read | apps/api/src/routes/admin-users.ts:54 |
+| POST | `/api/v1/admin/users` | users.manage | apps/api/src/routes/admin-users.ts:80 |
+| POST | `/api/v1/admin/users/:id/approve-action` | users.approve; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:167 |
+| PUT | `/api/v1/admin/users/:id/cities` | users.cities.assign; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:291 |
+| POST | `/api/v1/admin/users/:id/reactivate` | users.manage; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:129 |
+| POST | `/api/v1/admin/users/:id/reject-action` | users.approve; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:230 |
+| POST | `/api/v1/admin/users/:id/role` | users.role.assign; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:309 |
+| DELETE | `/api/v1/admin/users/:id/sessions` | users.manage | apps/api/src/routes/admin-users.ts:280 |
+| GET | `/api/v1/admin/users/:id/sessions` | users.manage | apps/api/src/routes/admin-users.ts:251 |
+| DELETE | `/api/v1/admin/users/:id/sessions/:sessionId` | users.manage | apps/api/src/routes/admin-users.ts:271 |
+| POST | `/api/v1/admin/users/:id/suspend` | users.manage; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:89 |
+| GET | `/api/v1/admin/users/names` | users.read | apps/api/src/routes/admin-users.ts:47 |
+
+### admin/vendors
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/vendors` | read vendors.read / write vendors.kyc.decide | apps/api/src/routes/admin-vendors.ts:33 |
+| GET | `/api/v1/admin/vendors/:id` | read vendors.read / write vendors.kyc.decide | apps/api/src/routes/admin-vendors.ts:100 |
+| POST | `/api/v1/admin/vendors/:id/kyc-decision` | read vendors.read / write vendors.kyc.decide | apps/api/src/routes/admin-vendors.ts:142 |
+| PATCH | `/api/v1/admin/vendors/:id/review` | read vendors.read / write vendors.kyc.decide; vendor.review | apps/api/src/routes/admin-vendors.ts:129 |
+
+### admin/verifications
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/admin/verifications/listings/:id` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-verification.ts:49 |
+| POST | `/api/v1/admin/verifications/listings/:id/reverification-request` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-verification.ts:38 |
+| POST | `/api/v1/admin/verifications/listings/:id/rounds` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-verification.ts:53 |
+| GET | `/api/v1/admin/verifications/queue` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-verification.ts:28 |
+| GET | `/api/v1/admin/verifications/reverification` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-verification.ts:33 |
+| POST | `/api/v1/admin/verifications/reverification/start-cycle` | read inventory.read / write inventory.decide; role: admin | apps/api/src/routes/admin-verification.ts:45 |
+| PATCH | `/api/v1/admin/verifications/rounds/:roundId/checklist` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-verification.ts:57 |
+| POST | `/api/v1/admin/verifications/rounds/:roundId/decision` | read inventory.read / write inventory.decide | apps/api/src/routes/admin-verification.ts:61 |
+
+### admin/work-orders
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| POST | `/api/v1/admin/work-orders/:id/creatives` | workorders.manage | apps/api/src/routes/execution.ts:88 |
+
+### agreements
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/agreements` | agreements.read | apps/api/src/routes/agreements.ts:51 |
+| POST | `/api/v1/agreements` | agreements.read; agreements.manage | apps/api/src/routes/agreements.ts:57 |
+| GET | `/api/v1/agreements/:id` | agreements.read | apps/api/src/routes/agreements.ts:62 |
+| POST | `/api/v1/agreements/:id/accept` | agreements.read; agreements.accept; vendor team: owner | apps/api/src/routes/agreements.ts:72 |
+| POST | `/api/v1/agreements/:id/terminate` | agreements.read; agreements.manage | apps/api/src/routes/agreements.ts:77 |
+| GET | `/api/v1/agreements/templates` | agreements.read | apps/api/src/routes/agreements.ts:38 |
+| POST | `/api/v1/agreements/templates` | agreements.read; agreements.manage | apps/api/src/routes/agreements.ts:42 |
+| POST | `/api/v1/agreements/templates/:id/decision` | agreements.read; agreements.manage | apps/api/src/routes/agreements.ts:46 |
+
+### all-clears
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/all-clears` | allclear.read | apps/api/src/routes/all-clear.ts:24 |
+| GET | `/api/v1/all-clears/:id` | allclear.read | apps/api/src/routes/all-clear.ts:28 |
+| POST | `/api/v1/all-clears/:id/deadline` | allclear.decide | apps/api/src/routes/all-clear.ts:45 |
+| POST | `/api/v1/all-clears/:id/decision` | allclear.decide | apps/api/src/routes/all-clear.ts:40 |
+| POST | `/api/v1/all-clears/:id/submit` | allclear.submit | apps/api/src/routes/all-clear.ts:33 |
+
+### asset-ownership
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/asset-ownership` | ownership.read | apps/api/src/routes/partner-network.ts:554 |
+| POST | `/api/v1/asset-ownership/:inventoryId/verify` | ownership.verify | apps/api/src/routes/partner-network.ts:564 |
+| GET | `/api/v1/asset-ownership/me` | ownership.declare | apps/api/src/routes/partner-network.ts:445 |
+| PUT | `/api/v1/asset-ownership/me/:inventoryId` | ownership.declare | apps/api/src/routes/partner-network.ts:469 |
+| POST | `/api/v1/asset-ownership/me/:inventoryId/documents` | ownership.declare | apps/api/src/routes/partner-network.ts:523 |
+| GET | `/api/v1/asset-ownership/undeclared` | ownership.read | apps/api/src/routes/partner-network.ts:461 |
+
+### audit-logs
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/audit-logs` | audit.read | apps/api/src/routes/audit.ts:40 |
+| GET | `/api/v1/audit-logs/verify-chain` | audit.read | apps/api/src/routes/audit.ts:27 |
+
+### auth
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| POST | `/api/v1/auth/2fa/disable` | signed in | apps/api/src/routes/auth.ts:250 |
+| POST | `/api/v1/auth/2fa/enroll/start` | public | apps/api/src/routes/auth.ts:181 |
+| POST | `/api/v1/auth/2fa/enroll/verify` | public | apps/api/src/routes/auth.ts:193 |
+| POST | `/api/v1/auth/2fa/login` | public | apps/api/src/routes/auth.ts:151 |
+| POST | `/api/v1/auth/2fa/setup` | signed in | apps/api/src/routes/auth.ts:218 |
+| POST | `/api/v1/auth/2fa/verify` | signed in | apps/api/src/routes/auth.ts:234 |
+| POST | `/api/v1/auth/change-password` | signed in | apps/api/src/routes/auth.ts:346 |
+| POST | `/api/v1/auth/forgot-password` | public | apps/api/src/routes/auth.ts:299 |
+| POST | `/api/v1/auth/login` | public | apps/api/src/routes/auth.ts:80 |
+| POST | `/api/v1/auth/logout` | signed in | apps/api/src/routes/auth.ts:361 |
+| POST | `/api/v1/auth/logout-all` | signed in | apps/api/src/routes/auth.ts:368 |
+| GET | `/api/v1/auth/me` | signed in | apps/api/src/routes/auth.ts:455 |
+| POST | `/api/v1/auth/reauth` | signed in | apps/api/src/routes/auth.ts:272 |
+| POST | `/api/v1/auth/register` | public | apps/api/src/routes/auth.ts:58 |
+| POST | `/api/v1/auth/reset-password` | public | apps/api/src/routes/auth.ts:320 |
+| POST | `/api/v1/auth/send-email-verification` | signed in | apps/api/src/routes/auth.ts:422 |
+| POST | `/api/v1/auth/send-mobile-otp` | signed in | apps/api/src/routes/auth.ts:376 |
+| POST | `/api/v1/auth/verify-email` | public | apps/api/src/routes/auth.ts:439 |
+| POST | `/api/v1/auth/verify-mobile` | signed in | apps/api/src/routes/auth.ts:395 |
+
+### availability-requests
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/availability-requests` | availability.respond | apps/api/src/routes/availability.ts:51 |
+| POST | `/api/v1/availability-requests/:id/vendor-response` | availability.respond | apps/api/src/routes/availability.ts:56 |
+
+### bookings
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/bookings` | signed in | apps/api/src/routes/deals.ts:96 |
+| GET | `/api/v1/bookings/:id` | signed in | apps/api/src/routes/deals.ts:114 |
+| POST | `/api/v1/bookings/:id/cancel` | signed in | apps/api/src/routes/deals.ts:124 |
+| GET | `/api/v1/bookings/:id/proofs` | signed in | apps/api/src/routes/execution.ts:145 |
+
+### campaign-stages
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/campaign-stages` | campaigns.monitor | apps/api/src/routes/campaign-stages.ts:25 |
+| GET | `/api/v1/campaign-stages/:id` | signed in | apps/api/src/routes/campaign-stages.ts:31 |
+| PUT | `/api/v1/campaign-stages/:id/plan` | quotes.manage | apps/api/src/routes/campaign-stages.ts:38 |
+| POST | `/api/v1/campaign-stages/:id/printing` | quotes.manage | apps/api/src/routes/campaign-stages.ts:43 |
+
+### campaigns
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| POST | `/api/v1/campaigns/:id/issues` | signed in | apps/api/src/routes/execution.ts:157 |
+| GET | `/api/v1/campaigns/:id/proof-reports` | proofreports.read | apps/api/src/routes/verification.ts:55 |
+| GET | `/api/v1/campaigns/:id/verification` | campaigns.verification.read | apps/api/src/routes/verification.ts:16 |
+| GET | `/api/v1/campaigns/by-booking/:bookingId` | signed in | apps/api/src/routes/execution.ts:230 |
+
+### cities
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/cities/mine` | cities.mine; signed in | apps/api/src/routes/cities.ts:84 |
+| GET | `/api/v1/cities/rollout` | public | apps/api/src/routes/cities.ts:78 |
+
+### clients
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/clients/me` | client.profile | apps/api/src/routes/clients.ts:22 |
+| PUT | `/api/v1/clients/me` | client.profile | apps/api/src/routes/clients.ts:28 |
+| GET | `/api/v1/clients/me/credit-notes` | payments.read.own | apps/api/src/routes/finance.ts:345 |
+| GET | `/api/v1/clients/me/payments` | payments.read.own | apps/api/src/routes/finance.ts:341 |
+
+### consents
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:31 |
+| POST | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:35 |
+
+### creatives
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/creatives` | creatives.read | apps/api/src/routes/service-work-orders.ts:447 |
+| POST | `/api/v1/creatives` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:456 |
+| POST | `/api/v1/creatives/:id/decision` | creatives.decide | apps/api/src/routes/service-work-orders.ts:479 |
+
+### crm
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/crm/appointments` | crm.read | apps/api/src/routes/crm.ts:130 |
+| POST | `/api/v1/crm/appointments/:id/cancel` | crm.read | apps/api/src/routes/crm.ts:149 |
+| GET | `/api/v1/crm/appointments/:id/photos/:fileId` | crm.read | apps/api/src/routes/crm.ts:171 |
+| POST | `/api/v1/crm/appointments/:id/reschedule` | crm.read | apps/api/src/routes/crm.ts:144 |
+| POST | `/api/v1/crm/appointments/:id/visit` | crm.read | apps/api/src/routes/crm.ts:161 |
+| GET | `/api/v1/crm/leads` | crm.read | apps/api/src/routes/crm.ts:42 |
+| POST | `/api/v1/crm/leads` | crm.read | apps/api/src/routes/crm.ts:53 |
+| GET | `/api/v1/crm/leads/:id` | crm.read | apps/api/src/routes/crm.ts:58 |
+| PATCH | `/api/v1/crm/leads/:id` | crm.read | apps/api/src/routes/crm.ts:62 |
+| POST | `/api/v1/crm/leads/:id/appointments` | crm.read | apps/api/src/routes/crm.ts:139 |
+| POST | `/api/v1/crm/leads/:id/assign` | crm.read; crm.assign | apps/api/src/routes/crm.ts:71 |
+| POST | `/api/v1/crm/leads/:id/consent` | crm.read | apps/api/src/routes/crm.ts:98 |
+| POST | `/api/v1/crm/leads/:id/follow-ups` | crm.read | apps/api/src/routes/crm.ts:87 |
+| POST | `/api/v1/crm/leads/:id/follow-ups/:followUpId/done` | crm.read | apps/api/src/routes/crm.ts:91 |
+| POST | `/api/v1/crm/leads/:id/inquiry` | crm.read | apps/api/src/routes/crm.ts:124 |
+| POST | `/api/v1/crm/leads/:id/invite` | crm.read | apps/api/src/routes/crm.ts:105 |
+| POST | `/api/v1/crm/leads/:id/kyc-documents` | crm.read | apps/api/src/routes/crm.ts:109 |
+| POST | `/api/v1/crm/leads/:id/lost` | crm.read | apps/api/src/routes/crm.ts:75 |
+| POST | `/api/v1/crm/leads/:id/notes` | crm.read | apps/api/src/routes/crm.ts:81 |
+| POST | `/api/v1/crm/leads/:id/register-vendor` | crm.read | apps/api/src/routes/crm.ts:101 |
+| POST | `/api/v1/crm/leads/:id/reopen` | crm.read | apps/api/src/routes/crm.ts:78 |
+| POST | `/api/v1/crm/leads/:id/stage` | crm.read | apps/api/src/routes/crm.ts:67 |
+| POST | `/api/v1/crm/leads/:id/visits` | crm.read | apps/api/src/routes/crm.ts:166 |
+| GET | `/api/v1/crm/report` | crm.read; crm.report | apps/api/src/routes/crm.ts:181 |
+| GET | `/api/v1/crm/stages` | crm.read | apps/api/src/routes/crm.ts:37 |
+
+### daily-reports
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/daily-reports` | tasks.work | apps/api/src/routes/tasks.ts:178 |
+| GET | `/api/v1/daily-reports/mine` | tasks.work | apps/api/src/routes/tasks.ts:146 |
+| PUT | `/api/v1/daily-reports/mine` | tasks.work | apps/api/src/routes/tasks.ts:155 |
+
+### files
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/files/:id` | signed in | apps/api/src/routes/files.ts:31 |
+| GET | `/api/v1/files/signed/:id` | public | apps/api/src/routes/files.ts:19 |
+
+### finance
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/finance/bookings` | finance.manage | apps/api/src/routes/finance.ts:88 |
+| GET | `/api/v1/finance/bookings/:id/status` | finance.status.read | apps/api/src/routes/finance.ts:329 |
+| GET | `/api/v1/finance/credit-notes` | finance.manage | apps/api/src/routes/finance.ts:132 |
+| GET | `/api/v1/finance/credit-notes/:id` | signed in | apps/api/src/routes/finance.ts:137 |
+| GET | `/api/v1/finance/invoices` | finance.manage | apps/api/src/routes/finance.ts:111 |
+| POST | `/api/v1/finance/invoices` | finance.record | apps/api/src/routes/finance.ts:107 |
+| GET | `/api/v1/finance/invoices/:id` | signed in | apps/api/src/routes/finance.ts:115 |
+| GET | `/api/v1/finance/overview` | finance.manage | apps/api/src/routes/finance.ts:70 |
+| GET | `/api/v1/finance/payables` | finance.manage | apps/api/src/routes/finance.ts:214 |
+| GET | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:165 |
+| POST | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:161 |
+| PATCH | `/api/v1/finance/payments/:id` | finance.record | apps/api/src/routes/finance.ts:182 |
+| GET | `/api/v1/finance/payments/:id/history` | finance.manage | apps/api/src/routes/finance.ts:191 |
+| GET | `/api/v1/finance/payments/:id/proof` | finance.manage | apps/api/src/routes/finance.ts:202 |
+| POST | `/api/v1/finance/payments/:id/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:186 |
+| GET | `/api/v1/finance/reconciliation/:bookingId` | finance.manage | apps/api/src/routes/finance.ts:306 |
+| POST | `/api/v1/finance/refunds` | finance.record | apps/api/src/routes/finance.ts:163 |
+| GET | `/api/v1/finance/refunds/pending` | finance.manage | apps/api/src/routes/finance.ts:289 |
+| GET | `/api/v1/finance/vendor-banks` | finance.manage | apps/api/src/routes/finance.ts:259 |
+| POST | `/api/v1/finance/vendor-payments` | finance.record | apps/api/src/routes/finance.ts:162 |
+| GET | `/api/v1/finance/vendors/:id/bank` | vendor.bank.read; password again (recent sign-in) | apps/api/src/routes/finance.ts:229 |
+| POST | `/api/v1/finance/vendors/:id/bank/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:293 |
+
+### geo
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/geo/locations` | public | apps/api/src/routes/locations.ts:36 |
+
+### holds
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/holds` | holds.manage | apps/api/src/routes/availability.ts:18 |
+| POST | `/api/v1/holds` | holds.manage | apps/api/src/routes/availability.ts:27 |
+| DELETE | `/api/v1/holds/:holdId` | holds.manage | apps/api/src/routes/availability.ts:31 |
+
+### inventory
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/inventory` | public | apps/api/src/routes/inventory.ts:57 |
+| GET | `/api/v1/inventory/:id` | public | apps/api/src/routes/inventory.ts:98 |
+| GET | `/api/v1/inventory/:id/availability` | public | apps/api/src/routes/inventory.ts:105 |
+| GET | `/api/v1/inventory/:id/photos/:fileId` | public | apps/api/src/routes/inventory.ts:115 |
+| GET | `/api/v1/inventory/categories` | public | apps/api/src/routes/inventory.ts:37 |
+| GET | `/api/v1/inventory/cities` | public | apps/api/src/routes/inventory.ts:42 |
+| GET | `/api/v1/inventory/compare` | public | apps/api/src/routes/inventory.ts:91 |
+| GET | `/api/v1/inventory/search` | public | apps/api/src/routes/inventory.ts:79 |
+| GET | `/api/v1/inventory/search/geo` | public | apps/api/src/routes/inventory.ts:84 |
+
+### leads
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/leads` | leads.read | apps/api/src/routes/leads.ts:88 |
+| POST | `/api/v1/leads` | leads.create | apps/api/src/routes/leads.ts:33 |
+| GET | `/api/v1/leads/:id` | leads.read | apps/api/src/routes/leads.ts:111 |
+
+### management
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/management/approvals` | approvals.read | apps/api/src/routes/management.ts:27 |
+| GET | `/api/v1/management/cities` | management.view | apps/api/src/routes/management.ts:16 |
+| GET | `/api/v1/management/metrics` | management.view | apps/api/src/routes/management.ts:21 |
+| GET | `/api/v1/management/overview` | management.view | apps/api/src/routes/management.ts:12 |
+
+### me
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/me/employee` | tasks.work | apps/api/src/routes/employees.ts:202 |
+
+### media-rates
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/media-rates` | rates.read; vendor team: owner, manager, accounts | apps/api/src/routes/media-rates.ts:50 |
+| GET | `/api/v1/media-rates/:inventoryId` | rates.read; vendor team: owner, manager, accounts | apps/api/src/routes/media-rates.ts:56 |
+| POST | `/api/v1/media-rates/:inventoryId` | rates.read; vendor team: owner, manager, accounts; vendor team: owner, manager | apps/api/src/routes/media-rates.ts:61 |
+| POST | `/api/v1/media-rates/:inventoryId/decision` | rates.read; vendor team: owner, manager, accounts; rates.approve | apps/api/src/routes/media-rates.ts:85 |
+| POST | `/api/v1/media-rates/:inventoryId/offers` | rates.read; vendor team: owner, manager, accounts; vendor team: owner, manager | apps/api/src/routes/media-rates.ts:71 |
+| POST | `/api/v1/media-rates/:inventoryId/price` | rates.read; vendor team: owner, manager, accounts; rates.negotiate | apps/api/src/routes/media-rates.ts:79 |
+
+### my-day
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/my-day` | tasks.work | apps/api/src/routes/my-day.ts:19 |
+
+### notifications
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/notifications/delivery` | notifications.read | apps/api/src/routes/notifications.ts:62 |
+
+### official-partners
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/official-partners/me/applications` | partners.read | apps/api/src/routes/official-partners.ts:113 |
+| GET | `/api/v1/official-partners/me/applications/:id` | partners.read | apps/api/src/routes/official-partners.ts:119 |
+| POST | `/api/v1/official-partners/me/applications/:id/submit` | partners.apply; vendor team: owner, manager | apps/api/src/routes/official-partners.ts:231 |
+
+### partner
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/partner/earnings` | partner.earnings.read | apps/api/src/routes/partner.ts:125 |
+| GET | `/api/v1/partner/leads` | leads.read | apps/api/src/routes/partner.ts:85 |
+| POST | `/api/v1/partner/leads` | leads.create | apps/api/src/routes/partner.ts:29 |
+
+### proof-reports
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/proof-reports` | proofreports.read | apps/api/src/routes/verification.ts:51 |
+| POST | `/api/v1/proof-reports/:id/acceptance` | proofreports.accept | apps/api/src/routes/verification.ts:65 |
+| GET | `/api/v1/proof-reports/:id/pdf` | proofreports.read | apps/api/src/routes/verification.ts:59 |
+
+### public
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/public/vendors/:vendorId` | public | apps/api/src/routes/public.ts:31 |
+| GET | `/api/v1/public/vendors/:vendorId/logo` | public | apps/api/src/routes/public.ts:18 |
+
+### quotes
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/quotes` | quotes.decide | apps/api/src/routes/deals.ts:59 |
+| GET | `/api/v1/quotes/:id` | signed in | apps/api/src/routes/deals.ts:64 |
+| POST | `/api/v1/quotes/:id/decision` | quotes.decide | apps/api/src/routes/deals.ts:85 |
+
+### rate-cards
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/rate-cards` | rates.read | apps/api/src/routes/partner-network.ts:226 |
+| POST | `/api/v1/rate-cards` | rates.propose | apps/api/src/routes/partner-network.ts:262 |
+| GET | `/api/v1/rate-cards/:id` | rates.read | apps/api/src/routes/partner-network.ts:256 |
+| POST | `/api/v1/rate-cards/:id/decision` | rates.approve | apps/api/src/routes/partner-network.ts:352 |
+| POST | `/api/v1/rate-cards/:id/levels` | rates.negotiate | apps/api/src/routes/partner-network.ts:327 |
+| POST | `/api/v1/rate-cards/:id/offers` | signed in; permission checked in the handler | apps/api/src/routes/partner-network.ts:313 |
+| GET | `/api/v1/rate-cards/compare` | rates.negotiate | apps/api/src/routes/partner-network.ts:242 |
+
+### referrals
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/referrals/me` | referral.read | apps/api/src/routes/referrals.ts:31 |
+
+### reports
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/reports/client-campaign/:campaignId` | reports.client_campaign | apps/api/src/routes/reports.ts:33 |
+| GET | `/api/v1/reports/exceptions` | reports.admin | apps/api/src/routes/reports.ts:110 |
+| GET | `/api/v1/reports/exports` | reports.admin | apps/api/src/routes/reports.ts:128 |
+| GET | `/api/v1/reports/funnel` | reports.admin | apps/api/src/routes/reports.ts:74 |
+| GET | `/api/v1/reports/revenue` | reports.finance | apps/api/src/routes/reports.ts:92 |
+| GET | `/api/v1/reports/vendor-performance` | reports.vendor_performance | apps/api/src/routes/reports.ts:52 |
+
+### service-catalogue
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/service-catalogue` | catalogue.read | apps/api/src/routes/partner-network.ts:88 |
+| POST | `/api/v1/service-catalogue` | catalogue.manage | apps/api/src/routes/partner-network.ts:98 |
+| PATCH | `/api/v1/service-catalogue/:id` | catalogue.manage | apps/api/src/routes/partner-network.ts:112 |
+| POST | `/api/v1/service-catalogue/starter` | catalogue.manage | apps/api/src/routes/partner-network.ts:103 |
+
+### shortlists
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/shortlists` | shortlist.manage | apps/api/src/routes/leads.ts:159 |
+| POST | `/api/v1/shortlists` | shortlist.manage | apps/api/src/routes/leads.ts:160 |
+| DELETE | `/api/v1/shortlists/:inventoryId` | shortlist.manage | apps/api/src/routes/leads.ts:172 |
+
+### staff
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/staff/areas` | cities.mine | apps/api/src/routes/employees.ts:232 |
+| GET | `/api/v1/staff/assignable` | tasks.work | apps/api/src/routes/employees.ts:210 |
+
+### support
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/support/assignees` | support.raise | apps/api/src/routes/support.ts:84 |
+| GET | `/api/v1/support/sla` | support.raise; support.read | apps/api/src/routes/support.ts:89 |
+| GET | `/api/v1/support/tickets` | support.raise | apps/api/src/routes/support.ts:38 |
+| POST | `/api/v1/support/tickets` | support.raise | apps/api/src/routes/support.ts:78 |
+| GET | `/api/v1/support/tickets/:id` | support.raise | apps/api/src/routes/support.ts:95 |
+| POST | `/api/v1/support/tickets/:id/action` | support.raise | apps/api/src/routes/support.ts:105 |
+| POST | `/api/v1/support/tickets/:id/assign` | support.raise | apps/api/src/routes/support.ts:99 |
+| GET | `/api/v1/support/tickets/:id/files/:fileId` | support.raise | apps/api/src/routes/support.ts:120 |
+| POST | `/api/v1/support/tickets/:id/messages` | support.raise | apps/api/src/routes/support.ts:111 |
+
+### surveys
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/surveys` | surveys.read | apps/api/src/routes/surveys.ts:34 |
+| POST | `/api/v1/surveys` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:49 |
+| GET | `/api/v1/surveys/:id` | surveys.read | apps/api/src/routes/surveys.ts:54 |
+| PATCH | `/api/v1/surveys/:id` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:58 |
+| POST | `/api/v1/surveys/:id/cancel` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:100 |
+| POST | `/api/v1/surveys/:id/decision` | surveys.read; surveys.review | apps/api/src/routes/surveys.ts:105 |
+| PUT | `/api/v1/surveys/:id/gps` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:63 |
+| POST | `/api/v1/surveys/:id/photos` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:68 |
+| DELETE | `/api/v1/surveys/:id/photos/:fileId` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:77 |
+| GET | `/api/v1/surveys/:id/photos/:fileId` | surveys.read | apps/api/src/routes/surveys.ts:83 |
+| POST | `/api/v1/surveys/:id/submit` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:95 |
+| GET | `/api/v1/surveys/vendors` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:44 |
+
+### system
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/system/health` | public | apps/api/src/routes/system.ts:21 |
+
+### tasks
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/tasks` | tasks.work | apps/api/src/routes/tasks.ts:36 |
+| POST | `/api/v1/tasks` | tasks.work; tasks.assign | apps/api/src/routes/tasks.ts:67 |
+| GET | `/api/v1/tasks/:id` | tasks.work | apps/api/src/routes/tasks.ts:72 |
+| POST | `/api/v1/tasks/:id/action` | tasks.work | apps/api/src/routes/tasks.ts:76 |
+| POST | `/api/v1/tasks/:id/assign` | tasks.work | apps/api/src/routes/tasks.ts:84 |
+| POST | `/api/v1/tasks/:id/comments` | tasks.work | apps/api/src/routes/tasks.ts:96 |
+| POST | `/api/v1/tasks/:id/due` | tasks.work | apps/api/src/routes/tasks.ts:90 |
+| POST | `/api/v1/tasks/:id/escalate` | tasks.work | apps/api/src/routes/tasks.ts:102 |
+| POST | `/api/v1/tasks/:id/evidence` | tasks.work | apps/api/src/routes/tasks.ts:111 |
+| GET | `/api/v1/tasks/:id/files/:fileId` | tasks.work | apps/api/src/routes/tasks.ts:122 |
+
+### training
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/training/people` | training.read; training.record | apps/api/src/routes/training.ts:212 |
+| GET | `/api/v1/training/records` | training.read | apps/api/src/routes/training.ts:123 |
+| POST | `/api/v1/training/records` | training.read; training.record | apps/api/src/routes/training.ts:132 |
+| GET | `/api/v1/training/records/:id` | training.read | apps/api/src/routes/training.ts:166 |
+| POST | `/api/v1/training/records/:id/files` | training.read; training.record | apps/api/src/routes/training.ts:183 |
+| GET | `/api/v1/training/records/:id/files/:fileId` | training.read | apps/api/src/routes/training.ts:200 |
+| POST | `/api/v1/training/records/:id/outcome` | training.read; training.record | apps/api/src/routes/training.ts:170 |
+| GET | `/api/v1/training/topics` | training.read | apps/api/src/routes/training.ts:88 |
+| POST | `/api/v1/training/topics` | training.read; training.manage | apps/api/src/routes/training.ts:97 |
+| PATCH | `/api/v1/training/topics/:id` | training.read; training.manage | apps/api/src/routes/training.ts:106 |
+| GET | `/api/v1/training/vendors` | training.read; training.record | apps/api/src/routes/training.ts:118 |
+
+### vendor-activation
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/vendor-activation/:vendorId` | vendors.read | apps/api/src/routes/agreements.ts:90 |
+| POST | `/api/v1/vendor-activation/:vendorId` | vendors.activate | apps/api/src/routes/agreements.ts:93 |
+| GET | `/api/v1/vendor-activation/me` | vendor.profile | apps/api/src/routes/agreements.ts:87 |
+
+### vendors
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/vendors/me` | vendor.profile | apps/api/src/routes/vendors.ts:87 |
+| POST | `/api/v1/vendors/register` | public | apps/api/src/routes/vendors.ts:60 |
+
+### vendors/me
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/vendors/me/audit` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:318 |
+| GET | `/api/v1/vendors/me/bank` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:272 |
+| PUT | `/api/v1/vendors/me/bank` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:277 |
+| GET | `/api/v1/vendors/me/documents` | vendor.profile | apps/api/src/routes/vendors.ts:105 |
+| POST | `/api/v1/vendors/me/documents` | vendor.profile | apps/api/src/routes/vendors.ts:111 |
+| GET | `/api/v1/vendors/me/external-bookings` | vendor team: owner, manager, accounts | apps/api/src/routes/external-bookings.ts:21 |
+| POST | `/api/v1/vendors/me/external-bookings` | vendor team: owner, manager | apps/api/src/routes/external-bookings.ts:39 |
+| GET | `/api/v1/vendors/me/external-bookings/:id` | vendor team: owner, manager, accounts | apps/api/src/routes/external-bookings.ts:44 |
+| PATCH | `/api/v1/vendors/me/external-bookings/:id` | vendor team: owner, manager | apps/api/src/routes/external-bookings.ts:49 |
+| POST | `/api/v1/vendors/me/external-bookings/:id/cancel` | vendor team: owner, manager | apps/api/src/routes/external-bookings.ts:54 |
+| GET | `/api/v1/vendors/me/inventory` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:50 |
+| POST | `/api/v1/vendors/me/inventory` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:63 |
+| GET | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:188 |
+| PATCH | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:204 |
+| GET | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:302 |
+| POST | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:310 |
+| PATCH | `/api/v1/vendors/me/inventory/:id/availability-mode` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:324 |
+| DELETE | `/api/v1/vendors/me/inventory/:id/availability/:blockId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:317 |
+| GET | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:176 |
+| PUT | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:182 |
+| GET | `/api/v1/vendors/me/inventory/:id/history` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:193 |
+| GET | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:161 |
+| PUT | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:167 |
+| POST | `/api/v1/vendors/me/inventory/:id/photos` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:250 |
+| DELETE | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:289 |
+| PATCH | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:274 |
+| POST | `/api/v1/vendors/me/inventory/:id/reverification-request` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:135 |
+| POST | `/api/v1/vendors/me/inventory/:id/submit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:351 |
+| POST | `/api/v1/vendors/me/inventory/:id/withdraw` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:335 |
+| POST | `/api/v1/vendors/me/inventory/import` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:76 |
+| GET | `/api/v1/vendors/me/inventory/reverification` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:129 |
+| GET | `/api/v1/vendors/me/inventory/status-today` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:141 |
+| POST | `/api/v1/vendors/me/kyc/resubmit` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:297 |
+| GET | `/api/v1/vendors/me/onboarding` | vendor.profile | apps/api/src/routes/vendors.ts:127 |
+| PATCH | `/api/v1/vendors/me/onboarding/:step` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:133 |
+| POST | `/api/v1/vendors/me/onboarding/submit` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:139 |
+| GET | `/api/v1/vendors/me/payables` | vendor.profile; vendor team: owner, accounts | apps/api/src/routes/vendors.ts:313 |
+| GET | `/api/v1/vendors/me/profile` | vendor.profile | apps/api/src/routes/vendors.ts:336 |
+| PUT | `/api/v1/vendors/me/profile` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:341 |
+| PUT | `/api/v1/vendors/me/profile/logo` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:355 |
+| GET | `/api/v1/vendors/me/proofs/overdue` | vendor.profile; vendor team: owner, manager, field | apps/api/src/routes/vendors.ts:330 |
+| GET | `/api/v1/vendors/me/service-work-orders` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:370 |
+| GET | `/api/v1/vendors/me/service-work-orders/:id` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:377 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/accept` | serviceorders.execute; vendor team: owner, manager | apps/api/src/routes/service-work-orders.ts:385 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/complete` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:410 |
+| GET | `/api/v1/vendors/me/service-work-orders/:id/inspections` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:420 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/inspections` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:426 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/reject` | serviceorders.execute; vendor team: owner, manager | apps/api/src/routes/service-work-orders.ts:390 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/start` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:395 |
+| GET | `/api/v1/vendors/me/team` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:147 |
+| DELETE | `/api/v1/vendors/me/team/:userId` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:258 |
+| PATCH | `/api/v1/vendors/me/team/:userId` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:240 |
+| POST | `/api/v1/vendors/me/team/invite` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:177 |
+| GET | `/api/v1/vendors/me/work-orders` | workorders.read | apps/api/src/routes/deals.ts:209 |
+| PATCH | `/api/v1/vendors/me/work-orders/:id/assign` | workorders.execute; vendor team: owner, manager | apps/api/src/routes/deals.ts:220 |
+
+### wallet
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/wallet/:userId` | wallet.read | apps/api/src/routes/referrals.ts:167 |
+| POST | `/api/v1/wallet/adjust` | wallet.adjust | apps/api/src/routes/referrals.ts:136 |
+| GET | `/api/v1/wallet/me` | wallet.read | apps/api/src/routes/referrals.ts:100 |
+
+### work-orders
+
+| Method | Path | Guard | Source |
+|---|---|---|---|
+| GET | `/api/v1/work-orders/:id` | signed in | apps/api/src/routes/deals.ts:175 |
+| POST | `/api/v1/work-orders/:id/acknowledge` | availability.respond | apps/api/src/routes/deals.ts:191 |
+| GET | `/api/v1/work-orders/:id/execution` | workorders.execute | apps/api/src/routes/execution.ts:41 |
+| POST | `/api/v1/work-orders/:id/proofs` | workorders.execute; vendor team: owner, manager, field | apps/api/src/routes/execution.ts:63 |
+| POST | `/api/v1/work-orders/:id/status` | workorders.execute; vendor team: owner, manager, field | apps/api/src/routes/execution.ts:36 |

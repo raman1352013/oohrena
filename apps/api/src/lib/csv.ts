@@ -24,3 +24,10 @@ export function parseCsv(text: string): string[][] {
   if (row.some((x) => x.trim() !== "")) rows.push(row);
   return rows;
 }
+
+/**
+ * CSV / formula injection (OWASP): text that starts with = + - @, a tab or a carriage return would run as a
+ * formula when the file is opened in a spreadsheet. Such text gets a leading apostrophe so it shows as text.
+ * Numbers are left as they are.
+ */
+export const csvSafe = (s: string) => (/^[=+\-@\t\r]/.test(s) ? `'${s}` : s);

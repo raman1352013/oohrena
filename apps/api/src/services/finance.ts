@@ -1,4 +1,5 @@
 import type { Request } from "express";
+import { csvSafe } from "../lib/csv.js";
 import {
   DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, fromDay, payableFor, toDay, todayIST,
   type PaymentDirection, type PayableStatus, type Reconciliation,
@@ -296,7 +297,11 @@ export function reconciliationCsv(r: Reconciliation) {
     ["Commission", r.platform.commission], ["Service fee", r.platform.serviceFee], ["Output GST", r.platform.outputGst], ["Input GST", r.platform.inputGst], ["Net GST", r.platform.netGst], ["Gross margin", r.platform.grossMargin], [],
     ["Check", "OK", "Detail"], ...r.checks.map((c) => [c.name, c.ok ? "yes" : "NO", c.detail]),
   ];
-  const cell = (v: string | number) => (typeof v === "number" ? String(v) : /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const cell = (v: string | number) => {
+    if (typeof v === "number") return String(v);
+    const t = csvSafe(v);
+    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
   return rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 

@@ -17,7 +17,7 @@ import {
 } from "@oohrena/shared";
 import { Btn, Empty, KCard, Loading, Pill, Row, Tabs } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
-import { PARTNER_TONE } from "@/components/app/vendor/PartnerApplications";
+import { PARTNER_TONE } from "@/lib/partners-api";
 import { assetUrl } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { fmtDate, inr } from "@/lib/format";

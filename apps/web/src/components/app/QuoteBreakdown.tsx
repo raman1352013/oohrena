@@ -9,7 +9,7 @@ import { dayRange, fmtDay, inr, inrRate } from "@/lib/format";
 import type { QuoteView } from "@/lib/deals-api";
 import { Pill } from "@/components/app/kit";
 
-export const QUOTE_LABEL: Record<QuoteStatus, string> = {
+const QUOTE_LABEL: Record<QuoteStatus, string> = {
   draft: "Draft",
   released: "Awaiting client",
   approved: "Approved",

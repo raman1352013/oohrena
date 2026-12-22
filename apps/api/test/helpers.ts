@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import request from "supertest";
 import type { Express } from "express";
@@ -14,12 +15,34 @@ export const GOOD_PW = "Str0ng!Passw0rd";
 
 let rs: MongoMemoryReplSet | undefined;
 
+/**
+ * TEST_MONGODB_URI runs the API tests against a MongoDB replica set you started yourself instead of an
+ * in-memory one (on some Windows machines the in-memory mongod hangs). For example:
+ *   docker compose up -d mongo
+ *   $env:TEST_MONGODB_URI = "mongodb://localhost:27017/?replicaSet=rs0&directConnection=true"; npm run test:api
+ * Every test file gets its own database, dropped when the file ends.
+ */
+export const EXTERNAL_TEST_DB = process.env.TEST_MONGODB_URI || undefined;
+
+/** The same server address with another database name (works for multi-host and +srv addresses). */
+export function withDb(uri: string, db: string) {
+  const q = uri.indexOf("?");
+  const [head, query] = q === -1 ? [uri, ""] : [uri.slice(0, q), uri.slice(q)];
+  const slash = head.indexOf("/", head.indexOf("://") + 3);
+  return `${slash === -1 ? head : head.slice(0, slash)}/${db}${query}`;
+}
+
 export async function startTestDb() {
+  if (EXTERNAL_TEST_DB) {
+    await connectDb(withDb(EXTERNAL_TEST_DB, `oohrena_test_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`));
+    return;
+  }
   rs = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
   await connectDb(rs.getUri("oohrena_test"));
 }
 
 export async function stopTestDb() {
+  if (EXTERNAL_TEST_DB) await mongoose.connection.dropDatabase().catch(() => undefined);
   await disconnectDb();
   await rs?.stop();
 }

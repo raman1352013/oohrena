@@ -28,7 +28,8 @@ import {
 import { Btn, KCard, Loading, Photo, Pill, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
-import { SiteGpsPill, gpsDetail } from "@/components/app/SiteGps";
+import { SiteGpsPill } from "@/components/app/SiteGps";
+import { gpsDetail } from "@/lib/site-gps-api";
 import { useGpsFieldCheck } from "@/lib/site-gps-api";
 import { useAdminAskReverify } from "@/lib/verifier-api";
 import { KycPill, ListingPill } from "@/components/app/status";

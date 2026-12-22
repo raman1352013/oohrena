@@ -234,6 +234,7 @@ export function EvidenceInput({
 
 export type Errors = Record<string, string | undefined>;
 /** One line of what went wrong, plus the message for each field the server refused. */
+// eslint-disable-next-line react-refresh/only-export-components -- helper shared by the form components here, used in many screens
 export function problemsOf(e: unknown): { message: string; fields: Errors } {
   const fields =
     e instanceof ApiError

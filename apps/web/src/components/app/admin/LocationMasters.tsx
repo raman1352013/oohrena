@@ -31,7 +31,7 @@ export function LocationMasters() {
   const [area, setArea] = useState("");
   const [err, setErr] = useState<string>();
 
-  const rows = list.data ?? [];
+  const rows = useMemo(() => list.data ?? [], [list.data]);
 
   const stats = useMemo(() => {
     const active = rows.filter((r) => r.active);

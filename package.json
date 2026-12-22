@@ -10,7 +10,9 @@
     "test": "npm run test --workspaces --if-present",
     "test:api": "npm run test -w @oohrena/api",
     "test:web": "npm run test -w @oohrena/web",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check": "npm run typecheck && npm run lint -w @oohrena/web && npm run test:web",
+    "e2e": "node apps/api/scripts/e2e-campaign.mjs apps/api/.env e2e-result.json"
   },
   "engines": { "node": ">=22" }
 }

@@ -39,24 +39,9 @@ import {
   useSetRateLevels,
   useUpdateServiceItem,
   useVerifyOwnership,
+  RATE_TONE,
+  rs,
 } from "@/lib/partner-network-api";
-
-/** ₹ with paise when needed (rates are often ₹8.50 / sq ft). */
-export const rs = (n: number | null | undefined) =>
-  n === null || n === undefined
-    ? "—"
-    : `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-
-export const RATE_TONE: Record<
-  RateVersionStatus,
-  "neutral" | "saffron" | "hold" | "verified" | "danger"
-> = {
-  negotiating: "saffron",
-  pending_approval: "hold",
-  approved: "verified",
-  rejected: "danger",
-  superseded: "neutral",
-};
 
 const useRole = () => useSession().data?.role;
 

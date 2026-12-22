@@ -12,7 +12,7 @@ import {
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { selectCls } from "@/lib/format";
-import { useMySiteGps, useSaveSiteGps, type SiteGpsView } from "@/lib/site-gps-api";
+import { gpsDetail, useMySiteGps, useSaveSiteGps, type SiteGpsView } from "@/lib/site-gps-api";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Btn, Loading, Pill } from "@/components/app/kit";
 
@@ -25,16 +25,6 @@ const TONE: Record<SiteGpsState, "verified" | "hold" | "neutral"> = {
 
 export function SiteGpsPill({ g }: { g: Pick<SiteGpsView, "state"> }) {
   return <Pill tone={TONE[g.state]}>{SITE_GPS_STATE_LABEL[g.state]}</Pill>;
-}
-
-/** What the record says, exactly as captured — never "GPS verified" (AGENTS §4.8). */
-export function gpsDetail(g: SiteGpsView): string {
-  if (g.source === "manual") return "Pin entered by hand";
-  if (g.source !== "device") return "";
-  const acc = g.accuracyM !== null ? ` (±${Math.round(g.accuracyM)} m)` : "";
-  return g.distanceM !== null
-    ? `Captured by device${acc} · ${g.distanceM} m from the pin`
-    : `Captured by device${acc}`;
 }
 
 type Errs = Partial<Record<"roadName" | "visibilityDistanceM" | "accuracyM", string>>;

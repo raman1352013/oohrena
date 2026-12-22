@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/*, fix/*]
+    branches: [main, feat/*, fix/*, chore/*]
   pull_request:
     branches: [main]
 
@@ -13,30 +13,38 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: "npm"
 
-      - name: Cache MongoDB memory server binary
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/mongodb-binaries
-          key: ${{ runner.os }}-mongodb-binaries-${{ hashFiles('apps/api/package.json') }}
-          restore-keys: |
-            ${{ runner.os }}-mongodb-binaries-
-
+      # The MongoDB test binary lives in node_modules/.cache (see apps/api/vitest.config.ts). npm ci empties
+      # node_modules, so skip its download there and restore the cache after installing.
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
+        env:
+          MONGOMS_DISABLE_POSTINSTALL: "1"
+
+      - name: Cache MongoDB memory server binary
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/mongodb-memory-server
+          key: ${{ runner.os }}-mongodb-memory-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-mongodb-memory-
 
       - name: Security audit (production dependencies)
         run: npm audit --omit=dev
 
       - name: Typecheck
         run: npm run typecheck
+
+      # Lint first: it is fast, and a red test step would otherwise hide lint errors.
+      - name: Web Lint
+        run: npm run lint -w @oohrena/web
 
       - name: Test (all workspaces)
         run: npm test
@@ -47,5 +55,66 @@ jobs:
       - name: Build Web
         run: npm run build -w @oohrena/web
 
-      - name: Web Lint
-        run: npm run lint -w @oohrena/web
+  e2e:
+    # One whole campaign through the real API on an in-memory database (apps/api/scripts/e2e-campaign.mjs):
+    # listing → rates → inquiry → quote → booking → payment → printing → proof → All Clear → monitoring →
+    # exception → final verification → proof report. Fails on any failed step or rule check.
+    name: End-to-end campaign
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: "npm"
+
+      # The MongoDB test binary lives in node_modules/.cache (see apps/api/vitest.config.ts). npm ci empties
+      # node_modules, so skip its download there and restore the cache after installing.
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+        env:
+          MONGOMS_DISABLE_POSTINSTALL: "1"
+
+      - name: Cache MongoDB memory server binary
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/mongodb-memory-server
+          key: ${{ runner.os }}-mongodb-memory-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-mongodb-memory-
+
+      - name: Start the API with demo data (in-memory MongoDB)
+        run: |
+          SEED_PASSWORD="Ci-$(openssl rand -hex 8)-Aa1!"
+          echo "::add-mask::$SEED_PASSWORD"
+          echo "SEED_PASSWORD=$SEED_PASSWORD" >> "$GITHUB_ENV"
+          SEED_PASSWORD="$SEED_PASSWORD" AUTH_RATE_LIMIT_PER_MINUTE=1000 RATE_LIMIT_PER_MINUTE=5000 \
+            nohup npm run dev:api:memory > api.log 2>&1 &
+          for i in $(seq 1 120); do
+            if grep -q "Demo data loaded." api.log; then echo "API ready"; exit 0; fi
+            if grep -q "Demo data failed" api.log; then cat api.log; exit 1; fi
+            sleep 5
+          done
+          echo "API did not get ready in 10 minutes"; cat api.log; exit 1
+
+      - name: Run the end-to-end campaign
+        env:
+          E2E_AUTH_WAIT: "0"
+        run: node apps/api/scripts/e2e-campaign.mjs - e2e-result.json
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-result
+          path: |
+            e2e-result.json
+            e2e-result-proof-report.pdf
+            api.log
+          if-no-files-found: ignore
+          retention-days: 14

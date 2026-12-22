@@ -29,6 +29,7 @@ describe("Second city by configuration only", () => {
   let orai: CityData;
   let jhansi: CityData;
   let collectionsBefore: string[] = [];
+  let databaseBefore = "";
   const team: Record<string, { token: string; userId: string }> = {};
   const collections = async () => (await mongoose.connection.db!.listCollections().toArray()).map((c) => c.name).sort();
 
@@ -68,6 +69,7 @@ describe("Second city by configuration only", () => {
     orai = await cityChain(app, cfg, staff, { stateCode: "UP", district: "Jalaun", city: "Orai" } as never, "285001", 25.99);
     expect(orai.cityId).toBe(c.body.data.cityId);
     collectionsBefore = await collections();
+    databaseBefore = mongoose.connection.name;
     note("Orai: vendor, two sites, inquiry, quote, booking, work order, proof, All Clear, invoice, payment, issue", `${orai.bookingId}, ${orai.campaignId}`);
   }, 120_000);
 
@@ -97,7 +99,7 @@ describe("Second city by configuration only", () => {
   it("3–4. the same workflow runs in Jhansi, on the same database and code", async () => {
     jhansi = await cityChain(app, cfg, staff, { stateCode: "UP", district: "Jhansi", city: "Jhansi" }, "284001", 25.45);
     expect(await collections()).toEqual(collectionsBefore); // no new collection, no new database
-    expect(mongoose.connection.name).toBe("oohrena_test");
+    expect(mongoose.connection.name).toBe(databaseBefore); // still the one test database
     note("Jhansi: the same workflow with the same API", `${jhansi.bookingId}, ${jhansi.campaignId}`);
     note("Database and collections before and after Jhansi", `Same database, same ${collectionsBefore.length} collections`);
   }, 120_000);

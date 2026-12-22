@@ -250,7 +250,7 @@ export async function decideRound(req: Request, cfg: Config, roundId: string, d:
   return withTransaction(async (session) => {
     const decision = d.result === "approved" ? "approve" : d.result === "rejected" ? "reject" : "correction";
     const reason = d.result === "approved" ? (d.remarks ?? null) : `${d.reasonCode}: ${d.remarks}`;
-    const listing = await decideListing(req, cfg, r.inventoryId, { decision, reason, indicativePrice: d.indicativePrice }, session, r._id);
+    const listing = await decideListing(req, cfg, r.inventoryId, { decision, reason, indicativePrice: d.indicativePrice, gpsNote: d.gpsNote }, session, r._id);
     const closed = await AssetVerification.findOneAndUpdate(
       { _id: r._id, status: "open" },
       { $set: { status: d.result, reasonCode: d.reasonCode ?? null, remarks: d.remarks ?? null, decidedAt: new Date(), nextDue } },

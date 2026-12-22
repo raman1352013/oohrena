@@ -26,6 +26,10 @@ const siteGpsSchema = new Schema(
     fieldCheckNote: { type: String, default: null },
     fieldCheckedLat: { type: Number, default: null },
     fieldCheckedLng: { type: Number, default: null },
+    /** D43: approved without a verified site GPS — who, when and the Admin's note. Cleared by a new capture. */
+    waivedBy: { type: String, default: null },
+    waivedAt: { type: Date, default: null },
+    waiverNote: { type: String, default: null },
   },
   { collection: "site_gps", timestamps: true, versionKey: false },
 );

@@ -324,7 +324,11 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
 
       {open ? (
         mine ? (
-          <RoundPanel round={open} reasons={c.rejectReasons} />
+          <RoundPanel
+            round={open}
+            reasons={c.rejectReasons}
+            gpsNeeded={!c.gps || ["not_declared", "field_check_pending"].includes(c.gps.state)}
+          />
         ) : (
           <KCard>
             <p className="text-mute">Another verifier has a round open on this listing.</p>
@@ -483,7 +487,16 @@ function Evidence({ c }: { c: VerifyCaseView }) {
   );
 }
 
-function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons: string[] }) {
+function RoundPanel({
+  round,
+  reasons,
+  gpsNeeded,
+}: {
+  round: VerificationRoundView;
+  reasons: string[];
+  /** D43: the site GPS isn't verified — approving needs a GPS note. */
+  gpsNeeded: boolean;
+}) {
   const mark = useMarkItem();
   const decide = useDecideRound();
   const [notes, setNotes] = useState<Partial<Record<VerifyItem, string>>>({});
@@ -492,6 +505,7 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
   );
   const [reasonCode, setReason] = useState("");
   const [remarks, setRemarks] = useState("");
+  const [gpsNote, setGpsNote] = useState("");
   const [err, setErr] = useState<string>();
   const ready = allItemsPass(round.checklist);
   const reverify = round.kind === "reverify";
@@ -505,11 +519,17 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
   }
   function submit() {
     setErr(undefined);
+    const askGps = result === "approved" && gpsNeeded;
+    if (askGps && gpsNote.trim().length < 5)
+      return setErr(
+        "The site GPS isn't verified: say how you checked the pin (at least 5 characters)",
+      );
     decide.mutate(
       {
         roundId: round.roundId,
         result,
         ...(result !== "approved" ? { reasonCode, remarks } : remarks ? { remarks } : {}),
+        ...(askGps ? { gpsNote: gpsNote.trim() } : {}),
       },
       {
         onSuccess: () =>
@@ -585,6 +605,15 @@ function RoundPanel({ round, reasons }: { round: VerificationRoundView; reasons:
               </option>
             ))}
           </select>
+        )}
+        {result === "approved" && gpsNeeded && (
+          <Textarea
+            aria-label="GPS note"
+            placeholder="GPS note — site GPS not verified: how you checked the pin (e.g. on the map)"
+            value={gpsNote}
+            onChange={(e) => setGpsNote(e.target.value)}
+            rows={2}
+          />
         )}
         <Textarea
           aria-label="Comment for the vendor"

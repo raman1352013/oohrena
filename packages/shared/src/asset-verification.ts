@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PhotoKind } from "./inventory";
 import type { PermitView } from "./permit";
-import type { SiteGpsView } from "./site-gps";
+import { gpsNote, type SiteGpsView } from "./site-gps";
 import type { ReverifyItem, RoundKind } from "./reverification";
 
 /**
@@ -68,6 +68,8 @@ export const roundDecisionInput = z
     reasonCode: z.string().trim().max(60).optional(),
     remarks: z.string().trim().max(1000).optional(),
     indicativePrice: z.coerce.number().positive().max(1e10).optional(),
+    /** D43: needed to approve when the site GPS isn't verified. */
+    gpsNote: gpsNote.optional(),
   })
   .strict()
   .refine((v) => v.result === "approved" || !!v.reasonCode, { path: ["reasonCode"], message: "Pick a reason" })

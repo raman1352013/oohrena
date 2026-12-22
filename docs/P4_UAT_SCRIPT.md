@@ -79,7 +79,7 @@ Accounts needed: Founder, Director, two Admins, City Manager (city A), Field Exe
 | UAT-ID-02 | Vendor / Admin | Edit a listing and a vendor profile. | IDs unchanged. |  |  |  |
 | UAT-ID-03 | Admin | Create comparable records in the second city. | IDs continue the same sequence; unique across cities. |  |  |  |
 | UAT-VF-01 | Verifier (not on the vendor's team) | Verify listings → open the site → decide. | Decision recorded with the verifier's name. |  |  |  |
-| UAT-VF-02 | Verifier | Look at a site that has photos and GPS but no review; one with a typed pin. | Not verified until reviewed; the typed pin needs a field check. |  |  |  |
+| UAT-VF-02 | Verifier / Admin | Look at a site that has photos and GPS but no review; approve one whose site GPS isn't verified. | Not verified until reviewed; approving without a verified GPS asks for a GPS note and shows "Approved without a GPS check" (D43). |  |  |  |
 | UAT-VF-03 | Verifier | Permits → record the permit review; compare with Site Ownership. | Permit status stored separately from ownership evidence. |  |  |  |
 | UAT-VF-04 | Admin | Open the listing's history after several decisions. | All decisions with reasons. |  |  |  |
 | UAT-AG-01 | Admin + second Admin | Agreements → new text version → second Admin approves → issue to the vendor. | The approved version is applied and recorded. (Real text from legal.) |  |  |  |

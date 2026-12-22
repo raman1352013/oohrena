@@ -826,28 +826,28 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | GET | `/api/v1/vendors/me/external-bookings/:id` | vendor team: owner, manager, accounts | apps/api/src/routes/external-bookings.ts:44 |
 | PATCH | `/api/v1/vendors/me/external-bookings/:id` | vendor team: owner, manager | apps/api/src/routes/external-bookings.ts:49 |
 | POST | `/api/v1/vendors/me/external-bookings/:id/cancel` | vendor team: owner, manager | apps/api/src/routes/external-bookings.ts:54 |
-| GET | `/api/v1/vendors/me/inventory` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:50 |
-| POST | `/api/v1/vendors/me/inventory` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:63 |
-| GET | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:188 |
-| PATCH | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:204 |
-| GET | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:302 |
-| POST | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:310 |
-| PATCH | `/api/v1/vendors/me/inventory/:id/availability-mode` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:324 |
-| DELETE | `/api/v1/vendors/me/inventory/:id/availability/:blockId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:317 |
-| GET | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:176 |
-| PUT | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:182 |
-| GET | `/api/v1/vendors/me/inventory/:id/history` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:193 |
-| GET | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:161 |
-| PUT | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:167 |
-| POST | `/api/v1/vendors/me/inventory/:id/photos` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:250 |
-| DELETE | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:289 |
-| PATCH | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:274 |
-| POST | `/api/v1/vendors/me/inventory/:id/reverification-request` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:135 |
-| POST | `/api/v1/vendors/me/inventory/:id/submit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:351 |
-| POST | `/api/v1/vendors/me/inventory/:id/withdraw` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:335 |
-| POST | `/api/v1/vendors/me/inventory/import` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:76 |
-| GET | `/api/v1/vendors/me/inventory/reverification` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:129 |
-| GET | `/api/v1/vendors/me/inventory/status-today` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:141 |
+| GET | `/api/v1/vendors/me/inventory` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:49 |
+| POST | `/api/v1/vendors/me/inventory` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:62 |
+| GET | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:187 |
+| PATCH | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:203 |
+| GET | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:301 |
+| POST | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:309 |
+| PATCH | `/api/v1/vendors/me/inventory/:id/availability-mode` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:323 |
+| DELETE | `/api/v1/vendors/me/inventory/:id/availability/:blockId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:316 |
+| GET | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:175 |
+| PUT | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:181 |
+| GET | `/api/v1/vendors/me/inventory/:id/history` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:192 |
+| GET | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:160 |
+| PUT | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:166 |
+| POST | `/api/v1/vendors/me/inventory/:id/photos` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:249 |
+| DELETE | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:288 |
+| PATCH | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:273 |
+| POST | `/api/v1/vendors/me/inventory/:id/reverification-request` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:134 |
+| POST | `/api/v1/vendors/me/inventory/:id/submit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:350 |
+| POST | `/api/v1/vendors/me/inventory/:id/withdraw` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:334 |
+| POST | `/api/v1/vendors/me/inventory/import` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:75 |
+| GET | `/api/v1/vendors/me/inventory/reverification` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:128 |
+| GET | `/api/v1/vendors/me/inventory/status-today` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:140 |
 | POST | `/api/v1/vendors/me/kyc/resubmit` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:297 |
 | GET | `/api/v1/vendors/me/onboarding` | vendor.profile | apps/api/src/routes/vendors.ts:127 |
 | PATCH | `/api/v1/vendors/me/onboarding/:step` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:133 |

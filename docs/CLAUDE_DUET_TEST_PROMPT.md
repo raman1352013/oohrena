@@ -63,7 +63,7 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 
 ### M04 — Vendor lists a site
 - **M04-1** Vendor A → Inventory → New listing (`TEST DUET Phoolbagh Hoarding`, Gwalior, 40×20 ft, rate ₹40,000 per month) → Save draft → add 3 photos.
-- **M04-2** Press Submit now. Expected: refused, with the list of what is missing (permit, site owner, GPS).
+- **M04-2** Press Submit now. Expected: refused, with the list of what is missing (permit, site owner). GPS is optional (decision D43).
 - **M04-3** Declare permit (or "not required") → Site Ownership: owner = self, attach an ownership document (PDF / JPG / PNG) → GPS: capture on the device, or type the pin. Submit. Expected: status "pending review".
 - **M04-4** Withdraw to edit → change the title → Submit again. Expected: back to draft, then pending again; history kept.
 - **M04-5** Inventory table. Expected: title (2 lines max), locality, Asset ID, and "Marketplace ₹… (+…%)" under the vendor's rate.
@@ -73,7 +73,7 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 ### M05 — Verification
 - **M05-1** Verifier → Site Ownership → the new listing. Expected: document link opens; Verify is disabled for a listing without a document. Verify it.
 - **M05-2** Verifier → Verify listings → the new listing. Reject without a reason. Expected: refused. Use "Correction requested" with a reason → Vendor A sees the reason → fixes → resubmits.
-- **M05-3** Approve it. Expected: status approved; if the GPS pin was typed, approval waits for a field check by Admin.
+- **M05-3** Approve it. Expected: status approved. If the site GPS isn't verified (not captured, typed pin or far fix), Approve asks for a **GPS note**; without it → error, with it → approved and the listing shows "Approved without a GPS check".
 - **M05-4** Admin → Listings → Suspend the second CSV draft or your own extra listing with a reason → Reinstate. Expected: both audited, reason required.
 - **M05-5** Verify listings → Re-verification queue opens.
 

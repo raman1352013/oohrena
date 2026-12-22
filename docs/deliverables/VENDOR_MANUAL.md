@@ -15,7 +15,7 @@ Mandate Part 16 deliverable **#23**. For media owners and their teams. Your work
 2. Add **photos** (clear, large).
 3. **Permit**: declare it (number, dates, document) or mark it not required.
 4. **Site Ownership**: who owns the site (you or another owner) and attach the ownership / authorisation document.
-5. **GPS**: at the site, *Capture on this device* (within 20 m). A typed pin needs a field check by OOHRENA.
+5. **GPS** (optional, but it speeds up approval): at the site, *Capture on this device* (within 20 m). Without it OOHRENA checks the pin from the office.
 6. **Submit**. If something is missing, Submit lists it. While it is in review you can *Withdraw to edit*.
 7. OOHRENA verifies the ownership and the listing. Approved listings appear in the marketplace (without your name or rate).
 

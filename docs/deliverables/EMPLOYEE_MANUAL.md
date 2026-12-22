@@ -36,7 +36,7 @@ You see only your city. Check **My day** / **Overview** for your team; assign an
 
 ## 5. Verifier
 
-**Vendors** (KYC): open documents, approve with PAN present, or reject with a reason; if you uploaded them, someone else decides. **Verify listings**: go through the checklist; approve, reject or ask for correction with a reason code; a vendor's own team member can't verify. **Site Ownership**: verify after opening the document. **Permits**: record the permit review. Photos or GPS alone never verify a site — your review does.
+**Vendors** (KYC): open documents, approve with PAN present, or reject with a reason; if you uploaded them, someone else decides. **Verify listings**: go through the checklist; approve, reject or ask for correction with a reason code; a vendor's own team member can't verify. **Site Ownership**: verify after opening the document. **Permits**: record the permit review. Photos or GPS alone never verify a site — your review does. If the site GPS isn't verified you can still approve with a **GPS note** (how you checked the pin).
 
 ## 6. Finance (`/finance`)
 

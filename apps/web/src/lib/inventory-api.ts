@@ -420,6 +420,7 @@ export function useListingDecision() {
       decision: "approve" | "reject" | "suspend" | "reinstate" | "correction";
       reason?: string;
       indicativePrice?: number;
+      gpsNote?: string;
     }) => api<Listing>(`/admin/inventory/${id}/decision`, { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: K.adminInventory }),
   });

@@ -154,12 +154,12 @@ export function adminInventoryRoutes(cfg: Config) {
 
   /** Approve (vendor KYC must be approved; sets indicative price + VERIFIED), reject, suspend or reinstate — reason required except approve. */
   r.post("/inventory/:id/decision", validateBody(listingDecisionInput), async (req, res) => {
-    const { decision, reason, indicativePrice } = req.body as z.infer<typeof listingDecisionInput>;
+    const { decision, reason, indicativePrice, gpsNote } = req.body as z.infer<typeof listingDecisionInput>;
     // D11: when the checklist is required, a pending listing is approved only through a verifier round.
     if (decision === "approve" && (await getSetting("verifier.checklist_required"))) {
       throw new AppError(409, "CONFLICT", "Approve this listing from the verifier console after every checklist item passes");
     }
-    const out = await withTransaction((session) => decideListing(req, cfg, String(req.params.id), { decision, reason, indicativePrice }, session));
+    const out = await withTransaction((session) => decideListing(req, cfg, String(req.params.id), { decision, reason, indicativePrice, gpsNote }, session));
     res.json({ data: out.view });
   });
 

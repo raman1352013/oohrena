@@ -36,7 +36,7 @@ Mandate Part 16 deliverable **#21**. For Central Admins (and, where noted, Found
 - **Verify listings** (Verifier / Admin) — the verifier console: check each item, then approve, reject or ask for correction with a reason code. Re-verification queue shows listings coming due.
 - **Site Ownership** — verify the owner declaration after opening its document. A listing can be approved only with a verified ownership declaration.
 - **Permits** — permit status and expiry; expired permits take listings out of search.
-- **Listings** — every listing: suspend / reinstate with a reason, history, typed-pin field checks.
+- **Listings** — every listing: suspend / reinstate with a reason, history, typed-pin field checks. **Approve & list** works from the office: when the site GPS isn't verified, the dialog asks for a **GPS note** (how you checked the pin, e.g. on the map) and the listing shows "Approved without a GPS check" (D43).
 - **Media Rates** — Operations sets the negotiated and client rate; a second person (Admin) approves. Revisions create new versions; old ones stay.
 - **Agreements** — write agreement text versions (a second Admin approves), issue to a vendor; only the vendor's owner can accept. The vendor page shows activation: Registered / Verified / Active.
 - **Official Partners** — review partner applications per category (printing, execution, monitoring); approve, then activate.

@@ -21,7 +21,7 @@ export const roundTo100 = (n: number) => Math.round(n / 100) * 100;
 
 /**
  * Admin decision on a listing (moved here from routes/admin-inventory.ts so the V1.13 verifier console uses the
- * same gates): approve needs approved KYC, a valid permit, ready GPS and a declared owner. Runs inside the caller's
+ * same gates): approve needs approved KYC, a valid permit, a verified site GPS or a GPS note (D43) and a declared owner. Runs inside the caller's
  * transaction. `fromRound` is set when the decision comes from a verification round; otherwise any open round
  * for the listing is cancelled, because the listing has left the state it was being verified in.
  */
@@ -29,7 +29,7 @@ export async function decideListing(
   req: Request,
   cfg: Config,
   inventoryId: string,
-  d: { decision: ListingDecision; reason?: string | null; indicativePrice?: number },
+  d: { decision: ListingDecision; reason?: string | null; indicativePrice?: number; gpsNote?: string | null },
   session: ClientSession,
   fromRound?: string,
 ) {
@@ -47,8 +47,8 @@ export async function decideListing(
     // Priority 1: a live listing always belongs to a city of the master (filters, reports and city limits depend on it).
     if (decision === "approve" && !i.cityId) throw new AppError(409, "CONFLICT", `"${i.city}" isn't linked to the city master yet. Link it in Cities, then approve`);
     await assertPermitValidToday(i._id, session);
-    // V1.9: a new listing needs its GPS captured, and a typed or far pin needs a field check first.
-    if (decision === "approve") await assertGpsReady(i, session);
+    // V1.9 + D43: a verified site GPS, or an Admin's GPS note to approve from the office without one.
+    if (decision === "approve") await assertGpsReady(req, i, session, d.gpsNote);
     // T-015: ownership or a valid owner authorisation must be on record (P-2), never rejected.
     const own = await AssetOwnership.findById(i._id).session(session).lean();
     if (!own) throw new AppError(409, "CONFLICT", "Declare who owns this site (Site ownership) before approving it");

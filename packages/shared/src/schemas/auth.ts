@@ -220,6 +220,14 @@ export const resetPasswordInput = z.object({
   acceptTerms: z.boolean().optional(),
 });
 
+/**
+ * POST /admin/users/:id/reset-password — a Central Admin gives a staff member a one-time temporary password.
+ * Not for a Founder: taking over that account would skip the rule that only a Founder approves a Founder.
+ */
+export const PASSWORD_RESET_ROLES = CREATABLE_STAFF_ROLES.filter((r) => r !== "founder");
+export const mayResetPasswordOf = (role: string) => (PASSWORD_RESET_ROLES as readonly string[]).includes(role);
+export const adminPasswordResetInput = z.object({ reason: z.string().trim().max(500).optional() }).strict();
+
 export const changePasswordInput = z.object({
   currentPassword: z.string().min(1),
   newPassword: password,

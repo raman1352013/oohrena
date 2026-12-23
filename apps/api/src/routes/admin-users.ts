@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
+  adminPasswordResetInput,
   CHECKED_STAFF_ROLES,
   createStaffUserInput,
   isCentralRole,
   isStaffRole,
+  mayResetPasswordOf,
   ROLES,
   roleAssignInput,
   staffActionApproveInput,
@@ -20,6 +22,7 @@ import {
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
+import { newTemporaryPassword } from "../lib/temp-password.js";
 import { withTransaction } from "../lib/tx.js";
 import { requirePermission, requireRecentAuth } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
@@ -28,8 +31,9 @@ import { Session, User } from "../models/foundation.js";
 import { SalesLead } from "../models/crm.js";
 import { Task } from "../models/task.js";
 import { checkExit, exitEmployee } from "../services/employees.js";
+import { notify } from "../services/notifications.js";
 import { CHECKED_SUSPEND, assertMayGrant, checkCities, checkNewStaff, createStaffAccount, sendInvite } from "../services/staff.js";
-import { revokeAllSessions, toSessionUser } from "../services/session.js";
+import { hashPassword, revokeAllSessions, toSessionUser } from "../services/session.js";
 
 const listQuery = z.object({
   role: z.enum(ROLES).optional(),
@@ -245,6 +249,38 @@ export function adminUserRoutes(cfg: Config) {
       before: { pendingAction: actionObj },
     });
     res.json({ data: { ok: true, rejected: true } });
+  });
+
+  /**
+   * Central Admin gives a staff member a one-time temporary password (e.g. when the invite or reset email can't
+   * reach them). It is returned once and never stored: only its hash is kept. Every session of that person ends,
+   * old reset / invite links stop working, and their next sign-in can do nothing until they choose their own password.
+   */
+  r.post("/users/:id/reset-password", requirePermission("users.password.reset"), requireRecentAuth(), validateBody(adminPasswordResetInput), async (req, res) => {
+    const id = String(req.params.id);
+    const { reason } = req.body as { reason?: string };
+    if (id === req.user!.userId) throw forbidden("Change your own password under Account");
+    const user = await User.findById(id).lean();
+    if (!user || !(isStaffRole(user.role) || user.isStaff || user.role === "growth_partner")) throw notFound("Staff account not found");
+    if (!mayResetPasswordOf(user.role)) throw forbidden("A Founder's password can't be reset here. The Founder uses Forgot password.");
+    if (user.status === "suspended") throw conflict("This account is suspended. Reactivate it first.");
+
+    const temporaryPassword = newTemporaryPassword();
+    const passwordHash = await hashPassword(cfg, temporaryPassword);
+    const at = new Date();
+    const sessionsEnded = await withTransaction(async (session) => {
+      await User.updateOne(
+        { _id: id },
+        { $set: { passwordHash, mustChangePassword: true, failedLogins: 0, lockedUntil: null, passwordResetTokenHash: null, passwordResetExpiresAt: null } },
+        { session },
+      );
+      const ended = (await revokeAllSessions(id, session)).modifiedCount;
+      await audit(req, { action: "admin.user_password_reset", entity: "user", entityId: id, after: { email: user.email, mustChangePassword: true, sessionsEnded: ended }, reason: reason || null }, session);
+      return ended;
+    });
+    // A notice without the password: if they didn't expect it, they tell someone.
+    await notify("user.password_reset_by_admin", [{ userId: id, email: user.email }], { fullName: user.fullName, adminName: req.user!.fullName, at: `${new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }).format(at)} IST` });
+    res.json({ data: { userId: id, temporaryPassword, mustChangePassword: true, sessionsEnded } });
   });
 
   /** List active sessions for a user. */

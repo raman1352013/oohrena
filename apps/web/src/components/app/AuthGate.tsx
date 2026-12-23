@@ -2,6 +2,7 @@ import { Link, Navigate, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ROLE_HOME, ROLE_LABEL, isPublicPath, rolesFor, useSession } from "@/lib/auth";
 import { Btn, Loading, btnClass } from "@/components/app/kit";
+import { SetNewPassword } from "@/components/app/SetNewPassword";
 
 /**
  * Shows a workspace only to the roles allowed on it. Signed-out visitors go to /login and
@@ -25,6 +26,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }
   const user = session.data;
   if (!user) return <Navigate to="/login" search={{ redirect: href }} replace />;
+  // After an admin reset nothing else opens until the person chooses their own password.
+  if (user.mustChangePassword) return <SetNewPassword user={user} />;
   if (roles && !roles.includes(user.role)) {
     return (
       <GateMessage

@@ -57,6 +57,7 @@ export function loadSession() {
       mobileVerified: !!u.mobileVerifiedAt,
       vendorRole: (u.vendorRole ?? (u.role === "vendor" ? "owner" : undefined)) as SessionUser["vendorRole"],
       cityIds: cityIdsFor(u),
+      ...(u.mustChangePassword ? { mustChangePassword: true } : {}),
     };
     req.sessionId = String(s._id);
     req.authVia = bearer ? "bearer" : "cookie";
@@ -83,6 +84,28 @@ export function restrictPrivilegedIps(cfg: Config) {
     if (!req.user || privilegedIpAllowed(cfg, req.user.role, req.ip)) return next();
     await audit(req, { action: "auth.ip_blocked", entity: "user", entityId: req.user.userId, after: { ip: req.ip ?? null } });
     next(new AppError(403, "FORBIDDEN", "Access from this network is not allowed for your role"));
+  };
+}
+
+/** What a person signed in with a temporary password may still call (paths under /api/v1). */
+const OPEN_WHILE_PASSWORD_CHANGE = new Set(["/auth/me", "/auth/change-password", "/auth/reauth", "/auth/logout", "/auth/logout-all", "/system/health"]);
+
+/** Routes a signed-out visitor may use (marketplace, cities, map, signed file links): answered as for a visitor. */
+const VISITOR_PREFIXES = ["/public", "/inventory", "/cities", "/geo", "/files"];
+
+/** After an admin reset, the temporary password opens nothing but "choose your own password". */
+export function passwordChangeGate() {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.user?.mustChangePassword) return next();
+    const path = req.path.replace(/\/+$/, "");
+    if (OPEN_WHILE_PASSWORD_CHANGE.has(path)) return next();
+    if (VISITOR_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {
+      req.user = undefined;
+      req.sessionId = undefined;
+      req.authVia = undefined;
+      return next();
+    }
+    next(new AppError(403, "PASSWORD_CHANGE_REQUIRED", "Set a new password to continue"));
   };
 }
 

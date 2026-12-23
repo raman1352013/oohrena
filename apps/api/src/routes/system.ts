@@ -14,6 +14,7 @@ import { requireAuth, requirePermission, requireRecentAuth } from "../middleware
 import { validateBody } from "../middleware/validate.js";
 import { Consent, SystemEvent } from "../models/foundation.js";
 import { backupName, backupStatus, runBackup, verifyBackupFile, withTempBackup } from "../services/backup.js";
+import { emailDeliveryStatus, sendTestEmail } from "../services/notifications.js";
 
 /** GET /api/v1/system/health — no sensitive data. */
 export function healthRoutes() {
@@ -55,21 +56,30 @@ export function adminSystemRoutes(cfg: Config) {
 
   /** System overview: deployments, backups, error counts. */
   r.get("/system/overview", requirePermission("system.deployments.read"), async (_req, res) => {
-    const [deployments, backups, errorCount, recentErrors] = await Promise.all([
+    const [deployments, backups, errorCount, recentErrors, email] = await Promise.all([
       SystemEvent.find({ type: "deploy" }).sort({ at: -1 }).limit(20).lean(),
       SystemEvent.find({ type: { $in: ["backup", "restore"] } }).sort({ at: -1 }).limit(20).lean(),
       SystemEvent.countDocuments({ type: "error" }),
       SystemEvent.find({ type: "error" }).sort({ at: -1 }).limit(10).lean(),
+      emailDeliveryStatus(cfg),
     ]);
     res.json({
       data: {
         running: { ...buildInfo(), storage: cfg.fileStorage, environment: cfg.NODE_ENV },
+        email,
         deployments,
         backups,
         errorCount,
         recentErrors,
       },
     });
+  });
+
+  /** Sends a test email to the caller's own address, so the SMTP settings on the host can be checked after a change. */
+  r.post("/system/test-email", requirePermission("settings.manage"), async (req, res) => {
+    const out = await sendTestEmail(req.user!.email);
+    await audit(req, { action: "system.test_email", entity: "system", entityId: null, after: { to: req.user!.email, sent: out.sent, error: out.error } });
+    res.json({ data: { to: req.user!.email, ...out } });
   });
 
   /** Files whose metadata exists but whose bytes are gone (e.g. saved to a host disk a deploy wiped). Re-upload is the only fix. */

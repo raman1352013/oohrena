@@ -46,5 +46,7 @@ notificationSchema.index({ status: 1, nextAttemptAt: 1 });
 
 notificationSchema.index({ createdAt: -1 });
 notificationSchema.index({ event: 1, createdAt: -1 });
+/** Admin → System: last email sent / failed. */
+notificationSchema.index({ channel: 1, status: 1, createdAt: -1 });
 
 export const Notification = mongoose.model("Notification", notificationSchema, "notifications");

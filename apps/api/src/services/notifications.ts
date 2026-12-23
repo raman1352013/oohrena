@@ -43,15 +43,17 @@ export class SmtpNotificationProvider implements NotificationProvider {
 }
 
 /**
- * SMS/WhatsApp has no provider wired yet (needs a DLT-registered sender, e.g. MSG91/Gupshup/Twilio).
- * Outside development, sending fails loudly so the notification row is marked "failed" rather than "sent".
+ * SMS/WhatsApp has no provider wired yet (needs a DLT-registered sender, e.g. MSG91/Gupshup/Twilio), and email has
+ * none when SMTP_URL is unset. Outside development and tests, sending fails loudly so the notification row is marked
+ * "failed" rather than "sent". (Until 23 Dec 2026 email was marked "sent" on staging without SMTP, so Add staff said
+ * "Invitation sent" while nothing left the server.)
  */
 export class UnconfiguredMessagingProvider implements NotificationProvider {
   async send(channel: NotificationChannel, to: string, rendered: { subject: string; body: string }): Promise<{ providerRef: string }> {
-    if (channel === "email" || process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
+    if (process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test") {
       return new ConsoleNotificationProvider().send(channel, to, rendered);
     }
-    throw new Error(`No ${channel} provider configured`);
+    throw new Error(channel === "email" ? "No email provider configured (SMTP_URL is not set)" : `No ${channel} provider configured`);
   }
 }
 
@@ -65,6 +67,44 @@ export function setNotificationProvider(customProvider: NotificationProvider) {
 export function configureNotifications(cfg: Pick<Config, "SMTP_URL" | "EMAIL_FROM">) {
   const messaging = new UnconfiguredMessagingProvider();
   provider = cfg.SMTP_URL ? new SmtpNotificationProvider(cfg.SMTP_URL, cfg.EMAIL_FROM, messaging) : messaging;
+}
+
+/**
+ * Admin → System: can the server send email, and what happened to the last ones. The SMTP address holds a password,
+ * so only its host is shown.
+ */
+export async function emailDeliveryStatus(cfg: Pick<Config, "SMTP_URL" | "EMAIL_FROM" | "webUrl">) {
+  let smtpHost: string | null = null;
+  if (cfg.SMTP_URL) {
+    try {
+      smtpHost = new URL(cfg.SMTP_URL).hostname;
+    } catch {
+      smtpHost = null;
+    }
+  }
+  const [lastSent, lastFailed] = await Promise.all([
+    // Rows the console provider marked "sent" (development, or staging before 23 Dec 2026) never left the server.
+    Notification.findOne({ channel: "email", status: "sent", providerRef: { $not: /^console_/ } }).sort({ createdAt: -1 }).select("event createdAt").lean(),
+    Notification.findOne({ channel: "email", status: "failed" }).sort({ createdAt: -1 }).select("event createdAt error").lean(),
+  ]);
+  return {
+    configured: !!cfg.SMTP_URL,
+    smtpHost,
+    from: cfg.EMAIL_FROM,
+    linksOpen: cfg.webUrl,
+    lastSent: lastSent ? { event: lastSent.event, at: lastSent.createdAt } : null,
+    lastFailed: lastFailed ? { event: lastFailed.event, at: lastFailed.createdAt, error: lastFailed.error ?? null } : null,
+  };
+}
+
+/** Admin → System → Send test email: goes straight to the provider, so the answer is the provider's own. */
+export async function sendTestEmail(to: string): Promise<{ sent: boolean; error: string | null }> {
+  try {
+    await provider.send("email", to, { subject: "OOHRENA test email", body: "This is a test email from OOHRENA. Email delivery works." });
+    return { sent: true, error: null };
+  } catch (e) {
+    return { sent: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** True when an SMS provider can deliver OTPs (none is integrated yet; development logs them instead). */
@@ -365,6 +405,13 @@ const DEFAULT_TEMPLATES: Array<{
       channel: "email",
       subject: "Reset your OOHRENA password",
       body: "We received a request to reset your OOHRENA password.\n\nOpen this link within 1 hour to choose a new password:\n{{resetLink}}\n\nIf you did not ask for this, ignore this email — your password stays the same.",
+    },
+    {
+      templateId: "TPL-PASSWORD-RESET-BY-ADMIN-EMAIL",
+      event: "user.password_reset_by_admin",
+      channel: "email",
+      subject: "Your OOHRENA password was reset",
+      body: "Hello {{fullName}},\n\n{{adminName}} (Central Admin) reset your OOHRENA password on {{at}}. You were signed out everywhere.\n\nSign in with the temporary password they give you, then choose a new one.\n\nIf you did not ask for this, tell your manager at once.",
     },
     {
       templateId: "TPL-USER-INVITED-EMAIL",

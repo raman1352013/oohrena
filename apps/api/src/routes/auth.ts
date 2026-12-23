@@ -335,7 +335,7 @@ export function authRoutes(cfg: Config, authLimiter: import("express").RequestHa
     await User.updateOne(
       { _id: user._id },
       // A completed reset (or accepted invite) proves control of the mailbox and clears any lockout.
-      { $set: { passwordHash, passwordResetTokenHash: null, passwordResetExpiresAt: null, failedLogins: 0, lockedUntil: null, emailVerifiedAt: user.emailVerifiedAt ?? new Date() } },
+      { $set: { passwordHash, mustChangePassword: false, passwordResetTokenHash: null, passwordResetExpiresAt: null, failedLogins: 0, lockedUntil: null, emailVerifiedAt: user.emailVerifiedAt ?? new Date() } },
     );
     await revokeAllSessions(user._id);
     await audit(req, { action: "auth.password_reset", entity: "user", entityId: user._id, userId: user._id, role: user.role });
@@ -348,13 +348,15 @@ export function authRoutes(cfg: Config, authLimiter: import("express").RequestHa
     const user = await User.findById(req.user!.userId).select("+passwordHash");
     if (!user) throw unauthenticated();
 
-    if (!(await verifyPassword(currentPassword, user.passwordHash))) throw badRequest("Current password is incorrect");
+    if (!(await verifyPassword(currentPassword, user.passwordHash))) throw badRequest("Current password is incorrect", { fieldErrors: { currentPassword: ["Current password is incorrect"] } });
+    if (newPassword === currentPassword) throw badRequest("Choose a new password, not the current one", { fieldErrors: { newPassword: ["Choose a new password, not the current one"] } });
 
     const passwordHash = await hashPassword(cfg, newPassword);
-    await User.updateOne({ _id: user._id }, { $set: { passwordHash } });
+    // Choosing their own password ends the temporary one an admin gave.
+    await User.updateOne({ _id: user._id }, { $set: { passwordHash, mustChangePassword: false } });
     // Revoke all other sessions
     await Session.updateMany({ userId: user._id, _id: { $ne: req.sessionId }, revokedAt: null }, { $set: { revokedAt: new Date() } });
-    await audit(req, { action: "auth.password_changed", entity: "user", entityId: user._id });
+    await audit(req, { action: "auth.password_changed", entity: "user", entityId: user._id, ...(user.mustChangePassword ? { before: { mustChangePassword: true }, after: { mustChangePassword: false } } : {}) });
     res.json({ data: { message: "Password changed successfully" } });
   });
 

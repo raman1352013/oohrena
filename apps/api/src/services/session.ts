@@ -50,6 +50,7 @@ export const toSessionUser = (u: {
   emailVerifiedAt?: Date | null;
   mobileVerifiedAt?: Date | null;
   cityIds?: string[] | null;
+  mustChangePassword?: boolean | null;
 }): SessionUser => ({
   userId: u._id,
   email: u.email,
@@ -63,4 +64,5 @@ export const toSessionUser = (u: {
   mobileVerified: !!u.mobileVerifiedAt,
   isStaff: !!u.isStaff || isStaffRole(u.role),
   cityIds: cityIdsFor(u),
+  ...(u.mustChangePassword ? { mustChangePassword: true } : {}),
 });

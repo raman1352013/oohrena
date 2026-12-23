@@ -19,6 +19,7 @@ export type ErrorCode =
   | "RATE_LIMITED"
   | "INVALID_TRANSITION"
   | "REAUTH_REQUIRED"
+  | "PASSWORD_CHANGE_REQUIRED"
   | "TWO_FACTOR_REQUIRED"
   | "TWO_FACTOR_ALREADY_ENABLED"
   | "SMS_NOT_CONFIGURED"
@@ -51,4 +52,6 @@ export type SessionUser = {
   isStaff?: boolean;
   /** Staff only: the cities this person may work in (CTY- ids). null = every city. */
   cityIds?: string[] | null;
+  /** Signed in with a temporary password an admin set: nothing else works until they choose their own. */
+  mustChangePassword?: boolean;
 };

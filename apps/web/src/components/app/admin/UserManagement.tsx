@@ -7,6 +7,7 @@ import {
   isCentralRole,
   isCityBoundRole,
   isStaffRole,
+  mayResetPasswordOf,
   staffCityProblem,
   tidyName,
   type CreatableStaffRole,
@@ -35,6 +36,7 @@ import {
   useApproveStaffAction,
   useRejectStaffAction,
   useReactivateUser,
+  useResetUserPassword,
   useRevokeSession,
   useSuspendUser,
   useUserSessions,
@@ -70,10 +72,35 @@ export function UserManagement() {
   const [sessionsFor, setSessionsFor] = useState<AdminUserItem | null>(null);
   const [roleFor, setRoleFor] = useState<AdminUserItem | null>(null);
   const [citiesFor, setCitiesFor] = useState<AdminUserItem | null>(null);
+  const [tempPassword, setTempPassword] = useState<{
+    user: AdminUserItem;
+    password: string;
+  } | null>(null);
+  const resetPassword = useResetUserPassword();
   const me = useSession().data?.userId;
   const cityName = useCityNames();
   const manage = useCan("users.manage");
   const assignCities = useCan("users.cities.assign");
+  const canResetPassword = useCan("users.password.reset");
+
+  async function resetPasswordOf(u: AdminUserItem) {
+    const r = await ask({
+      title: `Reset password · ${tidyName(u.fullName)}`,
+      action: "Reset password",
+      danger: true,
+      required: false,
+      label: "Reason (optional)",
+      body: "They are signed out everywhere and must choose a new password at their next sign-in.",
+    });
+    if (!r) return;
+    resetPassword.mutate(
+      { userId: u.userId, reason: r.reason || undefined },
+      {
+        onSuccess: (out) => setTempPassword({ user: u, password: out.temporaryPassword }),
+        onError: (e) => toast.error(e.message),
+      },
+    );
+  }
 
   async function suspendUser(u: AdminUserItem) {
     const r = await ask({
@@ -234,6 +261,15 @@ export function UserManagement() {
           },
           { label: "Sessions", show: manage, run: () => setSessionsFor(u) },
           {
+            label: "Reset password",
+            show:
+              canResetPassword &&
+              u.userId !== me &&
+              u.status !== "suspended" &&
+              mayResetPasswordOf(u.role),
+            run: () => void resetPasswordOf(u),
+          },
+          {
             label: "Suspend",
             show: manage && u.status === "active",
             run: () => void suspendUser(u),
@@ -300,7 +336,65 @@ export function UserManagement() {
       {sessionsFor && <SessionsDialog user={sessionsFor} onClose={() => setSessionsFor(null)} />}
       {roleFor && <RoleDialog user={roleFor} onClose={() => setRoleFor(null)} />}
       {citiesFor && <CitiesDialog user={citiesFor} onClose={() => setCitiesFor(null)} />}
+      {tempPassword && (
+        <TemporaryPasswordDialog
+          user={tempPassword.user}
+          password={tempPassword.password}
+          onClose={() => setTempPassword(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/** The temporary password exists only in this dialog: closing it forgets it, and the server keeps only a hash. */
+function TemporaryPasswordDialog({
+  user,
+  password,
+  onClose,
+}: {
+  user: AdminUserItem;
+  password: string;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(password);
+      setCopied(true);
+    } catch {
+      toast.error("Couldn't copy. Select the password and copy it.");
+    }
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Temporary password · {tidyName(user.fullName)}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <Notice tone="hold">
+            Shown only once. {user.email} must choose a new password at the next sign-in.
+          </Notice>
+          <div className="flex items-center gap-2">
+            <input
+              id="temp-password"
+              aria-label="Temporary password"
+              readOnly
+              value={password}
+              onFocus={(e) => e.currentTarget.select()}
+              className="min-w-0 flex-1 rounded-lg border border-line bg-muted px-3 py-2 font-mono text-[15px] tracking-wide text-ink"
+            />
+            <Btn variant="secondary" onClick={() => void copy()}>
+              {copied ? "Copied" : "Copy"}
+            </Btn>
+          </div>
+          <div className="flex justify-end">
+            <Btn onClick={onClose}>Done</Btn>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -480,8 +574,8 @@ function CreateStaffDialog({ open, onClose }: { open: boolean; onClose: () => vo
               <Notice>Invitation sent to {f.email}. It expires in 7 days.</Notice>
             ) : (
               <Notice tone="hold">
-                Account created, but the invitation email failed. Ask {f.email} to use “Forgot
-                password”.
+                Account created, but the invitation email was not sent. Use Manage → Reset password
+                to give {f.email} a temporary password.
               </Notice>
             )}
             {done.link && (

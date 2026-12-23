@@ -1,6 +1,6 @@
 # RBAC permission matrix
 
-Generated 2026-12-22 by `apps/api/scripts/gen-docs.ts` from `packages/shared/src/roles.ts` (the single source the API enforces). **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-23 by `apps/api/scripts/gen-docs.ts` from `packages/shared/src/roles.ts` (the single source the API enforces). **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
 Every API route checks one of these permissions on the server (`requirePermission`), then checks the record itself (someone else's record answers 404). City-limited people (City Manager, Field Executive, and any staff given cities) also pass the deny-by-default city guard (`middleware/city-guard.ts`). The web app uses the same matrix only to decide what to show.
 
@@ -25,7 +25,7 @@ Every API route checks one of these permissions on the server (`requirePermissio
 
 Vendor team roles inside one vendor account: `owner` (Owner / Director), `manager` (Operations / Sales Manager), `field` (Field Executive / Installer), `accounts` (Accounts / Finance).
 
-## Matrix (115 permissions × 12 roles)
+## Matrix (116 permissions × 12 roles)
 
 ### agreements
 
@@ -347,6 +347,7 @@ Vendor team roles inside one vendor account: `owner` (Owner / Director), `manage
 | `users.approve` |  |  | all |  |  |  |  |  | all | all |  |  |
 | `users.cities.assign` |  |  | all |  |  |  |  |  | all |  |  |  |
 | `users.manage` |  |  | all |  |  |  |  |  |  |  |  |  |
+| `users.password.reset` |  |  | all |  |  |  |  |  |  |  |  |  |
 | `users.read` |  |  | all |  |  |  |  |  | all | all |  |  |
 | `users.role.assign` |  |  | all |  |  |  |  |  |  |  |  |  |
 

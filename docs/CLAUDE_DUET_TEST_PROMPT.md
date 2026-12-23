@@ -2,7 +2,7 @@
 
 **Owner ke liye (Hinglish):** `---` ke neeche ka poora text Claude Duet ko paste karo. Duet testing site par browser mein ek QA tester ki tarah har feature haath se click karega — har role se, har module mein — aur har case ka pass / fail, record ID aur screenshot ke saath report dega. Kuch bhi delete ya "saaf" nahi karega (live database testing ke liye hai, D40). Ek baar mein poora na ho to module wise chalao (jaise "sirf M01–M08 karo"). Results bharne ke liye Excel: [`uat/OOHRENA_UAT_SHEET.xlsx`](uat/OOHRENA_UAT_SHEET.xlsx) — sheet "Duet manual cases" (har case ki ek line) aur "Defect log"; "Summary" khud ginti karta hai.
 
-Last updated: 22 Dec 2026 (`main` = `c7af5d1`). Developer-side automated tests GitHub CI par chalte hain — woh is prompt ka hissa nahi hain.
+Last updated: 23 Dec 2026 (`main` = `fe4debb`). Developer-side automated tests GitHub CI par chalte hain — woh is prompt ka hissa nahi hain. 23 Dec ko Claude ne M01–M09, password reset aur vendor listing → verifier flow local pe browser mein check kiye (sab pass, `docs/REMAINING_WORK.md` U1–U6); is baar M10–M25 aur M26 (23 Dec ke fixes live pe) zaroor chalao.
 
 ---
 
@@ -193,6 +193,16 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M25-2** Five wrong passwords on `client2@`. Expected: account locked for a while (tell the owner so they know).
 - **M25-3** Sign out → the browser Back button doesn't show private pages.
 - **M25-4** At phone width: Client Overview, Vendor Inventory, Admin Inbox, Finance payments — usable, no sideways scroll.
+
+### M26 — Fixes of 23 Dec 2026 (check on the live site)
+- **M26-1** Laptop width (about 1024 px): Client → Quotations, Finance → Bookings and To verify, Admin → Bookings, Vendor → Inventory. Expected: the action buttons (Review & decide / View, Raise invoice / Record payment, Verify, Open, Edit) are visible at the right edge **without scrolling the table sideways**.
+- **M26-2** Signed out → open a listing → Request quotation → choose dates, a budget and a note → Next → "Already have an account? Sign in" → sign in as Client A. Expected: you are back on the **same listing** and the quote form opens again with the same dates, budget and note.
+- **M26-3** In the quote form choose dates that the calendar shows as Booked. Expected: an orange line "N of these days are already booked (…)"; sending is still allowed.
+- **M26-4** Admin → Bookings → **Open** (or click the booking ID). Expected: the inquiry page opens at the Booking card with Work orders, payment status, Reschedule and Cancel.
+- **M26-5** Client A → Quotations → open a quote → **Download PDF**. Expected: the quote PDF opens. Also open `/print/quote/<QT-ID>` → Download PDF opens the PDF (not a "not found" page).
+- **M26-6** Vendor → Work Orders → Proof schedule dates read like "05 Feb 2027"; Verifier console → Site owner reads "I own this site · Verified", the address doesn't repeat the locality / city; Vendor → listing editor → Ownership and Illumination options are words ("Owned by me", "Not applicable").
+
+**Known open questions — note what you see, don't count them as failures:** D45 a newly approved listing is on the marketplace with a price before its media rate is approved (a quote for it can't be built yet); D46 a booking shows "Live" before its start date.
 
 ## Report
 

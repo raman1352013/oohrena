@@ -40,6 +40,17 @@ export function consentDocs(userId: string, ip: string | undefined) {
 /** Wrong-code attempts allowed per 2FA challenge / mobile OTP before it is invalidated. */
 const MAX_CODE_ATTEMPTS = 5;
 
+/**
+ * A temporary password from an admin reset never contains spaces, but it often travels by chat or notes and picks up
+ * a leading/trailing space or line break on the way. While it is still the active password (mustChangePassword),
+ * it is accepted without that whitespace. A password the person chose is always compared exactly.
+ */
+async function passwordMatches(user: { passwordHash: string; mustChangePassword?: boolean | null }, plain: string): Promise<boolean> {
+  if (await verifyPassword(plain, user.passwordHash)) return true;
+  const trimmed = plain.trim();
+  return user.mustChangePassword === true && trimmed !== plain && trimmed.length > 0 && verifyPassword(trimmed, user.passwordHash);
+}
+
 export function authRoutes(cfg: Config, authLimiter: import("express").RequestHandler) {
   const r = Router();
 
@@ -90,14 +101,16 @@ export function authRoutes(cfg: Config, authLimiter: import("express").RequestHa
       res.setHeader("Retry-After", String(retryAfterSec));
       throw new AppError(423, "ACCOUNT_LOCKED", "Too many failed attempts. Try again later.", { retryAfterSec });
     }
-    if (!(await verifyPassword(password, user.passwordHash))) {
+    if (!(await passwordMatches(user, password))) {
       const failures = (user.failedLogins ?? 0) + 1;
       const lock = failures >= cfg.LOGIN_MAX_FAILURES;
       await User.updateOne(
         { _id: user._id },
         lock ? { $set: { failedLogins: 0, lockedUntil: new Date(Date.now() + cfg.LOGIN_LOCK_MINUTES * 60_000) } } : { $set: { failedLogins: failures } },
       );
-      await audit(req, { action: lock ? "auth.locked" : "auth.login_failed", entity: "user", entityId: user._id, after: { failures }, userId: user._id, role: user.role });
+      // `temporaryPassword` tells an admin reading the audit log that the account was waiting on an admin-given
+      // password, so a failed attempt right after a reset can be told apart from an unknown email.
+      await audit(req, { action: lock ? "auth.locked" : "auth.login_failed", entity: "user", entityId: user._id, after: { failures, reason: "wrong_password", ...(user.mustChangePassword ? { temporaryPassword: true } : {}) }, userId: user._id, role: user.role });
       throw unauthenticated("Email or password is incorrect");
     }
     if (user.status === "suspended") {
@@ -348,8 +361,8 @@ export function authRoutes(cfg: Config, authLimiter: import("express").RequestHa
     const user = await User.findById(req.user!.userId).select("+passwordHash");
     if (!user) throw unauthenticated();
 
-    if (!(await verifyPassword(currentPassword, user.passwordHash))) throw badRequest("Current password is incorrect", { fieldErrors: { currentPassword: ["Current password is incorrect"] } });
-    if (newPassword === currentPassword) throw badRequest("Choose a new password, not the current one", { fieldErrors: { newPassword: ["Choose a new password, not the current one"] } });
+    if (!(await passwordMatches(user, currentPassword))) throw badRequest("Current password is incorrect", { fieldErrors: { currentPassword: ["Current password is incorrect"] } });
+    if (newPassword === currentPassword || (user.mustChangePassword && newPassword.trim() === currentPassword.trim())) throw badRequest("Choose a new password, not the current one", { fieldErrors: { newPassword: ["Choose a new password, not the current one"] } });
 
     const passwordHash = await hashPassword(cfg, newPassword);
     // Choosing their own password ends the temporary one an admin gave.

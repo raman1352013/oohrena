@@ -75,6 +75,7 @@ export function UserManagement() {
   const [tempPassword, setTempPassword] = useState<{
     user: AdminUserItem;
     password: string;
+    issuedAt: Date;
   } | null>(null);
   const resetPassword = useResetUserPassword();
   const me = useSession().data?.userId;
@@ -96,7 +97,8 @@ export function UserManagement() {
     resetPassword.mutate(
       { userId: u.userId, reason: r.reason || undefined },
       {
-        onSuccess: (out) => setTempPassword({ user: u, password: out.temporaryPassword }),
+        onSuccess: (out) =>
+          setTempPassword({ user: u, password: out.temporaryPassword, issuedAt: new Date() }),
         onError: (e) => toast.error(e.message),
       },
     );
@@ -340,6 +342,7 @@ export function UserManagement() {
         <TemporaryPasswordDialog
           user={tempPassword.user}
           password={tempPassword.password}
+          issuedAt={tempPassword.issuedAt}
           onClose={() => setTempPassword(null)}
         />
       )}
@@ -351,10 +354,12 @@ export function UserManagement() {
 function TemporaryPasswordDialog({
   user,
   password,
+  issuedAt,
   onClose,
 }: {
   user: AdminUserItem;
   password: string;
+  issuedAt: Date;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -376,6 +381,11 @@ function TemporaryPasswordDialog({
           <Notice tone="hold">
             Shown only once. {user.email} must choose a new password at the next sign-in.
           </Notice>
+          <p className="text-[13px] text-mute">
+            Issued {issuedAt.toLocaleTimeString("en-IN", { timeStyle: "short" })}. Another reset
+            replaces this password, so share only the latest one. Spaces before or after it are
+            ignored at sign-in.
+          </p>
           <div className="flex items-center gap-2">
             <input
               id="temp-password"

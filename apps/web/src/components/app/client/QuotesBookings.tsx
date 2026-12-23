@@ -2,7 +2,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { cancellationFor, todayIST } from "@oohrena/shared";
 import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
-import { ApiError } from "@/lib/api";
+import { Download } from "lucide-react";
+import { ApiError, assetUrl } from "@/lib/api";
 import { ask } from "@/components/app/ask";
 import {
   useUpdateClientProfile,
@@ -243,6 +244,15 @@ function QuoteDialog({
               </div>
             )}
             <QuoteBreakdown q={q.data} />
+            <a
+              href={assetUrl(`/api/v1/quotes/${encodeURIComponent(q.data.quoteId)}?format=pdf`)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-saffron-deep hover:underline"
+            >
+              <Download size={13} aria-hidden />
+              Download PDF
+            </a>
             {q.data.terms && (
               <p className="text-[12px] text-mute whitespace-pre-line">{q.data.terms}</p>
             )}

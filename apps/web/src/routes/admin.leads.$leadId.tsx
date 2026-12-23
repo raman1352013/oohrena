@@ -897,137 +897,144 @@ function BookingSection({ l }: { l: LeadDetail }) {
   const fee = cancellationFor(b.total, b.start, todayIST());
   const run = (p: Promise<unknown>, ok: string) =>
     p.then(() => toast.success(ok)).catch((e: Error) => toast.error(errMsg(e)));
+  // Opened from Admin → Bookings ("#booking"): the card appears after the inquiry loads, so scroll here.
+  useEffect(() => {
+    if (window.location.hash === "#booking")
+      document.getElementById("booking")?.scrollIntoView({ block: "start" });
+  }, []);
   return (
-    <KCard
-      title={
-        <span className="flex items-center gap-2">
-          Booking <span className="font-mono">{b.bookingId}</span>
-        </span>
-      }
-      right={<Pill tone={b.status === "cancelled" ? "danger" : "verified"}>{b.status}</Pill>}
-    >
-      <div className="space-y-4 text-[13px]">
-        <div className="grid sm:grid-cols-4 gap-3">
-          <Row k="Campaign" v={dayRange(b.start, b.end)} />
-          <Row k="Total" v={inr(b.total)} />
-          <Row k="From quote" v={<span className="font-mono">{b.quoteId}</span>} />
-          <Row k="Created" v={fmtDate(b.createdAt)} />
-        </div>
-        <AdminPaymentStatus bookingId={b.bookingId} />
-        {b.cancellation && (
-          <p className="rounded-lg bg-destructive/5 border border-destructive/20 p-3">
-            Cancelled {fmtDate(b.cancellation.at)}: {b.cancellation.reason}. {b.cancellation.rule} →
-            fee {inr(b.cancellation.fee)}, refundable {inr(b.cancellation.refundable)}.
-          </p>
-        )}
-        <div>
-          <div className="font-semibold mb-2">Work orders</div>
-          {l.workOrders.length ? (
-            l.workOrders.map((w) => (
-              <div
-                key={w.workOrderId}
-                className="flex flex-wrap gap-3 items-center border border-line rounded-lg px-3 py-2 mb-2"
-              >
-                <span className="font-mono text-[12px]">{w.workOrderId}</span>
-                <span className="text-mute">{w.vendorId}</span>
-                <Pill>{WO_STATUS_LABEL[w.status as WorkOrderStatus] ?? w.status}</Pill>
-                <span className="text-[12px] text-mute">
-                  {w.acknowledgedAt
-                    ? `Acknowledged ${fmtDate(w.acknowledgedAt)}`
-                    : "Not yet acknowledged by vendor"}
-                </span>
-                <div className="basis-full">
-                  <Creatives
-                    workOrderId={w.workOrderId}
-                    files={w.creatives}
-                    canAdd={!["cancelled", "completed"].includes(w.status)}
-                  />
-                </div>
-              </div>
-            ))
-          ) : (
-            <Empty title="No work orders" />
+    <div id="booking" className="scroll-mt-20">
+      <KCard
+        title={
+          <span className="flex items-center gap-2">
+            Booking <span className="font-mono">{b.bookingId}</span>
+          </span>
+        }
+        right={<Pill tone={b.status === "cancelled" ? "danger" : "verified"}>{b.status}</Pill>}
+      >
+        <div className="space-y-4 text-[13px]">
+          <div className="grid sm:grid-cols-4 gap-3">
+            <Row k="Campaign" v={dayRange(b.start, b.end)} />
+            <Row k="Total" v={inr(b.total)} />
+            <Row k="From quote" v={<span className="font-mono">{b.quoteId}</span>} />
+            <Row k="Created" v={fmtDate(b.createdAt)} />
+          </div>
+          <AdminPaymentStatus bookingId={b.bookingId} />
+          {b.cancellation && (
+            <p className="rounded-lg bg-destructive/5 border border-destructive/20 p-3">
+              Cancelled {fmtDate(b.cancellation.at)}: {b.cancellation.reason}. {b.cancellation.rule}{" "}
+              → fee {inr(b.cancellation.fee)}, refundable {inr(b.cancellation.refundable)}.
+            </p>
           )}
-          {b.status === "confirmed" && vendorsWithoutWO.length > 0 && (
-            <div className="space-y-2">
-              <Textarea
-                rows={3}
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                placeholder="Instructions"
-                aria-label="Instructions"
-              />
+          <div>
+            <div className="font-semibold mb-2">Work orders</div>
+            {l.workOrders.length ? (
+              l.workOrders.map((w) => (
+                <div
+                  key={w.workOrderId}
+                  className="flex flex-wrap gap-3 items-center border border-line rounded-lg px-3 py-2 mb-2"
+                >
+                  <span className="font-mono text-[12px]">{w.workOrderId}</span>
+                  <span className="text-mute">{w.vendorId}</span>
+                  <Pill>{WO_STATUS_LABEL[w.status as WorkOrderStatus] ?? w.status}</Pill>
+                  <span className="text-[12px] text-mute">
+                    {w.acknowledgedAt
+                      ? `Acknowledged ${fmtDate(w.acknowledgedAt)}`
+                      : "Not yet acknowledged by vendor"}
+                  </span>
+                  <div className="basis-full">
+                    <Creatives
+                      workOrderId={w.workOrderId}
+                      files={w.creatives}
+                      canAdd={!["cancelled", "completed"].includes(w.status)}
+                    />
+                  </div>
+                </div>
+              ))
+            ) : (
+              <Empty title="No work orders" />
+            )}
+            {b.status === "confirmed" && vendorsWithoutWO.length > 0 && (
+              <div className="space-y-2">
+                <Textarea
+                  rows={3}
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  placeholder="Instructions"
+                  aria-label="Instructions"
+                />
+                <Btn
+                  variant="dark"
+                  className="h-9"
+                  disabled={instructions.trim().length < 5 || act.workOrder.isPending}
+                  onClick={() =>
+                    void run(
+                      act.workOrder
+                        .mutateAsync({ bookingId: b.bookingId, instructions: instructions.trim() })
+                        .then(() => setInstructions("")),
+                      "Work order issued to vendor",
+                    )
+                  }
+                >
+                  Issue work order
+                  {vendorsWithoutWO.length > 1 ? `s (${vendorsWithoutWO.length} vendors)` : ""}
+                </Btn>
+              </div>
+            )}
+          </div>
+          {b.status === "confirmed" && (
+            <div className="flex flex-wrap gap-2 border-t border-line pt-3">
               <Btn
-                variant="dark"
+                variant="secondary"
                 className="h-9"
-                disabled={instructions.trim().length < 5 || act.workOrder.isPending}
-                onClick={() =>
+                onClick={async () => {
+                  const r = await ask({
+                    title: `Reschedule ${b.bookingId}`,
+                    action: "Reschedule",
+                    date: { label: "New start", min: todayIST(), value: b.start },
+                  });
+                  if (!r) return;
+                  const { date: newFrom, reason } = r;
                   void run(
-                    act.workOrder
-                      .mutateAsync({ bookingId: b.bookingId, instructions: instructions.trim() })
-                      .then(() => setInstructions("")),
-                    "Work order issued to vendor",
-                  )
-                }
+                    act.reschedule.mutateAsync({ bookingId: b.bookingId, newFrom, reason }),
+                    "Rescheduled",
+                  );
+                }}
               >
-                Issue work order
-                {vendorsWithoutWO.length > 1 ? `s (${vendorsWithoutWO.length} vendors)` : ""}
+                Reschedule
+              </Btn>
+              <Btn
+                variant="ghost"
+                className="h-9 text-destructive"
+                onClick={async () => {
+                  const r = await ask({
+                    title: `Cancel ${b.bookingId}`,
+                    action: "Cancel booking",
+                    danger: true,
+                    body: (
+                      <>
+                        {fee.rule} · Fee {inr(fee.fee)} · Refundable {inr(fee.refundable)}
+                      </>
+                    ),
+                  });
+                  if (r)
+                    void run(
+                      act.cancel.mutateAsync({ bookingId: b.bookingId, reason: r.reason }),
+                      "Booking cancelled",
+                    );
+                }}
+              >
+                Cancel booking
               </Btn>
             </div>
           )}
+          {b.history && (
+            <p className="text-[11px] text-mute">
+              History: {b.history.map((h) => `${h.toStatus} ${fmtDate(h.at)}`).join(" · ")}
+            </p>
+          )}
         </div>
-        {b.status === "confirmed" && (
-          <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-            <Btn
-              variant="secondary"
-              className="h-9"
-              onClick={async () => {
-                const r = await ask({
-                  title: `Reschedule ${b.bookingId}`,
-                  action: "Reschedule",
-                  date: { label: "New start", min: todayIST(), value: b.start },
-                });
-                if (!r) return;
-                const { date: newFrom, reason } = r;
-                void run(
-                  act.reschedule.mutateAsync({ bookingId: b.bookingId, newFrom, reason }),
-                  "Rescheduled",
-                );
-              }}
-            >
-              Reschedule
-            </Btn>
-            <Btn
-              variant="ghost"
-              className="h-9 text-destructive"
-              onClick={async () => {
-                const r = await ask({
-                  title: `Cancel ${b.bookingId}`,
-                  action: "Cancel booking",
-                  danger: true,
-                  body: (
-                    <>
-                      {fee.rule} · Fee {inr(fee.fee)} · Refundable {inr(fee.refundable)}
-                    </>
-                  ),
-                });
-                if (r)
-                  void run(
-                    act.cancel.mutateAsync({ bookingId: b.bookingId, reason: r.reason }),
-                    "Booking cancelled",
-                  );
-              }}
-            >
-              Cancel booking
-            </Btn>
-          </div>
-        )}
-        {b.history && (
-          <p className="text-[11px] text-mute">
-            History: {b.history.map((h) => `${h.toStatus} ${fmtDate(h.at)}`).join(" · ")}
-          </p>
-        )}
-      </div>
-    </KCard>
+      </KCard>
+    </div>
   );
 }

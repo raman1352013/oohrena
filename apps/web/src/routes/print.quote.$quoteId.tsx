@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuoteDetail } from "@/lib/deals-api";
+import { assetUrl } from "@/lib/api";
 import { fmtDate, inr } from "@/lib/format";
 import { Btn, Empty, Loading, PinLogo } from "@/components/app/kit";
 
@@ -29,7 +30,8 @@ function PrintQuote() {
   }
 
   const downloadPdf = () => {
-    window.open(`/api/v1/quotes/${quoteId}?format=pdf`, "_blank");
+    // assetUrl: on the hosted site the API lives on its own domain (VITE_API_URL), not under /api/v1 here.
+    window.open(assetUrl(`/api/v1/quotes/${encodeURIComponent(quoteId)}?format=pdf`), "_blank");
   };
 
   return (

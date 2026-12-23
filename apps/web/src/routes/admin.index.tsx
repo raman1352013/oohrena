@@ -24,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   Btn,
+  btnClass,
   Empty,
   KCard,
   Loading,
@@ -421,6 +422,17 @@ function Bookings() {
       accessorKey: "bookingId",
       sortable: true,
       className: "font-mono text-[12px] whitespace-nowrap",
+      // Work orders, payment status, reschedule and cancel live on the inquiry page's booking card.
+      cell: (x) => (
+        <Link
+          to="/admin/leads/$leadId"
+          params={{ leadId: x.leadId }}
+          hash="booking"
+          className="font-semibold text-ink hover:text-saffron-deep hover:underline"
+        >
+          {x.bookingId}
+        </Link>
+      ),
     },
     {
       id: "leadId",
@@ -490,6 +502,21 @@ function Bookings() {
       sortable: true,
       className: "text-[12px] text-mute whitespace-nowrap",
       cell: (x) => fmtDate(x.createdAt),
+    },
+    {
+      id: "actions",
+      header: "",
+      cell: (x) => (
+        <Link
+          to="/admin/leads/$leadId"
+          params={{ leadId: x.leadId }}
+          hash="booking"
+          className={btnClass({ variant: "secondary", size: "sm", className: "h-8 text-[12px]" })}
+          title="Work orders, payment status, reschedule or cancel"
+        >
+          Open
+        </Link>
+      ),
     },
   ];
   return (

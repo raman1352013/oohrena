@@ -1,0 +1,395 @@
+{
+  "date": "2026-12-22",
+  "machine": {
+    "cpus": 4,
+    "cpu": "Intel(R) Core(TM) i3-5005U CPU @ 2.00GHz",
+    "memGB": 7.9,
+    "node": "v22.14.0",
+    "platform": "win32 10.0.19045"
+  },
+  "netRetries": 1,
+  "dataset": {
+    "listings": 200,
+    "leads": 50,
+    "users": 15
+  },
+  "seedMs": 5763,
+  "config": {
+    "USERS": [
+      2
+    ],
+    "SECONDS": 2,
+    "UPLOADS": 60
+  },
+  "suggested": {
+    "users": 25,
+    "p95ListMs": 2000,
+    "errorRate": 0.01,
+    "failedUploads": 0
+  },
+  "verdict": {
+    "usersAtTarget": 2,
+    "worstEndpointP95": 48,
+    "p95Pass": true,
+    "errorRatePass": true,
+    "uploadsPass": true,
+    "limitsEnforced": true,
+    "jobsOk": true
+  },
+  "lp01": [
+    {
+      "users": 2,
+      "seconds": 2.482,
+      "requests": 9,
+      "rps": 4.5,
+      "errorRate": 0,
+      "n": 9,
+      "p50": 32,
+      "p95": 48,
+      "p99": 48,
+      "max": 48,
+      "endpoints": {
+        "finance bookings": {
+          "n": 3,
+          "p50": 30,
+          "p95": 32,
+          "p99": 32,
+          "max": 32,
+          "errors": 0
+        },
+        "admin campaigns": {
+          "n": 2,
+          "p50": 39,
+          "p95": 45,
+          "p99": 45,
+          "max": 45,
+          "errors": 0
+        },
+        "admin vendors": {
+          "n": 2,
+          "p50": 42,
+          "p95": 48,
+          "p99": 48,
+          "max": 48,
+          "errors": 0
+        },
+        "finance payments": {
+          "n": 2,
+          "p50": 24,
+          "p95": 31,
+          "p99": 31,
+          "max": 31,
+          "errors": 0
+        }
+      }
+    }
+  ],
+  "lp02": [
+    {
+      "concurrent": 10,
+      "uploads": 60,
+      "avgKB": 2384,
+      "failed": 0,
+      "failures": [],
+      "seconds": 3.4,
+      "perSecond": 17.7,
+      "MBps": 41.24,
+      "n": 60,
+      "p50": 540,
+      "p95": 685,
+      "p99": 722,
+      "max": 722
+    },
+    {
+      "concurrent": 25,
+      "uploads": 60,
+      "avgKB": 2374,
+      "failed": 0,
+      "failures": [],
+      "seconds": 3,
+      "perSecond": 19.9,
+      "MBps": 46.07,
+      "n": 60,
+      "p50": 1201,
+      "p95": 1394,
+      "p99": 1522,
+      "max": 1522
+    }
+  ],
+  "lp03": [
+    {
+      "name": "search by city (500 cap)",
+      "url": "/inventory/search?city=Orai",
+      "status": 200,
+      "n": 15,
+      "p50": 7,
+      "p95": 15,
+      "p99": 15,
+      "max": 15,
+      "p95At10": 41
+    },
+    {
+      "name": "search text",
+      "url": "/inventory/search?q=Market",
+      "status": 200,
+      "n": 15,
+      "p50": 8,
+      "p95": 13,
+      "p99": 13,
+      "max": 13,
+      "p95At10": 50
+    },
+    {
+      "name": "search 5 km around a point",
+      "url": "/inventory/search?lat=25.99&lng=79.45&radiusKm=5",
+      "status": 200,
+      "n": 15,
+      "p50": 7,
+      "p95": 10,
+      "p99": 10,
+      "max": 10,
+      "p95At10": 48
+    },
+    {
+      "name": "search map box",
+      "url": "/inventory/search?bbox=79.4,25.9,79.5,26.1",
+      "status": 200,
+      "n": 15,
+      "p50": 7,
+      "p95": 39,
+      "p99": 39,
+      "max": 39,
+      "p95At10": 56
+    },
+    {
+      "name": "search with dates",
+      "url": "/inventory/search?city=Jhansi&from=2027-01-11&to=2027-02-10",
+      "status": 200,
+      "n": 15,
+      "p50": 10,
+      "p95": 14,
+      "p99": 14,
+      "max": 14,
+      "p95At10": 78
+    },
+    {
+      "name": "catalogue page",
+      "url": "/inventory?page=3",
+      "status": 200,
+      "n": 15,
+      "p50": 7,
+      "p95": 12,
+      "p99": 12,
+      "max": 12,
+      "p95At10": 57
+    },
+    {
+      "name": "admin inventory list",
+      "url": "/admin/inventory",
+      "status": 200,
+      "n": 15,
+      "p50": 19,
+      "p95": 37,
+      "p99": 37,
+      "max": 37,
+      "p95At10": 160
+    },
+    {
+      "name": "admin inquiries list",
+      "url": "/admin/leads",
+      "status": 200,
+      "n": 15,
+      "p50": 13,
+      "p95": 66,
+      "p99": 66,
+      "max": 66,
+      "p95At10": 93
+    },
+    {
+      "name": "report: funnel",
+      "url": "/reports/funnel",
+      "status": 200,
+      "n": 15,
+      "p50": 11,
+      "p95": 14,
+      "p99": 14,
+      "max": 14,
+      "p95At10": 77
+    },
+    {
+      "name": "report: exceptions",
+      "url": "/reports/exceptions",
+      "status": 200,
+      "n": 15,
+      "p50": 11,
+      "p95": 14,
+      "p99": 14,
+      "max": 14,
+      "p95At10": 96
+    },
+    {
+      "name": "report: revenue",
+      "url": "/reports/revenue",
+      "status": 200,
+      "n": 15,
+      "p50": 8,
+      "p95": 11,
+      "p99": 11,
+      "max": 11,
+      "p95At10": 68
+    },
+    {
+      "name": "command centre",
+      "url": "/management/overview",
+      "status": 200,
+      "n": 15,
+      "p50": 53,
+      "p95": 112,
+      "p99": 112,
+      "max": 112,
+      "p95At10": 494
+    },
+    {
+      "name": "audit log search",
+      "url": "/admin/audit-logs?limit=100",
+      "status": 200,
+      "n": 15,
+      "p50": 10,
+      "p95": 18,
+      "p99": 18,
+      "max": 18,
+      "p95At10": 70
+    },
+    {
+      "name": "vendor inventory (vendor owns every listing)",
+      "url": "/vendors/me/inventory",
+      "status": 200,
+      "n": 15,
+      "p50": 15,
+      "p95": 19,
+      "p99": 19,
+      "max": 19,
+      "p95At10": 128
+    }
+  ],
+  "lp04": {
+    "login": {
+      "sent": 30,
+      "ok": 0,
+      "refused401": 10,
+      "limited429": 20,
+      "other": 0
+    },
+    "general": {
+      "sent": 350,
+      "ok": 270,
+      "limited429": 80,
+      "other": 0
+    },
+    "jobs": [
+      {
+        "name": "hold_release",
+        "status": "completed",
+        "durationMs": 3,
+        "processed": 0
+      },
+      {
+        "name": "quote_expiry",
+        "status": "completed",
+        "durationMs": 2,
+        "processed": 0
+      },
+      {
+        "name": "reverify_reminder",
+        "status": "completed",
+        "durationMs": 7,
+        "processed": 0
+      },
+      {
+        "name": "permit_expiry_check",
+        "status": "completed",
+        "durationMs": 4,
+        "processed": 0
+      },
+      {
+        "name": "sla_monitor",
+        "status": "completed",
+        "durationMs": 2,
+        "processed": 0
+      },
+      {
+        "name": "start_without_install",
+        "status": "completed",
+        "durationMs": 2,
+        "processed": 0
+      },
+      {
+        "name": "all_clear_sla",
+        "status": "completed",
+        "durationMs": 12,
+        "processed": 0
+      },
+      {
+        "name": "notification_retry",
+        "status": "completed",
+        "durationMs": 3,
+        "processed": 0
+      },
+      {
+        "name": "city_link",
+        "status": "completed",
+        "durationMs": 1958,
+        "processed": 250
+      },
+      {
+        "name": "task_escalation",
+        "status": "completed",
+        "durationMs": 7,
+        "processed": 0
+      },
+      {
+        "name": "support_sla",
+        "status": "completed",
+        "durationMs": 8,
+        "processed": 0
+      },
+      {
+        "name": "media_rate_sync",
+        "status": "completed",
+        "durationMs": 6,
+        "processed": 0
+      },
+      {
+        "name": "campaign_stages",
+        "status": "completed",
+        "durationMs": 493,
+        "processed": 50
+      },
+      {
+        "name": "db_backup",
+        "status": "failed",
+        "durationMs": 0,
+        "processed": 0,
+        "error": "Backup isn't configured"
+      },
+      {
+        "name": "reconciliation",
+        "status": "completed",
+        "durationMs": 0,
+        "processed": 0
+      },
+      {
+        "name": "score_compute",
+        "status": "completed",
+        "durationMs": 0,
+        "processed": 0
+      },
+      {
+        "name": "leakage_scan",
+        "status": "completed",
+        "durationMs": 0,
+        "processed": 0
+      }
+    ]
+  }
+}

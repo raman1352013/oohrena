@@ -45,7 +45,8 @@ const REAL = `http://127.0.0.1:${ready.real}/api/v1`;
 console.log(`server ready: ${ready.counts.listings} listings, ${ready.counts.leads} inquiries, seeded in ${(ready.seedMs / 1000).toFixed(1)} s`);
 
 // ---------- helpers
-async function call(base, method, p, { token, body, form } = {}) {
+let netRetries = 0;
+async function call(base, method, p, { token, body, form } = {}, retried = false) {
   const headers = { "x-auth-mode": "token" };
   if (token) headers.Authorization = `Bearer ${token}`;
   let payload;
@@ -57,7 +58,14 @@ async function call(base, method, p, { token, body, form } = {}) {
     const text = await r.text();
     return { status: r.status, ms: performance.now() - t, json: text.startsWith("{") ? JSON.parse(text) : null };
   } catch (e) {
-    return { status: 0, ms: performance.now() - t, error: `${e}${e?.cause ? ` (${e.cause.code ?? ""} ${e.cause.message ?? ""})` : ""}` };
+    // A kept-alive socket the server has just closed (both on one machine) fails before the request reaches the app:
+    // retry once on a fresh socket and count it, so network glitches are not reported as application failures.
+    const code = e?.cause?.code ?? "";
+    if (!retried && /ECONN|UND_ERR_SOCKET|other side closed/.test(`${code} ${e?.cause?.message ?? ""}`)) {
+      netRetries++;
+      return call(base, method, p, { token, body, form }, true);
+    }
+    return { status: 0, ms: performance.now() - t, error: `${e}${e?.cause ? ` (${code} ${e.cause.message ?? ""})` : ""}` };
   }
 }
 const pct = (arr, p) => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)]; };
@@ -127,6 +135,8 @@ function png(seed) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr[8] = 8; ihdr[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
+// Images are made before any upload so sockets don't sit idle (and get closed) while they are generated.
+const images = Array.from({ length: UPLOADS * 2 }, (_, i) => png(i + 1));
 const drafts = [];
 for (let i = 0; i < Math.ceil(UPLOADS / 5); i++) {
   const r = await call(FAST, "POST", "/vendors/me/inventory", { token: T.vendor, body: { category: "hoarding", title: `LOAD upload draft ${i}`, city: "Orai", locality: "Station Road", landmark: "Near station", address: "Station Road, Orai", pin: "285001", lat: 25.99, lng: 79.45, rate: 20000, pricingUnit: "per_month", quantity: 1, attributes: { widthFt: 20, heightFt: 10 } } });
@@ -134,9 +144,9 @@ for (let i = 0; i < Math.ceil(UPLOADS / 5); i++) {
 }
 console.log(`LP-02 drafts created: ${drafts.length}`);
 const lp02 = [];
-let seed = 1;
+let seed = 0;
 for (const conc of [10, 25]) {
-  const jobs = Array.from({ length: UPLOADS }, (_, i) => ({ inv: drafts[i % drafts.length], buf: png(seed++) }));
+  const jobs = Array.from({ length: UPLOADS }, (_, i) => ({ inv: drafts[i % drafts.length], buf: images[seed++] }));
   const ms = []; let failed = 0; let bytes = 0; const failures = [];
   const started = performance.now();
   let next = 0;
@@ -218,7 +228,7 @@ const date = new Date().toISOString().slice(0, 10);
 const outDir = path.join(repo, "docs/load-test");
 fs.mkdirSync(outDir, { recursive: true });
 const machine = { cpus: os.cpus().length, cpu: os.cpus()[0]?.model, memGB: +(os.totalmem() / 1073741824).toFixed(1), node: process.version, platform: `${os.platform()} ${os.release()}` };
-const result = { date, machine, dataset: ready.counts, seedMs: ready.seedMs, config: { USERS, SECONDS, UPLOADS }, suggested: SUGGESTED, verdict, lp01, lp02, lp03, lp04 };
+const result = { date, machine, netRetries, dataset: ready.counts, seedMs: ready.seedMs, config: { USERS, SECONDS, UPLOADS }, suggested: SUGGESTED, verdict, lp01, lp02, lp03, lp04 };
 fs.writeFileSync(path.join(outDir, `results-${date}.json`), JSON.stringify(result, null, 2));
 const tbl = (h, rows) => [`| ${h.join(" | ")} |`, `|${h.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${r.join(" | ")} |`)].join("\n");
 const md = `# Load test results — ${date}
@@ -234,6 +244,8 @@ Per screen at ${at25.users} users:
 ${tbl(["Endpoint", "n", "p50", "p95", "max", "errors"], Object.entries(at25.endpoints).sort((a, b) => b[1].p95 - a[1].p95).map(([k, s]) => [k, s.n, s.p50, s.p95, s.max, s.errors]))}
 
 ## LP-02 uploads (${UPLOADS} photos ≈ ${lp02[0]?.avgKB} KB each)
+
+Connection-level retries during the whole run (a kept-alive socket closed by the server, retried once on a new socket): ${netRetries}.
 
 ${tbl(["At once", "Uploads", "Failed", "Per second", "MB/s", "p50 ms", "p95 ms", "Max ms"], lp02.map((r) => [r.concurrent, r.uploads, r.failed, r.perSecond, r.MBps, r.p50, r.p95, r.max]))}
 

@@ -1,12 +1,25 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2 } from "lucide-react";
-import { leadCreateInput, minDaysFor, registerClientInput } from "@oohrena/shared";
+import {
+  leadCreateInput,
+  minDaysFor,
+  registerClientInput,
+  type DayAvailability,
+} from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useRegisterClient, useSession } from "@/lib/auth";
 import { useCreateLead } from "@/lib/marketplace-api";
 import { getSavedReferralCode } from "@/lib/referral-capture";
+import {
+  saveQuoteDraft,
+  sitesKey,
+  takeQuoteDraft,
+  takenDays,
+  type QuoteBudget,
+  type QuoteLength,
+} from "@/lib/quote-draft";
 import { Btn, ChipGroup, btnClass } from "@/components/app/kit";
 import { inr } from "@/lib/format";
 import { Field, FormError } from "@/components/app/AuthShell";
@@ -28,14 +41,14 @@ const dayText = (d: string) =>
     timeZone: "UTC",
   });
 
-type Length = "1" | "3" | "6" | "custom";
+type Length = QuoteLength;
 const LENGTHS: { id: Length; label: string }[] = [
   { id: "1", label: "1 month" },
   { id: "3", label: "3 months" },
   { id: "6", label: "6 months" },
   { id: "custom", label: "Pick dates" },
 ];
-type Budget = "none" | "50000" | "100000" | "250000" | "500000";
+type Budget = QuoteBudget;
 const BUDGETS: { id: Budget; label: string }[] = [
   { id: "none", label: "Not sure" },
   { id: "50000", label: "Up to ₹50k" },
@@ -56,6 +69,7 @@ export function QuickQuote({
   sites,
   monthlyPrice,
   defaultFrom,
+  days,
   onDone,
   onSubmitted,
 }: {
@@ -63,20 +77,30 @@ export function QuickQuote({
   /** Listed price per month for all sites together, when known; only used for the budget warning. */
   monthlyPrice?: number | undefined;
   defaultFrom?: string | undefined;
+  /** The site's availability calendar, when shown: chosen dates that are already booked get a warning. */
+  days?: DayAvailability[] | undefined;
   onDone: () => void;
   onSubmitted?: (() => void) | undefined;
 }) {
   const { data: user } = useSession();
   const create = useCreateLead();
   const register = useRegisterClient();
+  const here = useRouterState({ select: (s) => s.location.href });
 
   const minDays = Math.max(1, ...sites.map((s) => minDaysFor(s.category)));
-  const [from, setFrom] = useState(defaultFrom ?? plus(today(), 7));
-  const [length, setLength] = useState<Length>("1");
-  const [customTo, setCustomTo] = useState(plus(defaultFrom ?? plus(today(), 7), 29));
-  const [qty, setQty] = useState("1");
-  const [budget, setBudget] = useState<Budget>("none");
-  const [note, setNote] = useState("");
+  const ids = sites.map((s) => s.inventoryId);
+  const [draft] = useState(() => {
+    const d = takeQuoteDraft(ids);
+    return d && d.from >= today() ? d : undefined;
+  });
+  const [from, setFrom] = useState(draft?.from ?? defaultFrom ?? plus(today(), 7));
+  const [length, setLength] = useState<Length>(draft?.length ?? "1");
+  const [customTo, setCustomTo] = useState(
+    draft?.customTo ?? plus(defaultFrom ?? plus(today(), 7), 29),
+  );
+  const [qty, setQty] = useState(draft?.qty ?? "1");
+  const [budget, setBudget] = useState<Budget>(draft?.budget ?? "none");
+  const [note, setNote] = useState(draft?.note ?? "");
   const [acct, setAcct] = useState({ fullName: "", email: "", mobile: "", password: "" });
   const [accept, setAccept] = useState(false);
   const [step, setStep] = useState<"campaign" | "account">("campaign");
@@ -92,6 +116,9 @@ export function QuickQuote({
       ? Math.round(monthlyPrice * months * (single && single.quantity > 1 ? Number(qty) || 1 : 1))
       : undefined;
   const busy = create.isPending || register.isPending;
+  const taken = takenDays(days, from, to);
+  const saveDraft = () =>
+    saveQuoteDraft({ sites: sitesKey(ids), from, length, customTo, qty, budget, note });
 
   if (user && user.role !== "client")
     return (
@@ -272,7 +299,12 @@ export function QuickQuote({
         </div>
         <p className="text-[12px] text-mute">
           Already have an account?{" "}
-          <Link to="/login" search={{ redirect: "/marketplace" }} className="underline">
+          <Link
+            to="/login"
+            search={{ redirect: here.startsWith("/") ? here : "/marketplace" }}
+            onClick={saveDraft}
+            className="underline"
+          >
             Sign in
           </Link>
         </p>
@@ -320,6 +352,14 @@ export function QuickQuote({
           </div>
         )}
       </div>
+      {taken.length > 0 && (
+        <p role="status" className="text-[12px] text-hold -mt-2">
+          {taken.length === 1 ? "1 of these days is" : `${taken.length} of these days are`} already
+          booked ({dayText(taken[0]!.date)}
+          {taken.length > 1 ? ` – ${dayText(taken[taken.length - 1]!.date)}` : ""}). You can still
+          ask; free dates on the calendar get a quote faster.
+        </p>
+      )}
       <ChipGroup
         label="How long"
         options={LENGTHS.map((l) => ({

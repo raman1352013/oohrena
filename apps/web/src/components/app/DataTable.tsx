@@ -41,6 +41,18 @@ export type ColumnDef<T> = {
   align?: "left" | "right" | undefined;
 };
 
+/**
+ * The actions column stays pinned to the right edge while a wide table scrolls sideways, so its
+ * buttons (Review & decide, Raise invoice, Verify…) are visible on a laptop without scrolling.
+ * A pinned cell needs a solid background: these mix the row's tint into the card colour.
+ */
+const STICKY_ACTIONS = "sticky right-0 z-[1] shadow-[-6px_0_6px_-6px_rgba(15,23,42,0.18)]";
+const STICKY_BG = {
+  head: "bg-[color-mix(in_oklab,var(--canvas)_60%,var(--card))]",
+  filter: "bg-[color-mix(in_oklab,var(--canvas)_40%,var(--card))]",
+  body: "bg-card group-hover:bg-[color-mix(in_oklab,var(--canvas)_50%,var(--card))]",
+} as const;
+
 /** Shared column layout: width, alignment and wrapping, so every table in the app looks the same. */
 function colLayout<T>(col: ColumnDef<T>) {
   const isActions = col.id === "actions";
@@ -48,8 +60,9 @@ function colLayout<T>(col: ColumnDef<T>) {
   const right = col.align === "right" || isActions;
   return {
     right,
+    sticky: isActions,
     style: minWidth ? { minWidth } : undefined,
-    cls: cn(right && "text-right", isActions && "whitespace-nowrap w-px"),
+    cls: cn(right && "text-right", isActions && cn("whitespace-nowrap w-px", STICKY_ACTIONS)),
   };
 }
 
@@ -575,6 +588,7 @@ export function DataTable<T>({
                           className={cn(
                             "px-4 py-2.5 whitespace-nowrap",
                             lay.cls,
+                            lay.sticky && STICKY_BG.head,
                             col.sortable &&
                               "cursor-pointer select-none transition-colors hover:text-ink hover:bg-canvas/80",
                             col.headerClassName,
@@ -615,8 +629,15 @@ export function DataTable<T>({
                             col.accessorKey || col.accessorFn || col.filterAccessor || col.filterFn,
                           );
                         const opts = columnOptionsMap.get(col.id);
+                        const sticky = colLayout(col).sticky;
                         return (
-                          <th key={`${col.id}-filter`} className="px-3 py-2 font-normal">
+                          <th
+                            key={`${col.id}-filter`}
+                            className={cn(
+                              "px-3 py-2 font-normal",
+                              sticky && cn(STICKY_ACTIONS, STICKY_BG.filter),
+                            )}
+                          >
                             {!canFilter ? null : opts && opts.length > 0 ? (
                               <select
                                 aria-label={`Filter ${typeof col.header === "string" ? col.header : col.id}`}
@@ -654,7 +675,7 @@ export function DataTable<T>({
                   {paginatedData.map((row, idx) => (
                     <tr
                       key={keyExtractor(row, startIndex + idx)}
-                      className="hover:bg-canvas/50 transition-colors"
+                      className="group hover:bg-canvas/50 transition-colors"
                     >
                       {columns.map((col) => {
                         const lay = colLayout(col);
@@ -673,7 +694,12 @@ export function DataTable<T>({
                           <td
                             key={col.id}
                             style={lay.style}
-                            className={cn("px-4 py-3 align-middle", lay.cls, col.className)}
+                            className={cn(
+                              "px-4 py-3 align-middle",
+                              lay.cls,
+                              lay.sticky && STICKY_BG.body,
+                              col.className,
+                            )}
                           >
                             {cellContent}
                           </td>

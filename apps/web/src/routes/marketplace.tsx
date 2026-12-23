@@ -32,6 +32,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useSession } from "@/lib/auth";
 import { CART_MAX, toCartSite, useQuoteCart } from "@/lib/quote-cart";
 import { QuickQuote } from "@/components/app/client/QuickQuote";
+import { hasQuoteDraft } from "@/lib/quote-draft";
 import { inr, fmtDate } from "@/lib/format";
 import {
   useCalendar,
@@ -205,6 +206,13 @@ function Marketplace() {
     return sum || undefined;
   }, [quotable, search.data?.items]);
   const [quoting, setQuoting] = useState(false);
+  // Back from "Sign in" in the middle of the shortlist quote form: open it again with what was typed.
+  const quotableKey = quotable.map((s) => s.inventoryId).join(",");
+  // (A draft for one listing opened by its link belongs to that listing's own form instead.)
+  const linkedListing = initial.listing;
+  useEffect(() => {
+    if (quotableKey && !linkedListing && hasQuoteDraft(quotableKey.split(","))) setQuoting(true);
+  }, [quotableKey, linkedListing]);
   const items = (search.data?.items ?? []).filter((x) => !savedOnly || savedIds.has(x.inventoryId));
 
   /** Anyone can build a shortlist; visitors keep it in this browser, clients on their account. */
@@ -651,7 +659,9 @@ function ListingDialog({
       : iso(new Date(Date.parse(calFrom) + 59 * 86_400_000));
   const cal = useCalendar(item?.inventoryId, calFrom, calTo);
   const [ask, setAsk] = useState(false);
-  useEffect(() => setAsk(false), [item?.inventoryId]);
+  // Back from "Sign in" in the middle of the quote form: open the form again with what was typed.
+  const askId = item?.bookable ? item.inventoryId : undefined;
+  useEffect(() => setAsk(!!askId && hasQuoteDraft([askId])), [askId]);
   if (!item) return null;
   const def = categoryDef(item.category);
   return (
@@ -778,6 +788,7 @@ function ListingDialog({
                 item.pricingUnit === "per_month" ? (item.indicativePrice ?? undefined) : undefined
               }
               defaultFrom={from}
+              days={cal.data?.days}
               onDone={onClose}
             />
           ) : (

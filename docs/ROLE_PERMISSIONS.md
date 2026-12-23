@@ -138,6 +138,7 @@ The API checks every request on the server. Another person's record answers **40
 | `users.approve` | all | all | all | – | – | – | – | – | – | – | – | – |
 | `users.cities.assign` | all | – | all | – | – | – | – | – | – | – | – | – |
 | `users.manage` | – | – | all | – | – | – | – | – | – | – | – | – |
+| `users.password.reset` | – | – | all | – | – | – | – | – | – | – | – | – |
 | `users.read` | all | all | all | – | – | – | – | – | – | – | – | – |
 | `users.role.assign` | – | – | all | – | – | – | – | – | – | – | – | – |
 | `vendor.bank.read` | – | – | – | – | – | all | – | – | all | – | – | own |

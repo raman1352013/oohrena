@@ -78,7 +78,19 @@ export const CRITICAL_FIELDS = [
 ] as const;
 
 export const ILLUMINATION_OPTS = ["yes", "no", "na"] as const;
+export const ILLUMINATION_LABEL: Record<(typeof ILLUMINATION_OPTS)[number], string> = {
+  yes: "Yes",
+  no: "No",
+  na: "Not applicable",
+};
 export const OWNERSHIP_OPTS = ["owned", "agreement", "authorised", "other"] as const;
+/** Words for the listing's own "Ownership" field (the declared site owner is AssetOwnership). */
+export const OWNERSHIP_LABEL: Record<(typeof OWNERSHIP_OPTS)[number], string> = {
+  owned: "Owned by me",
+  agreement: "On agreement / lease",
+  authorised: "Authorised by the owner",
+  other: "Other",
+};
 const isoDay = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD").optional();
 
 const num = (msg: string) => z.coerce.number({ error: msg }).finite(msg);

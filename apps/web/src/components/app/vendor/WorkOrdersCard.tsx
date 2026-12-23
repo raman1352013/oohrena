@@ -12,7 +12,7 @@ import {
   todayIST,
   type WorkOrderStatus,
 } from "@oohrena/shared";
-import { dayRange, fmtDate } from "@/lib/format";
+import { dayRange, fmtDate, fmtDay } from "@/lib/format";
 import { ApiError } from "@/lib/api";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { Creatives } from "@/components/app/Creatives";
@@ -251,7 +251,7 @@ function SlotRow({
   return (
     <div className="px-3 py-2 flex flex-wrap items-center gap-3">
       <span className="w-44">{PROOF_TYPE_LABEL[s.type]}</span>
-      <span className="font-mono text-[12px] w-28">{s.dueDate}</span>
+      <span className="text-[12px] w-28 whitespace-nowrap">{fmtDay(s.dueDate)}</span>
       <Pill
         tone={
           s.status === "verified"
@@ -401,7 +401,7 @@ function InstallationRow({
     <div className="px-3 py-2 space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         <span className="w-44">{PROOF_TYPE_LABEL[s.type]}</span>
-        <span className="font-mono text-[12px] w-28">{s.dueDate}</span>
+        <span className="text-[12px] w-28 whitespace-nowrap">{fmtDay(s.dueDate)}</span>
         <Pill
           tone={
             l1 === "approved"

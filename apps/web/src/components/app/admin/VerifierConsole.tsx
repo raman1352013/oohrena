@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import {
+  OWNER_TYPE_LABEL,
   PERMIT_STATE_LABEL,
   PHOTO_KIND_LABEL,
   REVERIFY_STATE_LABEL,
@@ -14,6 +15,7 @@ import {
   categoryDef,
   type AttrDef,
   type CategoryId,
+  type OwnerType,
   reasonLabel,
   type ReverifyItem,
   type VerificationRoundView,
@@ -21,7 +23,7 @@ import {
   type VerifyItem,
   type VerifyMethod,
 } from "@oohrena/shared";
-import { fmtDate, fmtDay, inr, latlng, selectCls } from "@/lib/format";
+import { addressLine, fmtDate, fmtDay, inr, latlng, selectCls } from "@/lib/format";
 import { useSession } from "@/lib/auth";
 import {
   useAdminAskReverify,
@@ -423,7 +425,7 @@ function Declared({ c }: { c: VerifyCaseView }) {
         k="Vendor"
         v={`${c.vendor.legalName ?? c.vendor.vendorId} · KYC ${c.vendor.kycStatus ?? "—"}`}
       />
-      <Row k="Address" v={[l.address, l.locality, l.city].filter(Boolean).join(", ")} />
+      <Row k="Address" v={addressLine(l.address, l.locality, l.city)} />
       {l.landmark && <Row k="Landmark" v={l.landmark} />}
       <Row k="Pin" v={latlng(l.lat, l.lng)} />
       {attrs.map((a) => (
@@ -479,7 +481,7 @@ function Evidence({ c }: { c: VerifyCaseView }) {
         k="Site owner"
         v={
           c.owner
-            ? `${c.owner.ownerType.replace(/_/g, " ")}${c.owner.ownerName ? ` · ${c.owner.ownerName}` : ""} · ${c.owner.status}`
+            ? `${OWNER_TYPE_LABEL[c.owner.ownerType as OwnerType] ?? c.owner.ownerType.replace(/_/g, " ")}${c.owner.ownerName ? ` · ${c.owner.ownerName}` : ""} · ${c.owner.status.charAt(0).toUpperCase()}${c.owner.status.slice(1)}`
             : "Not declared"
         }
       />

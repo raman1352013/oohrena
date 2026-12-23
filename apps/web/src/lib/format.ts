@@ -20,6 +20,21 @@ export const ist = (t: number) =>
     timeZone: "Asia/Kolkata",
   }) + " IST";
 export const latlng = (lat: number, lng: number) => `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`;
+/**
+ * Joins address parts without repeats: address "Near Maharaj Bada, Lashkar, Gwalior" with locality
+ * "Lashkar" and city "Gwalior" reads once, not "…, Lashkar, Gwalior, Lashkar, Gwalior".
+ */
+export function addressLine(...parts: (string | null | undefined)[]) {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const p of parts) {
+    const t = p?.trim();
+    if (!t || seen.has(t.toLowerCase())) continue;
+    out.push(t);
+    for (const piece of [t, ...t.split(/\s*,\s*/)]) seen.add(piece.toLowerCase());
+  }
+  return out.join(", ");
+}
 export const fmtDate = (d: string | null | undefined) =>
   d
     ? new Date(d).toLocaleString("en-IN", {

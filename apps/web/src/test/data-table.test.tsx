@@ -156,6 +156,13 @@ describe("DataTable", () => {
     expect((firstRow[1] as HTMLElement).style.minWidth).toBe("");
     expect(firstRow[2]!.className).toContain("text-right");
     expect((firstRow[0] as HTMLElement).style.minWidth).toBe("260px");
+    // The actions column stays pinned to the right edge (with a solid background) when the table scrolls sideways.
+    expect(headers[3]!.className).toContain("sticky");
+    expect(headers[3]!.className).toContain("right-0");
+    expect(firstRow[3]!.className).toContain("sticky");
+    expect(firstRow[3]!.className).toContain("bg-card");
+    expect(headers[2]!.className).not.toContain("sticky");
+    expect(firstRow[2]!.className).not.toContain("sticky");
   });
 
   it("shows auto-built filter options for status codes as words", () => {

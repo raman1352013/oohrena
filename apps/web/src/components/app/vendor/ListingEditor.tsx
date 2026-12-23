@@ -4,9 +4,11 @@ import { ImagePlus, MapPin, X } from "lucide-react";
 import type { ZodIssue } from "zod";
 import {
   CATEGORY_DEFS,
+  ILLUMINATION_LABEL,
   ILLUMINATION_OPTS,
   MAX_PHOTOS_PER_LISTING,
   MAX_PHOTO_BYTES,
+  OWNERSHIP_LABEL,
   OWNERSHIP_OPTS,
   PHOTO_KINDS,
   PHOTO_KIND_LABEL,
@@ -578,7 +580,7 @@ export function ListingEditor({
                 <option value="">Select</option>
                 {ILLUMINATION_OPTS.map((o) => (
                   <option key={o} value={o}>
-                    {o.toUpperCase()}
+                    {ILLUMINATION_LABEL[o]}
                   </option>
                 ))}
               </select>
@@ -596,7 +598,7 @@ export function ListingEditor({
                 <option value="">Select</option>
                 {OWNERSHIP_OPTS.map((o) => (
                   <option key={o} value={o}>
-                    {o}
+                    {OWNERSHIP_LABEL[o]}
                   </option>
                 ))}
               </select>

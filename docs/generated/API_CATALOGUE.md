@@ -1,8 +1,8 @@
 # API catalogue
 
-Generated 2026-12-22 by `apps/api/scripts/gen-docs.ts` from `apps/api/src/app.ts` and `apps/api/src/routes/*.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-23 by `apps/api/scripts/gen-docs.ts` from `apps/api/src/app.ts` and `apps/api/src/routes/*.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
-427 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
+429 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
 
 **Guard** is what the server checks before the handler: a permission from [RBAC_MATRIX.md](RBAC_MATRIX.md), a vendor-team role, or "password again" for sensitive actions. Inside the handler every route also checks the record itself. "public" routes need no sign-in (24: sign-up / sign-in, public marketplace, public vendor profile, health, signed file links).
 
@@ -35,8 +35,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | [admin/quotes](#admin-quotes) | 6 |
 | [admin/service-work-orders](#admin-service-work-orders) | 9 |
 | [admin/settings](#admin-settings) | 6 |
-| [admin/system](#admin-system) | 6 |
-| [admin/users](#admin-users) | 12 |
+| [admin/system](#admin-system) | 7 |
+| [admin/users](#admin-users) | 13 |
 | [admin/vendors](#admin-vendors) | 4 |
 | [admin/verifications](#admin-verifications) | 8 |
 | [admin/work-orders](#admin-work-orders) | 1 |
@@ -309,29 +309,31 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/admin/system/backups` | system.deployments.read | apps/api/src/routes/system.ts:89 |
-| POST | `/api/v1/admin/system/backups/download` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:102 |
-| POST | `/api/v1/admin/system/backups/run` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:92 |
-| GET | `/api/v1/admin/system/deployments` | system.deployments.read | apps/api/src/routes/system.ts:51 |
-| GET | `/api/v1/admin/system/missing-files` | system.deployments.read | apps/api/src/routes/system.ts:76 |
-| GET | `/api/v1/admin/system/overview` | system.deployments.read | apps/api/src/routes/system.ts:57 |
+| GET | `/api/v1/admin/system/backups` | system.deployments.read | apps/api/src/routes/system.ts:99 |
+| POST | `/api/v1/admin/system/backups/download` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:112 |
+| POST | `/api/v1/admin/system/backups/run` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:102 |
+| GET | `/api/v1/admin/system/deployments` | system.deployments.read | apps/api/src/routes/system.ts:52 |
+| GET | `/api/v1/admin/system/missing-files` | system.deployments.read | apps/api/src/routes/system.ts:86 |
+| GET | `/api/v1/admin/system/overview` | system.deployments.read | apps/api/src/routes/system.ts:58 |
+| POST | `/api/v1/admin/system/test-email` | settings.manage | apps/api/src/routes/system.ts:79 |
 
 ### admin/users
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/admin/users` | users.read | apps/api/src/routes/admin-users.ts:54 |
-| POST | `/api/v1/admin/users` | users.manage | apps/api/src/routes/admin-users.ts:80 |
-| POST | `/api/v1/admin/users/:id/approve-action` | users.approve; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:167 |
-| PUT | `/api/v1/admin/users/:id/cities` | users.cities.assign; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:291 |
-| POST | `/api/v1/admin/users/:id/reactivate` | users.manage; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:129 |
-| POST | `/api/v1/admin/users/:id/reject-action` | users.approve; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:230 |
-| POST | `/api/v1/admin/users/:id/role` | users.role.assign; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:309 |
-| DELETE | `/api/v1/admin/users/:id/sessions` | users.manage | apps/api/src/routes/admin-users.ts:280 |
-| GET | `/api/v1/admin/users/:id/sessions` | users.manage | apps/api/src/routes/admin-users.ts:251 |
-| DELETE | `/api/v1/admin/users/:id/sessions/:sessionId` | users.manage | apps/api/src/routes/admin-users.ts:271 |
-| POST | `/api/v1/admin/users/:id/suspend` | users.manage; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:89 |
-| GET | `/api/v1/admin/users/names` | users.read | apps/api/src/routes/admin-users.ts:47 |
+| GET | `/api/v1/admin/users` | users.read | apps/api/src/routes/admin-users.ts:58 |
+| POST | `/api/v1/admin/users` | users.manage | apps/api/src/routes/admin-users.ts:84 |
+| POST | `/api/v1/admin/users/:id/approve-action` | users.approve; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:171 |
+| PUT | `/api/v1/admin/users/:id/cities` | users.cities.assign; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:327 |
+| POST | `/api/v1/admin/users/:id/reactivate` | users.manage; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:133 |
+| POST | `/api/v1/admin/users/:id/reject-action` | users.approve; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:234 |
+| POST | `/api/v1/admin/users/:id/reset-password` | users.password.reset; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:259 |
+| POST | `/api/v1/admin/users/:id/role` | users.role.assign; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:345 |
+| DELETE | `/api/v1/admin/users/:id/sessions` | users.manage | apps/api/src/routes/admin-users.ts:316 |
+| GET | `/api/v1/admin/users/:id/sessions` | users.manage | apps/api/src/routes/admin-users.ts:287 |
+| DELETE | `/api/v1/admin/users/:id/sessions/:sessionId` | users.manage | apps/api/src/routes/admin-users.ts:307 |
+| POST | `/api/v1/admin/users/:id/suspend` | users.manage; password again (recent sign-in) | apps/api/src/routes/admin-users.ts:93 |
+| GET | `/api/v1/admin/users/names` | users.read | apps/api/src/routes/admin-users.ts:51 |
 
 ### admin/vendors
 
@@ -415,16 +417,16 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | POST | `/api/v1/auth/change-password` | signed in | apps/api/src/routes/auth.ts:346 |
 | POST | `/api/v1/auth/forgot-password` | public | apps/api/src/routes/auth.ts:299 |
 | POST | `/api/v1/auth/login` | public | apps/api/src/routes/auth.ts:80 |
-| POST | `/api/v1/auth/logout` | signed in | apps/api/src/routes/auth.ts:361 |
-| POST | `/api/v1/auth/logout-all` | signed in | apps/api/src/routes/auth.ts:368 |
-| GET | `/api/v1/auth/me` | signed in | apps/api/src/routes/auth.ts:455 |
+| POST | `/api/v1/auth/logout` | signed in | apps/api/src/routes/auth.ts:363 |
+| POST | `/api/v1/auth/logout-all` | signed in | apps/api/src/routes/auth.ts:370 |
+| GET | `/api/v1/auth/me` | signed in | apps/api/src/routes/auth.ts:457 |
 | POST | `/api/v1/auth/reauth` | signed in | apps/api/src/routes/auth.ts:272 |
 | POST | `/api/v1/auth/register` | public | apps/api/src/routes/auth.ts:58 |
 | POST | `/api/v1/auth/reset-password` | public | apps/api/src/routes/auth.ts:320 |
-| POST | `/api/v1/auth/send-email-verification` | signed in | apps/api/src/routes/auth.ts:422 |
-| POST | `/api/v1/auth/send-mobile-otp` | signed in | apps/api/src/routes/auth.ts:376 |
-| POST | `/api/v1/auth/verify-email` | public | apps/api/src/routes/auth.ts:439 |
-| POST | `/api/v1/auth/verify-mobile` | signed in | apps/api/src/routes/auth.ts:395 |
+| POST | `/api/v1/auth/send-email-verification` | signed in | apps/api/src/routes/auth.ts:424 |
+| POST | `/api/v1/auth/send-mobile-otp` | signed in | apps/api/src/routes/auth.ts:378 |
+| POST | `/api/v1/auth/verify-email` | public | apps/api/src/routes/auth.ts:441 |
+| POST | `/api/v1/auth/verify-mobile` | signed in | apps/api/src/routes/auth.ts:397 |
 
 ### availability-requests
 
@@ -480,8 +482,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:31 |
-| POST | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:35 |
+| GET | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:32 |
+| POST | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:36 |
 
 ### creatives
 
@@ -764,7 +766,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/system/health` | public | apps/api/src/routes/system.ts:21 |
+| GET | `/api/v1/system/health` | public | apps/api/src/routes/system.ts:22 |
 
 ### tasks
 

@@ -47,6 +47,14 @@ export type SystemOverviewData = {
     storage: "s3" | "mongo" | "disk";
     environment: string;
   };
+  email: {
+    configured: boolean;
+    smtpHost: string | null;
+    from: string;
+    linksOpen: string;
+    lastSent: { event: string; at: string } | null;
+    lastFailed: { event: string; at: string; error: string | null } | null;
+  };
   deployments: Array<{ _id: string; type: "deploy"; detail: Record<string, unknown>; at: string }>;
   backups: Array<{
     _id: string;
@@ -223,6 +231,18 @@ export function useSystemOverview() {
   });
 }
 
+/** Sends a test email to the signed-in admin's own address; the answer is the mail provider's. */
+export function useSendTestEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<{ to: string; sent: boolean; error: string | null }>("/admin/system/test-email", {
+        body: {},
+      }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["admin", "system", "overview"] }),
+  });
+}
+
 /** A user's name for admin screens; falls back to the ID while loading or if not found. */
 export const useUserName = (id: string | null | undefined) =>
   useQuery({
@@ -234,3 +254,20 @@ export const useUserName = (id: string | null | undefined) =>
         `/admin/users/names?ids=${encodeURIComponent(id!)}`,
       ).then((m) => m[id!]?.name ?? null),
   });
+
+/** Central Admin gives a staff member a one-time temporary password; the answer is the only place it is shown. */
+export function useResetUserPassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, reason }: { userId: string; reason?: string | undefined }) =>
+      api<{
+        userId: string;
+        temporaryPassword: string;
+        mustChangePassword: true;
+        sessionsEnded: number;
+      }>(`/admin/users/${userId}/reset-password`, { body: reason ? { reason } : {} }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["admin", "users"] });
+    },
+  });
+}

@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Download } from "lucide-react";
-import { useMissingFiles, useSystemOverview } from "@/lib/admin-users-api";
+import {
+  useMissingFiles,
+  useSendTestEmail,
+  useSystemOverview,
+  type SystemOverviewData,
+} from "@/lib/admin-users-api";
+import { useCan } from "@/lib/auth";
 import { useBackupActions, useBackups } from "@/lib/management-api";
 import { fmtDate } from "@/lib/format";
 import { Btn, Empty, KCard, Loading, Notice, Pill, Row, Stats } from "@/components/app/kit";
@@ -162,6 +168,71 @@ function Backups() {
   );
 }
 
+/** Can the server send invites and reset links, and what happened to the last emails. */
+function EmailDelivery({ email }: { email: SystemOverviewData["email"] }) {
+  const test = useSendTestEmail();
+  const canTest = useCan("settings.manage");
+  return (
+    <KCard
+      title="Email"
+      bodyClass="px-5 divide-y divide-line"
+      right={
+        canTest ? (
+          <Btn
+            variant="ghost"
+            size="sm"
+            disabled={test.isPending}
+            onClick={() =>
+              test.mutate(undefined, {
+                onSuccess: (r) =>
+                  r.sent
+                    ? toast.success(`Test email sent to ${r.to}`)
+                    : toast.error(`Test email failed: ${r.error ?? "unknown error"}`),
+                onError: (e) => toast.error(e.message),
+              })
+            }
+          >
+            Send test email
+          </Btn>
+        ) : undefined
+      }
+    >
+      {!email.configured && (
+        <div className="py-3">
+          <Notice tone="hold">
+            Email is not set up (SMTP_URL). Invitations and password reset emails are not sent.
+          </Notice>
+        </div>
+      )}
+      <Row
+        k="Provider"
+        v={
+          <Pill tone={email.configured ? "verified" : "danger"}>{email.smtpHost ?? "Not set"}</Pill>
+        }
+      />
+      <Row k="From" v={email.from} />
+      <Row k="Links open" v={<span className="font-mono">{email.linksOpen}</span>} />
+      <Row
+        k="Last sent"
+        v={email.lastSent ? `${fmtDate(email.lastSent.at)} · ${email.lastSent.event}` : "—"}
+      />
+      <Row
+        k="Last failed"
+        v={
+          email.lastFailed ? (
+            <span className="text-destructive">
+              {fmtDate(email.lastFailed.at)} · {email.lastFailed.event}
+              {email.lastFailed.error ? ` · ${email.lastFailed.error}` : ""}
+            </span>
+          ) : (
+            "—"
+          )
+        }
+      />
+    </KCard>
+  );
+}
+
 export function SystemOverview() {
   const { data, isLoading } = useSystemOverview();
   if (isLoading || !data) return <Loading />;
@@ -213,6 +284,8 @@ export function SystemOverview() {
           <Empty title="No deploys" />
         )}
       </KCard>
+
+      <EmailDelivery email={data.email} />
 
       <Backups />
 

@@ -36,6 +36,9 @@ Bina email ke password reset aur staff invite nahi jaate.
 1. Brevo / ZeptoMail / Amazon SES mein account, sender domain verify (SPF + DKIM DNS record).
 2. Render → oohrena-api → Environment: `SMTP_URL` (`smtps://USER:PASSWORD@host:465`) aur `EMAIL_FROM` (`OOHRENA <no-reply@aapka-domain>`).
 3. Save → Render khud redeploy karega. Health URL `"status":"ok"` dikhaye.
+   - `PUBLIC_WEB_URL=https://oohrena-kappa.vercel.app` bhi set karo — email ke links isi address par khulte hain (na ho to `CORS_ORIGINS` ka pehla address lagta hai).
+   - Check: Admin → System → **Email** card: Provider green (SMTP host), "Links open" sahi address, **Send test email** → apne inbox mein aaye. Fail ho to provider ka error wahin "Last failed" mein dikhta hai (jaise sender verify nahi hai).
+   - SMTP ke bina (23 Dec 2026 se) email "failed" record hota hai, "sent" nahi — pehle Add staff "Invitation sent" dikhata tha jabki kuch nahi jaata tha. Tab tak staff ko Users → Manage → **Reset password** se temporary password do.
 4. `NODE_ENV` abhi `staging` hi rehne do (dono mein cookies secure hain). `production` par tabhi jao jab SMTP chal jaye aur `BCRYPT_COST` 12 ho — warna API start nahi hogi.
 
 ### 1.3 Files aur backup

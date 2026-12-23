@@ -1,6 +1,6 @@
 # Database schema and ER diagram
 
-Generated 2026-12-22 by `apps/api/scripts/gen-docs.ts` from the Mongoose models in `apps/api/src/models`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-23 by `apps/api/scripts/gen-docs.ts` from the Mongoose models in `apps/api/src/models`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
 One MongoDB database for every city (city is a field / link, never a separate database — acceptance 16). Records point at each other **by ID** (`vendorId`, `inventoryId`, …), never by embedding another module's document. IDs are server-generated (`nextId(PREFIX)`, see `docs/IDS_AND_STATUSES.md`) and never change.
 
@@ -1285,7 +1285,7 @@ Model `MonitoringInspection` · apps/api/src/models/monitoring.ts · indexes: `s
 
 ### notifications
 
-Model `Notification` · apps/api/src/models/notification.ts · indexes: `notificationId (unique)`, `userId`, `status`, `status+nextAttemptAt`, `createdAt:-1`, `event+createdAt:-1`
+Model `Notification` · apps/api/src/models/notification.ts · indexes: `notificationId (unique)`, `userId`, `status`, `status+nextAttemptAt`, `createdAt:-1`, `event+createdAt:-1`, `channel+status+createdAt:-1`
 
 | Field | Type | Required | Allowed values | Points to |
 |---|---|---|---|---|
@@ -2175,6 +2175,7 @@ Model `User` · apps/api/src/models/booking-cities.ts · indexes: `email (unique
 | `twoFactorRecoveryCodes` | [Mixed] |  |  |  |
 | `passwordResetTokenHash` | String |  |  |  |
 | `passwordResetExpiresAt` | Date |  |  |  |
+| `mustChangePassword` | Boolean |  |  |  |
 | `emailVerificationTokenHash` | String |  |  |  |
 | `emailVerificationExpiresAt` | Date |  |  |  |
 | `mobileOtpHash` | String |  |  |  |

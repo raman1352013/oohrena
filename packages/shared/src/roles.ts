@@ -70,6 +70,8 @@ export const PERMISSIONS = {
   "users.read": { admin: "all", founder: "all", director: "all" },
   "users.approve": { admin: "all", founder: "all", director: "all" },
   "users.cities.assign": { admin: "all", founder: "all" },
+  /** Set a one-time temporary password for a staff member (Central Admin only; never their own). */
+  "users.password.reset": { admin: "all" },
   "audit.read": { admin: "all", finance: "all", auditor: "all", founder: "all" },
   "system.deployments.read": { admin: "all", auditor: "all", founder: "all" },
   "system.backup": { admin: "all", founder: "all" },

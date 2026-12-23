@@ -49,6 +49,7 @@ export const NOTIFICATION_EVENTS = [
   "vendor.invited",
   "user.invited",
   "user.password_reset",
+  "user.password_reset_by_admin",
   "auth.mobile_otp",
   "auth.verify_email",
 ] as const;

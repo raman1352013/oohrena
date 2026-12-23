@@ -51,6 +51,8 @@ const userSchema = new Schema(
     twoFactorRecoveryCodes: { type: [String], default: [], select: false },
     passwordResetTokenHash: { type: String, default: null, select: false },
     passwordResetExpiresAt: { type: Date, default: null, select: false },
+    /** Set when a Central Admin gives a temporary password: the person can only choose a new one until they do. */
+    mustChangePassword: { type: Boolean, default: false },
     emailVerificationTokenHash: { type: String, default: null, select: false },
     emailVerificationExpiresAt: { type: Date, default: null, select: false },
     mobileOtpHash: { type: String, default: null, select: false },

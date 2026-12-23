@@ -129,6 +129,18 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 - [x] F13 exception when a booking starts with nothing installed — `start-alert.test.ts`
 - [x] P2 small UI fixes #13–#20, #27–#31
 
+### Local real-life test of 23 Dec 2026 (branch `fix/ux-round-dec23`)
+
+Full chain clicked locally (visitor → client quote → Admin quote → booking → work order → Finance invoice + maker-checker payment → vendor acknowledge; Admin password reset → temporary password with spaces → forced change; vendor new listing → permit + owner → verifier approve with GPS note). All guards held. Fixed:
+
+- [x] U1 table action buttons hidden off the right edge at laptop width — `DataTable` pins the `actions` column (`data-table.test.tsx`)
+- [x] U2 "Sign in" from the quote form lost the listing, filters and typed form — returns to the same page and restores the draft once (`lib/quote-draft.ts`, `quote-draft.test.ts`)
+- [x] U3 Admin → Bookings had no way into a booking — booking ID + "Open" go to the inquiry's booking card (work orders, payment, reschedule, cancel)
+- [x] U4 quote form gave no warning for already-booked dates — warning from the availability calendar (`takenDays`)
+- [x] U5 client quote dialog had no PDF; print page PDF used a relative `/api/v1` URL (broken on the hosted site) — both use `assetUrl`
+- [x] U6 cosmetic: proof schedule ISO dates, raw "self" in the verifier console, repeated locality/city in the address (`addressLine`, `format.test.ts`), raw Ownership / Illumination options
+- [ ] Owner: D45 (listing on the marketplace before an approved media rate), D46 (booking "Live" before its start date)
+
 ---
 
 ## 0. Acceptance tests (MVP doc §4) — where each stands

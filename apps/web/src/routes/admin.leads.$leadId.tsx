@@ -7,18 +7,19 @@ import {
   DEFAULT_SERVICE_FEE_PCT,
   PRICING_UNIT_LABEL,
   WO_STATUS_LABEL,
-  cancellationFor,
   computeQuoteTotals,
   defaultBillableUnits,
   serviceLineAmount,
   RATE_UNIT_LABEL,
   todayIST,
+  type CancellationPreview,
   type PricingUnit,
   type WorkOrderStatus,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { dayRange, fmtDate, inr, inrRate } from "@/lib/format";
 import {
+  fetchCancellation,
   useLeadActions,
   useLeadDetail,
   type LeadDetail,
@@ -36,6 +37,7 @@ import { Field } from "@/components/app/AuthShell";
 import { Textarea } from "@/components/ui/textarea";
 import { AdminPaymentStatus } from "@/components/app/FinanceCards";
 import { Creatives } from "@/components/app/Creatives";
+import { CancellationFee } from "@/components/app/CancellationFee";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/leads/$leadId")({
@@ -897,7 +899,6 @@ function BookingSection({ l }: { l: LeadDetail }) {
   const vendorsWithoutWO = [...new Set(b.items.map((i) => i.vendorId))].filter(
     (v) => !l.workOrders.some((w) => w.vendorId === v),
   );
-  const fee = cancellationFor(b.total, b.start, todayIST());
   const run = (p: Promise<unknown>, ok: string) =>
     p.then(() => toast.success(ok)).catch((e: Error) => toast.error(errMsg(e)));
   // Opened from Admin → Bookings ("#booking"): the card appears after the inquiry loads, so scroll here.
@@ -1010,15 +1011,18 @@ function BookingSection({ l }: { l: LeadDetail }) {
                 variant="ghost"
                 className="h-9 text-destructive"
                 onClick={async () => {
+                  let p: CancellationPreview;
+                  try {
+                    p = await fetchCancellation(b.bookingId);
+                  } catch (e) {
+                    toast.error(errMsg(e as Error));
+                    return;
+                  }
                   const r = await ask({
                     title: `Cancel ${b.bookingId}`,
                     action: "Cancel booking",
                     danger: true,
-                    body: (
-                      <>
-                        {fee.rule} · Fee {inr(fee.fee)} · Refundable {inr(fee.refundable)}
-                      </>
-                    ),
+                    body: <CancellationFee p={p} />,
                   });
                   if (r)
                     void run(

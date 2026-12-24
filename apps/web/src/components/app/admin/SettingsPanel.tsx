@@ -13,6 +13,7 @@ import {
   useUpdateSetting,
 } from "@/lib/settings-api";
 import { UserName } from "@/components/app/admin/UserName";
+import { CancellationStagesCard } from "@/components/app/admin/CancellationStagesCard";
 
 function formatVal(v: unknown): string {
   if (v === null || v === undefined) return "—";
@@ -129,6 +130,7 @@ export function SettingsPanel() {
 
   const items = settings ?? [];
   const pendingCount = items.filter((s) => s.status === "pending_approval").length;
+  const stageFees = items.find((s) => s.key === "cancellation.stage_fee_pct");
 
   const filtered = items.filter(
     (s) =>
@@ -240,6 +242,8 @@ export function SettingsPanel() {
           },
         ]}
       />
+
+      {stageFees && <CancellationStagesCard item={stageFees} />}
 
       <KCard
         title="System Settings & Thresholds"

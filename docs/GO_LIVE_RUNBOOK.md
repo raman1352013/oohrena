@@ -2,7 +2,9 @@
 
 Banaya: 22 Dec 2026, update 24 Dec 2026. Live code: jo GitHub `main` par hai (Render API + Vercel web khud deploy karte hain; health page par `commit` dekho).
 
-**Status 24 Dec 2026 (`npm run smoke`, signed out):** health ok, API = `main`, saare public pages khulte hain, bina login private API 401, CORS sahi. Rukawat: (1) **D42** — asli clients ke liye alag production (owner ka faisla; testing set-up par 4 test listings public hain aur purani photos toot gayi hain, D40 ke hisaab se wahan saaf-safai nahi); (2) ~~D41~~ decided 24 Dec: sirf 5% fee (built); (3) hosting: SMTP email, file + backup bucket (§1); (4) staff logins 2 Admin + 2 Finance (§2); (5) launch city readiness + 15–25 asli sites approved media rate ke saath (§4–5). Code mein koi launch-blocker baaki nahi.
+**Status 24 Dec 2026 (`npm run smoke`, signed out):** health ok, API = `main`, saare public pages khulte hain, bina login private API 401, CORS sahi. Rukawat: (1) **D42** — asli clients ke liye alag production (owner ka faisla; testing set-up par 4 test listings public hain, test Admin logins chalte hain aur purani photos toot gayi hain, D40 ke hisaab se wahan saaf-safai nahi). **Haan ho to seedha [`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md) §4 kholo aur upar se neeche karo**, phir yahan §4–§6; (2) ~~D41~~ decided 24 Dec: sirf 5% fee (built); (3) hosting: SMTP email, file + backup bucket (§1); (4) staff logins 2 Admin + 2 Finance (§2); (5) launch city readiness + 15–25 asli sites approved media rate ke saath (§4–5). Code mein koi launch-blocker baaki nahi.
+
+**Rehearsal 24 Dec 2026 (raat, `npm run rehearse`):** asli build, `NODE_ENV=production`, bilkul khaali database, koi demo data nahi — pehla Admin, email se staff, client / vendor sign-up, KYC, city kholna, aur poori campaign: 82 / 82 pass. Isme ek chhupa blocker mila aur theek hua: mail server jawab na de to client ki inquiry 90 second aur listing / KYC approve 30 second atakta tha; ab aadha second, mail background mein jaati hai.
 Live web: `https://oohrena-kappa.vercel.app` · API health: `https://oohrena-api.onrender.com/api/v1/system/health`
 
 **Launch ka matlab:** pilot launch. Sirf woh sites public hongi jo poori tarah verify ho chuki hain; baaki roz batch mein aati rahengi. Client ka kaam (inquiry → quote → booking → proof → invoice → payment) system mein hoga; payment offline (bank / UPI) aur Finance record karega.
@@ -35,7 +37,7 @@ Live database **testing environment hai** — kuch saaf nahi karna, naya databas
 
 ### 1.2 Email (SMTP) — zaroori
 Bina email ke password reset aur staff invite nahi jaate.
-1. Brevo / ZeptoMail / Amazon SES mein account, sender domain verify (SPF + DKIM DNS record).
+1. **Turant (pehle din):** company Gmail → 2-Step Verification on → App passwords → `smtps://NAAM%40gmail.com:APPPASSWORD@smtp.gmail.com:465` (500 mail/din). **Baad mein:** Brevo / ZeptoMail / Amazon SES, sender domain verify (SPF + DKIM DNS record) — inke account review mein 1–3 din lag sakte hain. Render ke free plan par email nahi jaati; Starter chahiye.
 2. Render → oohrena-api → Environment: `SMTP_URL` (`smtps://USER:PASSWORD@host:465`) aur `EMAIL_FROM` (`OOHRENA <no-reply@aapka-domain>`).
 3. Save → Render khud redeploy karega. Health URL `"status":"ok"` dikhaye.
    - `PUBLIC_WEB_URL=https://oohrena-kappa.vercel.app` bhi set karo — email ke links isi address par khulte hain (na ho to `CORS_ORIGINS` ka pehla address lagta hai).
@@ -61,7 +63,7 @@ Saare Admin / Finance login 2FA enrol kar lein (Account page), uske baad Render 
 
 ## 2. Staff logins (Admin)
 
-Pehla Admin (sirf naye database par, ya agar koi Admin login nahi hai) — trusted machine se, live env ke saath:
+Pehla Admin (sirf naye database par, ya agar koi Admin login nahi hai) — sabse aasan Render → Shell se (`PRODUCTION_SETUP.md` §4, step 9), ya trusted machine se, live env ke saath:
 
 ```powershell
 $env:STAFF_PASSWORD = "<lamba alag password>"; npm run create-staff -w @oohrena/api -- --role admin --email <naam@company> --name "Poora Naam" --mobile +91XXXXXXXXXX
@@ -150,7 +152,7 @@ Note: purani approved listings ka re-verification cycle (D13) sirf saaf-safai ke
 npm run smoke -- --web https://oohrena-kappa.vercel.app --api https://oohrena-api.onrender.com/api/v1 --production
 ```
 
-Yeh health + commit (`main` se match), public pages, bina login private API = 401, CORS, marketplace listings, har photo khulti hai, test / demo listing to nahi (G1), city list, ek listing ka page check karta hai. `--production` ke saath test listing ya tooti photo = FAIL. Production ka apna address ho to `--web` / `--api` badlo. Koi FAIL → launch roko. Phir neeche ke login wale steps haath se.
+Yeh health + commit (`main` se match), website ka `/api` raasta sahi API tak jaata hai, API ko visitor ka apna IP dikhta hai (login limit isi par ginti hai), public pages, bina login private API = 401, CORS, marketplace listings, har photo khulti hai, test / demo listing to nahi (G1), city list, ek listing ka page check karta hai. `--production` ke saath test listing ya tooti photo = FAIL. Production ka apna address ho to `--web` / `--api` badlo. Koi FAIL → launch roko. Phir neeche ke login wale steps haath se.
 
 Asli data mein test ke liye ek "TEST" naam ka client banao aur baad mein Suspend kar do.
 
@@ -185,6 +187,8 @@ Client ke saath saare commitments system ke hisaab se: koi reach / footfall ka n
 ## 8. Kuch toot jaye to
 
 - **Site down:** health URL dekho. Render → Logs. Pichla commit wapas: Render → Deploys → pichla successful deploy → "Rollback". Vercel → Deployments → pichla → "Promote".
+- **"Too many requests" dikhe:** limit har internet address par ginti hai (10 login aur 300 request / minute), aur ek office ka Wi-Fi ek hi address hai. Poori team ek jagah baithi ho to us din Render mein `AUTH_RATE_LIMIT_PER_MINUTE=30` aur `RATE_LIMIT_PER_MINUTE=1000`, baad mein wapas. Alag-alag jagah ke logon ko bhi dikhe to `npm run smoke` chalao ("API sees the visitor's own address").
+- **Email nahi aa rahi:** Admin → System → Email card: "Last failed" mein asli wajah likhi hoti hai. Kaam nahi rukta; mail 5, 30 aur 120 minute baad khud dobara jaati hai (invite aur password link nahi — woh dobara bhejo).
 - **Galat listing public ho gayi:** Admin → Listings → Suspend (reason ke saath). Delete nahi.
 - **Galat payment record:** Finance verify mat karo; reject with reason.
 - **Data kharab:** API rok do, Atlas snapshot naye cluster mein restore, check, phir `MONGODB_URI` badlo (`docs/BACKUP_RESTORE_RUNBOOK.md`).
@@ -206,7 +210,8 @@ Client ke saath saare commitments system ke hisaab se: koi reach / footfall ka n
 
 | | Kya | Launch rokta hai? |
 |---|---|---|
-| D40 | Naya saaf database ya purana saaf karna (§1.1) | **Haan** — aaj |
+| D42 | Asli clients ke liye alag production ya testing site par hi? Suggest: **alag production** (`PRODUCTION_SETUP.md` §4) | **Haan** — aaj |
+| — | Privacy page par `privacy@oohrena.com` likha hai: yeh mailbox banao, ya jo asli mailbox ho woh batao | **Haan** — client ki mail kahin nahi jayegi |
 | D41 | Client ko kaunsa pricing dikhe — **decided 24 Dec 2026: sirf 5% platform fee** (client = vendor ka tay rate + 5% fee) | Built |
 | D47 | Printing / installation charges bhi bina margin (D41 jaisa)? — **decided 24 Dec 2026: nahi, jaisa hai waisa** (service lines par margin rahega; D41 sirf media ke liye) | Decided |
 | — | Vendor agreement ka asli text (legal) | Nahi (activation kuch block nahi karta) |

@@ -84,7 +84,8 @@ export async function createStaffAccount(req: Request, cfg: Config, input: Creat
  */
 export async function sendInvite(cfg: Config, event: "user.invited" | "vendor.invited", to: { userId: string; email: string }, inviteToken: string, words: Record<string, string>) {
   const inviteLink = `${cfg.webUrl}/reset-password?token=${inviteToken}`;
-  const sent = await notify(event, [to], { ...words, inviteLink });
+  // Whoever invites is told whether the mail left, so this one waits longer than the mail server's own limit.
+  const sent = await notify(event, [to], { ...words, inviteLink }, { waitMs: 15_000 });
   const devOnly = cfg.NODE_ENV === "development" || cfg.NODE_ENV === "test";
   return { inviteSent: sent.some((n) => n.status === "sent"), ...(devOnly ? { devInviteLink: inviteLink } : {}) };
 }

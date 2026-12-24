@@ -42,7 +42,7 @@ const fail = (c, d) => record("FAIL", c, d);
 async function get(url, init = {}) {
   const started = Date.now();
   try {
-    const res = await fetch(url, { redirect: "follow", ...init, signal: AbortSignal.timeout(90_000) });
+    const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(90_000), ...init });
     return { res, ms: Date.now() - started };
   } catch (e) {
     return { res: null, ms: Date.now() - started, error: e instanceof Error ? e.message : String(e) };
@@ -78,6 +78,33 @@ if (h?.commit && expectedCommit) {
   if (expectedCommit.startsWith(h.commit) || h.commit.startsWith(expectedCommit.slice(0, 7))) pass("API runs GitHub main", h.commit);
   else fail("API runs GitHub main", `API ${h.commit}, main ${expectedCommit.slice(0, 7)} — deploy not finished or failed`);
 } else warn("API commit", h?.commit ? `${h.commit} (main unknown — pass --commit)` : "health shows no commit");
+
+// The browser never calls the API's own address: it goes through the web host (/api → API_PROXY_ORIGIN). Without that
+// setting nobody can sign in, and with the wrong one real clients would write into the testing database.
+const viaWeb = await json(`${WEB}/api/v1/system/health`);
+const w = viaWeb.body?.data;
+if (w?.status !== "ok") fail("Website reaches the API (/api)", `${viaWeb.error ?? `HTTP ${viaWeb.res?.status}`} — set API_PROXY_ORIGIN=${API_ORIGIN} in Vercel and redeploy`);
+else if (h?.startedAt && w.startedAt !== h.startedAt) fail("Website reaches the API (/api)", `it reaches ANOTHER API (started ${w.startedAt}, commit ${w.commit}), not ${API_ORIGIN} — check API_PROXY_ORIGIN in Vercel`);
+else pass("Website reaches the API (/api)", `the same server as ${API_ORIGIN}, ${viaWeb.ms} ms`);
+
+// Rate limits (10 sign-ins a minute) count per visitor address. If the API sees a proxy instead, all visitors share one limit.
+if (w && !("ip" in w)) warn("API sees the visitor's own address", "this API is older than 24 Dec 2026 — can't be checked");
+else if (w) {
+  // Asks Cloudflare which address this computer has on the internet. Only an IPv4 one compares, as Vercel is reached over IPv4;
+  // the second name is for networks that block 1.1.1.1.
+  let own = null;
+  for (const host of ["1.1.1.1", "www.cloudflare.com"]) {
+    const trace = await get(`https://${host}/cdn-cgi/trace`, { signal: AbortSignal.timeout(8_000) });
+    const ip = /^ip=(.+)$/m.exec((await trace.res?.text().catch(() => "")) ?? "")?.[1];
+    if (ip && !ip.includes(":")) own = ip;
+    if (own) break;
+  }
+  const net = (ip) => String(ip).replace(/^::ffff:/, "").split(".").slice(0, 2).join(".");
+  const fix = "every visitor would share one rate limit: raise or lower TRUST_PROXY in Render by one, redeploy, run this again";
+  if (!own) warn("API sees the visitor's own address", `it sees ${w.ip}; compare with "what is my ip" on this computer (${fix})`);
+  else if (net(own) === net(w.ip)) pass("API sees the visitor's own address", "rate limits count per visitor");
+  else (PRODUCTION ? fail : warn)("API sees the visitor's own address", `it sees ${w.ip}, this computer is ${own} — ${fix}`);
+}
 
 // 2. Public web pages open.
 for (const p of ["/", "/marketplace", "/login", "/register", "/forgot-password", "/privacy", "/terms"]) {

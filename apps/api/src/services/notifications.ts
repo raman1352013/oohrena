@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 import type { Config } from "../config.js";
 import { logger } from "../lib/logger.js";
+import { deferToCommit } from "../lib/tx.js";
 import { getSetting } from "./settings.js";
 
 export interface NotificationProvider {
@@ -25,6 +26,9 @@ export class ConsoleNotificationProvider implements NotificationProvider {
   }
 }
 
+/** nodemailer's own limits are 2 min to connect and 10 min on a silent line; a wrong or blocked port has to fail fast. */
+const SMTP_TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 };
+
 /** Email over SMTP (works with SES, Postmark, Brevo, Zoho, Google Workspace…); other channels go to `fallback`. */
 export class SmtpNotificationProvider implements NotificationProvider {
   private transport: Transporter;
@@ -33,7 +37,7 @@ export class SmtpNotificationProvider implements NotificationProvider {
     private from: string,
     private fallback: NotificationProvider,
   ) {
-    this.transport = nodemailer.createTransport(smtpUrl);
+    this.transport = nodemailer.createTransport({ url: smtpUrl, ...SMTP_TIMEOUTS });
   }
   async send(channel: NotificationChannel, to: string, rendered: { subject: string; body: string }) {
     if (channel !== "email") return this.fallback.send(channel, to, rendered);
@@ -436,14 +440,23 @@ const DEFAULT_TEMPLATES: Array<{
     },
   ];
 
-export async function ensureDefaultTemplates() {
-  for (const t of DEFAULT_TEMPLATES) {
-    await NotificationTemplate.updateOne(
-      { templateId: t.templateId },
-      { $setOnInsert: { _id: t.templateId, ...t, approvedBy: "SYSTEM", active: true } },
-      { upsert: true },
-    );
-  }
+let templatesReady: Promise<unknown> | null = null;
+/**
+ * Adds the default templates that are missing (an edited one is never overwritten). Once per process, in one write: it used
+ * to be 45 writes before every email, seconds of waiting when the database is in another city.
+ */
+export function ensureDefaultTemplates(): Promise<unknown> {
+  templatesReady ??= NotificationTemplate.bulkWrite(
+    DEFAULT_TEMPLATES.map((t) => ({
+      updateOne: { filter: { templateId: t.templateId }, update: { $setOnInsert: { _id: t.templateId, ...t, approvedBy: "SYSTEM", active: true } }, upsert: true },
+    })),
+    { ordered: false },
+  ).catch((err: unknown) => {
+    templatesReady = null;
+    // Another instance starting at the same moment added them first.
+    if ((err as { code?: number }).code !== 11000) throw err;
+  });
+  return templatesReady;
 }
 
 /** Sanitize context: never include bank, KYC or password details */
@@ -470,71 +483,97 @@ export type Recipient = {
 };
 
 /**
- * Triggers notification sending for an event.
+ * How long a request waits for one round of sending; most real mail servers need longer. The send goes on in the background
+ * and updates its row. Short, because some requests send several rounds: a quote asks for one hold per site.
+ */
+const SEND_WAIT_MS = 500;
+type SendResult = { ok: true; providerRef: string } | { ok: false; error: string };
+
+/**
+ * Triggers notification sending for an event: one row per message, sent to everyone at the same time.
  * Safe: logs to notifications collection, calls the provider, never reveals sensitive fields.
+ * Inside a transaction it waits for the commit and returns []. A row that comes back "queued" is still being sent.
  */
 export async function notify(
   event: NotificationEvent,
   recipients: Recipient[],
   rawContext: Record<string, unknown>,
+  opts: { waitMs?: number } = {},
 ) {
+  if (deferToCommit(() => notify(event, recipients, rawContext, opts))) return [];
   await ensureDefaultTemplates();
   const templates = await NotificationTemplate.find({ event, active: true }).lean();
   if (!templates.length) return [];
   const safeCtx = sanitizeContext(rawContext);
-  const createdNotifications = [];
+  const waitMs = opts.waitMs ?? SEND_WAIT_MS;
 
-  for (const r of recipients) {
-    for (const t of templates) {
-      const destination = t.channel === "email" ? r.email : r.mobile;
-      if (!destination) continue;
-
-      const subject = renderTemplate(t.subject, safeCtx);
-      const body = renderTemplate(t.body, safeCtx);
+  const messages = recipients.flatMap((r) =>
+    templates.flatMap((t) => {
+      const to = t.channel === "email" ? r.email : r.mobile;
+      return to ? [{ userId: r.userId, t, to, subject: renderTemplate(t.subject, safeCtx), body: renderTemplate(t.body, safeCtx) }] : [];
+    }),
+  );
+  return Promise.all(
+    messages.map(async ({ userId, t, to, subject, body }) => {
       const notificationId = await nextId("NTF");
-
-      let status: "queued" | "sent" | "failed" = "queued";
-      let providerRef: string | null = null;
-      let error: string | null = null;
       const at = new Date();
+      const sending: Promise<SendResult> = provider.send(t.channel, to, { subject, body }).then(
+        (res) => ({ ok: true, providerRef: res.providerRef }),
+        (err: unknown) => ({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+      );
+      let timer: NodeJS.Timeout | undefined;
+      const first = await Promise.race([sending, new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), waitMs)))]);
+      clearTimeout(timer);
 
-      try {
-        const res = await provider.send(t.channel, destination, { subject, body });
-        status = "sent";
-        providerRef = res.providerRef;
-      } catch (err: unknown) {
-        status = "failed";
-        error = err instanceof Error ? err.message : String(err);
-      }
-
-      // G-15: a failed send is tried again later, unless it carries a sign-in link or code.
-      const retry = status === "failed" && !NO_RETRY_EVENTS.includes(event) ? await retryDelayMs(1) : null;
       const doc = await Notification.create({
         _id: notificationId,
         notificationId,
-        userId: r.userId,
+        userId,
         channel: t.channel,
         template: t.templateId,
         event,
-        recipient: destination,
-        status,
-        sentAt: status === "sent" ? new Date() : null,
-        providerRef,
-        error,
+        recipient: to,
         attempts: 1,
         lastAttemptAt: at,
-        attemptLog: [{ at, ok: status === "sent", error }],
-        nextAttemptAt: retry !== null ? new Date(at.getTime() + retry) : null,
-        pendingSubject: retry !== null ? subject : null,
-        pendingBody: retry !== null ? body : null,
+        ...(await sendState(event, first, at, subject, body)),
+        attemptLog: first ? [{ at, ok: first.ok, error: first.ok ? null : first.error }] : [],
       });
-      if (status === "failed") logger.warn({ notificationId, event, channel: t.channel, error, retryInMs: retry }, "notification send failed");
+      if (first) logFailure(notificationId, event, t.channel, first);
+      else
+        void sending
+          .then(async (r) => {
+            // Only while it is still ours: after a restart the retry job may have taken the row over.
+            await Notification.updateOne(
+              { _id: notificationId, status: "queued" },
+              { $set: await sendState(event, r, at, subject, body), $push: { attemptLog: { at, ok: r.ok, error: r.ok ? null : r.error } } },
+            );
+            logFailure(notificationId, event, t.channel, r);
+          })
+          .catch((err: unknown) => logger.error({ err, notificationId }, "notification row not updated"));
+      return doc.toObject();
+    }),
+  );
+}
 
-      createdNotifications.push(doc.toObject());
-    }
-  }
+/**
+ * The part of a row that depends on how the first send went (null = not finished yet). G-15: a failed send is tried again
+ * later, and so is one a restart cut off, unless it carries a sign-in link or code.
+ */
+async function sendState(event: NotificationEvent, r: SendResult | null, at: Date, subject: string, body: string) {
+  const retry = !r?.ok && !NO_RETRY_EVENTS.includes(event) ? await retryDelayMs(1) : null;
+  return {
+    status: r === null ? ("queued" as const) : r.ok ? ("sent" as const) : ("failed" as const),
+    sentAt: r?.ok ? new Date() : null,
+    providerRef: r?.ok ? r.providerRef : null,
+    error: r && !r.ok ? r.error : null,
+    nextAttemptAt: retry !== null ? new Date(at.getTime() + retry) : null,
+    pendingSubject: retry !== null ? subject : null,
+    pendingBody: retry !== null ? body : null,
+  };
+}
 
-  return createdNotifications;
+function logFailure(notificationId: string, event: NotificationEvent, channel: string, r: SendResult) {
+  if (!r.ok) logger.warn({ notificationId, event, channel, error: r.error }, "notification send failed");
 }
 
 /** Wait before retry number `n` (1 = first retry), or null when no retry is left. */
@@ -545,16 +584,17 @@ async function retryDelayMs(n: number): Promise<number | null> {
 }
 
 /**
- * G-15 retry job: sends failed notifications whose retry is due. Each row is claimed first (so two API instances
+ * G-15 retry job: sends failed notifications whose retry is due, and ones still "queued" by then (the server restarted
+ * during the send). Each row is claimed first (so two API instances
  * never send it twice); a failure schedules the next retry, and after the last one the row stays "failed".
  */
 export async function retryFailedNotifications(now = new Date()) {
-  const due = await Notification.find({ status: "failed", nextAttemptAt: { $ne: null, $lte: now } }).sort({ nextAttemptAt: 1 }).limit(100).lean();
+  const due = await Notification.find({ status: { $in: ["failed", "queued"] }, nextAttemptAt: { $ne: null, $lte: now } }).sort({ nextAttemptAt: 1 }).limit(100).lean();
   let sent = 0;
   let failed = 0;
   for (const n of due) {
     const claimed = await Notification.findOneAndUpdate(
-      { _id: n._id, status: "failed", nextAttemptAt: n.nextAttemptAt },
+      { _id: n._id, status: n.status, nextAttemptAt: n.nextAttemptAt },
       { $set: { nextAttemptAt: null } },
       { returnDocument: "after" },
     ).lean();
@@ -578,7 +618,7 @@ export async function retryFailedNotifications(now = new Date()) {
         { _id: n._id },
         {
           $set: {
-            error, attempts, lastAttemptAt: at,
+            status: "failed", error, attempts, lastAttemptAt: at,
             nextAttemptAt: next !== null ? new Date(at.getTime() + next) : null,
             ...(next === null ? { pendingSubject: null, pendingBody: null } : {}),
           },

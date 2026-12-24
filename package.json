@@ -13,7 +13,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm run lint -w @oohrena/web && npm run test:web",
     "e2e": "node apps/api/scripts/e2e-campaign.mjs apps/api/.env e2e-result.json",
-    "smoke": "node apps/api/scripts/smoke-live.mjs"
+    "smoke": "node apps/api/scripts/smoke-live.mjs",
+    "rehearse": "npm run build -w @oohrena/api && node apps/api/scripts/launch-rehearsal.mjs"
   },
   "engines": { "node": ">=22" }
 }

@@ -32,7 +32,7 @@ Defined and validated in `apps/api/src/config.ts`. With `NODE_ENV=production` or
 | `DATA_ENCRYPTION_KEY` | 32 random bytes, base64 — `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Losing it makes bank numbers and KYC/payment files unreadable**: keep it in the secret manager **and** an offline sealed copy held by the owner. Different key per environment. |
 | `FILE_STORAGE` | `s3`, `mongo` or `disk` (default: s3 with a bucket, else mongo in staging/production) |
 | `UPLOAD_DIR` | local path, only used when `FILE_STORAGE=disk` (development) |
-| `TRUST_PROXY` | `1` behind one load balancer/proxy (needed for correct client IPs in rate limits and audit logs) |
+| `TRUST_PROXY` | the number of proxies in front of the API: `2` on Vercel + Render, `1` behind a single load balancer. `npm run smoke` checks it ("API sees the visitor's own address"): with a wrong number all visitors share one sign-in limit |
 | `SESSION_TTL_HOURS` | `12` |
 | `BCRYPT_COST` | `12` |
 | `LOGIN_MAX_FAILURES` / `LOGIN_LOCK_MINUTES` | `5` / `15` |
@@ -41,7 +41,7 @@ Defined and validated in `apps/api/src/config.ts`. With `NODE_ENV=production` or
 | `DEFAULT_MARGIN_PCT` | not used since D41 (24 Dec 2026: only the 5 % platform fee); leave unset |
 | `SEED_PASSWORD` | **do not set in production** |
 
-Web build variable: `VITE_API_URL=https://api.oohrena.com` (set at **build** time).
+Web build variable: on Vercel `API_PROXY_ORIGIN` = the API's address, and `VITE_API_URL` stays unset ([`DEPLOY_VERCEL_RENDER.md`](DEPLOY_VERCEL_RENDER.md) §4). Only when web and API share a parent domain without that rewrite: `VITE_API_URL=https://api.oohrena.com`. Both are set at **build** time.
 
 ## 3. Database (MongoDB Atlas)
 

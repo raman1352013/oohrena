@@ -315,15 +315,35 @@ export const useTagPhoto = () =>
         body: { kind },
       }),
   );
-export const useUploadPhotos = () =>
-  useInventoryMutation(({ id, files }: { id: string; files: File[] }) => {
+/**
+ * One photo per request. Ten phone photos in one request can take longer than the web host waits for an answer (120 s), and
+ * then all of them are lost. This way every photo that arrived is saved, and `onEach` shows it at once.
+ */
+export async function sendPhotos(id: string, files: File[], onEach: (l: Listing) => void) {
+  for (const [i, f] of files.entries()) {
     const form = new FormData();
-    files.forEach((f) => form.append("photos", f));
+    form.append("photos", f);
     // Device capture time is secondary evidence; the server records its own upload time.
-    const lm = files[0]?.lastModified;
-    if (lm) form.append("capturedAt", new Date(lm).toISOString());
-    return api<Listing>(`/vendors/me/inventory/${id}/photos`, { form });
+    if (f.lastModified) form.append("capturedAt", new Date(f.lastModified).toISOString());
+    try {
+      onEach(await api<Listing>(`/vendors/me/inventory/${id}/photos`, { form }));
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      throw new Error(
+        files.length > 1 ? `${f.name}: ${why} (${i} of ${files.length} photos added)` : why,
+      );
+    }
+  }
+}
+export function useUploadPhotos() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; files: File[]; onEach: (l: Listing) => void }) =>
+      sendPhotos(v.id, v.files, v.onEach),
+    // After an error too: the photos before it are saved.
+    onSettled: () => qc.invalidateQueries({ queryKey: K.myInventory }),
   });
+}
 export const useImportCsv = () =>
   useInventoryMutation((v: { csv: string; dryRun?: boolean }) =>
     api<{ created: string[]; validRows: number; dryRun: boolean }>("/vendors/me/inventory/import", {

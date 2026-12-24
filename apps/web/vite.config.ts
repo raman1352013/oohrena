@@ -15,7 +15,16 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
  * HttpOnly session cookie is first-party (vercel.app and onrender.com are different sites;
  * a SameSite=Lax cookie would not be sent cross-site). On Vercel this becomes a CDN rewrite.
  */
-const apiOrigin = process.env["API_PROXY_ORIGIN"]?.replace(/\/$/, "");
+const apiOrigin = process.env["API_PROXY_ORIGIN"]?.trim().replace(/\/$/, "");
+// Both mistakes used to build fine and deploy a site on which nobody can sign in.
+if (apiOrigin && !/^https?:\/\/[^/\s]+$/.test(apiOrigin))
+  throw new Error(
+    `API_PROXY_ORIGIN must be only the API's address, like https://oohrena-api.onrender.com (now: ${apiOrigin})`,
+  );
+if (process.env["VERCEL_ENV"] === "production" && !apiOrigin && !process.env["VITE_API_URL"])
+  throw new Error(
+    "API_PROXY_ORIGIN is not set. Vercel → Settings → Environment Variables: the API's address, like https://oohrena-api.onrender.com, then redeploy.",
+  );
 
 export default defineConfig({
   tanstackStart: {

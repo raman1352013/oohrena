@@ -1,6 +1,6 @@
 # Database schema and ER diagram
 
-Generated 2026-12-23 by `apps/api/scripts/gen-docs.ts` from the Mongoose models in `apps/api/src/models`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-24 by `apps/api/scripts/gen-docs.ts` from the Mongoose models in `apps/api/src/models`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
 One MongoDB database for every city (city is a field / link, never a separate database — acceptance 16). Records point at each other **by ID** (`vendorId`, `inventoryId`, …), never by embedding another module's document. IDs are server-generated (`nextId(PREFIX)`, see `docs/IDS_AND_STATUSES.md`) and never change.
 
@@ -603,6 +603,8 @@ Model `Booking` · apps/api/src/models/booking-cities.ts · indexes: `quoteId (u
 | `cancellation[].fee` | Number |  |  |  |
 | `cancellation[].refundable` | Number |  |  |  |
 | `cancellation[].rule` | String |  |  |  |
+| `cancellation[].stage` | String |  |  |  |
+| `cancellation[].basis` | String |  |  |  |
 | `createdAt` | Date |  |  |  |
 | `updatedAt` | Date |  |  |  |
 | `cityIds` | [Mixed] |  |  | `city_rollouts` |
@@ -1502,7 +1504,7 @@ Model `ProofReport` · apps/api/src/models/proof-report.ts · indexes: `campaign
 
 ### proof_schedule
 
-Model `ProofSchedule` · apps/api/src/models/execution.ts · indexes: `campaignId`, `workOrderId`, `vendorId`, `dueDate`, `status`
+Model `ProofSchedule` · apps/api/src/models/execution.ts · indexes: `campaignId`, `workOrderId`, `vendorId`, `dueDate`, `status`, `bookingId+type`
 
 | Field | Type | Required | Allowed values | Points to |
 |---|---|---|---|---|

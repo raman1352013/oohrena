@@ -28,7 +28,10 @@ paths:
                     properties:
                       status: { type: string, example: "ok" }
                       db: { type: string, example: "up" }
-                      version: { type: string, example: "1.0.0" }
+                      time: { type: string, format: date-time }
+                      ip: { type: string, nullable: true, description: "The caller's own address as the API sees it", example: "203.0.113.5" }
+                      commit: { type: string, nullable: true, example: "f300de5" }
+                      startedAt: { type: string, format: date-time }
 
   /auth/login:
     post:

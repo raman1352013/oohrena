@@ -180,7 +180,18 @@ describe("System", () => {
   it("health check reports db status without sensitive data", async () => {
     const r = await request(app).get("/api/v1/system/health");
     expect(r.status).toBe(200);
-    expect(Object.keys(r.body.data).sort()).toEqual(["commit", "db", "startedAt", "status", "time"]);
+    expect(Object.keys(r.body.data).sort()).toEqual(["commit", "db", "ip", "startedAt", "status", "time"]);
+  });
+
+  it("health shows the caller's own address behind the configured number of proxies", async () => {
+    const seen = async (trust: number, forwarded: string) =>
+      (await request(testApp({ TRUST_PROXY: trust }).app).get("/api/v1/system/health").set("x-forwarded-for", forwarded)).body.data.ip;
+    // Browser 203.0.113.5 → web host 198.51.100.7 → API host → API.
+    expect(await seen(2, "203.0.113.5, 198.51.100.7")).toBe("203.0.113.5");
+    // One hop too few: everyone looks like the web host.
+    expect(await seen(1, "203.0.113.5, 198.51.100.7")).toBe("198.51.100.7");
+    // An address the visitor made up is not believed.
+    expect(await seen(2, "10.9.9.9, 203.0.113.5, 198.51.100.7")).toBe("203.0.113.5");
   });
 
   it("unknown routes and malformed JSON return the standard error envelope", async () => {

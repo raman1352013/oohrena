@@ -1,8 +1,8 @@
 # API catalogue
 
-Generated 2026-12-23 by `apps/api/scripts/gen-docs.ts` from `apps/api/src/app.ts` and `apps/api/src/routes/*.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-24 by `apps/api/scripts/gen-docs.ts` from `apps/api/src/app.ts` and `apps/api/src/routes/*.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
-429 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
+430 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
 
 **Guard** is what the server checks before the handler: a permission from [RBAC_MATRIX.md](RBAC_MATRIX.md), a vendor-team role, or "password again" for sensitive actions. Inside the handler every route also checks the record itself. "public" routes need no sign-in (24: sign-up / sign-in, public marketplace, public vendor profile, health, signed file links).
 
@@ -46,7 +46,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | [audit-logs](#audit-logs) | 2 |
 | [auth](#auth) | 19 |
 | [availability-requests](#availability-requests) | 2 |
-| [bookings](#bookings) | 4 |
+| [bookings](#bookings) | 5 |
 | [campaign-stages](#campaign-stages) | 4 |
 | [campaigns](#campaigns) | 4 |
 | [cities](#cities) | 2 |
@@ -309,13 +309,13 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/admin/system/backups` | system.deployments.read | apps/api/src/routes/system.ts:99 |
-| POST | `/api/v1/admin/system/backups/download` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:112 |
-| POST | `/api/v1/admin/system/backups/run` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:102 |
-| GET | `/api/v1/admin/system/deployments` | system.deployments.read | apps/api/src/routes/system.ts:52 |
-| GET | `/api/v1/admin/system/missing-files` | system.deployments.read | apps/api/src/routes/system.ts:86 |
-| GET | `/api/v1/admin/system/overview` | system.deployments.read | apps/api/src/routes/system.ts:58 |
-| POST | `/api/v1/admin/system/test-email` | settings.manage | apps/api/src/routes/system.ts:79 |
+| GET | `/api/v1/admin/system/backups` | system.deployments.read | apps/api/src/routes/system.ts:102 |
+| POST | `/api/v1/admin/system/backups/download` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:115 |
+| POST | `/api/v1/admin/system/backups/run` | system.backup; password again (recent sign-in) | apps/api/src/routes/system.ts:105 |
+| GET | `/api/v1/admin/system/deployments` | system.deployments.read | apps/api/src/routes/system.ts:55 |
+| GET | `/api/v1/admin/system/missing-files` | system.deployments.read | apps/api/src/routes/system.ts:89 |
+| GET | `/api/v1/admin/system/overview` | system.deployments.read | apps/api/src/routes/system.ts:61 |
+| POST | `/api/v1/admin/system/test-email` | settings.manage | apps/api/src/routes/system.ts:82 |
 
 ### admin/users
 
@@ -408,25 +408,25 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| POST | `/api/v1/auth/2fa/disable` | signed in | apps/api/src/routes/auth.ts:250 |
-| POST | `/api/v1/auth/2fa/enroll/start` | public | apps/api/src/routes/auth.ts:181 |
-| POST | `/api/v1/auth/2fa/enroll/verify` | public | apps/api/src/routes/auth.ts:193 |
-| POST | `/api/v1/auth/2fa/login` | public | apps/api/src/routes/auth.ts:151 |
-| POST | `/api/v1/auth/2fa/setup` | signed in | apps/api/src/routes/auth.ts:218 |
-| POST | `/api/v1/auth/2fa/verify` | signed in | apps/api/src/routes/auth.ts:234 |
-| POST | `/api/v1/auth/change-password` | signed in | apps/api/src/routes/auth.ts:346 |
-| POST | `/api/v1/auth/forgot-password` | public | apps/api/src/routes/auth.ts:299 |
-| POST | `/api/v1/auth/login` | public | apps/api/src/routes/auth.ts:80 |
-| POST | `/api/v1/auth/logout` | signed in | apps/api/src/routes/auth.ts:363 |
-| POST | `/api/v1/auth/logout-all` | signed in | apps/api/src/routes/auth.ts:370 |
-| GET | `/api/v1/auth/me` | signed in | apps/api/src/routes/auth.ts:457 |
-| POST | `/api/v1/auth/reauth` | signed in | apps/api/src/routes/auth.ts:272 |
-| POST | `/api/v1/auth/register` | public | apps/api/src/routes/auth.ts:58 |
-| POST | `/api/v1/auth/reset-password` | public | apps/api/src/routes/auth.ts:320 |
-| POST | `/api/v1/auth/send-email-verification` | signed in | apps/api/src/routes/auth.ts:424 |
-| POST | `/api/v1/auth/send-mobile-otp` | signed in | apps/api/src/routes/auth.ts:378 |
-| POST | `/api/v1/auth/verify-email` | public | apps/api/src/routes/auth.ts:441 |
-| POST | `/api/v1/auth/verify-mobile` | signed in | apps/api/src/routes/auth.ts:397 |
+| POST | `/api/v1/auth/2fa/disable` | signed in | apps/api/src/routes/auth.ts:263 |
+| POST | `/api/v1/auth/2fa/enroll/start` | public | apps/api/src/routes/auth.ts:194 |
+| POST | `/api/v1/auth/2fa/enroll/verify` | public | apps/api/src/routes/auth.ts:206 |
+| POST | `/api/v1/auth/2fa/login` | public | apps/api/src/routes/auth.ts:164 |
+| POST | `/api/v1/auth/2fa/setup` | signed in | apps/api/src/routes/auth.ts:231 |
+| POST | `/api/v1/auth/2fa/verify` | signed in | apps/api/src/routes/auth.ts:247 |
+| POST | `/api/v1/auth/change-password` | signed in | apps/api/src/routes/auth.ts:359 |
+| POST | `/api/v1/auth/forgot-password` | public | apps/api/src/routes/auth.ts:312 |
+| POST | `/api/v1/auth/login` | public | apps/api/src/routes/auth.ts:91 |
+| POST | `/api/v1/auth/logout` | signed in | apps/api/src/routes/auth.ts:376 |
+| POST | `/api/v1/auth/logout-all` | signed in | apps/api/src/routes/auth.ts:383 |
+| GET | `/api/v1/auth/me` | signed in | apps/api/src/routes/auth.ts:470 |
+| POST | `/api/v1/auth/reauth` | signed in | apps/api/src/routes/auth.ts:285 |
+| POST | `/api/v1/auth/register` | public | apps/api/src/routes/auth.ts:69 |
+| POST | `/api/v1/auth/reset-password` | public | apps/api/src/routes/auth.ts:333 |
+| POST | `/api/v1/auth/send-email-verification` | signed in | apps/api/src/routes/auth.ts:437 |
+| POST | `/api/v1/auth/send-mobile-otp` | signed in | apps/api/src/routes/auth.ts:391 |
+| POST | `/api/v1/auth/verify-email` | public | apps/api/src/routes/auth.ts:454 |
+| POST | `/api/v1/auth/verify-mobile` | signed in | apps/api/src/routes/auth.ts:410 |
 
 ### availability-requests
 
@@ -439,9 +439,10 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/bookings` | signed in | apps/api/src/routes/deals.ts:96 |
-| GET | `/api/v1/bookings/:id` | signed in | apps/api/src/routes/deals.ts:114 |
-| POST | `/api/v1/bookings/:id/cancel` | signed in | apps/api/src/routes/deals.ts:124 |
+| GET | `/api/v1/bookings` | signed in | apps/api/src/routes/deals.ts:97 |
+| GET | `/api/v1/bookings/:id` | signed in | apps/api/src/routes/deals.ts:115 |
+| POST | `/api/v1/bookings/:id/cancel` | signed in | apps/api/src/routes/deals.ts:134 |
+| GET | `/api/v1/bookings/:id/cancellation` | signed in | apps/api/src/routes/deals.ts:125 |
 | GET | `/api/v1/bookings/:id/proofs` | signed in | apps/api/src/routes/execution.ts:145 |
 
 ### campaign-stages
@@ -482,8 +483,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:32 |
-| POST | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:36 |
+| GET | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:35 |
+| POST | `/api/v1/consents` | signed in | apps/api/src/routes/system.ts:39 |
 
 ### creatives
 
@@ -583,15 +584,15 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/inventory` | public | apps/api/src/routes/inventory.ts:57 |
-| GET | `/api/v1/inventory/:id` | public | apps/api/src/routes/inventory.ts:98 |
-| GET | `/api/v1/inventory/:id/availability` | public | apps/api/src/routes/inventory.ts:105 |
-| GET | `/api/v1/inventory/:id/photos/:fileId` | public | apps/api/src/routes/inventory.ts:115 |
-| GET | `/api/v1/inventory/categories` | public | apps/api/src/routes/inventory.ts:37 |
-| GET | `/api/v1/inventory/cities` | public | apps/api/src/routes/inventory.ts:42 |
-| GET | `/api/v1/inventory/compare` | public | apps/api/src/routes/inventory.ts:91 |
-| GET | `/api/v1/inventory/search` | public | apps/api/src/routes/inventory.ts:79 |
-| GET | `/api/v1/inventory/search/geo` | public | apps/api/src/routes/inventory.ts:84 |
+| GET | `/api/v1/inventory` | public | apps/api/src/routes/inventory.ts:60 |
+| GET | `/api/v1/inventory/:id` | public | apps/api/src/routes/inventory.ts:103 |
+| GET | `/api/v1/inventory/:id/availability` | public | apps/api/src/routes/inventory.ts:110 |
+| GET | `/api/v1/inventory/:id/photos/:fileId` | public | apps/api/src/routes/inventory.ts:120 |
+| GET | `/api/v1/inventory/categories` | public | apps/api/src/routes/inventory.ts:38 |
+| GET | `/api/v1/inventory/cities` | public | apps/api/src/routes/inventory.ts:43 |
+| GET | `/api/v1/inventory/compare` | public | apps/api/src/routes/inventory.ts:95 |
+| GET | `/api/v1/inventory/search` | public | apps/api/src/routes/inventory.ts:83 |
+| GET | `/api/v1/inventory/search/geo` | public | apps/api/src/routes/inventory.ts:88 |
 
 ### leads
 
@@ -674,9 +675,9 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/quotes` | quotes.decide | apps/api/src/routes/deals.ts:59 |
-| GET | `/api/v1/quotes/:id` | signed in | apps/api/src/routes/deals.ts:64 |
-| POST | `/api/v1/quotes/:id/decision` | quotes.decide | apps/api/src/routes/deals.ts:85 |
+| GET | `/api/v1/quotes` | quotes.decide | apps/api/src/routes/deals.ts:60 |
+| GET | `/api/v1/quotes/:id` | signed in | apps/api/src/routes/deals.ts:65 |
+| POST | `/api/v1/quotes/:id/decision` | quotes.decide | apps/api/src/routes/deals.ts:86 |
 
 ### rate-cards
 
@@ -766,7 +767,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/system/health` | public | apps/api/src/routes/system.ts:22 |
+| GET | `/api/v1/system/health` | public | apps/api/src/routes/system.ts:25 |
 
 ### tasks
 
@@ -828,28 +829,28 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | GET | `/api/v1/vendors/me/external-bookings/:id` | vendor team: owner, manager, accounts | apps/api/src/routes/external-bookings.ts:44 |
 | PATCH | `/api/v1/vendors/me/external-bookings/:id` | vendor team: owner, manager | apps/api/src/routes/external-bookings.ts:49 |
 | POST | `/api/v1/vendors/me/external-bookings/:id/cancel` | vendor team: owner, manager | apps/api/src/routes/external-bookings.ts:54 |
-| GET | `/api/v1/vendors/me/inventory` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:49 |
-| POST | `/api/v1/vendors/me/inventory` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:62 |
-| GET | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:187 |
-| PATCH | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:203 |
-| GET | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:301 |
-| POST | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:309 |
-| PATCH | `/api/v1/vendors/me/inventory/:id/availability-mode` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:323 |
-| DELETE | `/api/v1/vendors/me/inventory/:id/availability/:blockId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:316 |
-| GET | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:175 |
-| PUT | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:181 |
-| GET | `/api/v1/vendors/me/inventory/:id/history` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:192 |
-| GET | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:160 |
-| PUT | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:166 |
-| POST | `/api/v1/vendors/me/inventory/:id/photos` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:249 |
-| DELETE | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:288 |
-| PATCH | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:273 |
-| POST | `/api/v1/vendors/me/inventory/:id/reverification-request` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:134 |
-| POST | `/api/v1/vendors/me/inventory/:id/submit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:350 |
-| POST | `/api/v1/vendors/me/inventory/:id/withdraw` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:334 |
-| POST | `/api/v1/vendors/me/inventory/import` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:75 |
-| GET | `/api/v1/vendors/me/inventory/reverification` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:128 |
-| GET | `/api/v1/vendors/me/inventory/status-today` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:140 |
+| GET | `/api/v1/vendors/me/inventory` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:50 |
+| POST | `/api/v1/vendors/me/inventory` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:65 |
+| GET | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:190 |
+| PATCH | `/api/v1/vendors/me/inventory/:id` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:206 |
+| GET | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:304 |
+| POST | `/api/v1/vendors/me/inventory/:id/availability` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:312 |
+| PATCH | `/api/v1/vendors/me/inventory/:id/availability-mode` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:326 |
+| DELETE | `/api/v1/vendors/me/inventory/:id/availability/:blockId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:319 |
+| GET | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:178 |
+| PUT | `/api/v1/vendors/me/inventory/:id/gps` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:184 |
+| GET | `/api/v1/vendors/me/inventory/:id/history` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:195 |
+| GET | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:163 |
+| PUT | `/api/v1/vendors/me/inventory/:id/permit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:169 |
+| POST | `/api/v1/vendors/me/inventory/:id/photos` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:252 |
+| DELETE | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:291 |
+| PATCH | `/api/v1/vendors/me/inventory/:id/photos/:fileId` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:276 |
+| POST | `/api/v1/vendors/me/inventory/:id/reverification-request` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:137 |
+| POST | `/api/v1/vendors/me/inventory/:id/submit` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:353 |
+| POST | `/api/v1/vendors/me/inventory/:id/withdraw` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:337 |
+| POST | `/api/v1/vendors/me/inventory/import` | vendor team: owner, manager | apps/api/src/routes/vendor-inventory.ts:78 |
+| GET | `/api/v1/vendors/me/inventory/reverification` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:131 |
+| GET | `/api/v1/vendors/me/inventory/status-today` | vendor team: owner, manager, accounts | apps/api/src/routes/vendor-inventory.ts:143 |
 | POST | `/api/v1/vendors/me/kyc/resubmit` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:297 |
 | GET | `/api/v1/vendors/me/onboarding` | vendor.profile | apps/api/src/routes/vendors.ts:127 |
 | PATCH | `/api/v1/vendors/me/onboarding/:step` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:133 |
@@ -871,8 +872,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | DELETE | `/api/v1/vendors/me/team/:userId` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:258 |
 | PATCH | `/api/v1/vendors/me/team/:userId` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:240 |
 | POST | `/api/v1/vendors/me/team/invite` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:177 |
-| GET | `/api/v1/vendors/me/work-orders` | workorders.read | apps/api/src/routes/deals.ts:209 |
-| PATCH | `/api/v1/vendors/me/work-orders/:id/assign` | workorders.execute; vendor team: owner, manager | apps/api/src/routes/deals.ts:220 |
+| GET | `/api/v1/vendors/me/work-orders` | workorders.read | apps/api/src/routes/deals.ts:220 |
+| PATCH | `/api/v1/vendors/me/work-orders/:id/assign` | workorders.execute; vendor team: owner, manager | apps/api/src/routes/deals.ts:231 |
 
 ### wallet
 
@@ -886,8 +887,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/work-orders/:id` | signed in | apps/api/src/routes/deals.ts:175 |
-| POST | `/api/v1/work-orders/:id/acknowledge` | availability.respond | apps/api/src/routes/deals.ts:191 |
+| GET | `/api/v1/work-orders/:id` | signed in | apps/api/src/routes/deals.ts:186 |
+| POST | `/api/v1/work-orders/:id/acknowledge` | availability.respond | apps/api/src/routes/deals.ts:202 |
 | GET | `/api/v1/work-orders/:id/execution` | workorders.execute | apps/api/src/routes/execution.ts:41 |
 | POST | `/api/v1/work-orders/:id/proofs` | workorders.execute; vendor team: owner, manager, field | apps/api/src/routes/execution.ts:63 |
 | POST | `/api/v1/work-orders/:id/status` | workorders.execute; vendor team: owner, manager, field | apps/api/src/routes/execution.ts:36 |

@@ -282,10 +282,9 @@ export function ListingEditor({
           if (!pendingPhotos.length)
             return void toast.success(`Saved as draft ${created.inventoryId}. Now add photos.`);
           photos.mutate(
-            { id: created.inventoryId, files: pendingPhotos },
+            { id: created.inventoryId, files: pendingPhotos, onEach: setCurrent },
             {
-              onSuccess: (withPhotos) => {
-                setCurrent(withPhotos as Listing);
+              onSuccess: () => {
                 setPendingPhotos([]);
                 toast.success(
                   `Saved as draft ${created.inventoryId} with ${pendingPhotos.length} photo${pendingPhotos.length > 1 ? "s" : ""}`,
@@ -322,11 +321,12 @@ export function ListingEditor({
     const files = [...list];
     const big = files.find((x) => x.size > MAX_PHOTO_BYTES);
     if (big) return toast.error(`${big.name} is larger than 8 MB`);
+    if (current.photos.length + files.length > MAX_PHOTOS_PER_LISTING)
+      return toast.error(`A listing can have at most ${MAX_PHOTOS_PER_LISTING} photos`);
     photos.mutate(
-      { id: current.inventoryId, files },
+      { id: current.inventoryId, files, onEach: setCurrent },
       {
-        onSuccess: (l) => {
-          setCurrent(l as Listing);
+        onSuccess: () => {
           toast.success(`${files.length} photo${files.length > 1 ? "s" : ""} added`);
         },
         onError: (e) => toast.error(e.message),
@@ -796,6 +796,7 @@ export function ListingEditor({
                       accept="image/jpeg,image/png,image/webp"
                       multiple
                       className="hidden"
+                      disabled={photos.isPending}
                       onChange={(e) => addPhotos(e.target.files)}
                     />
                   </label>
@@ -871,7 +872,10 @@ export function ListingEditor({
               status === "correction_requested" ||
               status === "expired") && (
               <div className="flex items-center gap-3 pt-2">
-                <Btn onClick={sendForReview} disabled={submit.isPending || status === "rejected"}>
+                <Btn
+                  onClick={sendForReview}
+                  disabled={submit.isPending || photos.isPending || status === "rejected"}
+                >
                   {submit.isPending ? "Submitting…" : "Submit for admin review"}
                 </Btn>
               </div>

@@ -5,11 +5,12 @@ Mandate Part 16 deliverable **#19** (with #20 backup and recovery in [`../BACKUP
 ## 1. How a change reaches the servers
 
 1. One task = one branch (`feat/…`, `fix/…`, `chore/…`) from an up-to-date `main`.
-2. Before pushing: `npm run check` (typecheck + web lint + web tests). Push the branch → GitHub CI runs both jobs (all tests + builds; end-to-end campaign). Never merge a red CI.
+2. Before pushing: `npm run check` (typecheck + web lint + web tests). Push the branch → GitHub CI runs both jobs (all tests + builds; end-to-end campaign and the launch rehearsal on an empty production system). Never merge a red CI.
 3. `git merge --no-ff` into `main` → `git push origin main`.
 4. **Render** builds and deploys the API from `main` automatically (`render.yaml`: `npm ci --include=dev && npm run build -w @oohrena/api`, start `node apps/api/dist/server.js`, health check `/api/v1/system/health`). Render switches traffic only after the health check passes; a failed build keeps the previous version running.
 5. **Vercel** builds and deploys the web app from `main` automatically; `/api/*` is proxied to the API (`API_PROXY_ORIGIN`).
-6. **Check:** health shows the new `commit`; Admin → System shows API and web commits; smoke test ([`GO_LIVE_RUNBOOK.md`](../GO_LIVE_RUNBOOK.md) §6) on production.
+6. **Production** (once set up, D42) follows the branch `production`: after the testing site is checked, `git push origin main:production` updates its Render service (`render.production.yaml`) and its Vercel project together.
+7. **Check:** health shows the new `commit`; Admin → System shows API and web commits; smoke test ([`GO_LIVE_RUNBOOK.md`](../GO_LIVE_RUNBOOK.md) §6) on production.
 
 Database: indexes are created by the app on start (`syncIndexes`). There are **no destructive migrations**; when a release must change existing data it ships a reviewed script, an on-demand Atlas snapshot is taken first, and a reverse script is kept.
 

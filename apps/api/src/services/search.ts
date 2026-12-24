@@ -3,7 +3,8 @@ import { searchQuery, type AvailabilitySummary, type PublicListing, type Role } 
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { summariesFor } from "./availability.js";
 import { cityVisibilityFilter } from "./cities.js";
-import { toPublic } from "./inventory.js";
+import { allPriceableIds } from "./media-rates.js";
+import { publicListings } from "./public-listing.js";
 
 type Q = z.infer<typeof searchQuery>;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -34,6 +35,7 @@ export async function searchInventory(q: Q, role?: Role) {
     // Live test 17 Dec (P5): the price filter is per month, so a per-day rate is compared as 30 days.
     const range = (k: number) => ({ ...(q.minPrice !== undefined ? { $gte: q.minPrice / k } : {}), ...(q.maxPrice !== undefined ? { $lte: q.maxPrice / k } : {}) });
     and.push({ $or: [{ pricingUnit: "per_day", indicativePrice: range(30) }, { pricingUnit: { $ne: "per_day" }, indicativePrice: range(1) }] });
+    and.push({ _id: { $in: await allPriceableIds() } }); // D45: a listing on request has no price to compare
   }
   if (q.q) {
     const re = new RegExp(esc(q.q), "i");
@@ -51,7 +53,7 @@ export async function searchInventory(q: Q, role?: Role) {
 
   // Date filtering needs availability per item, so cap the candidate set and page in memory.
   const candidates = await Inventory.find(filter).sort({ updatedAt: -1 }).limit(500).lean<InventoryDoc[]>();
-  let results: SearchResult[] = candidates.map(toPublic);
+  let results: SearchResult[] = await publicListings(candidates);
   if (q.lat !== undefined && q.lng !== undefined) {
     const p = { lat: q.lat, lng: q.lng };
     results = results.map((r) => ({ ...r, distanceKm: Math.round(haversineKm(p, r) * 10) / 10 })).sort((a, b) => a.distanceKm! - b.distanceKm!);

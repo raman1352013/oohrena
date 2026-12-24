@@ -57,7 +57,16 @@ export async function loadWorkOrderFor(req: Request, id: string) {
   return w;
 }
 
-/** Booking/campaign follow their work orders: first site live → Live; every site completed → Completed. */
+/** First moment after the given IST day: a booking whose start is before it has started. */
+const dayAfter = (today: string) => new Date(new Date(`${today}T00:00:00Z`).getTime() + 86_400_000);
+
+/**
+ * D46 (owner, 24 Dec 2026): a booking shows Confirmed until its start date, then Live. Installing early changes
+ * nothing else (work orders, proofs, All Clear move as before); the hourly `booking_start` job turns it Live that day.
+ */
+export const hasStarted = (start: Date, today = todayIST()) => start.getTime() < dayAfter(today).getTime();
+
+/** Booking/campaign follow their work orders: first site live → Live (from the start date, D46); every site completed → Completed. */
 async function syncBooking(req: Request, bookingId: string) {
   const wos = await WorkOrder.find({ bookingId, status: { $ne: "cancelled" } }).lean<WO[]>();
   const b = await Booking.findById(bookingId).lean();
@@ -72,7 +81,7 @@ async function syncBooking(req: Request, bookingId: string) {
     await BookingHistory.create({ bookingId, fromStatus: from, toStatus: to, changedBy: req.user!.userId, reason: to === "live" ? "First site installed" : "All sites completed" });
     await audit(req, { action: `booking.${to}`, entity: "booking", entityId: bookingId, before: { status: from }, after: { status: to } });
   };
-  if (b.status === "confirmed" && anyLive) { await move("live"); b.status = "live"; }
+  if (b.status === "confirmed" && anyLive && hasStarted(b.start)) { await move("live"); b.status = "live"; }
   if (b.status === "live" && allDone) await move("completed");
 }
 
@@ -80,8 +89,9 @@ async function syncBooking(req: Request, bookingId: string) {
  * Live test 17 Dec (A7): F13 says a booking turns Live at its first accepted installation. Approving Layer 1 proof
  * didn't move it (only the vendor's "installed" step did), so campaigns stayed "Scheduled" after start.
  */
-export async function markLiveOnInstallation(req: Request | null, bookingId: string, reason = "First installation proof approved") {
-  const res = await Booking.updateOne({ _id: bookingId, status: "confirmed" }, { $set: { status: "live" } });
+export async function markLiveOnInstallation(req: Request | null, bookingId: string, reason = "First installation proof approved", today = todayIST()) {
+  // D46: before the start date it stays Confirmed; `runBookingStart` turns it Live on the day.
+  const res = await Booking.updateOne({ _id: bookingId, status: "confirmed", start: { $lt: dayAfter(today) } }, { $set: { status: "live" } });
   if (!res.modifiedCount) return false;
   await Campaign.updateOne({ bookingId, status: "scheduled" }, { $set: { status: "live" } });
   await BookingHistory.create({ bookingId, fromStatus: "confirmed", toStatus: "live", changedBy: req?.user?.userId ?? "SYSTEM", reason });

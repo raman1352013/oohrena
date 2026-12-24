@@ -197,7 +197,12 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                         {PRICING_UNIT_LABEL[l.pricingUnit]}
                       </span>
                       {/* The client price set at approval, so the vendor isn't surprised on the marketplace (test report 14 Dec). */}
-                      {l.indicativePrice != null && l.indicativePrice !== l.rate && (
+                      {l.priceOnRequest && (
+                        <div className="text-[11px] text-hold">
+                          Marketplace: Price on request until a media rate is approved
+                        </div>
+                      )}
+                      {!l.priceOnRequest && l.indicativePrice != null && l.indicativePrice !== l.rate && (
                         <div className="text-[11px] text-mute">
                           Marketplace {inr(l.indicativePrice)}
                           {l.rate > 0 &&

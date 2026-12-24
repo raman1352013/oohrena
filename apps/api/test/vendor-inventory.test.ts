@@ -190,7 +190,8 @@ describe("T-02 Inventory upload & admin approval", () => {
 
     expect(await ids()).toContain(l.inventoryId);
     const detail = await request(app).get(`/api/v1/inventory/${l.inventoryId}`);
-    expect(detail.body.data).toMatchObject({ verified: true, bookable: true, indicativePrice: 50000 });
+    // D45: no approved media rate yet → on the marketplace as "Price on request", still takes inquiries.
+    expect(detail.body.data).toMatchObject({ verified: true, bookable: true, indicativePrice: null, priceOnRequest: true });
     const body = JSON.stringify(detail.body);
     expect(body).not.toContain(v.vendorId);
     expect(body).not.toMatch(/"rate"|vendorId|address/);

@@ -27,6 +27,7 @@ import { getPermitView, savePermit } from "../services/permit.js";
 import { AssetPermit } from "../models/asset-permit.js";
 import { AssetOwnership } from "../models/partner-network.js";
 import { detectDuplicates, diff, flatten, nextInventoryId, photoKindProblems, submitProblems, toDoc, toOwnerView, writeHistory } from "../services/inventory.js";
+import { priceableIds } from "../services/media-rates.js";
 
 const listQuery = z.object({
   status: z.enum(LISTING_STATUSES).optional(),
@@ -56,7 +57,9 @@ export function vendorInventoryRoutes(cfg: Config) {
       Inventory.find(filter).sort({ updatedAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean<InventoryDoc[]>(),
       Inventory.countDocuments(filter),
     ]);
-    res.json({ data: { items: items.map(toOwnerView), total, page: q.page, pageSize: q.pageSize } });
+    // D45: tell the vendor which approved listings show "Price on request" until a media rate is approved.
+    const priced = await priceableIds(items);
+    res.json({ data: { items: items.map((i) => ({ ...toOwnerView(i), priceOnRequest: i.status === "approved" && !priced.has(i._id) })), total, page: q.page, pageSize: q.pageSize } });
   });
 
   r.post("/", requireVendorRole("owner", "manager"), validateBody(inventoryCreateInput), async (req, res) => {

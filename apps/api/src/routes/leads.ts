@@ -11,7 +11,7 @@ import { Client, User } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, type InventoryDoc } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { Quote } from "../models/booking.js";
-import { toPublic } from "../services/inventory.js";
+import { publicListings } from "../services/public-listing.js";
 import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 import { stageOfLeads } from "../services/campaign-stages.js";
 import { notify } from "../services/notifications.js";
@@ -115,7 +115,7 @@ export function leadRoutes() {
     const items = await Inventory.find({ _id: { $in: l.inventoryIds } }).lean<InventoryDoc[]>();
     // Live test 17 Dec (C3): a site inquiry takes its city from the sites, as in the list.
     const city = l.city ?? ([...new Set(items.map((i) => i.city as string).filter(Boolean))].join(", ") || null);
-    res.json({ data: { ...view(l, isAdmin), city, items: items.filter((i) => i.status === "approved").map(toPublic) } });
+    res.json({ data: { ...view(l, isAdmin), city, items: await publicListings(items.filter((i) => i.status === "approved")) } });
   });
   return r;
 }
@@ -150,10 +150,10 @@ export function shortlistRoutes() {
     const s = await Shortlist.findOne({ clientId }).lean();
     const ids = (s?.items ?? []).map((i) => i.inventoryId);
     const inv = await Inventory.find({ _id: { $in: ids } }).lean<InventoryDoc[]>();
+    const shown = await publicListings(inv.filter((x) => x.status === "approved"));
     return (s?.items ?? []).map((it) => {
-      const i = inv.find((x) => x._id === it.inventoryId);
       // Items that were suspended or withdrawn stay visible as unavailable instead of silently vanishing.
-      return { inventoryId: it.inventoryId, addedAt: it.addedAt, listing: i && i.status === "approved" ? toPublic(i) : null };
+      return { inventoryId: it.inventoryId, addedAt: it.addedAt, listing: shown.find((x) => x.inventoryId === it.inventoryId) ?? null };
     });
   };
   r.get("/", async (req, res) => res.json({ data: await load(req.user!.orgId!) }));

@@ -33,8 +33,8 @@ import { getSetting } from "./settings.js";
  * Module 08, rates of a media listing. A revised rate is a new version and a decided version is never edited, so the
  * history stays readable. The person who sets the prices can't approve them.
  */
-type Listing = Pick<InventoryDoc, "_id" | "title" | "category" | "city" | "locality" | "status" | "rate" | "pricingUnit" | "vendorId" | "cityId" | "rateValidUntil">;
-const LISTING_FIELDS = "title category city locality status rate pricingUnit vendorId cityId rateValidUntil";
+type Listing = Pick<InventoryDoc, "_id" | "title" | "category" | "city" | "locality" | "status" | "dataType" | "rate" | "pricingUnit" | "vendorId" | "cityId" | "rateValidUntil">;
+const LISTING_FIELDS = "title category city locality status dataType rate pricingUnit vendorId cityId rateValidUntil";
 type Version = NonNullable<Awaited<ReturnType<typeof loadRate>>>["versions"][number];
 const loadRate = (id: string) => MediaRate.findById(id).lean();
 type RateDoc = NonNullable<Awaited<ReturnType<typeof loadRate>>>;
@@ -49,7 +49,7 @@ const dated = (versions: Version[]) =>
 const expiringDays = async () => Number(await getSetting("rate.expiring_days"));
 
 /** Where a listing stands today, for the filters and counts. */
-function standing(l: Pick<Listing, "pricingUnit">, rate: RateDoc | undefined, today: string, soonDays: number) {
+function standing(l: Pick<Listing, "pricingUnit" | "status" | "dataType">, rate: RateDoc | undefined, today: string, soonDays: number) {
   const versions = dated(rate?.versions ?? []);
   const unit = l.pricingUnit as PricingUnit;
   const current = mediaRateOn(versions, today, unit);
@@ -63,6 +63,8 @@ function standing(l: Pick<Listing, "pricingUnit">, rate: RateDoc | undefined, to
     current: !!current,
     expiring,
     expired: !current && states.has("expired"),
+    // D45: on the marketplace as "Price on request" until a rate is in use.
+    needs_rate: !current && l.status === "approved" && l.dataType === "VERIFIED",
   };
   return { current, expiring, is };
 }
@@ -139,19 +141,35 @@ export async function mediaRateView(l: Listing, forVendor: boolean): Promise<Med
 export type UsableRate = { version: number; negotiated: number; clientRate: number; validUntil: string };
 /** The approved rate in use today for each listing; a listing without one is missing from the map. */
 export async function currentMediaRates(inventoryIds: string[]): Promise<Map<string, UsableRate>> {
-  const [listings, rates] = await Promise.all([
-    Inventory.find({ _id: { $in: inventoryIds } }).select("pricingUnit").lean(),
-    MediaRate.find({ _id: { $in: inventoryIds } }).lean(),
-  ]);
-  const unit = new Map(listings.map((l) => [l._id, l.pricingUnit as PricingUnit]));
-  const today = todayIST();
+  const listings = await Inventory.find({ _id: { $in: inventoryIds } }).select("pricingUnit").lean();
+  return usableRates(listings);
+}
+
+/** Same as `currentMediaRates` for listings already loaded (one query for the rates). */
+async function usableRates(listings: { _id: string; pricingUnit?: string | null }[]): Promise<Map<string, UsableRate>> {
   const out = new Map<string, UsableRate>();
+  if (!listings.length) return out;
+  const unit = new Map(listings.map((l) => [l._id, l.pricingUnit as PricingUnit]));
+  const rates = await MediaRate.find({ _id: { $in: [...unit.keys()] } }).lean();
+  const today = todayIST();
   for (const r of rates) {
     const on = unit.has(r._id) ? mediaRateOn(dated(r.versions), today, unit.get(r._id)!) : null;
     const v = on && r.versions.find((x) => x.version === on.version);
     if (v && v.negotiated != null && v.clientRate != null) out.set(r._id, { version: v.version, negotiated: v.negotiated, clientRate: v.clientRate, validUntil: v.validUntil });
   }
   return out;
+}
+
+/** D45: which of these listings can be quoted today (an approved rate is in use). The rest show "Price on request". */
+export async function priceableIds(listings: { _id: string; pricingUnit?: string | null }[]): Promise<Set<string>> {
+  return new Set((await usableRates(listings)).keys());
+}
+
+/** D45: every listing with a rate in use, for price filters (a listing on request has no price to compare). */
+export async function allPriceableIds(): Promise<string[]> {
+  const ids = (await MediaRate.distinct("_id", { "versions.status": "approved" })) as string[];
+  const listings = await Inventory.find({ _id: { $in: ids } }).select("pricingUnit").lean();
+  return [...(await priceableIds(listings))];
 }
 
 /**

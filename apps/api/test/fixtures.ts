@@ -67,8 +67,8 @@ export async function approvedMediaRate(id: string, clientRate = 50000, o: Recor
   });
 }
 
-/** Creates, photographs, submits and approves a listing with an approved media rate; returns its Inventory ID. */
-export async function liveListing(app: Express, vendorToken: string, adminToken: string, o: Record<string, unknown> = {}, price = 50000) {
+/** Creates, photographs, submits and approves a listing with an approved media rate (unless `withRate` is false); returns its Inventory ID. */
+export async function liveListing(app: Express, vendorToken: string, adminToken: string, o: Record<string, unknown> = {}, price = 50000, withRate = true) {
   const c = await request(app).post("/api/v1/vendors/me/inventory").set(bearer(vendorToken)).send(listingBody(o));
   expect(c.status, JSON.stringify(c.body)).toBe(201);
   const id = c.body.data.inventoryId as string;
@@ -77,7 +77,7 @@ export async function liveListing(app: Express, vendorToken: string, adminToken:
   expect((await request(app).post(`/api/v1/vendors/me/inventory/${id}/submit`).set(bearer(vendorToken))).status).toBe(200);
   const d = await request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(adminToken)).send({ decision: "approve", indicativePrice: price });
   expect(d.status, JSON.stringify(d.body)).toBe(200);
-  await approvedMediaRate(id, price);
+  if (withRate) await approvedMediaRate(id, price);
   return id;
 }
 

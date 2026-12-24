@@ -56,8 +56,11 @@ export const MEDIA_RATE_STATE_LABEL: Record<MediaRateState, string> = {
 };
 export const MEDIA_RATE_STATUSES = RATE_VERSION_STATUSES;
 
-/** List filter: where a listing stands today. `none` = no rate version yet. A listing can match more than one. */
-export const MEDIA_RATE_FILTERS = ["none", "negotiating", "pending_approval", "current", "expiring", "expired"] as const;
+/**
+ * List filter: where a listing stands today. `none` = no rate version yet. A listing can match more than one.
+ * `needs_rate` (D45, 24 Dec 2026): on the marketplace (approved) with no rate in use, so it shows "Price on request".
+ */
+export const MEDIA_RATE_FILTERS = ["none", "negotiating", "pending_approval", "current", "expiring", "expired", "needs_rate"] as const;
 export type MediaRateFilter = (typeof MEDIA_RATE_FILTERS)[number];
 
 type Dated = { version: number; status: RateVersionStatus; unit: PricingUnit; validFrom: string; validUntil: string };

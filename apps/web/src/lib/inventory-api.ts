@@ -74,6 +74,8 @@ export type Listing = {
   pricingUnit: PricingUnit;
   quantity: number;
   indicativePrice: number | null;
+  /** D45: approved but no media rate in use yet — the marketplace shows "Price on request" (vendor list only). */
+  priceOnRequest?: boolean;
   faces?: number | null;
   faceDirection?: string | null;
   trafficSide?: string | null;

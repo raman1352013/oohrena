@@ -43,7 +43,7 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 - [x] **P3B-6 Training records** (gate G7, Mandate 5.2 / 5.5) — Admin → Training, Vendor → Training: topics (`TRT-`) for vendors or employees; sessions (`TRR-`) for a vendor's team or an employee, given / planned → given, missed or cancelled (reason), attendance file; nothing deleted; Admin / Operations add, rename and switch topics off or on (reason) on the same screen — `training.test.ts`
 - [ ] **P3B-7 Emergency access** (new; Mandate 3.6) — reason, two-factor, time limit, ends by itself, reviewed afterwards
 - [ ] **P3B-8 Security incidents and Founder risk view** (new; FND-005, FND-003 / DIR-003 department figures)
-- [ ] **P3B-9 Photo age rule** (G-04) — the setting `photo.max_age_days` exists, nothing uses it yet
+- [ ] **P3B-9 Photo age rule** (G-04) — the setting `photo.max_age_days` exists, nothing uses it yet. Owner 24 Dec 2026: not now (after launch)
 
 **Final acceptance (P4)**
 
@@ -51,14 +51,14 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 - [x] **P4-2 UAT script** for the Orai team — `docs/P4_UAT_SCRIPT.md`: the 88 Mandate cases as steps on OOHRENA's screens, four sessions, result / defect columns and sign-off
 - [x] **P4-3 Security review** — findings, fixes, retest — `docs/P4_SECURITY_REVIEW.md`: no critical / high; CSV formula injection, web CSP `unsafe-eval`, `partnerId` validation and nested log redaction fixed (`security-review.test.ts`); 2FA switch on production stays a hosting step
 - [x] **P4-4 Acceptance register** 1–16 and gates G1–G10, left blank for management — `docs/P4_ACCEPTANCE_REGISTER.md` (also the Mandate's 19-feature register and the Go decision)
-- [ ] **P4-5 Load test** (new; UAT-LP-01…04) — tool and measured results; thresholds wait for D36
+- [x] **P4-5 Load test** (new; UAT-LP-01…04) — `apps/api/scripts/load-test.mjs`, `docs/P4_LOAD_TEST.md` (24 Dec 2026); official thresholds wait for D36
 - [x] **P4-6 Deliverables** (new; Mandate Part 16, 29 documents) — index `docs/deliverables/README.md`: 28 of 29 submitted (architecture, authority / RBAC, schema + ERD, IDs, API catalogue, workflows — the generated ones from `npm run docs:gen -w @oohrena/api` — scope freeze, screens, deploy / rollback, risks, ownership register, roadmap, handover, Admin / Employee / Vendor manuals); #18 load-test report waits for P4-5. UAT fill-in sheet `docs/uat/OOHRENA_UAT_SHEET.xlsx`
 
 **Wait for the owner**
 
-- [ ] **Advance before booking** — D15
-- [ ] **Cancellation stages** — D16 (names of the six stages)
-- [ ] **Monitoring switched on by itself** — C-04 (triggers and the ₹ threshold)
+- [ ] **Advance before booking** — D15 (owner 24 Dec 2026: after launch)
+- [ ] **Cancellation stages** — D16 decided 24 Dec 2026 (six stages, % pending CA, days-based fee until then) — to build
+- [x] **Monitoring switched on by itself** — C-04 decided 24 Dec 2026: stays manual (Admin with a reason), nothing to build
 - [ ] **Production finance switch** — D17
 - [ ] **D33–D36** — area-level access, changing permissions on screen, a limited Admin, load thresholds
 - [ ] Confirm D19–D31 (D29 consent text before live use)

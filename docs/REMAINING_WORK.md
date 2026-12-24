@@ -169,7 +169,10 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] G-L8 Listing photos go up one per request, each saved and shown as it lands: ten phone photos in one request could outlast the web host's 120 s and lose them all (`photo-upload.test.ts`)
 - [ ] G-L9 Check on the live site that a photo of 5–8 MB gets through the website's `/api` (the host's limit for this isn't documented)
 - [ ] G-L7 `TRUST_PROXY` on the live site: run `npm run smoke` after the next deploy; if "API sees the visitor's own address" fails, correct the number in both Blueprints
-- [ ] Owner: D42 separate production, D36 official load numbers, the mailbox behind `privacy@oohrena.com`; hosting per `docs/PRODUCTION_SETUP.md` §4
+- [x] D42 decided 24 Dec 2026: a separate production
+- [x] G-L10 The documented database role listed 44 of the app's 81 collections, and the API could not start with it. It is now made from the models (`npm run -s db:role -w @oohrena/api`), the rehearsal and CI run as that user, and production refuses a role that lacks a collection (`db-role.test.ts`)
+- [x] G-L11 Files and backups in Cloudflare R2: the app sent an encryption header that R2 lists as not implemented, and the SDK a checksum trailer for backups; neither is sent any more (R2 encrypts by itself). The rehearsal keeps all files and the backup in a pretend R2 that refuses both (`bucket-storage.test.ts`, `scripts/fake-r2.mjs`)
+- [ ] Owner: open the accounts for production (`docs/PRODUCTION_SETUP.md` §4), D36 official load numbers, the mailbox behind `privacy@oohrena.com`; hosting per `docs/PRODUCTION_SETUP.md` §4
 
 ---
 
@@ -256,7 +259,7 @@ Doc §Module 9. Reuse `apps/api/src/lib/pdf.ts` (`renderPdf`) and the CSV patter
 - [x] **E.3 Staging environment** separate from production (own DB, own secrets, same config), seeded with test accounts and a dataset that exercises all 14 acceptance tests (`npm run seed:staging -w @oohrena/api`; refuses to run against production). The demo chain is created through the real API (`scripts/demo-flow.ts`, shared with `seed:demo`), so records always match the models; re-runs skip it.
 - [x] **E.4 Backups & restore (T-14).** Scripted `mongodump` & `mongorestore` runner (`apps/api/scripts/backup-restore.ts`) recording system events on backup and restore.
 - [x] **E.5 Monitoring**: health check on `/api/v1/system/health`, error logging to `system_events`, structured Pino logging with request IDs.
-- [x] **E.6 Apply the DB role** `apps/api/scripts/mongo-app-role.js` (audit_logs insert/find only) — updated to include all 38 application collections.
+- [x] **E.6 The DB role** `apps/api/scripts/db-role.ts` (audit_logs insert/find only) — made from the models, so it is always complete (24 Dec 2026).
 
 ## F. Handover deliverables (MVP doc §6) — produce these files
 

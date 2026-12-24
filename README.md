@@ -62,7 +62,7 @@ If the in-memory MongoDB hangs on your machine, run the API tests against your o
   `Authorization: Bearer <token>` for non-browser clients (send `X-Auth-Mode: token` on login to receive one).
 - Every endpoint checks role **and** ownership on the server. Foreign IDs return 404, wrong role 403.
 - IDs are server-generated and immutable: `USR-000001`, `VND-000001`, `LD-2026-000001`, `QT-2026-000001-V1`, ...
-- Critical actions write to `audit_logs` (append-only; see `apps/api/scripts/mongo-app-role.js` for the DB-level lock).
+- Critical actions write to `audit_logs` (append-only; `npm run -s db:role -w @oohrena/api` prints the database role that locks it).
 
 ## Module status
 

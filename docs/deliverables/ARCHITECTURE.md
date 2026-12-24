@@ -51,7 +51,7 @@ flowchart LR
 |---|---|---|
 | Local | `npm run dev:api:memory` + `npm run dev:web` | In-memory database with demo data; seeded test accounts |
 | Testing (live today) | Render `oohrena-api` + Vercel `oohrena-kappa` + Atlas | The team's testing site (D40); test data stays |
-| Production | To be created (D42) — `docs/PRODUCTION_SETUP.md` | Real clients; own database, buckets, keys and domain |
+| Production | Being created (D42, decided 24 Dec 2026) — `docs/PRODUCTION_SETUP.md` | Real clients; own database, buckets, keys and domain |
 
 ## 4. Geography master (#5)
 

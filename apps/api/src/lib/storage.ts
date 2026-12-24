@@ -35,6 +35,9 @@ function getS3Client(cfg: Config): S3Client {
   if (!s3Client) {
     s3Client = new S3Client({
       region: cfg.S3_REGION || "auto",
+      // Plain requests only. The SDK would add its own checksums (for a stream as a trailer), which not every store takes.
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       ...(cfg.S3_ENDPOINT ? { endpoint: cfg.S3_ENDPOINT } : {}),
       ...(cfg.S3_ACCESS_KEY_ID && cfg.S3_SECRET_ACCESS_KEY
         ? {
@@ -49,21 +52,28 @@ function getS3Client(cfg: Config): S3Client {
   return s3Client;
 }
 
+/**
+ * AWS is asked to encrypt every object. Any other store (S3_ENDPOINT is set) gets no such header: Cloudflare R2 encrypts
+ * everything by itself with AES-256 and lists the header as not implemented.
+ */
+const askToEncrypt = (cfg: Config) => (cfg.S3_ENDPOINT ? {} : { ServerSideEncryption: "AES256" as const });
+
 /** Uploads a file from disk to a private bucket and checks that it arrived whole (used for database backups). */
 export async function putPrivateObject(cfg: Config, bucket: string, key: string, file: string, bytes: number) {
   const s3 = getS3Client(cfg);
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: createReadStream(file), ContentLength: bytes, ContentType: "application/octet-stream", ServerSideEncryption: "AES256" }));
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: createReadStream(file), ContentLength: bytes, ContentType: "application/octet-stream", ...askToEncrypt(cfg) }));
   const head = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
   if (head.ContentLength !== bytes) throw new Error(`Upload is incomplete (${head.ContentLength ?? 0} of ${bytes} bytes)`);
 }
 
 /** GridFS bucket in the app database: uploads survive redeploys without a separate storage account. */
-const gridfs = () => new mongoose.mongo.GridFSBucket(mongoose.connection.db!, { bucketName: "uploads" });
+export const UPLOADS_BUCKET = "uploads";
+const gridfs = () => new mongoose.mongo.GridFSBucket(mongoose.connection.db!, { bucketName: UPLOADS_BUCKET });
 
 async function writeBytes(cfg: Config, where: FileStorage, key: string, data: Buffer, mime: string) {
   if (where === "s3") {
     await getS3Client(cfg).send(
-      new PutObjectCommand({ Bucket: cfg.S3_BUCKET, Key: key, Body: data, ContentType: mime, ServerSideEncryption: "AES256" }),
+      new PutObjectCommand({ Bucket: cfg.S3_BUCKET, Key: key, Body: data, ContentType: mime, ...askToEncrypt(cfg) }),
     );
   } else if (where === "mongo") {
     await new Promise<void>((resolve, reject) => {

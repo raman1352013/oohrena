@@ -2,9 +2,9 @@
 
 Banaya: 22 Dec 2026, update 24 Dec 2026. Live code: jo GitHub `main` par hai (Render API + Vercel web khud deploy karte hain; health page par `commit` dekho).
 
-**Status 24 Dec 2026 (`npm run smoke`, signed out):** health ok, API = `main`, saare public pages khulte hain, bina login private API 401, CORS sahi. Rukawat: (1) **D42** — asli clients ke liye alag production (owner ka faisla; testing set-up par 4 test listings public hain, test Admin logins chalte hain aur purani photos toot gayi hain, D40 ke hisaab se wahan saaf-safai nahi). **Haan ho to seedha [`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md) §4 kholo aur upar se neeche karo**, phir yahan §4–§6; (2) ~~D41~~ decided 24 Dec: sirf 5% fee (built); (3) hosting: SMTP email, file + backup bucket (§1); (4) staff logins 2 Admin + 2 Finance (§2); (5) launch city readiness + 15–25 asli sites approved media rate ke saath (§4–5). Code mein koi launch-blocker baaki nahi.
+**Status 24 Dec 2026 (`npm run smoke`, signed out):** health ok, API = `main`, saare public pages khulte hain, bina login private API 401, CORS sahi. Rukawat: (1) ~~D42~~ **decided 24 Dec: alag production banega** (testing set-up par test listings aur test Admin logins hain, isliye wahan asli client nahi). **[`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md) §4 kholo aur upar se neeche karo**, phir yahan §4–§6; (2) ~~D41~~ decided 24 Dec: sirf 5% fee (built); (3) hosting: SMTP email, file + backup bucket (§1); (4) staff logins 2 Admin + 2 Finance (§2); (5) launch city readiness + 15–25 asli sites approved media rate ke saath (§4–5). Code mein koi launch-blocker baaki nahi.
 
-**Rehearsal 24 Dec 2026 (raat, `npm run rehearse`):** asli build, `NODE_ENV=production`, bilkul khaali database, koi demo data nahi — pehla Admin, email se staff, client / vendor sign-up, KYC, city kholna, aur poori campaign: 82 / 82 pass. Isme ek chhupa blocker mila aur theek hua: mail server jawab na de to client ki inquiry 90 second aur listing / KYC approve 30 second atakta tha; ab aadha second, mail background mein jaati hai.
+**Rehearsal 24 Dec 2026 (raat, `npm run rehearse`):** asli build, `NODE_ENV=production`, bilkul khaali database, koi demo data nahi — pehla Admin, email se staff, client / vendor sign-up, KYC, city kholna, aur poori campaign: 89 / 89 pass (kam-adhikar wala database user, R2 jaisa bucket). Isme ek chhupa blocker mila aur theek hua: mail server jawab na de to client ki inquiry 90 second aur listing / KYC approve 30 second atakta tha; ab aadha second, mail background mein jaati hai.
 Live web: `https://oohrena-kappa.vercel.app` · API health: `https://oohrena-api.onrender.com/api/v1/system/health`
 
 **Launch ka matlab:** pilot launch. Sirf woh sites public hongi jo poori tarah verify ho chuki hain; baaki roz batch mein aati rahengi. Client ka kaam (inquiry → quote → booking → proof → invoice → payment) system mein hoga; payment offline (bank / UPI) aur Finance record karega.
@@ -210,7 +210,7 @@ Client ke saath saare commitments system ke hisaab se: koi reach / footfall ka n
 
 | | Kya | Launch rokta hai? |
 |---|---|---|
-| D42 | Asli clients ke liye alag production ya testing site par hi? Suggest: **alag production** (`PRODUCTION_SETUP.md` §4) | **Haan** — aaj |
+| D42 | Asli clients kahan — **decided 24 Dec 2026: alag production** (`PRODUCTION_SETUP.md` §4) | Setup baaki |
 | — | Privacy page par `privacy@oohrena.com` likha hai: yeh mailbox banao, ya jo asli mailbox ho woh batao | **Haan** — client ki mail kahin nahi jayegi |
 | D41 | Client ko kaunsa pricing dikhe — **decided 24 Dec 2026: sirf 5% platform fee** (client = vendor ka tay rate + 5% fee) | Built |
 | D47 | Printing / installation charges bhi bina margin (D41 jaisa)? — **decided 24 Dec 2026: nahi, jaisa hai waisa** (service lines par margin rahega; D41 sirf media ke liye) | Decided |

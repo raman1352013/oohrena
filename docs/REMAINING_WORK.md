@@ -161,7 +161,8 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] G-L2 `npm run smoke` — launch-morning checks without a login (`apps/api/scripts/smoke-live.mjs`, runbook §6)
 - [x] P4-5 load test — `apps/api/scripts/load-test.mjs`, `docs/P4_LOAD_TEST.md` (local run passes D36's suggested marks)
 - [x] D41 price model decided 24 Dec 2026 and built (`feat/d41-fee-only-pricing`): client rate = negotiated rate, only the 5 % platform fee
-- [ ] Owner: D42 separate production, D47 printing / installation at cost, D36 official load numbers; hosting per runbook §1
+- [x] D47 decided 24 Dec 2026: printing / installation keep their margin as now (D41 is media only) — no code change
+- [ ] Owner: D42 separate production, D36 official load numbers; hosting per runbook §1
 
 ---
 

@@ -62,7 +62,7 @@ Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availabilit
 | Production finance switch | D17: what it blocks | ½ day |
 | Monitoring started automatically | C-04: triggers and ₹ threshold | ½ day |
 | ~~Price model shown to clients~~ | **D41 decided and built 24 Dec 2026:** client rate = negotiated, only the 5 % fee | — |
-| Printing / installation charges | D47: at cost like media (suggested) or with a margin | ½ day |
+| ~~Printing / installation charges~~ | **D47 decided 24 Dec 2026:** keep as now (service lines keep their margin; D41 is media only) | — |
 | Smaller P1 / P2 leftovers | What a coin is worth; pending-coin release; partner payout bank + withdraw; input GST (vendors have no GSTIN); helper text for Work Orders / All Clear / Site Ownership / Partner; mandatory KYC document list (F12) | per item |
 | Confirm defaults | D9–D12, D19–D39 run on a suggested default; D29 consent text before real CRM use | — |
 

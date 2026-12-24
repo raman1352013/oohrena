@@ -2,6 +2,7 @@ import type { ClientSession } from "mongoose";
 import {
   DEFAULT_SYSTEM_SETTINGS,
   SETTING_MINIMUMS,
+  SETTING_SCHEMAS,
   atLeastMinimum,
   isSensitiveSetting,
   type SystemSettingItem,
@@ -129,6 +130,15 @@ export async function proposeOrUpdateSetting(
   const min = SETTING_MINIMUMS[key as SystemSettingKey];
   if (min !== undefined && !(typeof value === "number" && Number.isInteger(value) && value >= min)) {
     throw badRequest(`The approved minimum is ${min}`, { fieldErrors: { value: [`Enter ${min} or more`] } });
+  }
+  const shape = SETTING_SCHEMAS[key as SystemSettingKey];
+  if (shape) {
+    const parsed = shape.safeParse(value);
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => (i.path.length ? `${i.path.join(".")}: ${i.message}` : i.message));
+      throw badRequest(`Invalid value for ${key}`, { fieldErrors: { value: issues } });
+    }
+    value = parsed.data;
   }
 
   let setting = await SystemSetting.findById(key).session(session ?? null);

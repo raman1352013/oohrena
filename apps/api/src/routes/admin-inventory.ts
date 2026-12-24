@@ -14,7 +14,7 @@ import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from ".
 import { toOwnerView, writeHistory } from "../services/inventory.js";
 import { getPermitView, listPermits } from "../services/permit.js";
 import { fieldCheckSiteGps, getSiteGpsView, siteGpsViews } from "../services/site-gps.js";
-import { decideListing, roundTo100 } from "../services/listing-decision.js";
+import { decideListing } from "../services/listing-decision.js";
 import { getSetting } from "../services/settings.js";
 import { allOf, byListing, cityScopeOf, duplicateScope, listingScope } from "../services/city-scope.js";
 

@@ -38,7 +38,7 @@ Defined and validated in `apps/api/src/config.ts`. With `NODE_ENV=production` or
 | `LOGIN_MAX_FAILURES` / `LOGIN_LOCK_MINUTES` | `5` / `15` |
 | `RATE_LIMIT_PER_MINUTE` / `AUTH_RATE_LIMIT_PER_MINUTE` | `300` / `10` |
 | `HOLD_HOURS` | `48` |
-| `DEFAULT_MARGIN_PCT` | business decision (default `20`) |
+| `DEFAULT_MARGIN_PCT` | not used since D41 (24 Dec 2026: only the 5 % platform fee); leave unset |
 | `SEED_PASSWORD` | **do not set in production** |
 
 Web build variable: `VITE_API_URL=https://api.oohrena.com` (set at **build** time).

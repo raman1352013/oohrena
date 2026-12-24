@@ -54,7 +54,11 @@ export async function captureGps(app: Express, vendorToken: string, id: string, 
   return g.body.data;
 }
 
-/** Module 08: an approved media rate in use today (the approval flow itself is in media-rates.test.ts). Quotes need one. */
+/**
+ * Module 08: an approved media rate in use today (the approval flow itself is in media-rates.test.ts). Quotes need one.
+ * Written straight to the database, so the default client rate above the negotiated rate is a rate priced before D41
+ * (still used as stored until re-priced); since D41 the price step sets client rate = negotiated.
+ */
 export async function approvedMediaRate(id: string, clientRate = 50000, o: Record<string, unknown> = {}) {
   const l = (await Inventory.findById(id).lean())!;
   const at = new Date();

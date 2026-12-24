@@ -17,7 +17,6 @@ import { scheduleAfterApproval } from "./reverification.js";
 
 export type ListingDecision = "approve" | "reject" | "suspend" | "reinstate" | "correction";
 const NEXT: Record<ListingDecision, ListingStatus> = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "approved", correction: "correction_requested" };
-export const roundTo100 = (n: number) => Math.round(n / 100) * 100;
 
 /**
  * Admin decision on a listing (moved here from routes/admin-inventory.ts so the V1.13 verifier console uses the

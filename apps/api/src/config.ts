@@ -45,8 +45,7 @@ const Env = z.object({
   DATA_ENCRYPTION_KEY: z.string().optional(),
   /** Private directory for uploaded files (never served statically). */
   UPLOAD_DIR: z.string().default("./uploads"),
-  /** Default platform margin used to suggest the client-facing indicative price on approval. */
-  /** Not used since D41 (owner, 24 Dec 2026: no OOHRENA margin on media, only the platform fee); kept so old env files still load. */
+  /** Was the platform margin added to the vendor rate on approval. Not used since D41 (owner, 24 Dec 2026: no OOHRENA margin on media, only the platform fee); kept so old env files still load. */
   DEFAULT_MARGIN_PCT: z.coerce.number().min(0).max(200).default(20),
   /** Temporary hold length before automatic expiry (MVP default 48 h). */
   HOLD_HOURS: z.coerce.number().positive().max(24 * 30).default(48),

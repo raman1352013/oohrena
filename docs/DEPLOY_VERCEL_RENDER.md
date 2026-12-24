@@ -47,7 +47,7 @@ Render asks for every `sync: false` value:
 Already set by `render.yaml`: `NODE_VERSION=22`, `NODE_ENV=production`, `TRUST_PROXY=2`,
 `MONGOMS_DISABLE_POSTINSTALL=1`, `REQUIRE_2FA_PRIVILEGED=false`.
 Optional: `REDIS_URL` (only when running 2+ instances), `LOG_LEVEL`, `RATE_LIMIT_PER_MINUTE`,
-`AUTH_RATE_LIMIT_PER_MINUTE`, `SESSION_TTL_HOURS`, `HOLD_HOURS`, `DEFAULT_MARGIN_PCT`, `PARTNER_COMMISSION_PCT`.
+`AUTH_RATE_LIMIT_PER_MINUTE`, `SESSION_TTL_HOURS`, `HOLD_HOURS`, `PARTNER_COMMISSION_PCT` (`DEFAULT_MARGIN_PCT` is not used since D41).
 **Never** set `SEED_PASSWORD` on production.
 
 Check: `https://oohrena-api.onrender.com/api/v1/system/health` → `{"data":{"status":"ok","db":"up",…}}`.

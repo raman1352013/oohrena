@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cancellationStageFeesInput, type CancellationStageFees } from "./cancellation";
+import { companyDetailsInput, type CompanyDetails } from "./company";
 
 /**
  * Blueprint defaults for all platform thresholds and weights.
@@ -70,6 +71,10 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "cancellation.stage_fee_pct": {
     quote_approved: null, advance_paid: null, creative_approved: null, printing_started: null, installed: null, campaign_live: null,
   } as CancellationStageFees,
+
+  // OOHRENA's own name, GSTIN, address and bank account on tax invoices (company.ts). null = not entered yet: production
+  // issues no invoice, and elsewhere an invoice says it is a test. A change needs a second Admin.
+  "company.details": null as CompanyDetails | null,
 
   // Finance & Scoring
   "bank.payout_hold_h": 48,
@@ -142,11 +147,13 @@ export const SENSITIVE_SETTING_KEYS: SystemSettingKey[] = [
   "score.weights",
   "marketplace.city_gating",
   "cancellation.stage_fee_pct",
+  "company.details",
 ];
 
 /** Settings whose value has a fixed shape; anything else is refused with 400. */
 export const SETTING_SCHEMAS: Partial<Record<SystemSettingKey, z.ZodType>> = {
   "cancellation.stage_fee_pct": cancellationStageFeesInput,
+  "company.details": companyDetailsInput,
 };
 
 /** Every referral.* key changes what people earn, so all of them need a second admin. */

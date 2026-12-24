@@ -8,6 +8,8 @@ const invoiceSchema = new Schema(
     bookingId: { type: String, required: true, unique: true },
     clientId: { type: String, default: null, index: true },
     billTo: { companyName: String, gstin: String, address: Schema.Types.Mixed },
+    /** OOHRENA's details as approved on the day (setting company.details); a later change never alters an issued invoice. null = a test. */
+    supplier: { type: Schema.Types.Mixed, default: null },
     lines: { type: [{ description: String, inventoryId: String, amount: Number, _id: false }], default: [] },
     subtotal: { type: Number, required: true },
     serviceFee: { type: Number, required: true },
@@ -101,6 +103,8 @@ const creditNoteSchema = new Schema(
     invoiceId: { type: String, required: true, index: true },
     bookingId: { type: String, required: true, index: true },
     clientId: { type: String, default: null, index: true },
+    /** The same supplier as on the invoice it corrects. */
+    supplier: { type: Schema.Types.Mixed, default: null },
     originalAmount: { type: Number, required: true },
     cancellationFee: { type: Number, required: true },
     refundAmount: { type: Number, required: true },

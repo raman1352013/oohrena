@@ -47,6 +47,11 @@ export const INDIAN_STATES = [
 export type StateCode = (typeof INDIAN_STATES)[number]["code"];
 export const STATE_CODES = INDIAN_STATES.map((s) => s.code) as [StateCode, ...StateCode[]];
 export const stateName = (code: StateCode): string => INDIAN_STATES.find((s) => s.code === code)?.name ?? code;
+/** The state a stored text means, by name or code ("Uttar Pradesh", "up"); null when it is neither. */
+export function stateCodeOf(text: string | null | undefined): StateCode | null {
+  const t = (text ?? "").trim().toLowerCase();
+  return INDIAN_STATES.find((s) => s.code.toLowerCase() === t || s.name.toLowerCase() === t)?.code ?? null;
+}
 
 export const stateCode = z.enum(STATE_CODES, { error: "Choose a state" });
 export const PIN_RE = /^[1-9][0-9]{5}$/;

@@ -4,7 +4,8 @@ const systemSettingSchema = new Schema(
   {
     _id: { type: String, required: true }, // Setting key is the _id
     key: { type: String, required: true, unique: true },
-    value: { type: Schema.Types.Mixed, required: true },
+    /** null = nothing entered yet (company.details). */
+    value: { type: Schema.Types.Mixed, default: null },
     version: { type: Number, default: 1 },
     effectiveFrom: { type: Date, default: Date.now },
     changedBy: { type: String, required: true },

@@ -1,8 +1,8 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
 import {
-  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, fromDay, payableFor, toDay, todayIST,
-  type PaymentDirection, type PayableStatus, type Reconciliation,
+  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, fromDay, payableFor, placeOfSupplyLabel, splitGst, stateName, toDay, todayIST,
+  type CompanyDetails, type PaymentDirection, type PayableStatus, type Reconciliation,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
@@ -17,6 +17,7 @@ import { Invoice, Payment, PaymentHistory, VendorPayable } from "../models/finan
 import { Client, User, Vendor } from "../models/foundation.js";
 import { VendorBank } from "../models/vendor-kyc.js";
 import { notify } from "./notifications.js";
+import { getSetting } from "./settings.js";
 
 type BookingDoc = { _id: string; clientId?: string | null; status: string; items: { inventoryId: string; title: string; vendorId: string; lineTotal: number; vendorCost: number; from: Date; to: Date }[]; services?: { cost: number }[]; subtotal: number; serviceFee: number; gst: number; total: number; end: Date; cancellation?: { fee: number; feePct: number; refundable: number; rule: string } | null };
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -29,22 +30,16 @@ async function loadBooking(id: string) {
 }
 
 /* ---------- Invoices ---------- */
-export async function createInvoice(req: Request, bookingId: string, advancePct: number, dueDate?: string) {
+export async function createInvoice(cfg: Pick<Config, "NODE_ENV">, req: Request, bookingId: string, advancePct: number, dueDate?: string) {
   const b = await loadBooking(bookingId);
   if (!["confirmed", "live", "completed", "closed"].includes(b.status)) throw new AppError(409, "CONFLICT", `Invoices are raised for confirmed bookings (this one is ${b.status})`);
   if (await Invoice.exists({ bookingId })) throw new AppError(409, "CONFLICT", "This booking already has an invoice");
+  const supplier = await getSetting("company.details");
+  if (!supplier && cfg.NODE_ENV === "production") {
+    throw new AppError(409, "COMPANY_DETAILS_MISSING", "An invoice needs the company's GSTIN and bank account. An Admin enters them in Admin → System → Company details; a second Admin approves.");
+  }
   const client = b.clientId ? await Client.findById(b.clientId).lean() : null;
-  const clientGstin = client?.gstin?.trim().toUpperCase();
-  const clientState = client?.billingAddress?.state?.trim().toLowerCase();
-  // Default platform state is Maharashtra (27). Inter-state if client GSTIN doesn't start with '27',
-  // or billing address state is outside Maharashtra when GSTIN is unregistered.
-  const isInterState = clientGstin ? !clientGstin.startsWith("27") : (clientState ? clientState !== "maharashtra" : false);
-  const placeOfSupply = client?.billingAddress?.state || (clientGstin ? `State ${clientGstin.slice(0, 2)}` : "Maharashtra");
-
-  const igst = isInterState ? b.gst : 0;
-  const gstHalf = isInterState ? 0 : Math.round(b.gst / 2);
-  const cgst = gstHalf;
-  const sgst = isInterState ? 0 : b.gst - gstHalf;
+  const { place, isInterState, cgst, sgst, igst } = splitGst(b.gst, supplier?.address.stateCode ?? null, { gstin: client?.gstin, state: client?.billingAddress?.state });
 
   const due = dueDate ?? fromDay(toDay(todayIST()) + INVOICE_DUE_DAYS * 86_400_000);
   if (toDay(due) < toDay(todayIST())) throw badRequest("Due date can't be in the past");
@@ -52,16 +47,17 @@ export async function createInvoice(req: Request, bookingId: string, advancePct:
   const inv = await Invoice.create({
     _id: id, bookingId, clientId: b.clientId ?? null,
     billTo: { companyName: client?.companyName ?? null, gstin: client?.gstin ?? null, address: client?.billingAddress ?? null },
+    supplier,
     lines: [...b.items.map((i) => ({ description: `${i.title} (${fromDay(i.from.getTime())} – ${fromDay(i.to.getTime())})`, inventoryId: i.inventoryId, amount: i.lineTotal })), { description: "Platform / service fee", inventoryId: null, amount: b.serviceFee }],
     subtotal: b.subtotal, serviceFee: b.serviceFee,
     cgst, sgst, igst, gst: b.gst,
     sacCode: "998361",
-    placeOfSupply,
+    placeOfSupply: place ? placeOfSupplyLabel(place) : null,
     isInterState,
     total: b.total,
     advancePct, advanceAmount: Math.round((b.total * advancePct) / 100), dueDate: new Date(toDay(due)), issuedBy: req.user!.userId,
   });
-  await audit(req, { action: "invoice.issue", entity: "invoice", entityId: id, after: { bookingId, total: b.total, advancePct, isInterState, igst, cgst, sgst } });
+  await audit(req, { action: "invoice.issue", entity: "invoice", entityId: id, after: { bookingId, total: b.total, advancePct, supplierGstin: supplier?.gstin ?? null, isInterState, igst, cgst, sgst } });
   return inv.toObject();
 }
 
@@ -305,7 +301,19 @@ export function reconciliationCsv(r: Reconciliation) {
   return rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
+/** Who issued it. Without approved company details the document says that it is only a test and names no bank account. */
+function supplierRows(s: CompanyDetails | null | undefined): [string, string][] {
+  if (!s) return [["Supplier", "Company details not entered: this is a test, not a tax document"]];
+  const a = s.address;
+  return [
+    ["Supplier", s.legalName],
+    ["Supplier GSTIN", s.gstin],
+    ["Supplier Address", [a.line1, a.line2, a.city, stateName(a.stateCode), a.pin].filter(Boolean).join(", ")],
+  ];
+}
+
 export async function renderInvoicePdf(inv: any): Promise<Buffer> {
+  const supplier = inv.supplier as CompanyDetails | null | undefined;
   const gstinRow: [string, string | number][] = inv.billTo?.gstin ? [["GSTIN", inv.billTo.gstin]] : [];
   const addressRow: [string, string | number][] = inv.billTo?.address
     ? [["Billing Address", [inv.billTo.address.line1, inv.billTo.address.city, inv.billTo.address.state, inv.billTo.address.pin].filter(Boolean).join(", ")]]
@@ -325,9 +333,8 @@ export async function renderInvoicePdf(inv: any): Promise<Buffer> {
         ["Invoice Date", fromDay(new Date(inv.issuedAt).getTime())],
         ["Due Date", fromDay(new Date(inv.dueDate).getTime())],
         ["Booking Reference", inv.bookingId],
-        ["Place of Supply", inv.placeOfSupply || "Maharashtra (27)"],
-        ["Supplier", "OOHRENA Advertising Platform Private Limited"],
-        ["Supplier GSTIN", "27AAFCO0000A1Z5"],
+        ...(inv.placeOfSupply ? ([["Place of Supply", inv.placeOfSupply]] as [string, string][]) : []),
+        ...supplierRows(supplier),
       ],
     },
     { kind: "heading", text: "Recipient Details (Bill To)" },
@@ -359,11 +366,13 @@ export async function renderInvoicePdf(inv: any): Promise<Buffer> {
     },
     {
       kind: "text",
-      text: "Payment Terms: Please pay the advance amount by the due date via NEFT/RTGS to OOHRENA Platform Private Limited, HDFC Bank, A/C: 50200012345678, IFSC: HDFC0000123. Quote invoice number as payment reference.",
+      text: supplier
+        ? `Payment Terms: Please pay the advance amount by the due date via NEFT / RTGS / IMPS to ${supplier.bank.accountName}, ${supplier.bank.bankName}, A/C: ${supplier.bank.accountNo}, IFSC: ${supplier.bank.ifsc}. Quote invoice number as payment reference.`
+        : "TEST DOCUMENT. Do not pay anything on it: the company's GSTIN and bank account are not entered yet.",
     },
   ];
 
-  return renderPdf(`TAX INVOICE — ${inv._id}`, `Status: ${inv.status.toUpperCase()} · Booking ${inv.bookingId}`, blocks);
+  return renderPdf(`${supplier ? "TAX INVOICE" : "TEST INVOICE"} — ${inv._id}`, `Status: ${inv.status.toUpperCase()} · Booking ${inv.bookingId}`, blocks);
 }
 
 export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
@@ -375,8 +384,7 @@ export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
         ["Date of Issue", fromDay(new Date(cn.issuedAt).getTime())],
         ["Against Tax Invoice", cn.invoiceId],
         ["Booking Reference", cn.bookingId],
-        ["Supplier", "OOHRENA Advertising Platform Private Limited"],
-        ["Supplier GSTIN", "27AAFCO0000A1Z5"],
+        ...supplierRows(cn.supplier),
       ],
     },
     { kind: "heading", text: "Credit Note Particulars" },
@@ -396,5 +404,5 @@ export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
     },
   ];
 
-  return renderPdf(`CREDIT NOTE — ${cn._id}`, `Linked to Invoice ${cn.invoiceId}`, blocks);
+  return renderPdf(`${cn.supplier ? "CREDIT NOTE" : "TEST CREDIT NOTE"} — ${cn._id}`, `Linked to Invoice ${cn.invoiceId}`, blocks);
 }

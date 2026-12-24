@@ -158,6 +158,7 @@ export function dealRoutes() {
               invoiceId: inv._id,
               bookingId: b._id,
               clientId: b.clientId ?? null,
+              supplier: inv.supplier ?? null,
               originalAmount: inv.total,
               cancellationFee: c.fee,
               refundAmount: c.refundable,

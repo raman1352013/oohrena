@@ -17,9 +17,18 @@ const pctOf = (v: number | null | undefined) =>
   v === null || v === undefined ? <Pill tone="hold">Pending CA</Pill> : `${v}%`;
 
 /** D16: the fee % of each cancellation stage. Blank = pending CA; a change waits for a second Admin. */
-export function CancellationStagesCard({ item }: { item: SystemSettingItem }) {
+export function CancellationStagesCard({
+  item,
+  onApprove,
+  onRefuse,
+}: {
+  item: SystemSettingItem;
+  onApprove: () => void;
+  onRefuse: () => void;
+}) {
   const update = useUpdateSetting();
   const fees = item.value as CancellationStageFees;
+  const proposed = item.pendingValue as CancellationStageFees | null | undefined;
   const [draft, setDraft] = useState<Record<CancellationStage, string>>();
   const [err, setErr] = useState<Partial<Record<CancellationStage, string>>>({});
 
@@ -66,7 +75,17 @@ export function CancellationStagesCard({ item }: { item: SystemSettingItem }) {
       title="Cancellation stages"
       right={
         <div className="flex items-center gap-2">
-          {item.status === "pending_approval" && <Pill tone="hold">Pending Approval</Pill>}
+          {proposed && (
+            <>
+              <Pill tone="hold">Pending Approval</Pill>
+              <Btn needs="settings.approve" size="sm" variant="secondary" onClick={onRefuse}>
+                Refuse
+              </Btn>
+              <Btn needs="settings.approve" size="sm" onClick={onApprove}>
+                Approve
+              </Btn>
+            </>
+          )}
           {!draft && (
             <Btn needs="settings.manage" size="sm" variant="secondary" onClick={startEdit}>
               Edit
@@ -103,7 +122,19 @@ export function CancellationStagesCard({ item }: { item: SystemSettingItem }) {
       ) : (
         <div className="divide-y divide-line">
           {CANCELLATION_STAGES.map((s) => (
-            <Row key={s} k={CANCELLATION_STAGE_LABEL[s]} v={pctOf(fees[s])} />
+            <Row
+              key={s}
+              k={CANCELLATION_STAGE_LABEL[s]}
+              v={
+                proposed && proposed[s] !== fees[s] ? (
+                  <span className="inline-flex items-center gap-2">
+                    {pctOf(fees[s])} → {pctOf(proposed[s])}
+                  </span>
+                ) : (
+                  pctOf(fees[s])
+                )
+              }
+            />
           ))}
           <Row k="Fee in use" v={stageFeesReady(fees) ? "By stage" : "By days before start"} />
         </div>

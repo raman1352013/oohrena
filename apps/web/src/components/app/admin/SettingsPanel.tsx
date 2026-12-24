@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { isSensitiveSetting, type SystemSettingItem } from "@oohrena/shared";
+import { isSensitiveSetting, type CompanyDetails, type SystemSettingItem } from "@oohrena/shared";
 import { Btn, Empty, KCard, Loading, Pill, Stats } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { fmtDate } from "@/lib/format";
@@ -14,6 +14,10 @@ import {
 } from "@/lib/settings-api";
 import { UserName } from "@/components/app/admin/UserName";
 import { CancellationStagesCard } from "@/components/app/admin/CancellationStagesCard";
+import { CompanyDetailsCard, CompanyRows } from "@/components/app/admin/CompanyDetailsCard";
+
+/** Settings with a card of their own above the list. */
+const OWN_CARD = ["company.details", "cancellation.stage_fee_pct"];
 
 function formatVal(v: unknown): string {
   if (v === null || v === undefined) return "—";
@@ -38,7 +42,9 @@ function SettingsDrift() {
   const remove = useRemoveUnknownSetting();
   if (q.isPending) return <Loading rows={1} />;
   if (q.isError) return <Empty title="Couldn't compare settings" />;
-  const { unknown, differs } = q.data;
+  const { unknown } = q.data;
+  // The company and the stage fees are meant to differ from the empty default.
+  const differs = q.data.differs.filter((s) => !OWN_CARD.includes(s.key));
   if (!unknown.length && !differs.length) return null;
 
   async function drop(key: string) {
@@ -141,11 +147,13 @@ export function SettingsPanel() {
   const items = settings ?? [];
   const pendingCount = items.filter((s) => s.status === "pending_approval").length;
   const stageFees = items.find((s) => s.key === "cancellation.stage_fee_pct");
+  const company = items.find((s) => s.key === "company.details");
 
   const filtered = items.filter(
     (s) =>
-      s.key.toLowerCase().includes(filter.toLowerCase()) ||
-      formatVal(s.value).toLowerCase().includes(filter.toLowerCase()),
+      !OWN_CARD.includes(s.key) &&
+      (s.key.toLowerCase().includes(filter.toLowerCase()) ||
+        formatVal(s.value).toLowerCase().includes(filter.toLowerCase())),
   );
 
   function startEdit(item: SystemSettingItem) {
@@ -195,7 +203,11 @@ export function SettingsPanel() {
         <div className="space-y-1 text-[12px] text-mute mb-2">
           <div>
             Proposed value:{" "}
-            <code className="text-ink font-semibold">{formatVal(item.pendingValue)}</code>
+            {item.key === "company.details" ? (
+              <CompanyRows d={item.pendingValue as CompanyDetails} />
+            ) : (
+              <code className="text-ink font-semibold">{formatVal(item.pendingValue)}</code>
+            )}
           </div>
           <div>
             Requested by:{" "}
@@ -226,7 +238,12 @@ export function SettingsPanel() {
       title: `Refuse the change to ${item.key}`,
       action: "Refuse",
       danger: true,
-      body: `${formatVal(item.value)} stays. Asked for: ${formatVal(item.pendingValue)}`,
+      body:
+        item.key === "company.details" ? (
+          <CompanyRows d={item.pendingValue as CompanyDetails} />
+        ) : (
+          `${formatVal(item.value)} stays. Asked for: ${formatVal(item.pendingValue)}`
+        ),
     });
     if (!res) return;
     reject.mutate(
@@ -253,7 +270,20 @@ export function SettingsPanel() {
         ]}
       />
 
-      {stageFees && <CancellationStagesCard item={stageFees} />}
+      {company && (
+        <CompanyDetailsCard
+          item={company}
+          onApprove={() => void handleApprove(company)}
+          onRefuse={() => void handleReject(company)}
+        />
+      )}
+      {stageFees && (
+        <CancellationStagesCard
+          item={stageFees}
+          onApprove={() => void handleApprove(stageFees)}
+          onRefuse={() => void handleReject(stageFees)}
+        />
+      )}
 
       <KCard
         title="System Settings & Thresholds"

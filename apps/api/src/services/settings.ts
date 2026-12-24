@@ -63,7 +63,7 @@ export async function initSettings(systemUserId = "SYSTEM") {
 
 export function formatSettingItem(doc: {
   key: string;
-  value: unknown;
+  value?: unknown;
   version: number;
   effectiveFrom: Date;
   changedBy: string;
@@ -74,7 +74,7 @@ export function formatSettingItem(doc: {
 }): SystemSettingItem {
   return {
     key: doc.key,
-    value: atLeastMinimum(doc.key, doc.value),
+    value: atLeastMinimum(doc.key, doc.value ?? null),
     version: doc.version,
     effectiveFrom: doc.effectiveFrom.toISOString(),
     changedBy: doc.changedBy,

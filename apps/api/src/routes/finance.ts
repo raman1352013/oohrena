@@ -3,7 +3,7 @@ import multer from "multer";
 import { z } from "zod";
 import {
   MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, refundMetaInput, vendorPayoutMetaInput,
-  type BankVerifyInput, type PaymentDirection,
+  type BankVerifyInput, type CompanyDetails, type PaymentDirection,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { withIdempotency } from "../lib/idempotency.js";
@@ -30,7 +30,7 @@ type InvDoc = Awaited<ReturnType<typeof createInvoice>>;
 const invoiceView = (i: InvDoc) => ({
   invoiceId: i._id, bookingId: i.bookingId, clientId: i.clientId ?? null, billTo: i.billTo, lines: i.lines, subtotal: i.subtotal, serviceFee: i.serviceFee,
   cgst: i.cgst, sgst: i.sgst, igst: i.igst ?? 0, gst: i.gst, total: i.total,
-  sacCode: i.sacCode ?? "998361", placeOfSupply: i.placeOfSupply ?? null, isInterState: i.isInterState ?? false,
+  supplier: (i.supplier as CompanyDetails | null) ?? null, sacCode: i.sacCode ?? "998361", placeOfSupply: i.placeOfSupply ?? null, isInterState: i.isInterState ?? false,
   advancePct: i.advancePct, advanceAmount: i.advanceAmount,
   issuedAt: i.issuedAt, dueDate: fromDay(i.dueDate.getTime()), status: i.status,
 });
@@ -106,7 +106,7 @@ export function financeRoutes(cfg: Config) {
   /* ---------- Invoices ---------- */
   r.post("/invoices", requirePermission("finance.record"), validateBody(invoiceCreateInput), async (req, res) => {
     const { bookingId, advancePct, dueDate } = req.body as z.infer<typeof invoiceCreateInput>;
-    res.status(201).json({ data: invoiceView(await createInvoice(req, bookingId, advancePct, dueDate)) });
+    res.status(201).json({ data: invoiceView(await createInvoice(cfg, req, bookingId, advancePct, dueDate)) });
   });
   r.get("/invoices", requirePermission("finance.manage"), async (req, res) => {
     res.json({ data: (await Invoice.find(await byBooking(cityScopeOf(req))).sort({ issuedAt: -1 }).limit(200).lean()).map((i) => invoiceView(i as never)) });

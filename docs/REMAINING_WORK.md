@@ -166,6 +166,8 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] G-L4 A mail server that doesn't answer held an inquiry for 90 s and a KYC / listing approval for 30 s, and emails left before the change was saved — now after the commit, at most 3 s, the rest in the background, retried after a restart (`mail-delivery.test.ts`)
 - [x] G-L5 Production doesn't start on a testing database, without a database name or without `CORS_ORIGINS`; the Vercel build stops without `API_PROXY_ORIGIN` (`startup-checks.test.ts`)
 - [x] G-L6 `render.production.yaml`; `npm run smoke` checks the website → API way and `TRUST_PROXY`; with `REDIS_URL` page calls no longer use up the sign-in limit
+- [x] G-L8 Listing photos go up one per request, each saved and shown as it lands: ten phone photos in one request could outlast the web host's 120 s and lose them all (`photo-upload.test.ts`)
+- [ ] G-L9 Check on the live site that a photo of 5–8 MB gets through the website's `/api` (the host's limit for this isn't documented)
 - [ ] G-L7 `TRUST_PROXY` on the live site: run `npm run smoke` after the next deploy; if "API sees the visitor's own address" fails, correct the number in both Blueprints
 - [ ] Owner: D42 separate production, D36 official load numbers, the mailbox behind `privacy@oohrena.com`; hosting per `docs/PRODUCTION_SETUP.md` §4
 

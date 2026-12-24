@@ -187,6 +187,8 @@ Client ke saath saare commitments system ke hisaab se: koi reach / footfall ka n
 ## 8. Kuch toot jaye to
 
 - **Site down:** health URL dekho. Render → Logs. Pichla commit wapas: Render → Deploys → pichla successful deploy → "Rollback". Vercel → Deployments → pichla → "Promote".
+- **"Too many requests" dikhe:** limit har internet address par ginti hai (10 login aur 300 request / minute), aur ek office ka Wi-Fi ek hi address hai. Poori team ek jagah baithi ho to us din Render mein `AUTH_RATE_LIMIT_PER_MINUTE=30` aur `RATE_LIMIT_PER_MINUTE=1000`, baad mein wapas. Alag-alag jagah ke logon ko bhi dikhe to `npm run smoke` chalao ("API sees the visitor's own address").
+- **Email nahi aa rahi:** Admin → System → Email card: "Last failed" mein asli wajah likhi hoti hai. Kaam nahi rukta; mail 5, 30 aur 120 minute baad khud dobara jaati hai (invite aur password link nahi — woh dobara bhejo).
 - **Galat listing public ho gayi:** Admin → Listings → Suspend (reason ke saath). Delete nahi.
 - **Galat payment record:** Finance verify mat karo; reject with reason.
 - **Data kharab:** API rok do, Atlas snapshot naye cluster mein restore, check, phir `MONGODB_URI` badlo (`docs/BACKUP_RESTORE_RUNBOOK.md`).

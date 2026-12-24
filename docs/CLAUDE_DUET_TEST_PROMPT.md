@@ -209,7 +209,14 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M27-4** Auditor → Service Work Orders opens without "Couldn't load"; Auditor → Location Masters has no "Add location" form.
 - **M27-5** Phone width (375 px): Client Overview and Vendor Overview don't scroll sideways. Laptop width: Admin → System doesn't scroll sideways.
 
-**Known open questions — note what you see, don't count them as failures:** D45 a newly approved listing is on the marketplace with a price before its media rate is approved (a quote for it can't be built yet); D46 a booking shows "Live" before its start date.
+### M28 — Owner decisions D45 / D46 (24 Dec 2026, check on the live site)
+- **M28-1** Signed out → a listing whose media rate isn't approved yet shows **"Price on request"** (card and details) and **Request quotation** still works. Setting a Max ₹ / month filter leaves such listings out.
+- **M28-2** Admin → Media Rates → **Needs a rate** lists those listings; after a rate is approved (second Admin) the listing shows its price and leaves the tab.
+- **M28-3** Vendor A → Inventory: such a listing says "Marketplace: Price on request until a media rate is approved".
+- **M28-4** A booking whose installation is approved before its start date shows **Confirmed** (Admin → Bookings, Finance → Bookings) and turns **Live** on its start date (within the hour).
+- **M28-5** Signed out → marketplace city filter lists the cities that have sites (it was empty on the live site before 24 Dec).
+
+**Known open questions — note what you see, don't count them as failures:** none from 24 Dec (D45 and D46 are decided — see M28).
 
 ## Report
 

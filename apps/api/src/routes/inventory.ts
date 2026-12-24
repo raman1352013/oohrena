@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { CATEGORY_DEFS, CATEGORY_IDS, PRICING_UNIT_LABEL, SUBJECT_TO_VENDOR, availabilityQuery, capacityFor, minDaysFor, searchQuery } from "@oohrena/shared";
+import { CATEGORY_DEFS, CATEGORY_IDS, PRICING_UNIT_LABEL, SUBJECT_TO_VENDOR, availabilityQuery, buildLocationEntries, capacityFor, minDaysFor, searchQuery } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { blocksFor, computeDays, summarise } from "../services/availability.js";
@@ -10,7 +10,7 @@ import { readUpload } from "../lib/storage.js";
 import { parseQuery } from "../middleware/validate.js";
 import { StoredFile } from "../models/files.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
-import { LocationMaster } from "../models/location-master.js";
+import { loadCustomRows } from "./locations.js";
 import { allPriceableIds } from "../services/media-rates.js";
 import { publicListing, publicListings } from "../services/public-listing.js";
 
@@ -47,7 +47,9 @@ export function inventoryRoutes(cfg: Config) {
       { $group: { _id: { $toLower: { $trim: { input: "$city" } } }, n: { $sum: 1 } } },
     ]);
     // Live test 17 Dec (P3): one spelling per city (the location master's), and only cities in the master (India).
-    const master = new Map((await LocationMaster.find({ active: { $ne: false } }).select("city").lean()).map((m) => [String(m.city).trim().toLowerCase(), String(m.city).trim()]));
+    // 24 Dec: built-in India cities plus the Admin's own entries. Only the Admin's entries were read, so one custom
+    // city on the live site emptied the whole list.
+    const master = new Map(buildLocationEntries(await loadCustomRows()).filter((e) => e.active).map((e) => [e.city.trim().toLowerCase(), e.city.trim()]));
     const titled = (s: string) => s.replace(/\b\w/g, (ch) => ch.toUpperCase());
     // Without a location master (a fresh install), fall back to the listing's own city, title-cased.
     const out = rows.filter((x) => x._id && (!master.size || master.has(x._id))).map((x) => ({ city: master.get(x._id) ?? titled(x._id), count: x.n }));

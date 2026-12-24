@@ -155,6 +155,13 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] T8 Phones (375 px): Client Overview and Vendor Overview scrolled sideways (a responsive grid without a base column grows to its widest line) — `grid-cols-1` added to 101 such grids; also booking work order rows, settings rows, long table filter selects, vendor bank status pill
 - Live: early photos still answer 404 (known, improve #9 in `docs/DEVELOPER_WORK_LIST.md`); photos uploaded on 22–23 Dec load.
 
+### Go-live work of 24 Dec 2026 (branch `fix/go-live-dec24`)
+
+- [x] G-L1 public city list empty on the live site (only the Admin's own location entries were matched) — built-in India master plus those entries (`test-report-p2.test.ts`)
+- [x] G-L2 `npm run smoke` — launch-morning checks without a login (`apps/api/scripts/smoke-live.mjs`, runbook §6)
+- [x] P4-5 load test — `apps/api/scripts/load-test.mjs`, `docs/P4_LOAD_TEST.md` (local run passes D36's suggested marks)
+- [ ] Owner: D42 separate production, D41 price model, D36 official load numbers; hosting per runbook §1
+
 ---
 
 ## 0. Acceptance tests (MVP doc §4) — where each stands

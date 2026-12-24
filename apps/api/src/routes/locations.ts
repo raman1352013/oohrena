@@ -16,7 +16,7 @@ import { LocationMaster } from "../models/location-master.js";
 import { requirePermission } from "../middleware/auth.js";
 import { validateBody } from "../middleware/validate.js";
 
-async function loadCustomRows(): Promise<CustomLocationRow[]> {
+export async function loadCustomRows(): Promise<CustomLocationRow[]> {
   const docs = await LocationMaster.find().lean();
   return docs.map((d) => ({
     locationId: d.locationId,

@@ -47,7 +47,7 @@ Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availabilit
 | P4-2 | UAT script for the Orai team | Step-by-step per role, with expected result per step | ½ day |
 | P4-3 | Security review | Findings list, fixes (one branch each), retest; cover auth, sessions, uploads, object access (404), city guard, rate limits, audit | 1–2 days + fixes |
 | P4-4 | Acceptance register | Items 1–16 and gates G1–G10, with evidence links, blank sign-off columns | 2–3 hours |
-| P4-5 | Load test | Script (e.g. k6 or autocannon) + measured results; pass marks wait for D36 (suggested: 25 users at once, 95 % of list pages < 2 s) | ½–1 day |
+| ~~P4-5~~ | Load test — **done 24 Dec 2026** | `apps/api/scripts/load-test.mjs` + `docs/P4_LOAD_TEST.md` (local run passes D36's suggested marks; re-run on staging once D36 is decided) | — |
 | P4-6 | Deliverables | API catalogue (`docs/openapi.yaml` is a start), schema + ERD (`docs/SCHEMA.md` is a start), Admin / Employee / Vendor manuals, deploy + rollback plan, risk register, handover | 2–4 days |
 
 ## 4. Blocked on the owner (build as soon as the answer comes)

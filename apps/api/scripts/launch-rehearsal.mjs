@@ -5,11 +5,13 @@
 // The database asks for a login, and the API gets the same limited user as on Atlas (db-role.ts). Files and the backup go to
 // a pretend Cloudflare R2 that refuses what the real one doesn't implement (fake-r2.mjs).
 //
-// Usage (repo root): npm run rehearse [-- --no-campaign] [-- --stay] [-- --by-hand]
-//   --no-campaign  only the first-day set-up and the mail check
-//   --stay         leave the API and database running afterwards (Ctrl+C stops them) and print how to sign in
-//   --by-hand      make only the first Admin and leave it running: the first day of production, to click through yourself
-//                  (docs/GO_LIVE_RUNBOOK.md, "Ghar par practice"); the emails it sends are written to a file
+// Usage (repo root):
+//   npm run rehearse                      checks everything and stops
+//   npm run rehearse -- --no-campaign     only the first-day set-up and the mail check
+//   npm run practice                      (--by-hand) makes only the first Admin and leaves it running with the website: the
+//                                         first day of production, to click through (docs/GO_LIVE_RUNBOOK.md, "Ghar par practice")
+//   npm run rehearse -- --stay            checks everything, then leaves it running with the website: records for every role
+// The website is built as on Vercel and opens on http://localhost:8090; the emails are written to a file. Ctrl+C stops it.
 // REHEARSAL_MONGODB_URI = a replica set you started yourself; the default is an in-memory one. Exit code 1 on any failure.
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -25,7 +27,8 @@ const CAMPAIGN = !process.argv.includes("--no-campaign");
 const STAY = BY_HAND || process.argv.includes("--stay");
 const API_PORT = Number(process.env.REHEARSAL_PORT ?? 4100);
 const SMTP_PORT = API_PORT + 1;
-const WEB = process.env.REHEARSAL_WEB ?? "https://oohrena.example";
+const WEB_PORT = 8090;
+const WEB = STAY ? `http://localhost:${WEB_PORT}` : "https://oohrena.example";
 const PASSWORD = `Rehearse!${crypto.randomBytes(8).toString("hex")}A1`;
 let DB = `oohrena_rehearsal_${Date.now().toString(36)}`;
 const out = fs.mkdtempSync(path.join(os.tmpdir(), "oohrena-rehearsal-"));
@@ -122,6 +125,14 @@ function withLogin(address, user) {
 
 /* ---------- start ---------- */
 if (!fs.existsSync("apps/api/dist/server.js")) throw new Error("Build the API first (npm run rehearse does it), and run this from the repo root");
+// The website, before anything else runs: building it keeps this process busy for a few minutes.
+const webLog = STAY ? fs.openSync(path.join(out, "web.log"), "w") : null;
+if (STAY) {
+  console.log("Building the website, a few minutes …");
+  const built = spawnSync("npm run build -w @oohrena/web", { shell: true, stdio: ["ignore", webLog, webLog], env: { ...process.env, NITRO_PRESET: "node-server", API_PROXY_ORIGIN: `http://127.0.0.1:${API_PORT}` } });
+  if (built.status !== 0) throw new Error(`The website didn't build: ${path.join(out, "web.log")}`);
+}
+let site = null;
 let memory = null;
 let uri = process.env.REHEARSAL_MONGODB_URI;
 if (!uri) {
@@ -160,6 +171,7 @@ let stopped = null;
 api.on("exit", (code) => (stopped = code ?? "signal"));
 
 async function finish() {
+  site?.kill();
   if (stopped === null) {
     const gone = new Promise((r) => api.once("exit", r));
     api.kill();
@@ -308,13 +320,14 @@ try {
   check("create-staff makes the first Admin", made.status === 0, (made.stdout + made.stderr).trim().split("\n").at(-1));
   const admin = await signIn(at("admin"));
   if (!BY_HAND) await restOfTheDay(admin);
+  if (STAY) site = spawn(process.execPath, ["apps/web/.output/server/index.mjs"], { env: { ...process.env, PORT: String(WEB_PORT), HOST: "127.0.0.1" }, stdio: ["ignore", webLog, webLog] });
 } catch (e) {
   check("The rehearsal runs to the end", false, e instanceof Error ? e.message : String(e));
 }
 
 console.log(`\n${passed} passed · ${failed} failed · API log: ${apiLog}`);
 if (STAY && stopped === null) {
-  console.log(`\nStill running: ${BASE} — sign in as ${at("admin")}${BY_HAND ? "" : " (or finance, verifier, ops, client, vendor …)"} with ${PASSWORD}\nEmails: ${mailFile}\nCtrl+C stops it and deletes the database.`);
+  console.log(`\nOpen ${WEB} and sign in as ${at("admin")}${BY_HAND ? "" : " (or finance, verifier, ops, client, vendor …)"} with ${PASSWORD}\nEmails: ${mailFile}\nCtrl+C stops everything and deletes this practice data.`);
   await new Promise((r) => process.once("SIGINT", r));
 }
 await finish();

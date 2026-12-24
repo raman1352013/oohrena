@@ -29,6 +29,26 @@ Har step ke saamne naam likho kisne kiya aur kab. Koi step fail ho to **wahi ruk
 
 ---
 
+## 0.1 Ghar par practice (asli launch se pehle, apne laptop par)
+
+Production jaisa poora system laptop par khulta hai: khaali database, koi demo data nahi, sirf pehla Admin. Kuch bhi internet par nahi jaata; band karne par practice ka data mit jaata hai.
+
+```powershell
+npm run practice
+```
+
+3–5 minute baad terminal mein website ka address (`http://localhost:8090`), pehle Admin ka email aur password dikhta hai. Emails (staff invite, password link) asli mein nahi jaate: terminal mein likhi `emails.txt` file mein milte hain, link wahin se copy karo. Phir isi order mein, bilkul launch ke din jaisa:
+
+1. Admin → Users → doosra Admin, 2 Finance, Verifier, City Manager ko invite karo; har ek ka password `emails.txt` ke link se banao (alag browser / incognito mein).
+2. Admin → System → Company details bharo; doosre Admin se Approve karao.
+3. Admin → Cities → launch city jodo; §4 ke steps se kholo.
+4. Vendor sign-up → onboarding → KYC approve → ek site (§5).
+5. Client sign-up → inquiry → quote → booking → proof → invoice → payment (§7).
+
+Sab records pehle se bhare dekhne hain to `npm run rehearse -- --stay` (poora din khud chala kar system khula chhod deta hai). `Ctrl+C` se band hota hai.
+
+---
+
 ## 1. Aaj — hosting setup (owner / tech person)
 
 Secrets (password, keys) kabhi chat, WhatsApp, GitHub ya is file mein mat likho. Sirf Render / Vercel ke dashboard mein.

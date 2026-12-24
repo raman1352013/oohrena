@@ -36,7 +36,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Btn, Empty } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
-import { CascadingCityPicker } from "@/components/app/LocationFields";
+import { CascadingCityPicker, LocalityField } from "@/components/app/LocationFields";
 import { ListingPill } from "@/components/app/status";
 import { PermitSection } from "@/components/app/Permits";
 import { SiteGpsSection } from "@/components/app/SiteGps";
@@ -48,6 +48,8 @@ type Form = {
   title: string;
   description: string;
   city: string;
+  /** Only once the place is chosen here: a saved listing already knows its state. */
+  stateCode: string;
   locality: string;
   landmark: string;
   address: string;
@@ -80,6 +82,7 @@ const blank = (): Form => ({
   title: "",
   description: "",
   city: "",
+  stateCode: "",
   locality: "",
   landmark: "",
   address: "",
@@ -112,6 +115,7 @@ const fromListing = (l: Listing): Form => ({
   title: l.title,
   description: l.description ?? "",
   city: l.city,
+  stateCode: "",
   locality: l.locality,
   landmark: l.landmark ?? "",
   address: l.address,
@@ -228,6 +232,7 @@ export function ListingEditor({
       title: f.title,
       description: f.description || undefined,
       city: f.city,
+      ...(f.stateCode ? { stateCode: f.stateCode } : {}),
       locality: f.locality,
       landmark: f.landmark || undefined,
       address: f.address,
@@ -446,16 +451,18 @@ export function ListingEditor({
             <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <CascadingCityPicker
                 city={f.city}
-                onCityChange={(city) => setF({ ...f, city })}
+                state={f.stateCode}
+                pin={f.pin}
+                onChange={(at) => setF((x) => ({ ...x, ...at }))}
                 disabled={!editable}
                 required
                 cityError={errors["city"]}
                 idPrefix="lst"
               />
             </div>
-            <Field
+            <LocalityField
               id="locality"
-              label="Locality / area"
+              city={f.city}
               value={f.locality}
               error={errors["locality"]}
               onChange={set("locality")}

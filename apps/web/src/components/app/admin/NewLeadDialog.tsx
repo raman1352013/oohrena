@@ -28,6 +28,7 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
     mobile: "",
     email: "",
     city: "",
+    stateCode: "",
     inventoryIds: "",
     from: plus(14),
     to: plus(43),
@@ -56,7 +57,7 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
         .split(/[\s,]+/)
         .map((s) => s.trim().toUpperCase())
         .filter(Boolean),
-      ...(f.city ? { city: f.city } : {}),
+      ...(f.city ? { city: f.city, stateCode: f.stateCode || undefined } : {}),
       from: f.from,
       to: f.to,
       ...(f.budget ? { budget: f.budget } : {}),
@@ -134,8 +135,9 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
           <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <CascadingCityPicker
               city={f.city}
-              defaultState=""
-              onCityChange={(city) => setF((p) => ({ ...p, city }))}
+              state={f.stateCode}
+              onChange={(at) => setF((p) => ({ ...p, ...at }))}
+              cityError={errors["city"]}
               idPrefix="lead"
             />
           </div>

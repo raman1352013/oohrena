@@ -54,7 +54,7 @@ export function adminLocationRoutes() {
   r.post("/", requirePermission("settings.manage"), validateBody(locationMasterCreateInput), async (req, res) => {
     const { stateCode, zone, district, city, area } = req.body;
     const cleanDistrict = district.trim();
-    const cleanCity = city.trim();
+    const cleanCity = city.trim().replace(/\s+/g, " ");
     const cleanArea = (area ?? "").trim();
     const resolvedZone = (zone ?? "").trim() || zoneForDistrict(stateCode as StateCode, cleanDistrict);
 

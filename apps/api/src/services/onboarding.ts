@@ -8,7 +8,10 @@ import {
   type OnboardingStep,
   type OnboardingState,
   type OnboardingBusinessInput,
+  type OnboardingExecutionInput,
+  type OnboardingTerritoryInput,
 } from "@oohrena/shared";
+import { chosenCities, chosenPlace } from "../lib/city-resolver.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
 import { withTransaction } from "../lib/tx.js";
@@ -70,6 +73,25 @@ export async function getOnboardingState(vendorId: string): Promise<OnboardingSt
   };
 }
 
+/** The places in a step come from the location master, in its spelling. */
+async function withMasterPlaces(step: string, data: unknown): Promise<unknown> {
+  if (step === "business") {
+    const d = data as OnboardingBusinessInput;
+    const at = await chosenPlace(d.officeAddress, { district: "officeAddress.district", city: "officeAddress.city" });
+    return { ...d, officeAddress: { ...d.officeAddress, ...at } };
+  }
+  if (step === "territory") {
+    const d = data as OnboardingTerritoryInput;
+    const at = await chosenPlace({ stateCode: d.stateCode, district: d.primaryDistrict, city: d.primaryCity }, { district: "primaryDistrict", city: "primaryCity" });
+    return { ...d, primaryDistrict: at.district, primaryCity: at.city, otherCities: await chosenCities(d.otherCities, "otherCities") };
+  }
+  if (step === "execution") {
+    const d = data as OnboardingExecutionInput;
+    return { ...d, citiesCovered: await chosenCities(d.citiesCovered, "citiesCovered") };
+  }
+  return data;
+}
+
 /** Saves one wizard step (business, category, territory, execution, sla). */
 export async function saveOnboardingStep(
   vendorId: string,
@@ -101,7 +123,7 @@ export async function saveOnboardingStep(
     throw badRequest("Validation failed for onboarding step", { fieldErrors });
   }
 
-  const data = parseResult.data;
+  const data = await withMasterPlaces(step, parseResult.data);
   const beforeData = vendor.get(step);
 
   if (step === "business") {

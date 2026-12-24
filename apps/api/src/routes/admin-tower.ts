@@ -7,7 +7,7 @@ import {
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
-import { resolveCityId, uniqueIds } from "../lib/city-resolver.js";
+import { chosenCity, uniqueIds } from "../lib/city-resolver.js";
 import { nextId } from "../lib/ids.js";
 import { cityIdsOfListings } from "../models/city-link.js";
 import { withIdempotency } from "../lib/idempotency.js";
@@ -47,12 +47,13 @@ export function adminTowerRoutes(cfg: Config) {
     const input = req.body as z.infer<typeof adminLeadCreateInput>;
     if (toDay(input.to) < toDay(input.from)) throw badRequest("End date must be on or after the start date");
     if (input.clientId && !(await Client.exists({ _id: input.clientId }))) throw notFound("Client not found");
+    const at = input.city ? await chosenCity(input.city, { stateCode: input.stateCode }) : null;
     // A person limited to some cities can only take inquiries for those cities.
-    if (req.user!.cityIds) assertNewRecordCities(req, uniqueIds([...(await cityIdsOfListings(input.inventoryIds)), input.city ? await resolveCityId(input.city) : null]));
+    if (req.user!.cityIds) assertNewRecordCities(req, uniqueIds([...(await cityIdsOfListings(input.inventoryIds)), at?.cityId]));
     const leadId = await nextId("LD");
     const lead = await Lead.create({
       _id: leadId, source: input.source, clientId: input.clientId ?? null, createdBy: req.user!.userId, inventoryIds: input.inventoryIds,
-      city: input.city ?? null, from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), budget: input.budget ?? null,
+      city: at?.city ?? null, stateCode: at?.stateCode ?? null, from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), budget: input.budget ?? null,
       requirement: input.requirement, status: "new", contact: input.contact,
     });
     await audit(req, { action: "lead.create", entity: "lead", entityId: leadId, after: { source: input.source, clientId: input.clientId ?? null } });

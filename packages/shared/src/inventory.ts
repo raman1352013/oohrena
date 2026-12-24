@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stateCode } from "./geo";
 import { gpsNote } from "./site-gps";
 
 /** Module 4 — media categories, ID codes and category-specific attribute templates. */
@@ -102,6 +103,8 @@ const listingCore = z.object({
   title: req(140),
   description: opt(2000),
   city: req(80),
+  /** The state chosen with the city. Only needed where two states have a city of this name. */
+  stateCode: stateCode.optional(),
   locality: req(120),
   landmark: opt(160),
   address: req(300),
@@ -189,7 +192,8 @@ export const dataTypeInput = z.object({ dataType: z.enum(DATA_TYPES), reason: z.
 export const inventoryImportInput = z.object({ csv: z.string().min(1, "The file is empty").max(2_000_000, "File is too large (max 2 MB)"), dryRun: z.boolean().optional() });
 
 /** CSV columns for bulk import; attributes go in attr_<key> columns. */
-export const IMPORT_COLUMNS = ["title", "category", "city", "locality", "landmark", "address", "pin", "lat", "lng", "rate", "pricing_unit", "quantity", "description"] as const;
+export const OPTIONAL_IMPORT_COLUMNS: readonly string[] = ["state", "landmark", "description", "quantity"];
+export const IMPORT_COLUMNS = ["title", "category", "city", "state", "locality", "landmark", "address", "pin", "lat", "lng", "rate", "pricing_unit", "quantity", "description"] as const;
 
 export type InventoryCreateInput = z.infer<typeof inventoryCreateInput>;
 export type InventoryUpdateInput = z.infer<typeof inventoryUpdateInput>;

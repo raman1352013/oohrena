@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stateCode } from "./geo";
 import { CATEGORY_IDS, categoryDef } from "./inventory";
 
 /** Module 5 — availability. Per-day capacity model:
@@ -119,6 +120,8 @@ export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export const leadCreateInput = z.object({
   inventoryIds: z.array(z.string().trim().min(1)).max(20, "Add up to 20 media items per inquiry").default([]),
   city: z.string().trim().max(80).optional(),
+  /** The state chosen with the city. Only needed where two states have a city of this name. */
+  stateCode: stateCode.optional(),
   category: z.enum(CATEGORY_IDS).optional(),
   from: isoDate, to: isoDate,
   qty: z.coerce.number({ error: "Enter a quantity" }).int("Enter a whole number").min(1, "Quantity must be at least 1").max(10000, "Quantity is too large").default(1),

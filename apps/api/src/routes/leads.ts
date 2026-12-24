@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { can, LEAD_SOURCES, LEAD_STATUSES, capacityFor, daysInclusive, fromDay, leadCreateInput, minDaysFor, toDay, type LeadCreateInput } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
+import { chosenCity } from "../lib/city-resolver.js";
 import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { requirePermission } from "../middleware/auth.js";
@@ -59,10 +60,11 @@ export function leadRoutes() {
         throw new AppError(409, "CONFLICT", `${booked.map((b) => b.title).join(", ")} ${booked.length > 1 ? "are" : "is"} booked for these dates. Choose other dates.`, { fieldErrors: { from: ["Booked for these dates"] } });
       }
     }
+    const at = input.city ? await chosenCity(input.city, { stateCode: input.stateCode }) : null;
     const user = await User.findById(req.user!.userId).lean();
     const leadId = await nextId("LD");
     const lead = await Lead.create({
-      _id: leadId, source: "web", clientId: client._id, createdBy: req.user!.userId, inventoryIds: ids, city: input.city ?? null, category: input.category ?? null,
+      _id: leadId, source: "web", clientId: client._id, createdBy: req.user!.userId, inventoryIds: ids, city: at?.city ?? null, stateCode: at?.stateCode ?? null, category: input.category ?? null,
       from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), qty: input.qty, budget: input.budget ?? null, requirement: input.requirement, status: "new",
       contact: { name: user?.fullName, email: user?.email, mobile: user?.mobile, company: client.companyName },
     });

@@ -46,6 +46,7 @@ const EMPTY = {
   legalName: "",
   gstin: "",
   city: "",
+  stateCode: "",
 };
 
 function firstErrors(fe: Record<string, string[] | undefined>) {
@@ -128,6 +129,7 @@ function RegisterPage() {
         ...common,
         legalName: f.legalName,
         city: f.city,
+        ...(f.stateCode ? { stateCode: f.stateCode } : {}),
         categories,
       });
       if (!p.success) return setErrors(firstErrors((p.error as ZodError).flatten().fieldErrors));
@@ -235,7 +237,8 @@ function RegisterPage() {
           <div className="sm:col-span-2 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CascadingCityPicker
               city={f.city}
-              onCityChange={(city) => setF({ ...f, city })}
+              state={f.stateCode}
+              onChange={(at) => setF((x) => ({ ...x, ...at }))}
               required
               cityError={errors["city"]}
               idPrefix="reg"

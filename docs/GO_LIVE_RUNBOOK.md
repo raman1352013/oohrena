@@ -25,6 +25,7 @@ Har step ke saamne naam likho kisne kiya aur kab. Koi step fail ho to **wahi ruk
 | G6 | Kam se kam 15 sites poori tarah live (§5 ka har step) + har site ka approved media rate | Admin → Listings, Admin → Media Rates | ☐ |
 | G7 | Smoke test (§6) pass | §6 checklist | ☐ |
 | G8 | Clients ko dene wala link tay hai aur sahi app khulta hai | §1.4 | ☐ |
+| G9 | Company details (naam, GSTIN, pata, bank account) doosre Admin ne approve kar di hain — iske bina production mein tax invoice nahi banti | Admin → System → Company details | ☐ |
 
 ---
 
@@ -98,7 +99,7 @@ City Pilot / Public tabhi hoti hai jab readiness review pass ho (setting `city.r
 
 1. **Admin → Cities** → city add karo (agar nahi hai), status Internal.
 2. City Manager assign karo (uske login mein woh city honi chahiye).
-3. **Admin → Location Masters** → city ke areas / localities.
+3. **Admin → Location Masters** → city ke areas / localities (forms mein suggestion ban kar aate hain). Har form mein shehar isi list se chunna hota hai, type nahi hota: India ke saare 788 zile pehle se hain. Koi chhota kasba na mile to yahin jodo, ya paas ka shehar chuno aur kasba address mein likho.
 4. Staff aur ek Verifier ko city do (Admin → Users).
 5. Kam se kam ek vendor ka KYC approved (§5).
 6. **Readiness review** → "team trained" aur "support contact diya" tick karo.
@@ -120,7 +121,7 @@ Abhi live par sirf **Orai** Public hai.
 Field Executive → **Admin → Site surveys** → site details + phone se GPS (accuracy 20 m ke andar) + photos → Submit. Koi doosra (Verifier / Admin / City Manager) Accept kare → vendor ki draft listing ban jaati hai photos aur GPS ke saath.
 
 **Rasta B — CSV bulk import (jab list Excel mein ready hai):**
-Vendor → **Inventory** → Bulk import (CSV) → "Download template". Columns: `title, category, city, locality, landmark, address, pin, lat, lng, rate, pricing_unit, quantity, description` (+ `attr_…` size wagairah). Category id: `hoarding`, `unipole`, `wall_wrap`, `transit`, `railway_metro`, …; pricing_unit jaise `per_month`. Ek baar mein 500 rows tak. **Pehle dry run** — ek bhi row galat ho to kuch import nahi hota aur har galat row ka reason dikhta hai. Sab drafts bante hain; photos aur GPS har site par alag se.
+Vendor → **Inventory** → Bulk import (CSV) → "Download template". Columns: `title, category, city, state, locality, landmark, address, pin, lat, lng, rate, pricing_unit, quantity, description` (+ `attr_…` size wagairah). Category id: `hoarding`, `unipole`, `wall_wrap`, `transit`, `railway_metro`, …; pricing_unit jaise `per_month`. Ek baar mein 500 rows tak. **Pehle dry run** — ek bhi row galat ho to kuch import nahi hota aur har galat row ka reason dikhta hai. Sab drafts bante hain; photos aur GPS har site par alag se.
 
 ### 5.3 Har site ki checklist (submit se approve tak)
 

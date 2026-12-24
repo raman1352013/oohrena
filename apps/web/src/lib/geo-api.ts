@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   buildLocationEntries,
@@ -30,6 +31,17 @@ export function useLocationMaster() {
     staleTime: 5 * 60_000,
     placeholderData: { states: INDIAN_STATES, entries: FALLBACK_ENTRIES },
   });
+}
+
+/** Areas an Admin listed for a city; none for most cities. */
+export function useAreas(city: string): string[] {
+  const entries = useLocationMaster().data?.entries;
+  return useMemo(() => {
+    const key = city.trim().toLowerCase();
+    if (!key) return [];
+    const areas = (entries ?? []).filter((e) => e.area && e.active && e.city.toLowerCase() === key);
+    return [...new Set(areas.map((e) => e.area!))].sort((a, b) => a.localeCompare(b));
+  }, [entries, city]);
 }
 
 /** Admin view of all location master rows including deactivated custom entries. */

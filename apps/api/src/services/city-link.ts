@@ -38,10 +38,10 @@ async function linkDeals() {
   return n;
 }
 
-async function linkLead(l: { _id: string; inventoryIds?: string[]; city?: string | null }) {
+async function linkLead(l: { _id: string; inventoryIds?: string[]; city?: string | null; stateCode?: string | null }) {
   const sites = await cityIdsOfListings(l.inventoryIds ?? []);
   if (l.inventoryIds?.length && !sites.length) return 0;
-  const cityIds = uniqueIds([...sites, l.city ? await resolveCityId(l.city) : null]);
+  const cityIds = uniqueIds([...sites, l.city ? await resolveCityId(l.city, { stateCode: l.stateCode }) : null]);
   return cityIds.length ? (await Lead.updateOne({ _id: l._id }, { $set: { cityIds } })).modifiedCount : 0;
 }
 
@@ -57,7 +57,7 @@ export async function runCityLink() {
     const cityId = (await resolveCityId(v.city, { stateCode: office?.stateCode })) ?? (office?.stateCode ? null : await resolveCityId(v.city));
     if (cityId) processedCount += (await Vendor.updateOne({ _id: v._id, cityId: null }, { $set: { cityId } }, { timestamps: false })).modifiedCount;
   }
-  for (const l of await Lead.find(NO_CITIES).select("inventoryIds city").limit(BATCH).lean<{ _id: string; inventoryIds?: string[]; city?: string | null }[]>()) {
+  for (const l of await Lead.find(NO_CITIES).select("inventoryIds city stateCode").limit(BATCH).lean<{ _id: string; inventoryIds?: string[]; city?: string | null; stateCode?: string | null }[]>()) {
     processedCount += await linkLead(l);
   }
   processedCount += await linkDeals();
@@ -104,14 +104,14 @@ export async function linkRecordToCity(req: Request, input: CityLinkInput) {
   const before = await Model.findById(input.id).select("city cityId cityIds").lean<{ _id: string; city?: string | null; cityId?: string | null; cityIds?: string[] }>();
   if (!before) throw notFound("Record not found");
   const cityId = await cityRowFor(m.match);
-  if (input.kind === "lead") await Lead.updateOne({ _id: input.id }, { $set: { city: m.match.city, cityIds: uniqueIds([cityId]) } });
+  if (input.kind === "lead") await Lead.updateOne({ _id: input.id }, { $set: { city: m.match.city, stateCode: m.match.stateCode, cityIds: uniqueIds([cityId]) } });
   else await Model.updateOne({ _id: input.id }, { $set: { city: m.match.city, cityId } });
   await audit(req, {
     action: "city.link", entity: input.kind, entityId: input.id,
     before: { city: before.city ?? null, cityId: before.cityId ?? before.cityIds ?? null }, after: { city: m.match.city, cityId }, reason: input.reason,
   });
   if (input.kind === "inventory") {
-    for (const l of await Lead.find({ $and: [NO_CITIES, { inventoryIds: input.id }] }).select("inventoryIds city").lean<{ _id: string; inventoryIds?: string[]; city?: string | null }[]>()) await linkLead(l);
+    for (const l of await Lead.find({ $and: [NO_CITIES, { inventoryIds: input.id }] }).select("inventoryIds city stateCode").lean<{ _id: string; inventoryIds?: string[]; city?: string | null; stateCode?: string | null }[]>()) await linkLead(l);
     await linkDeals();
   }
   return { kind: input.kind, id: input.id, city: m.match.city, cityId, cityKey: cityKeyOf(m.match.city) };

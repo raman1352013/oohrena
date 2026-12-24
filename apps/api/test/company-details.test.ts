@@ -88,7 +88,7 @@ describe("the company's real details on tax invoices", () => {
   it("one Admin enters them, another approves; wrong ones are refused", async () => {
     const put = (value: unknown, token = admin.token) => request(app).put(KEY).set(bearer(token)).send({ value, reason: "GST certificate and cancelled cheque" });
     expect((await put(details, fin.token)).status).toBe(403);
-    for (const bad of [{ ...details, gstin: gstinFor("23") }, { ...details, gstin: "27AAFCO0000A1Z5" }, { ...details, bank: { ...details.bank, accountNo: "12" } }, { legalName: "x" }, null]) expect((await put(bad)).status, JSON.stringify(bad)).toBe(400);
+    for (const bad of [{ ...details, gstin: gstinFor("23") }, { ...details, gstin: "27AAFCO0000A1Z5" }, { ...details, bank: { ...details.bank, accountNo: "12" } }, { ...details, address: { ...details.address, city: "Oraii" } }, { legalName: "x" }, null]) expect((await put(bad)).status, JSON.stringify(bad)).toBe(400);
 
     expect((await put(details)).body.data).toMatchObject({ status: "pending_approval", value: null });
     expect((await invoice(live, (await booking()).bookingId)).status).toBe(409); // not approved yet

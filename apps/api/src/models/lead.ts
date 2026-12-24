@@ -14,6 +14,8 @@ const leadSchema = new Schema(
     createdBy: { type: String, required: true },
     inventoryIds: { type: [String], default: [] },
     city: { type: String, default: null },
+    /** The state chosen with the city: tells two cities of one name apart. */
+    stateCode: { type: String, default: null },
     /** City master links: the cities of the chosen sites plus the typed city. */
     cityIds: { type: [String], default: [], index: true },
     category: { type: String, enum: [...CATEGORY_IDS, null], default: null },
@@ -31,7 +33,7 @@ leadSchema.index({ createdAt: -1 });
 leadSchema.pre("save", async function () {
   if (this.isNew || this.isModified("inventoryIds") || this.isModified("city")) {
     const sites = await cityIdsOfListings(this.inventoryIds, this.$session());
-    const typed = this.city ? await resolveCityId(this.city) : null;
+    const typed = this.city ? await resolveCityId(this.city, { stateCode: this.stateCode }) : null;
     // A site without a city link keeps the whole lead "not linked" (see cityIdsOfListings).
     this.cityIds = this.inventoryIds.length && !sites.length ? [] : uniqueIds([...sites, typed]);
   }

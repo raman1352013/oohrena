@@ -78,7 +78,8 @@ const inventorySchema = new Schema(
 inventorySchema.index({ location: "2dsphere" });
 inventorySchema.index({ status: 1, dataType: 1, city: 1, category: 1 });
 inventorySchema.pre("save", async function () {
-  if (!this.cityId || this.isModified("city")) this.cityId = await resolveCityId(this.city, { pin: this.pin });
+  // The link follows the city's name; one given together with the city (its state is known) stands.
+  if (!this.cityId || (this.isModified("city") && !this.isModified("cityId"))) this.cityId = await resolveCityId(this.city, { pin: this.pin });
 });
 export const Inventory = mongoose.model("Inventory", inventorySchema, "inventory");
 export type InventoryDoc = InferSchemaType<typeof inventorySchema> & { _id: string; createdAt: Date; updatedAt: Date };

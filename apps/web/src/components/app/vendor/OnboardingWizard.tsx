@@ -35,7 +35,7 @@ import {
 } from "@/lib/vendor-onboarding-api";
 import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
-import { MasterCitySelect, StateDistrictCityFields } from "@/components/app/LocationFields";
+import { MasterCitiesField, StateDistrictCityFields } from "@/components/app/LocationFields";
 import { BankPanel, KycPanel } from "./KycPanel";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -677,31 +677,23 @@ function TerritoryStepForm({
     outsideCity: defaultValues?.outsideCity ?? true,
     responseTimeH: defaultValues?.responseTimeH ?? 24,
   });
-  const [otherCitiesInput, setOtherCitiesInput] = useState(
-    (defaultValues?.otherCities ?? []).join(", "),
-  );
   const [error, setError] = useState<string>();
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(undefined);
+    setFieldErrors({});
 
-    const parsedOtherCities = otherCitiesInput
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean);
-
-    const payload: OnboardingTerritoryInput = {
-      ...form,
-      otherCities: parsedOtherCities,
-    };
-
-    saveMutation.mutate(payload, {
+    saveMutation.mutate(form, {
       onSuccess: () => {
         toast.success("Territory details saved");
         onSaved();
       },
-      onError: (err) => setError(err.message),
+      onError: (err) => {
+        setError(err.message);
+        if (err instanceof ApiError) setFieldErrors(err.fieldErrors);
+      },
     });
   }
 
@@ -721,6 +713,9 @@ function TerritoryStepForm({
             districtLabel="Primary District"
             cityLabel="Primary City"
             required
+            stateError={fieldErrors["stateCode"]?.[0]}
+            districtError={fieldErrors["primaryDistrict"]?.[0]}
+            cityError={fieldErrors["primaryCity"]?.[0]}
             onChange={(next) =>
               setForm({
                 ...form,
@@ -732,32 +727,14 @@ function TerritoryStepForm({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_240px] gap-3 items-end">
-          <Field
-            id="otherCities"
-            label="Other Operational Cities (Comma-separated)"
-            placeholder="e.g. Bhopal, Indore, Jabalpur"
-            value={otherCitiesInput}
-            onChange={(e) => setOtherCitiesInput(e.target.value)}
-          />
-          <div className="space-y-1.5">
-            <Label className="text-[13px] text-ink">Quick-add city from master</Label>
-            <MasterCitySelect
-              value=""
-              placeholder="+ Add city"
-              onChange={(picked) => {
-                if (!picked) return;
-                const list = otherCitiesInput
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-                if (!list.some((x) => x.toLowerCase() === picked.toLowerCase())) {
-                  setOtherCitiesInput([...list, picked].join(", "));
-                }
-              }}
-            />
-          </div>
-        </div>
+        <MasterCitiesField
+          id="otherCities"
+          label="Other cities"
+          value={form.otherCities}
+          state={form.stateCode}
+          error={fieldErrors["otherCities"]?.[0]}
+          onChange={(otherCities) => setForm({ ...form, otherCities })}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Field

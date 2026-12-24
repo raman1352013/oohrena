@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stateCode } from "../geo.js";
 import { ROLES, isCentralRole, isCityBoundRole } from "../roles.js";
 import { REFERRAL_CODE_RE } from "../referral.js";
 import { SELECTABLE_VENDOR_CATEGORIES } from "../vendor.js";
@@ -105,6 +106,8 @@ export const registerVendorInput = z.object({
   password,
   legalName: trimmed(160),
   city: trimmed(80),
+  /** The state chosen with the city. Only needed where two states have a city of this name. */
+  stateCode: stateCode.optional(),
   categories: z
     .array(z.enum(SELECTABLE_VENDOR_CATEGORIES, { error: "Choose from the listed options" }))
     .min(1, "Choose what you do")
@@ -247,6 +250,8 @@ export const partnerLeadInput = z.object({
   clientMobile: mobile,
   requirement: trimmed(500),
   city: trimmed(80),
+  /** The state chosen with the city. Only needed where two states have a city of this name. */
+  stateCode: stateCode.optional(),
   budget: z.number().positive().optional(),
   startDate: z.string().optional(),
   endDate: z.string().optional(),

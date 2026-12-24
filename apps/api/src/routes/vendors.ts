@@ -5,6 +5,7 @@ import { VendorProfile } from "../models/vendor-profile.js";
 import { DOC_MIME, KYC_DOC_TYPES, MAX_DOC_BYTES, REQUIRED_KYC_DOCS, inviteVendorStaffInput, registerVendorInput, updateVendorStaffInput, vendorBankInput, type RegisterVendorInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
+import { chosenCities, chosenCity } from "../lib/city-resolver.js";
 import { encryptString } from "../lib/crypto.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
@@ -59,6 +60,7 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
 
   r.post("/register", authLimiter, validateBody(registerVendorInput), async (req, res) => {
     const input = req.body as RegisterVendorInput;
+    const at = await chosenCity(input.city, { stateCode: input.stateCode });
     const passwordHash = await hashPassword(cfg, input.password);
     const out = await withTransaction(async (session) => {
       const userId = await nextId("USR", session);
@@ -70,7 +72,7 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
         { session },
       );
       // PAN and GSTIN come later, in onboarding step "business".
-      await Vendor.create([{ _id: vendorId, userId, legalName: input.legalName, city: input.city, categories: input.categories, kycStatus: "pending" }], { session });
+      await Vendor.create([{ _id: vendorId, userId, legalName: input.legalName, city: at.city, cityId: at.cityId, categories: input.categories, kycStatus: "pending" }], { session });
       const vnuId = await nextId("VNU", session);
       await VendorUser.create([{ _id: vnuId, vendorId, userId, role: "owner", status: "active" }], { session });
       await Consent.create(consentDocs(userId, req.ip), { session, ordered: true });
@@ -344,7 +346,7 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
     const before = await VendorProfile.findById(v._id).lean();
     const set = {
       displayName: b.displayName ?? null, about: b.about ?? null, contactPhone: b.contactPhone ?? null,
-      contactEmail: b.contactEmail ?? null, website: b.website ?? null, cities: [...new Set(b.cities)], updatedBy: req.user!.userId,
+      contactEmail: b.contactEmail ?? null, website: b.website ?? null, cities: await chosenCities(b.cities, "cities"), updatedBy: req.user!.userId,
     };
     const after = await VendorProfile.findByIdAndUpdate(v._id, { $set: set }, { upsert: true, returnDocument: "after" }).lean();
     const pick = (p: typeof before) => (p ? { displayName: p.displayName, about: p.about, contactPhone: p.contactPhone, contactEmail: p.contactEmail, website: p.website, cities: p.cities } : null);

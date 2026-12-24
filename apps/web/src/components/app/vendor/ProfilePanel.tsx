@@ -5,6 +5,7 @@ import { ExternalLink, ImagePlus } from "lucide-react";
 import { vendorProfileInput, type VendorProfileView } from "@oohrena/shared";
 import { Btn, KCard, Loading, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { MasterCitiesField } from "@/components/app/LocationFields";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError, assetUrl } from "@/lib/api";
@@ -16,7 +17,7 @@ type Form = {
   contactPhone: string;
   contactEmail: string;
   website: string;
-  cities: string;
+  cities: string[];
 };
 const toForm = (p: VendorProfileView): Form => ({
   displayName: p.displayName ?? "",
@@ -24,7 +25,7 @@ const toForm = (p: VendorProfileView): Form => ({
   contactPhone: p.contactPhone ?? "",
   contactEmail: p.contactEmail ?? "",
   website: p.website ?? "",
-  cities: p.cities.join(", "),
+  cities: p.cities,
 });
 
 /** The vendor's public page (/v/<VendorID>): name, logo, about, contact, cities (test report 14 Dec). */
@@ -70,10 +71,7 @@ export function ProfilePanel({
       contactPhone: opt(f.contactPhone),
       contactEmail: opt(f.contactEmail),
       website: opt(f.website),
-      cities: f.cities
-        .split(",")
-        .map((c) => c.trim())
-        .filter(Boolean),
+      cities: f.cities,
     };
     const r = vendorProfileInput.safeParse(body);
     if (!r.success) {
@@ -195,13 +193,13 @@ export function ProfilePanel({
             error={errs.contactEmail}
             onChange={(e) => setF({ ...f, contactEmail: e.target.value })}
           />
-          <Field
+          <MasterCitiesField
             id="pp-cities"
-            label="Cities you operate in (comma separated)"
+            label="Cities"
             className="sm:col-span-2"
             value={f.cities}
             error={errs.cities}
-            onChange={(e) => setF({ ...f, cities: e.target.value })}
+            onChange={(cities) => setF({ ...f, cities })}
           />
           <div className="sm:col-span-2 space-y-1.5">
             <Label htmlFor="pp-about" className="text-[13px] text-ink">

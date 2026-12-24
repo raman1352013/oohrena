@@ -173,9 +173,8 @@ export function CompanyDetailsCard({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
             <CascadingCityPicker
               city={f.city}
-              stateValue={f.stateCode}
-              onCityChange={(city) => setF((x) => (x ? { ...x, city } : x))}
-              onStateChange={(_, code) => setF((x) => (x ? { ...x, stateCode: code } : x))}
+              state={f.stateCode}
+              onChange={(at) => setF((x) => (x ? { ...x, ...at } : x))}
               required
               cityError={err["city"] ?? err["stateCode"]}
               idPrefix="co"

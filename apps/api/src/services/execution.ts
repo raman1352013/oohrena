@@ -81,7 +81,8 @@ async function syncBooking(req: Request, bookingId: string) {
     await BookingHistory.create({ bookingId, fromStatus: from, toStatus: to, changedBy: req.user!.userId, reason: to === "live" ? "First site installed" : "All sites completed" });
     await audit(req, { action: `booking.${to}`, entity: "booking", entityId: bookingId, before: { status: from }, after: { status: to } });
   };
-  if (b.status === "confirmed" && anyLive && hasStarted(b.start)) { await move("live"); b.status = "live"; }
+  // Every site completed means the campaign ran, so completion isn't held back by the start-date rule.
+  if (b.status === "confirmed" && anyLive && (hasStarted(b.start) || allDone)) { await move("live"); b.status = "live"; }
   if (b.status === "live" && allDone) await move("completed");
 }
 

@@ -202,13 +202,15 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                           Marketplace: Price on request until a media rate is approved
                         </div>
                       )}
-                      {!l.priceOnRequest && l.indicativePrice != null && l.indicativePrice !== l.rate && (
-                        <div className="text-[11px] text-mute">
-                          Marketplace {inr(l.indicativePrice)}
-                          {l.rate > 0 &&
-                            ` (${l.indicativePrice > l.rate ? "+" : ""}${Math.round(((l.indicativePrice - l.rate) / l.rate) * 100)}%)`}
-                        </div>
-                      )}
+                      {!l.priceOnRequest &&
+                        l.indicativePrice != null &&
+                        l.indicativePrice !== l.rate && (
+                          <div className="text-[11px] text-mute">
+                            Marketplace {inr(l.indicativePrice)}
+                            {l.rate > 0 &&
+                              ` (${l.indicativePrice > l.rate ? "+" : ""}${Math.round(((l.indicativePrice - l.rate) / l.rate) * 100)}%)`}
+                          </div>
+                        )}
                     </>
                   ),
                 },

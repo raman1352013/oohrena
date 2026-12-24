@@ -243,7 +243,7 @@ try {
     await call("Admin approves a vendor's KYC", admin, "POST", `/admin/vendors/${vendorIds.vendor2}/kyc-decision`, { decision: "approve" }),
     await call("A client asks for a new password", null, "POST", "/auth/forgot-password", { email: at("client2") }),
   ];
-  check("Nobody waits longer than 6 s", slow.every((r) => r.ms < 6_000), slow.map((r) => `${r.ms} ms`).join(", "));
+  check("Nobody waits longer than 3 s", slow.every((r) => r.ms < 3_000), slow.map((r) => `${r.ms} ms`).join(", "));
   silent = false;
 } catch (e) {
   check("The rehearsal runs to the end", false, e instanceof Error ? e.message : String(e));

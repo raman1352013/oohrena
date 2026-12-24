@@ -482,8 +482,11 @@ export type Recipient = {
   mobile?: string | null;
 };
 
-/** How long a request waits for one round of sending. A slower send goes on in the background and updates its row. */
-const SEND_WAIT_MS = 3_000;
+/**
+ * How long a request waits for one round of sending; most real mail servers need longer. The send goes on in the background
+ * and updates its row. Short, because some requests send several rounds: a quote asks for one hold per site.
+ */
+const SEND_WAIT_MS = 500;
 type SendResult = { ok: true; providerRef: string } | { ok: false; error: string };
 
 /**

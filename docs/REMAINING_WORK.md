@@ -163,7 +163,7 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] D41 price model decided 24 Dec 2026 and built (`feat/d41-fee-only-pricing`): client rate = negotiated rate, only the 5 % platform fee
 - [x] D47 decided 24 Dec 2026: printing / installation keep their margin as now (D41 is media only) — no code change
 - [x] G-L3 `npm run rehearse` — the first day of a production on an empty database: built API in production mode, first Admin, staff by invite email, sign-ups, KYC, city, whole campaign; also in CI (`apps/api/scripts/launch-rehearsal.mjs`)
-- [x] G-L4 A mail server that doesn't answer held an inquiry for 90 s and a KYC / listing approval for 30 s, and emails left before the change was saved — now after the commit, at most 3 s, the rest in the background, retried after a restart (`mail-delivery.test.ts`)
+- [x] G-L4 A mail server that doesn't answer held an inquiry for 90 s and a KYC / listing approval for 30 s, and emails left before the change was saved — now after the commit, at most half a second, the rest in the background, retried after a restart (`mail-delivery.test.ts`)
 - [x] G-L5 Production doesn't start on a testing database, without a database name or without `CORS_ORIGINS`; the Vercel build stops without `API_PROXY_ORIGIN` (`startup-checks.test.ts`)
 - [x] G-L6 `render.production.yaml`; `npm run smoke` checks the website → API way and `TRUST_PROXY`; with `REDIS_URL` page calls no longer use up the sign-in limit
 - [x] G-L8 Listing photos go up one per request, each saved and shown as it lands: ten phone photos in one request could outlast the web host's 120 s and lose them all (`photo-upload.test.ts`)

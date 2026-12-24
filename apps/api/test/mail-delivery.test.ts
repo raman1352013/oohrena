@@ -64,8 +64,8 @@ describe("email never holds up the work it is about", () => {
     const t = Date.now();
     const r = await request(app).post("/api/v1/leads").set(bearer(client.token)).send({ city: "Gwalior", from: dayPlus(20), to: dayPlus(50), requirement: "Store opening" });
     expect(r.status, JSON.stringify(r.body)).toBe(201);
-    // Four people get this email; together, not one after another, and never longer than the 3 s limit plus the work itself.
-    expect(Date.now() - t).toBeLessThan(6_000);
+    // Four people get this email; together, not one after another, and only for the half second a request waits.
+    expect(Date.now() - t).toBeLessThan(2_500);
     let rows = await rowsOf("lead.created");
     expect(rows.map((n) => n.status)).toEqual(["queued", "queued", "queued", "queued"]);
     expect(rows.every((n) => n.nextAttemptAt && n.pendingBody)).toBe(true); // a restart now would not lose them

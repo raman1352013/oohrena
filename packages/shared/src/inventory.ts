@@ -209,12 +209,16 @@ export type PublicListing = {
   lng: number;
   attributes: Record<string, string | number | boolean>;
   pricingUnit: PricingUnit;
+  /** Null while `priceOnRequest`: no approved media rate is in use, so no price is shown (D45). */
   indicativePrice: number | null;
   quantity: number;
   photos: string[];
   dataType: DataType | null;
   verified: boolean;
+  /** Verified listings take inquiries, priced or not (D45). */
   bookable: boolean;
+  /** D45 (owner, 24 Dec 2026): approved listing without an approved media rate in use — shown as "Price on request". */
+  priceOnRequest: boolean;
   updatedAt: string;
 };
 

@@ -13,7 +13,7 @@ import { retryFailedNotifications } from "./notifications.js";
 import { expireHolds } from "./availability.js";
 import { runPermitExpiry } from "./permit.js";
 import { runReverification } from "./reverification.js";
-import { runStartWithoutInstall } from "./start-alert.js";
+import { runBookingStart, runStartWithoutInstall } from "./start-alert.js";
 import { runSupportSla } from "./support.js";
 import { runTaskEscalation } from "./tasks.js";
 
@@ -223,6 +223,14 @@ export function registerDefaultJobs() {
     intervalMs: 24 * 60 * 60 * 1000,
     lockTtlMs: 30 * 60 * 1000,
     handler: () => runStartWithoutInstall(),
+  });
+
+  // 5a-2. booking_start: hourly, a booking installed before its start date turns Live on that day (D46, 24 Dec 2026)
+  registerJob({
+    name: "booking_start",
+    intervalMs: 60 * 60 * 1000,
+    lockTtlMs: 10 * 60 * 1000,
+    handler: () => runBookingStart(),
   });
 
   // 5b. all_clear_sla: hourly, Layer 2 reminders → overdue → escalated (never an automatic All Clear)

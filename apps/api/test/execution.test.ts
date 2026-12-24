@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { AuditLog } from "../src/models/audit-log.js";
 import { WorkOrder } from "../src/models/booking.js";
-import { ProofSchedule } from "../src/models/execution.js";
+import { Campaign, ProofSchedule } from "../src/models/execution.js";
+import { runBookingStart } from "../src/services/start-alert.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { approvedVendor, approveInstallation, bookedWorkOrder, installationProof, png } from "./fixtures.js";
 
@@ -57,10 +58,17 @@ describe("T-10 Proof upload and verification", () => {
     expect((await installationProof(app, vendor.token, x.woId, x.inv, { lat: 26.21, lng: 78.17 })).status).toBe(201);
     expect((await setStatus(x.woId, "installed")).body.data.status).toBe("installed");
     expect((await setStatus(x.woId, "installed")).status).toBe(409);
-    // Booking and campaign follow: first site live → booking Live, with history.
-    const b = (await request(app).get(`/api/v1/bookings/${x.bookingId}`).set(bearer(x.client.token))).body.data;
+    // D46 (owner, 24 Dec 2026): installed before the start date → stays Confirmed; Live on the start date, with history.
+    const read = async () => (await request(app).get(`/api/v1/bookings/${x.bookingId}`).set(bearer(x.client.token))).body.data;
+    expect((await read()).status).toBe("confirmed");
+    const dayBefore = new Date(new Date(`${x.from}T00:00:00Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
+    await runBookingStart(dayBefore);
+    expect((await read()).status).toBe("confirmed");
+    await runBookingStart(x.from);
+    const b = await read();
     expect(b.status).toBe("live");
     expect(b.history.map((h: { toStatus: string }) => h.toStatus)).toEqual(["confirmed", "live"]);
+    expect((await Campaign.findOne({ bookingId: x.bookingId }).lean())?.status).toBe("live");
     expect(await AuditLog.countDocuments({ action: "workorder.status", entityId: x.woId })).toBe(1);
   });
 

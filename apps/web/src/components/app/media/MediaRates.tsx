@@ -39,6 +39,8 @@ const TONE: Record<MediaRateState, "neutral" | "saffron" | "hold" | "verified" |
   rejected: "danger",
 };
 const FILTER_LABEL: Record<MediaRateFilter, string> = {
+  // D45 (owner, 24 Dec 2026): live on the marketplace as "Price on request" until a rate is in use.
+  needs_rate: "Needs a rate",
   none: "No rate",
   negotiating: "Negotiating",
   pending_approval: "Pending approval",

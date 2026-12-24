@@ -11,7 +11,8 @@ import { parseQuery } from "../middleware/validate.js";
 import { StoredFile } from "../models/files.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { LocationMaster } from "../models/location-master.js";
-import { toPublic } from "../services/inventory.js";
+import { allPriceableIds } from "../services/media-rates.js";
+import { publicListing, publicListings } from "../services/public-listing.js";
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const catalogueQuery = z.object({
@@ -62,6 +63,7 @@ export function inventoryRoutes(cfg: Config) {
     if (q.pin) filter.pin = q.pin;
     if (q.minPrice !== undefined || q.maxPrice !== undefined) {
       filter.indicativePrice = { ...(q.minPrice !== undefined ? { $gte: q.minPrice } : {}), ...(q.maxPrice !== undefined ? { $lte: q.maxPrice } : {}) };
+      filter._id = { $in: await allPriceableIds() }; // D45: a listing on request has no price to compare
     }
     if (q.q) {
       const re = new RegExp(escapeRe(q.q), "i");
@@ -72,7 +74,7 @@ export function inventoryRoutes(cfg: Config) {
       Inventory.find(scoped).sort({ updatedAt: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean<InventoryDoc[]>(),
       Inventory.countDocuments(scoped),
     ]);
-    res.json({ data: { items: items.map(toPublic), total, page: q.page, pageSize: q.pageSize } });
+    res.json({ data: { items: await publicListings(items), total, page: q.page, pageSize: q.pageSize } });
   });
 
   /** Module 1/5: search by text, city, locality, landmark, PIN, GPS radius, budget, category and dates. */
@@ -92,13 +94,14 @@ export function inventoryRoutes(cfg: Config) {
     const { ids } = parseQuery(z.object({ ids: z.string().trim().min(1) }), req);
     const list = [...new Set(ids.split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 4);
     const items = await Inventory.find(withCityFilter({ _id: { $in: list }, status: "approved" }, await cityVisibilityFilter(req.user?.role))).lean<InventoryDoc[]>();
-    res.json({ data: list.map((id) => items.find((i) => i._id === id)).filter(Boolean).map((i) => toPublic(i!)) });
+    const shown = await publicListings(items);
+    res.json({ data: list.map((id) => shown.find((i) => i.inventoryId === id)).filter(Boolean) });
   });
 
   r.get("/:id", async (req, res) => {
     const i = await Inventory.findOne(withCityFilter({ _id: String(req.params.id), status: "approved" }, await cityVisibilityFilter(req.user?.role))).lean<InventoryDoc>();
     if (!i) throw notFound("Listing not found");
-    res.json({ data: toPublic(i) });
+    res.json({ data: await publicListing(i) });
   });
 
   /** Day-by-day calendar for an approved listing. Never reveals who holds a date. */

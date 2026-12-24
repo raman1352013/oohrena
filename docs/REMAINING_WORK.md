@@ -139,7 +139,7 @@ Full chain clicked locally (visitor → client quote → Admin quote → booking
 - [x] U4 quote form gave no warning for already-booked dates — warning from the availability calendar (`takenDays`)
 - [x] U5 client quote dialog had no PDF; print page PDF used a relative `/api/v1` URL (broken on the hosted site) — both use `assetUrl`
 - [x] U6 cosmetic: proof schedule ISO dates, raw "self" in the verifier console, repeated locality/city in the address (`addressLine`, `format.test.ts`), raw Ownership / Illumination options
-- [ ] Owner: D45 (listing on the marketplace before an approved media rate), D46 (booking "Live" before its start date)
+- [x] Owner: D45 (listing on the marketplace before an approved media rate) and D46 (booking "Live" before its start date) decided 24 Dec 2026 — built on `feat/d45-d46-owner-decisions` (Price on request + Needs a rate; Confirmed until the start date, job `booking_start`)
 
 ### Full test round of 24 Dec 2026 (branch `fix/test-round-dec24`)
 

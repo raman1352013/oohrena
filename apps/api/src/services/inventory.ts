@@ -134,8 +134,12 @@ export async function detectDuplicates(item: InventoryDoc) {
 const photoUrl = (inventoryId: string, fileId: string) => `/api/v1/inventory/${inventoryId}/photos/${fileId}`;
 const vendorPhotoUrl = (fileId: string) => `/api/v1/files/${fileId}`;
 
-/** Public view — never includes vendorId, vendor rate, address line or documents. */
-export function toPublic(i: InventoryDoc): PublicListing {
+/**
+ * Public view — never includes vendorId, vendor rate, address line or documents.
+ * `priced`: an approved media rate is in use today (`priceableIds`). Without one the price is hidden and the listing
+ * shows "Price on request", but still takes inquiries (D45, owner 24 Dec 2026). Lists: `publicListings`.
+ */
+export function toPublic(i: InventoryDoc, priced: boolean): PublicListing {
   const def = categoryDef(i.category)!;
   const [lng, lat] = i.location!.coordinates as [number, number];
   const verified = i.status === "approved" && i.dataType === "VERIFIED";
@@ -144,9 +148,9 @@ export function toPublic(i: InventoryDoc): PublicListing {
     ...(i.description ? { description: i.description } : {}),
     city: i.city, locality: i.locality, ...(i.landmark ? { landmark: i.landmark } : {}), pin: i.pin, lat, lng,
     attributes: (i.attributes ?? {}) as PublicListing["attributes"],
-    pricingUnit: i.pricingUnit as PublicListing["pricingUnit"], indicativePrice: i.indicativePrice ?? null, quantity: i.quantity,
+    pricingUnit: i.pricingUnit as PublicListing["pricingUnit"], indicativePrice: priced ? (i.indicativePrice ?? null) : null, quantity: i.quantity,
     photos: (i.photos ?? []).map((p) => photoUrl(i._id, p.fileId)),
-    dataType: (i.dataType ?? null) as PublicListing["dataType"], verified, bookable: verified && !!i.indicativePrice,
+    dataType: (i.dataType ?? null) as PublicListing["dataType"], verified, bookable: verified, priceOnRequest: !priced,
     updatedAt: new Date(i.updatedAt).toISOString(),
   };
 }

@@ -7,7 +7,7 @@ import { profileView } from "./vendors.js";
 import { notFound } from "../lib/errors.js";
 import { Vendor } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
-import { toPublic } from "../services/inventory.js";
+import { publicListings } from "../services/public-listing.js";
 import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
 
 /** Public routes: /api/v1/public */
@@ -52,7 +52,7 @@ export function publicRoutes(cfg: Config) {
         memberSince: (v as { createdAt?: Date }).createdAt?.toISOString() ?? null,
         verified: true as const,
         profile: profileView(v._id, await VendorProfile.findById(v._id).lean()),
-        listings: listings.map(toPublic),
+        listings: await publicListings(listings),
       },
     });
   });

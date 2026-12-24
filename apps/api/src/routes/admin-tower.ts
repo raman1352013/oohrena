@@ -93,7 +93,7 @@ export function adminTowerRoutes(cfg: Config) {
         leadId: l._id, source: l.source, status: l.status, requirement: l.requirement, from: fromDay(l.from.getTime()), to: fromDay(l.to.getTime()), qty: l.qty,
         budget: l.budget ?? null, city: l.city ?? null, contact: l.contact ?? null, client: client ? { clientId: client._id, companyName: client.companyName, gstin: client.gstin } : null,
         createdAt: l.createdAt,
-        items: items.map((i) => ({ ...toPublic(i), vendorId: i.vendorId, vendorRate: i.rate, mediaRate: mediaRates.get(i._id) ?? null, availabilityMode: i.availabilityMode ?? "on_request" })),
+        items: items.map((i) => ({ ...toPublic(i, mediaRates.has(i._id)), indicativePrice: i.indicativePrice ?? null, vendorId: i.vendorId, vendorRate: i.rate, mediaRate: mediaRates.get(i._id) ?? null, availabilityMode: i.availabilityMode ?? "on_request" })),
         vendors: vendors.map((v) => ({ vendorId: v._id, legalName: v.legalName, kycStatus: v.kycStatus, city: v.city })),
         assignments: assignments.map((a) => ({ vendorId: a.vendorId, status: a.status, assignedBy: a.assignedBy, assignedAt: a.assignedAt, reason: a.reason })),
         quotes: quotes.map((q) => quoteView(q, "admin")),

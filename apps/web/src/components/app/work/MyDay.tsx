@@ -60,7 +60,7 @@ export function MyDay() {
           },
         ]}
       />
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <KCard
           title="Tasks"
           bodyClass="p-4 space-y-2"

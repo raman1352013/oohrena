@@ -103,6 +103,15 @@ export const searchQuery = z.object({
 
 export const LEAD_SOURCES = ["web", "phone", "whatsapp", "growth_partner", "agency", "other", "sales"] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
+export const LEAD_SOURCE_LABEL: Record<LeadSource, string> = {
+  web: "Website",
+  phone: "Phone",
+  whatsapp: "WhatsApp",
+  growth_partner: "Growth partner",
+  agency: "Agency",
+  other: "Other",
+  sales: "Sales team",
+};
 /** MVP doc §6: New → Under Review → Assigned → Quoted → Won | Lost | Closed. */
 export const LEAD_STATUSES = ["new", "under_review", "assigned", "quoted", "won", "lost", "closed"] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];

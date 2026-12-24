@@ -220,7 +220,7 @@ function AddCity({ rows }: { rows: CityRolloutItem[] }) {
     <KCard title="Add city">
       <form onSubmit={submit} className="space-y-3">
         <FormError message={err} />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-start">
           <StateDistrictCityFields
             {...place}
             onChange={setPlace}

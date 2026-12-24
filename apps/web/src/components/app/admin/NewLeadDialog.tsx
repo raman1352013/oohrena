@@ -84,7 +84,11 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
           <DialogTitle>Log an inquiry</DialogTitle>
         </DialogHeader>
         <FormError message={formError} />
-        <form onSubmit={submit} noValidate className="grid sm:grid-cols-2 gap-3 text-[13px]">
+        <form
+          onSubmit={submit}
+          noValidate
+          className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]"
+        >
           <div className="space-y-1.5">
             <label htmlFor="src" className="font-medium">
               Source
@@ -127,7 +131,7 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
             error={errors["contact.email"]}
             onChange={set("email")}
           />
-          <div className="sm:col-span-2 grid sm:grid-cols-3 gap-3">
+          <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <CascadingCityPicker
               city={f.city}
               defaultState=""

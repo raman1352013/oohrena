@@ -157,7 +157,7 @@ function VendorHub() {
             {(isOwner || isManager) && <VendorDashboard showRequests />}
 
             {/* Overview dashboard grid */}
-            <div className="grid lg:grid-cols-2 gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
               {!isAccounts && <WorkOrdersCard />}
               {(isOwner || isManager) && <RequestsCard />}
             </div>
@@ -197,7 +197,7 @@ function VendorHub() {
         {currentTab === "wallet" && <WalletPanel role="vendor" />}
 
         {currentTab === "kyc" && (isOwner || isManager) && (
-          <div className="grid lg:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <KycPanel me={v} />
             {/* The bank card lives on Finances only (test report 14 Dec); this tab carries the public profile. */}
             <ProfilePanel

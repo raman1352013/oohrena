@@ -61,7 +61,7 @@ export function AvailabilityCalendar({
         if (dragAnchor) commitDrag();
       }}
     >
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {[...months.entries()].map(([k, list]) => {
           const first = new Date(`${list[0]!.date}T00:00:00Z`);
           const lead = (first.getUTCDay() + 6) % 7; // Monday-first

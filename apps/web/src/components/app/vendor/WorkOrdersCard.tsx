@@ -506,7 +506,7 @@ export function IssueForm({
   const [description, setDescription] = useState("");
   return (
     <div className="rounded-lg border border-line p-3 space-y-2">
-      <div className="grid sm:grid-cols-[200px_1fr] gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-2">
         <select
           className={selectCls}
           value={category}

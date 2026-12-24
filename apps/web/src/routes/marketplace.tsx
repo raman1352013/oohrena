@@ -240,7 +240,7 @@ function Marketplace() {
           Media
         </h1>
         <div className="rounded-2xl border border-line bg-card p-3 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.35)] mb-3">
-          <div className="grid md:grid-cols-[1fr_160px_150px_150px_150px] gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-[1fr_160px_150px_150px_150px] gap-3">
             <label className="relative">
               <Search size={15} className="absolute left-3 top-3 text-mute" />
               <Input
@@ -432,7 +432,7 @@ function Marketplace() {
               </Btn>
             </div>
           ) : search.isPending ? (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {Array.from({ length: 6 }, (_, i) => (
                 <div key={i} className="h-80 rounded-xl bg-muted animate-pulse" />
               ))}
@@ -440,7 +440,7 @@ function Marketplace() {
           ) : !items.length ? (
             <Empty title={savedOnly ? "Shortlist is empty" : "No media found"} />
           ) : view === "map" ? (
-            <div className="grid lg:grid-cols-[420px_1fr] gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-[420px_1fr] gap-5 items-start">
               <div className="hidden lg:block max-h-[580px] overflow-y-auto pr-1 space-y-4">
                 {items.map((x) => (
                   <ListingCard
@@ -471,7 +471,7 @@ function Marketplace() {
               </div>
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {items.map((x) => (
                 <ListingCard
                   key={x.inventoryId}
@@ -708,7 +708,7 @@ function ListingDialog({
             · <span className="font-mono">{item.inventoryId}</span>
           </div>
           {item.description && <p className="text-[13px]">{item.description}</p>}
-          <div className="grid sm:grid-cols-2 gap-x-8 divide-y sm:divide-y-0 divide-line">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 divide-y sm:divide-y-0 divide-line">
             <div>
               <Row k="Category" v={item.categoryName} />
               {def?.attributes.map(

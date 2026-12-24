@@ -242,7 +242,7 @@ function PostFields({
   const department = departments.find((d) => d.departmentId === f.departmentId);
   return (
     <>
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <SelectField
           id="post-department"
           label="Department"
@@ -293,7 +293,7 @@ function PostFields({
       {areas.length > 0 && (
         <fieldset className="text-[13px] text-ink">
           <legend className="mb-1.5">Areas</legend>
-          <div className="grid sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto rounded-lg border border-line p-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto rounded-lg border border-line p-3">
             {areas.map((a) => (
               <label key={a.areaId} className="flex items-center gap-2">
                 <input
@@ -419,7 +419,7 @@ function AddEmployeeDialog({
     >
       {!login && (
         <>
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field
               id="employee-name"
               label="Name"
@@ -547,7 +547,7 @@ function EmployeeDialog({ id, onClose }: { id: string; onClose: () => void }) {
                 </div>
               )}
             </div>
-            <div className="grid sm:grid-cols-2 gap-x-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
               <div className="divide-y divide-line">
                 <Row k="Designation" v={e.designation} />
                 <Row k="Department" v={e.department} />

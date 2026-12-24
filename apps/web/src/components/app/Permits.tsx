@@ -98,7 +98,7 @@ export function PermitSection({ inventoryId }: { inventoryId: string }) {
             Site needs a permit
           </label>
           {required && (
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field
                 id="permit-number"
                 label="Permit number"

@@ -268,7 +268,7 @@ export function NewTaskDialog({
         onChange={(v) => set("description", v)}
         error={p?.fields["description"]}
       />
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <SelectField
           id="task-city"
           label="City"

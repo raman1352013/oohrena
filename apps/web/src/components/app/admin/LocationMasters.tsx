@@ -16,12 +16,15 @@ import { Label } from "@/components/ui/label";
 import { selectCls } from "@/lib/format";
 import { useAdminLocations, useCreateLocation, useToggleLocation } from "@/lib/geo-api";
 import { ApiError } from "@/lib/api";
+import { useCan } from "@/lib/auth";
 
 /** Admin Location Masters screen: browse 5-level State -> Zone -> District -> City -> Area and add custom locations. */
 export function LocationMasters() {
   const list = useAdminLocations();
   const create = useCreateLocation();
   const toggle = useToggleLocation();
+  // 24 Dec test: the read-only auditor saw the add form (the API already answers 403).
+  const canManage = useCan("settings.manage");
 
   const [stateCode, setStateCode] = useState<StateCode>("UP");
   const [zone, setZone] = useState("");
@@ -211,115 +214,117 @@ export function LocationMasters() {
         ]}
       />
 
-      <KCard title="Add location">
-        <form onSubmit={addLocation} className="space-y-3">
-          <FormError message={err} />
-          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-            <div className="space-y-1.5">
-              <Label htmlFor="master-state" className="text-[13px] text-ink">
-                State
-              </Label>
-              <select
-                id="master-state"
-                value={stateCode}
-                onChange={(e) => {
-                  setStateCode(e.target.value as StateCode);
-                  setDistrict("");
-                  setZone("");
-                  setNewDistrictMode(false);
-                }}
-                className={selectCls}
-              >
-                {INDIAN_STATES.map((s) => (
-                  <option key={s.code} value={s.code}>
-                    {s.name} ({s.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="master-district" className="text-[13px] text-ink">
-                District
-              </Label>
-              {newDistrictMode ? (
-                <div className="flex gap-1.5">
-                  <input
+      {canManage && (
+        <KCard title="Add location">
+          <form onSubmit={addLocation} className="space-y-3">
+            <FormError message={err} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+              <div className="space-y-1.5">
+                <Label htmlFor="master-state" className="text-[13px] text-ink">
+                  State
+                </Label>
+                <select
+                  id="master-state"
+                  value={stateCode}
+                  onChange={(e) => {
+                    setStateCode(e.target.value as StateCode);
+                    setDistrict("");
+                    setZone("");
+                    setNewDistrictMode(false);
+                  }}
+                  className={selectCls}
+                >
+                  {INDIAN_STATES.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="master-district" className="text-[13px] text-ink">
+                  District
+                </Label>
+                {newDistrictMode ? (
+                  <div className="flex gap-1.5">
+                    <input
+                      id="master-district"
+                      required
+                      value={district}
+                      onChange={(e) => {
+                        const d = e.target.value;
+                        setDistrict(d);
+                        if (!zone) setZone(zoneForDistrict(stateCode, d));
+                      }}
+                      className="h-11 w-full rounded-lg border border-line bg-card px-3 text-[13px] text-ink focus:border-navy focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewDistrictMode(false);
+                        setDistrict("");
+                      }}
+                      className="px-2 text-[11px] text-mute hover:text-ink underline shrink-0"
+                    >
+                      List
+                    </button>
+                  </div>
+                ) : (
+                  <select
                     id="master-district"
                     required
                     value={district}
                     onChange={(e) => {
-                      const d = e.target.value;
-                      setDistrict(d);
-                      if (!zone) setZone(zoneForDistrict(stateCode, d));
+                      if (e.target.value === "__new__") {
+                        setNewDistrictMode(true);
+                        setDistrict("");
+                      } else {
+                        const d = e.target.value;
+                        setDistrict(d);
+                        setZone(zoneForDistrict(stateCode, d));
+                      }
                     }}
-                    className="h-11 w-full rounded-lg border border-line bg-card px-3 text-[13px] text-ink focus:border-navy focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewDistrictMode(false);
-                      setDistrict("");
-                    }}
-                    className="px-2 text-[11px] text-mute hover:text-ink underline shrink-0"
+                    className={selectCls}
                   >
-                    List
-                  </button>
-                </div>
-              ) : (
-                <select
-                  id="master-district"
-                  required
-                  value={district}
-                  onChange={(e) => {
-                    if (e.target.value === "__new__") {
-                      setNewDistrictMode(true);
-                      setDistrict("");
-                    } else {
-                      const d = e.target.value;
-                      setDistrict(d);
-                      setZone(zoneForDistrict(stateCode, d));
-                    }
-                  }}
-                  className={selectCls}
-                >
-                  <option value="">Select district</option>
-                  {existingDistricts.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                  <option value="__new__">+ New district…</option>
-                </select>
-              )}
+                    <option value="">Select district</option>
+                    {existingDistricts.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                    <option value="__new__">+ New district…</option>
+                  </select>
+                )}
+              </div>
+              <Field
+                id="master-zone"
+                label="Zone"
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
+              />
+              <Field
+                id="master-city"
+                label="City / Town"
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+              <Field
+                id="master-area"
+                label="Area"
+                value={area}
+                onChange={(e) => setArea(e.target.value)}
+              />
             </div>
-            <Field
-              id="master-zone"
-              label="Zone"
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-            />
-            <Field
-              id="master-city"
-              label="City / Town"
-              required
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-            />
-            <Field
-              id="master-area"
-              label="Area"
-              value={area}
-              onChange={(e) => setArea(e.target.value)}
-            />
-          </div>
-          <div className="flex justify-end">
-            <Btn type="submit" disabled={create.isPending}>
-              <Plus size={15} />
-              {create.isPending ? "Adding…" : "Add to Master"}
-            </Btn>
-          </div>
-        </form>
-      </KCard>
+            <div className="flex justify-end">
+              <Btn type="submit" disabled={create.isPending}>
+                <Plus size={15} />
+                {create.isPending ? "Adding…" : "Add to Master"}
+              </Btn>
+            </div>
+          </form>
+        </KCard>
+      )}
 
       <KCard title={`Location Masters (${rows.length})`} bodyClass="p-4">
         {list.isPending ? (

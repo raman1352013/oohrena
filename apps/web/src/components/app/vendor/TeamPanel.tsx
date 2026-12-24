@@ -189,7 +189,7 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
           >
             <h3 className="font-semibold text-ink text-[14px]">Invite team member</h3>
             {err && <FormError message={err} />}
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field
                 id="team-name"
                 label="Full name"

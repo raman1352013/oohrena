@@ -158,7 +158,7 @@ function LeadView({ l }: { l: SalesLeadDetail }) {
         <Won l={l} onInvite={setInvite} onDocument={() => setOpen({ what: "kyc" })} />
       )}
 
-      <div className="grid lg:grid-cols-[1fr_320px] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="space-y-5 min-w-0">
           <KCard
             title="Follow-ups"

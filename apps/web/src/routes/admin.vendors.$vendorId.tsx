@@ -72,7 +72,7 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
         )}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
         <div className="space-y-5 min-w-0">
           <KCard title="Contact" bodyClass="px-5 divide-y divide-line">
             <Row k="Name" v={v.contact?.name ?? "—"} />

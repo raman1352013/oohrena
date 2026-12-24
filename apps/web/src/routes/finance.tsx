@@ -790,7 +790,7 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
             {title} · <span className="font-mono text-[13px]">{rec.booking.bookingId}</span>
           </DialogTitle>
         </DialogHeader>
-        <div className="grid sm:grid-cols-2 gap-3 text-[13px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
           {err && (
             <div className="sm:col-span-2">
               <FormError message={err} />
@@ -899,7 +899,7 @@ function ReconciliationDialog({
           <div className="h-40 bg-muted rounded-lg animate-pulse" />
         ) : (
           <div className="space-y-4 text-[13px]">
-            <div className="grid sm:grid-cols-2 gap-x-8">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
               <div>
                 <div className="font-semibold mb-1">Client</div>
                 <Row k="Billed" v={inr(r.data.client.billed)} />

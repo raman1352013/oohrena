@@ -317,7 +317,7 @@ function VerifyCase({ inventoryId, onBack }: { inventoryId: string; onBack: () =
         <Pill tone={pending ? "saffron" : "neutral"}>{c.listing.status}</Pill>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Declared c={c} />
         <Evidence c={c} />
       </div>

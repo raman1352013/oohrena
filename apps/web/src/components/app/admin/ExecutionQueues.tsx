@@ -350,7 +350,7 @@ function IssueRow({ i }: { i: IssueView }) {
       {i.status === "resolved" ? (
         <p className="text-verified text-[12px]">Resolved: {i.resolutionNote}</p>
       ) : !manage ? null : (
-        <div className="grid sm:grid-cols-[1fr_150px_150px_auto] gap-2 items-start">
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_150px_150px_auto] gap-2 items-start">
           <input
             className={cell}
             placeholder="Owner"

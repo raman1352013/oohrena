@@ -39,6 +39,7 @@ export function ClientPayments() {
       accessorKey: "dueDate",
       sortable: true,
       className: "text-[12px] text-mute whitespace-nowrap",
+      cell: (i) => fmtDay(i.dueDate),
     },
     {
       id: "total",
@@ -86,6 +87,7 @@ export function ClientPayments() {
       accessorKey: "paidOn",
       sortable: true,
       className: "text-[12px] text-mute whitespace-nowrap",
+      cell: (p) => fmtDay(p.paidOn),
     },
     {
       id: "amount",
@@ -172,7 +174,9 @@ export function VendorPayables() {
             {p.gst ? <span className="font-normal text-mute"> (incl. GST {inr(p.gst)})</span> : ""}
           </div>
           <div className="text-[12px] text-mute">
-            {p.status === "pending" ? "Becomes due when proof is verified" : `Due by ${p.dueDate}`}
+            {p.status === "pending"
+              ? "Becomes due when proof is verified"
+              : `Due by ${fmtDay(p.dueDate)}`}
           </div>
         </div>
       ),
@@ -242,6 +246,7 @@ export function VendorPayables() {
       accessorKey: "paidOn",
       sortable: true,
       className: "text-[12px] text-mute whitespace-nowrap",
+      cell: (p) => fmtDay(p.paidOn),
     },
     {
       id: "amount",

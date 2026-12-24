@@ -44,7 +44,7 @@ export const StagePill = ({ c }: { c: Pick<CampaignStageRow, "stage" | "outcome"
 /** The nine stages in order: done with date and person, the next one marked, the rest open. */
 export function StageSteps({ c }: { c: CampaignStagesView }) {
   return (
-    <ol className="grid gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9">
+    <ol className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-9">
       {c.steps.map((s, i) => {
         const next = s.stage === c.nextStage;
         return (
@@ -105,7 +105,7 @@ export function CampaignStagesCard({ leadId }: { leadId: string }) {
           </Btn>
         </div>
       )}
-      <div className="grid gap-4 border-t border-line pt-4 text-[13px] md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 border-t border-line pt-4 text-[13px] md:grid-cols-2">
         <div>
           <div className="flex items-center gap-2">
             <h3 className="font-semibold">Plan</h3>

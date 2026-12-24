@@ -425,7 +425,7 @@ function Report() {
             file="sales-by-source"
           />
           <ReportTable title="By city" rows={r.byCity} file="sales-by-city" />
-          <div className="grid md:grid-cols-2 gap-5 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
             <Tally
               title="Open leads by stage"
               rows={r.byStage.map((x) => ({ label: x.stage, count: x.count }))}

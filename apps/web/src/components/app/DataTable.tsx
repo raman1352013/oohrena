@@ -412,13 +412,13 @@ export function DataTable<T>({
               const currentVal = filters[col.id] || "";
               const opts = columnOptionsMap.get(col.id) ?? [];
               return (
-                <div key={col.id} className="relative">
+                <div key={col.id} className="relative max-w-full">
                   <select
                     aria-label={typeof col.header === "string" ? col.header : col.id}
                     value={currentVal}
                     onChange={(e) => handleFilterChange(col.id, e.target.value)}
                     className={cn(
-                      "h-9 appearance-none rounded-lg border bg-card pl-3 pr-8 text-[12px] font-medium transition-colors focus:border-navy focus:outline-none",
+                      "h-9 max-w-full appearance-none truncate rounded-lg border bg-card pl-3 pr-8 text-[12px] font-medium transition-colors focus:border-navy focus:outline-none",
                       currentVal
                         ? "border-navy text-navy font-semibold bg-navy/5"
                         : "border-line text-mute hover:text-ink hover:border-ink/20",

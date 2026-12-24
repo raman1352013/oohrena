@@ -276,7 +276,7 @@ function CapabilityForm({ a, editable }: { a: PartnerApplicationItem; editable: 
     <form onSubmit={onSave} className="space-y-3">
       <h3 className="font-semibold text-[14px] text-ink">Capability</h3>
       <FormError message={err} />
-      <fieldset disabled={!editable} className="grid sm:grid-cols-2 gap-3">
+      <fieldset disabled={!editable} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {SPECS[a.category].map((s) => {
           const id = `${a.applicationId}-${s.key}`;
           if (s.kind === "bool")

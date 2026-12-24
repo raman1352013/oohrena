@@ -78,7 +78,7 @@ export function InventoryDashboard() {
         <Tile icon={FileSearch} label="In review" value={d.status.pending} tone="bg-[#7c3aed]" />
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <Panel title="Inventory status">
           {d.total === 0 ? (
             <Empty title="No sites" />
@@ -144,7 +144,7 @@ export function InventoryDashboard() {
         </Panel>
       </div>
 
-      <div className="grid xl:grid-cols-[1fr_320px] gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-5">
         <SitesTable />
         <div className="space-y-5">
           <Panel title="Booked — next 14 days">

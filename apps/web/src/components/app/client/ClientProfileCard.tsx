@@ -127,7 +127,7 @@ export function ClientProfileCard() {
       {form ? (
         <form onSubmit={save} className="space-y-4">
           <FormError message={error} />
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               id="cp-company"
               label="Legal name"
@@ -145,7 +145,7 @@ export function ClientProfileCard() {
               onChange={set("gstin")}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
               id="cp-line1"
               label="Billing address"
@@ -162,7 +162,7 @@ export function ClientProfileCard() {
               error={errs.line2}
               onChange={set("line2")}
             />
-            <div className="sm:col-span-2 grid sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <CascadingCityPicker
                 city={form.city}
                 stateValue={form.state}
@@ -182,7 +182,7 @@ export function ClientProfileCard() {
               onChange={set("pin")}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field
               id="cp-name"
               label="Billing contact"

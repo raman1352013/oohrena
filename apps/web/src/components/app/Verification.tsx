@@ -406,7 +406,7 @@ function CorrectiveForm({
   return (
     <div className="rounded-lg border border-line p-3 space-y-3">
       <FormError message={err} />
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
           <label htmlFor={`${issueId}-type`} className="text-[13px] text-ink block">
             Work type

@@ -161,7 +161,7 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
     act.deadline.mutate(
       { id: t.allClearId, dueDate: r.date, reason: r.reason },
       {
-        onSuccess: (d) => toast.success(`${t.allClearId} now due ${d.dueDate}`),
+        onSuccess: (d) => toast.success(`${t.allClearId} now due ${fmtDay(d.dueDate)}`),
         onError: (e) => toast.error(e.message),
       },
     );

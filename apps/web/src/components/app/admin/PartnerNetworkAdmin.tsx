@@ -119,7 +119,7 @@ export function ServiceCatalogueAdmin() {
         >
           <form onSubmit={submit} className="space-y-3">
             <FormError message={err} />
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
               <div className="space-y-1.5">
                 <Label htmlFor="svc-cat" className="text-[13px] text-ink">
                   Category
@@ -316,7 +316,7 @@ function RateCardAdmin({ c }: { c: RateCardItem }) {
       <div className="text-[12px] text-mute mb-3">
         {c.rateCardId} · {RATE_UNIT_LABEL[c.unit]} · {c.spec} · GST {v.gstPct}%
       </div>
-      <div className="grid sm:grid-cols-2 gap-x-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
         <div>
           <Row k="Partner base" v={rs(v.partnerBase)} />
           <Row k="Negotiated" v={rs(v.negotiated)} />

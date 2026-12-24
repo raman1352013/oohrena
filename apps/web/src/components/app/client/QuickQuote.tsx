@@ -221,7 +221,7 @@ export function QuickQuote({
           <span className="text-[12px] text-mute">Step 2 of 2</span>
         </div>
         <FormError message={formError} />
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field
             id="qq-name"
             label="Your name"
@@ -320,7 +320,7 @@ export function QuickQuote({
         {!user && <span className="text-[12px] text-mute">Step 1 of 2</span>}
       </div>
       <FormError message={formError} />
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field
           id="qq-from"
           label="Start"

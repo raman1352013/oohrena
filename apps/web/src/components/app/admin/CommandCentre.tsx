@@ -106,7 +106,7 @@ export function CommandCentre() {
         )}
       </KCard>
 
-      <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
         {METRIC_GROUPS.map((g) => {
           const rows = d.metrics.filter((m) => m.group === g);
           if (!rows.length) return null;
@@ -165,7 +165,7 @@ function SourcesDialog({ open, onClose }: { open: boolean; onClose: () => void }
         ) : (
           <dl className="divide-y divide-line text-[13px]">
             {q.data.map((m) => (
-              <div key={m.key} className="py-2 grid sm:grid-cols-[220px_1fr] gap-x-4">
+              <div key={m.key} className="py-2 grid grid-cols-1 sm:grid-cols-[220px_1fr] gap-x-4">
                 <dt className="font-medium text-ink">{m.label}</dt>
                 <dd className="text-mute">{m.source}</dd>
               </div>

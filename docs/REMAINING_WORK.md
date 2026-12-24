@@ -141,6 +141,20 @@ Full chain clicked locally (visitor → client quote → Admin quote → booking
 - [x] U6 cosmetic: proof schedule ISO dates, raw "self" in the verifier console, repeated locality/city in the address (`addressLine`, `format.test.ts`), raw Ownership / Illumination options
 - [ ] Owner: D45 (listing on the marketplace before an approved media rate), D46 (booking "Live" before its start date)
 
+### Full test round of 24 Dec 2026 (branch `fix/test-round-dec24`)
+
+Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), typecheck, lint, both builds, E2E script (122/122 steps + 41/41 checks, then 99/99 + 41/41 after the fixes). Browser: M26 (23 Dec fixes) passed locally at 1024 px; the live web bundle already has them (booked-date warning, quote draft). Then every sidebar screen of 13 roles opened by a script that flags raw codes, ISO dates, `undefined`, error text, stuck loading and sideways scroll, at 1024 px and for the main roles at 375 px. Fixed:
+
+- [x] T1 Admin → Inbox showed dates as `2027-01-23` and sources as `growth partner` — date range and `LEAD_SOURCE_LABEL` (shared); same label on the lead page
+- [x] T2 Reports → By source showed `growth_partner`; audit log Role column showed role codes — labels
+- [x] T3 Client → Payments (due, paid on), vendor payables ("Due by"), Reports due dates, All Clear "now due" toast, client overview "Valid until" showed ISO dates — "31 Dec 2026"
+- [x] T4 Client → a booked quote stayed "Approved" with "OOHRENA is confirming the booking"; the "Booked" filter never matched — the list shows **Booked** and the dialog says "Booked as BK-…"
+- [x] T5 Auditor → Service Work Orders: booking work orders answered 403, then "Couldn't load" — the section shows only to roles that can read deals
+- [x] T6 Auditor (read-only) saw the Location Masters "Add location" form — shown only with `settings.manage` (the API already refused)
+- [x] T7 Admin → System scrolled sideways at 1024 px (long setting values) — values wrap
+- [x] T8 Phones (375 px): Client Overview and Vendor Overview scrolled sideways (a responsive grid without a base column grows to its widest line) — `grid-cols-1` added to 101 such grids; also booking work order rows, settings rows, long table filter selects, vendor bank status pill
+- Live: early photos still answer 404 (known, improve #9 in `docs/DEVELOPER_WORK_LIST.md`); photos uploaded on 22–23 Dec load.
+
 ---
 
 ## 0. Acceptance tests (MVP doc §4) — where each stands

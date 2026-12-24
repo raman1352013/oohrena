@@ -62,7 +62,7 @@ export function CategoryBoxes({
           *
         </span>
       </legend>
-      <div className="grid sm:grid-cols-2 gap-1.5 rounded-lg border border-line p-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-lg border border-line p-3">
         {SELECTABLE_VENDOR_CATEGORIES.map((c) => (
           <label key={c} className="flex items-center gap-2">
             <input
@@ -113,7 +113,7 @@ function ContactFields({
   );
   return (
     <>
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {text("businessName", "Business name", { required: true })}
         {text("contactName", "Contact person", { required: true })}
         {text("mobile", "Mobile", { required: true, type: "tel", inputMode: "tel" })}
@@ -223,7 +223,7 @@ export function AddLeadDialog({
       onClose={onClose}
       onSubmit={submit}
     >
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <SelectField
           id="lead-kind"
           label="Kind"
@@ -251,7 +251,7 @@ export function AddLeadDialog({
         set={(x) => setF((o) => ({ ...o, ...x }))}
         errors={p?.fields ?? {}}
       />
-      <div className="grid sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {assign && (
           <SelectField
             id="lead-owner"

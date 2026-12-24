@@ -31,7 +31,10 @@ import { ArtworkVersions } from "@/components/app/ArtworkVersions";
 /** Real quotations addressed to this client: open one to see every line, earlier versions, and decide. */
 export function MyQuotations() {
   const quotes = useMyQuotes();
+  const bookings = useMyBookings();
   const [open, setOpen] = useState<string>();
+  // 24 Dec test: a quote stays "approved" after OOHRENA books it, so the list never said "Booked".
+  const bookingOf = new Map((bookings.data ?? []).map((b) => [b.quoteId, b.bookingId]));
   // Show the latest version per quote number.
   const latest = Object.values(
     (quotes.data ?? []).reduce<Record<string, NonNullable<typeof quotes.data>[number]>>(
@@ -83,7 +86,7 @@ export function MyQuotations() {
     {
       id: "status",
       header: "Status",
-      accessorKey: "status",
+      accessorFn: (q) => (bookingOf.has(q.quoteId) ? "booked" : q.status),
       sortable: true,
       filterable: true,
       filterOptions: [
@@ -94,7 +97,12 @@ export function MyQuotations() {
         { label: "Expired", value: "expired" },
         { label: "Booked", value: "booked" },
       ],
-      cell: (q) => <QuotePill status={q.status} />,
+      cell: (q) =>
+        bookingOf.has(q.quoteId) ? (
+          <Pill tone="verified">Booked</Pill>
+        ) : (
+          <QuotePill status={q.status} />
+        ),
     },
     {
       id: "actions",
@@ -140,17 +148,24 @@ export function MyQuotations() {
           </div>
         )}
       />
-      <QuoteDialog id={open} onClose={() => setOpen(undefined)} onPick={setOpen} />
+      <QuoteDialog
+        id={open}
+        bookingId={open ? bookingOf.get(open) : undefined}
+        onClose={() => setOpen(undefined)}
+        onPick={setOpen}
+      />
     </KCard>
   );
 }
 
 function QuoteDialog({
   id,
+  bookingId,
   onClose,
   onPick,
 }: {
   id: string | undefined;
+  bookingId?: string | undefined;
   onClose: () => void;
   onPick: (id: string) => void;
 }) {
@@ -301,7 +316,12 @@ function QuoteDialog({
               <p className="text-[13px] text-destructive">Expired on {fmtDay(q.data.validUntil)}</p>
             )}
             {/* Live test 17 Dec (C1): after approval the client saw nothing next. */}
-            {q.data.status === "approved" && (
+            {q.data.status === "approved" && bookingId && (
+              <Notice>
+                Booked as {bookingId}. The invoice and the campaign's progress are under Bookings.
+              </Notice>
+            )}
+            {q.data.status === "approved" && !bookingId && (
               <Notice>
                 {q.data.validUntil < new Date().toISOString().slice(0, 10)
                   ? `Approved. The quote's validity ended on ${fmtDay(q.data.validUntil)}; OOHRENA will confirm new dates or send a revised quote.`

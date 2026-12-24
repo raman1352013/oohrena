@@ -184,7 +184,7 @@ function RegisterPage() {
       </div>
 
       <FormError message={formError} />
-      <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
           id="fullName"
           label="Your full name"
@@ -232,7 +232,7 @@ function RegisterPage() {
         />
 
         {kind === "vendor" && (
-          <div className="sm:col-span-2 grid gap-4 sm:grid-cols-3">
+          <div className="sm:col-span-2 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CascadingCityPicker
               city={f.city}
               onCityChange={(city) => setF({ ...f, city })}
@@ -270,7 +270,7 @@ function RegisterPage() {
             <p className="text-[13px] font-semibold text-ink mb-2">
               What you do (choose at least one)
             </p>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {SELECTABLE_VENDOR_CATEGORIES.map((cat) => {
                 const checked = categories.includes(cat);
                 return (

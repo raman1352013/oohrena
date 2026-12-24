@@ -39,6 +39,15 @@ describe("City filter lists only cities that have public sites", () => {
     expect(rows.filter((x) => x.city.toLowerCase() === "gwalior")).toEqual([{ city: "Gwalior", count: 3 }]);
     expect(rows.some((x) => /kuala/i.test(x.city))).toBe(false);
   });
+
+  it("24 Dec: an Admin's own location entry doesn't hide the built-in cities (the live list was empty)", async () => {
+    const { LocationMaster } = await import("../src/models/location-master.js");
+    await LocationMaster.create({ _id: "LOC-990002", locationId: "LOC-990002", stateCode: "UP", district: "Jalaun", districtKey: "jalaun", city: "Kalpi Test Town", cityKey: "kalpi test town", createdBy: "test" });
+    const v = await approvedVendor(app, admin);
+    await liveListing(app, v.token, admin, { city: "Morena" }); // built-in MP city, no custom entry
+    const rows = (await request(app).get("/api/v1/inventory/cities")).body.data as { city: string; count: number }[];
+    expect(rows.find((x) => x.city === "Morena")?.count).toBeGreaterThanOrEqual(1);
+  });
 });
 
 describe("Names can't carry markup", () => {

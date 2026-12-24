@@ -1,6 +1,8 @@
 # OOHRENA — Go-live runbook (pilot launch)
 
-Banaya: 22 Dec 2026. Live code: commit `66396c8` (Render API + Vercel web).
+Banaya: 22 Dec 2026, update 24 Dec 2026. Live code: jo GitHub `main` par hai (Render API + Vercel web khud deploy karte hain; health page par `commit` dekho).
+
+**Status 24 Dec 2026 (`npm run smoke`, signed out):** health ok, API = `main`, saare public pages khulte hain, bina login private API 401, CORS sahi. Rukawat: (1) **D42** — asli clients ke liye alag production (owner ka faisla; testing set-up par 4 test listings public hain aur purani photos toot gayi hain, D40 ke hisaab se wahan saaf-safai nahi); (2) **D41** — client ko kaunsa price model, pehle quote se pehle; (3) hosting: SMTP email, file + backup bucket (§1); (4) staff logins 2 Admin + 2 Finance (§2); (5) launch city readiness + 15–25 asli sites approved media rate ke saath (§4–5). Code mein koi launch-blocker baaki nahi.
 Live web: `https://oohrena-kappa.vercel.app` · API health: `https://oohrena-api.onrender.com/api/v1/system/health`
 
 **Launch ka matlab:** pilot launch. Sirf woh sites public hongi jo poori tarah verify ho chuki hain; baaki roz batch mein aati rahengi. Client ka kaam (inquiry → quote → booking → proof → invoice → payment) system mein hoga; payment offline (bank / UPI) aur Finance record karega.
@@ -141,6 +143,14 @@ Note: purani approved listings ka re-verification cycle (D13) sirf saaf-safai ke
 ---
 
 ## 6. Launch subah — smoke test (~15 min, signed out + test logins)
+
+**Pehle automatic hissa (2 min, koi login nahi):**
+
+```powershell
+npm run smoke -- --web https://oohrena-kappa.vercel.app --api https://oohrena-api.onrender.com/api/v1 --production
+```
+
+Yeh health + commit (`main` se match), public pages, bina login private API = 401, CORS, marketplace listings, har photo khulti hai, test / demo listing to nahi (G1), city list, ek listing ka page check karta hai. `--production` ke saath test listing ya tooti photo = FAIL. Production ka apna address ho to `--web` / `--api` badlo. Koi FAIL → launch roko. Phir neeche ke login wale steps haath se.
 
 Asli data mein test ke liye ek "TEST" naam ka client banao aur baad mein Suspend kar do.
 

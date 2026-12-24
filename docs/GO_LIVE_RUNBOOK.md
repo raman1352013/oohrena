@@ -208,7 +208,7 @@ Client ke saath saare commitments system ke hisaab se: koi reach / footfall ka n
 |---|---|---|
 | D40 | Naya saaf database ya purana saaf karna (§1.1) | **Haan** — aaj |
 | D41 | Client ko kaunsa pricing dikhe — **decided 24 Dec 2026: sirf 5% platform fee** (client = vendor ka tay rate + 5% fee) | Built |
-| D47 | Printing / installation charges bhi bina margin (D41 jaisa)? | Nahi — pehle service quote se pehle |
+| D47 | Printing / installation charges bhi bina margin (D41 jaisa)? — **decided 24 Dec 2026: nahi, jaisa hai waisa** (service lines par margin rahega; D41 sirf media ke liye) | Decided |
 | — | Vendor agreement ka asli text (legal) | Nahi (activation kuch block nahi karta) |
 | D29 | Sales lead consent text | Sirf CRM use ke liye |
 | D39 | Support SLA 24 / 72 / 24 h confirm | Nahi |

@@ -36,7 +36,7 @@ Every API test file states which rule it proves (test names quoted below). Each 
 
 ## 3. The 88 UAT cases
 
-Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owner decision or gap) · 3 not built (load test) · 2 need people or hosting.**
+Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owner decision or gap) · 3 load test (local run, 24 Dec 2026) · 2 need people or hosting.**
 
 "Actual result", "Pass / Fail" and "Defect ref." are left blank for the UAT run, as the Mandate asks.
 
@@ -118,9 +118,9 @@ Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owne
 | UAT-SR-03 | City data segregation | second-city: “the Jhansi team … gets nothing from Orai” | Automated test | — |  |  |  |
 | UAT-SR-04 | Consolidated HQ reporting | second-city: “HQ sees both cities and the totals add up” | Automated test | — |  |  |  |
 | UAT-SR-05 | No duplicate codebase or database | second-city: same database and collections before and after; one repository | Automated test | — |  |  |  |
-| UAT-LP-01 | Concurrent users | — | Not built | P4-5; pass marks wait for D36. |  |  |  |
-| UAT-LP-02 | Document upload load | — | Not built | P4-5; pass marks wait for D36. |  |  |  |
-| UAT-LP-03 | Search and report performance | — | Not built | P4-5; pass marks wait for D36. |  |  |  |
+| UAT-LP-01 | Concurrent users | `scripts/load-test.mjs` → `docs/P4_LOAD_TEST.md` | Pass (local) | 25 users 62 s, list p95 44 ms, 0 errors; D36 suggested marks |  |  |  |
+| UAT-LP-02 | Document upload load | `scripts/load-test.mjs` → `docs/P4_LOAD_TEST.md` | Pass (local) | 10 vendors × 3 photos at once, 0 failed |  |  |  |
+| UAT-LP-03 | Search and report performance | `scripts/load-test.mjs` → `docs/P4_LOAD_TEST.md` | Pass (local) | Marketplace list p95 25 ms, funnel report p95 50 ms |  |  |  |
 | UAT-LP-04 | Background jobs and rate limits | foundation: login rate-limited per IP; backup-restore: jobs run when due, not twice | Partly — see note | Burst measurement in P4-5. |  |  |  |
 | UAT-CW-01 | Requirement to authorized quotation | quote-media-rates; E2E section 3 | E2E script | — |  |  |  |
 | UAT-CW-02 | Unauthorized quotation blocked | staff-roles: verifier can't touch quotes; role-matrix | Automated test | — |  |  |  |
@@ -134,7 +134,7 @@ Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owne
 ## 4. What this evidence does not cover
 
 - **Real-world proof:** a real installation in Orai (acceptance 10), real Orai tasks (acceptance 3) and one controlled real campaign with finance reconciliation (G10) need people in the field.
-- **Load and performance** (UAT-LP-01…04): P4-5, pass marks wait for D36.
+- **Load and performance** (UAT-LP-01…03): measured 24 Dec 2026 on a local run, all pass on D36's suggested marks (`docs/P4_LOAD_TEST.md`); a staging run on the production plan and D36's official numbers are still open. LP-04 partly (see the row).
 - **Owner decisions** that change what is built: D33 (per-area access), D34 (permission editing on screen), D35 (ordinary Admin role), D29 (consent wording).
 - **Hosting checks:** HTTPS / encryption in transit on the production servers, the staging restore drill, the backup bucket.
 - **Manual UI behaviour** (layout, phone width, wording): the Duet / QA run.

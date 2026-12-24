@@ -161,7 +161,7 @@ export function ProfilePanel({
         )}
       </div>
       {f ? (
-        <form onSubmit={submit} noValidate className="grid sm:grid-cols-2 gap-3">
+        <form onSubmit={submit} noValidate className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="sm:col-span-2">
             <FormError message={formError} />
           </div>

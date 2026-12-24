@@ -122,7 +122,7 @@ function TaskView({ t }: { t: TaskDetail }) {
 
       {t.blockedReason && <Notice tone="hold">Blocked: {t.blockedReason}</Notice>}
 
-      <div className="grid lg:grid-cols-[1fr_320px] gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-5 items-start">
         <div className="space-y-5 min-w-0">
           {t.description && (
             <KCard title="Details">
@@ -140,7 +140,7 @@ function TaskView({ t }: { t: TaskDetail }) {
             }
           >
             {t.evidence.length ? (
-              <ul className="grid sm:grid-cols-2 gap-3">
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {t.evidence.map((e) => (
                   <Evidence key={e.fileId} taskId={t.taskId} e={e} />
                 ))}

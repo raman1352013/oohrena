@@ -414,7 +414,10 @@ export function ListingEditor({
         <FormError message={formError} />
 
         <form onSubmit={save} noValidate>
-          <fieldset disabled={!editable || busy} className="grid sm:grid-cols-2 gap-3 text-[13px]">
+          <fieldset
+            disabled={!editable || busy}
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]"
+          >
             <div className="space-y-1.5">
               <Label htmlFor="category" className="text-[13px]">
                 Media category
@@ -440,7 +443,7 @@ export function ListingEditor({
               error={errors["title"]}
               onChange={set("title")}
             />
-            <div className="sm:col-span-2 grid sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <CascadingCityPicker
                 city={f.city}
                 onCityChange={(city) => setF({ ...f, city })}

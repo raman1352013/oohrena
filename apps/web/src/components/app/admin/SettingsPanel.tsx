@@ -264,24 +264,26 @@ export function SettingsPanel() {
               return (
                 <div key={s.key} className="py-3 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="space-y-1 max-w-xl">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-medium text-ink text-[13px]">{s.key}</span>
+                    <div className="space-y-1 max-w-xl min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-medium text-ink text-[13px] break-all">
+                          {s.key}
+                        </span>
                         {sensitive && <Pill tone="navy">Maker-Checker</Pill>}
                         {isPending && <Pill tone="hold">Pending Approval</Pill>}
                       </div>
 
                       <div className="text-[12px] text-mute flex flex-wrap items-center gap-x-4 gap-y-1">
-                        <div>
+                        <div className="min-w-0">
                           Value:{" "}
-                          <code className="text-ink font-semibold bg-muted px-1.5 py-0.5 rounded">
+                          <code className="text-ink font-semibold bg-muted px-1.5 py-0.5 rounded break-all">
                             {formatVal(s.value)}
                           </code>
                         </div>
                         {isPending && (
-                          <div>
+                          <div className="min-w-0">
                             Proposed:{" "}
-                            <code className="text-saffron-deep font-semibold bg-saffron/10 px-1.5 py-0.5 rounded">
+                            <code className="text-saffron-deep font-semibold bg-saffron/10 px-1.5 py-0.5 rounded break-all">
                               {formatVal(s.pendingValue)}
                             </code>
                           </div>
@@ -335,7 +337,7 @@ export function SettingsPanel() {
                           another administrator.
                         </div>
                       )}
-                      <div className="grid sm:grid-cols-2 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="text-[12px] text-ink font-medium block mb-1">
                             New value

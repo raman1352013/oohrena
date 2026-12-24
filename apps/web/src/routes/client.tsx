@@ -22,7 +22,7 @@ import { MySupport } from "@/components/app/support/Support";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { Btn, Empty, KCard, Loading, Notice, Pill, PilotBanner, Stats } from "@/components/app/kit";
 import { QuotePill } from "@/components/app/QuoteBreakdown";
-import { dayRange, inr } from "@/lib/format";
+import { dayRange, fmtDay, inr } from "@/lib/format";
 import { useMyLeads } from "@/lib/marketplace-api";
 import { useClientProfile, useMyBookings, useMyQuotes } from "@/lib/deals-api";
 import { useMyPayments } from "@/lib/finance-api";
@@ -123,7 +123,8 @@ function ClientOverview() {
   return (
     <div className="space-y-5">
       <PilotBanner />
-      <div className="grid lg:grid-cols-2 gap-5">
+      {/* grid-cols-1 = minmax(0, 1fr): long truncated titles widened the page on phones (24 Dec test). */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <KCard
           title="Quotes waiting for decision"
           right={
@@ -147,7 +148,7 @@ function ClientOverview() {
                 <div className="min-w-0 flex-1">
                   <div className="font-mono text-[12px] text-navy font-semibold">{q.quoteId}</div>
                   <div className="truncate text-ink">{q.items.map((i) => i.title).join(", ")}</div>
-                  <div className="text-[12px] text-mute">Valid until {q.validUntil}</div>
+                  <div className="text-[12px] text-mute">Valid until {fmtDay(q.validUntil)}</div>
                 </div>
                 <div className="text-right shrink-0 space-y-1">
                   <div className="font-semibold">{inr(q.total)}</div>

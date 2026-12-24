@@ -243,7 +243,7 @@ function HeroSearch() {
     <form
       onSubmit={submit}
       role="search"
-      className="max-w-4xl mx-auto grid gap-2 rounded-2xl border border-line bg-card p-2.5 text-left shadow-[0_16px_40px_-20px_rgba(15,23,42,0.18)] md:grid-cols-[1fr_1fr_170px_auto] items-center"
+      className="max-w-4xl mx-auto grid grid-cols-1 gap-2 rounded-2xl border border-line bg-card p-2.5 text-left shadow-[0_16px_40px_-20px_rgba(15,23,42,0.18)] md:grid-cols-[1fr_1fr_170px_auto] items-center"
     >
       <label className="px-3 py-1 rounded-xl focus-within:bg-canvas transition-colors">
         <span className="block text-[11px] font-semibold text-mute uppercase tracking-wide">
@@ -317,7 +317,7 @@ function LiveMedia() {
     return (
       <section className={`${wrap} py-12`} aria-busy>
         <div className="h-7 w-56 rounded-md bg-muted animate-pulse mb-6" />
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-72 rounded-xl bg-muted animate-pulse" />
           ))}
@@ -340,7 +340,7 @@ function LiveMedia() {
           View all <ArrowRight size={14} />
         </Link>
       </div>
-      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((x) => (
           <li key={x.inventoryId}>
             <LiveCard x={x} />
@@ -438,7 +438,7 @@ function HowItWorks({ signedIn, homeHref }: { signedIn: boolean; homeHref: strin
           />
         </div>
 
-        <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s, i) => (
             <li
               key={s.title}

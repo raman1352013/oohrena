@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { MOBILE_RE, type RateCardItem } from "@oohrena/shared";
+import { LEAD_SOURCE_LABEL, MOBILE_RE, type RateCardItem } from "@oohrena/shared";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
 import {
@@ -106,7 +106,7 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
           <h1 className="text-[22px] font-semibold font-mono">{l.leadId}</h1>
           <p className="text-[13px] mt-1">{l.requirement}</p>
         </div>
-        <Pill className="text-[13px]">{l.source.replace("_", " ")}</Pill>
+        <Pill className="text-[13px]">{LEAD_SOURCE_LABEL[l.source] ?? l.source}</Pill>
         <Pill tone={LEAD_TONE[l.status] ?? "neutral"} className="text-[13px]">
           {l.status.replace("_", " ")}
         </Pill>
@@ -151,7 +151,7 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
 
       {monitor && <CampaignStagesCard leadId={l.leadId} />}
 
-      <div className="grid lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <KCard title="Client">
           <Row k="Company" v={l.client?.companyName ?? l.contact?.company ?? "—"} />
           <Row k="Contact" v={l.contact?.name ?? "—"} />
@@ -728,7 +728,7 @@ function QuoteEditor({
           amounts={svcPreview.map((s) => s.amount)}
           cell={cell}
         />
-        <div className="grid sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Field
             id="fee"
             label="Platform / service fee %"
@@ -838,7 +838,10 @@ function ServiceLinesEditor({
         <p className="text-[12px] text-mute">No approved partner rates</p>
       ) : (
         lines.map((s, i) => (
-          <div key={i} className="grid gap-2 sm:grid-cols-[1fr_180px_90px_100px_auto] items-center">
+          <div
+            key={i}
+            className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_180px_90px_100px_auto] items-center"
+          >
             <select
               aria-label="Partner rate"
               className={cell}
@@ -913,7 +916,7 @@ function BookingSection({ l }: { l: LeadDetail }) {
         right={<Pill tone={b.status === "cancelled" ? "danger" : "verified"}>{b.status}</Pill>}
       >
         <div className="space-y-4 text-[13px]">
-          <div className="grid sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <Row k="Campaign" v={dayRange(b.start, b.end)} />
             <Row k="Total" v={inr(b.total)} />
             <Row k="From quote" v={<span className="font-mono">{b.quoteId}</span>} />

@@ -227,7 +227,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
       )}
 
       {/* Analytics row: Donut + Format Bar Chart */}
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Panel title="Inventory overview">
           {sites.length === 0 ? (
             <Empty title="No sites" />
@@ -315,7 +315,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
       </div>
 
       {/* City & Campaigns row */}
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Sites by city */}
         <Panel
           title="Sites by city"
@@ -384,7 +384,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
       </div>
 
       {/* Availability snapshot & Quick actions */}
-      <div className="grid lg:grid-cols-[1fr_360px] gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-5">
         <Panel title="Booked — next 14 days">
           <div className="grid grid-cols-7 gap-1.5">
             {next14.map((d) => {

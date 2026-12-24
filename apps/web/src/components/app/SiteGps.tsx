@@ -125,7 +125,7 @@ export function SiteGpsSection({ inventoryId }: { inventoryId: string }) {
               Device was {g.distanceM} m from the pin: field check needed before approval
             </div>
           )}
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field
               id="gps-road"
               label="Road name"

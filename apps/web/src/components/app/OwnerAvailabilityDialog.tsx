@@ -172,7 +172,7 @@ export function OwnerAvailabilityDialog({
               )}
             </div>
 
-            <div className="grid sm:grid-cols-4 gap-3 items-end border-t border-line pt-4">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end border-t border-line pt-4">
               <Field
                 id="af"
                 label="From"

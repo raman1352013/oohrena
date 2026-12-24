@@ -115,7 +115,10 @@ export function KycPanel({ me }: { me: VendorMe }) {
         </div>
 
         {!locked && (
-          <form onSubmit={send} className="grid sm:grid-cols-[180px_1fr_auto] gap-3 items-end">
+          <form
+            onSubmit={send}
+            className="grid grid-cols-1 sm:grid-cols-[180px_1fr_auto] gap-3 items-end"
+          >
             <div className="space-y-1.5">
               <Label htmlFor="docType" className="text-[13px]">
                 Document
@@ -223,7 +226,7 @@ export function BankPanel({ me }: { me: VendorMe }) {
       }
     >
       {me.bank && !edit ? (
-        <div className="grid grid-cols-2 gap-y-2 gap-x-6">
+        <div className="grid grid-cols-2 gap-y-2 gap-x-6 [&>*]:min-w-0">
           <div className="text-mute">Account holder</div>
           <div className="font-medium">{me.bank.accountName}</div>
           <div className="text-mute">Account number</div>
@@ -235,12 +238,14 @@ export function BankPanel({ me }: { me: VendorMe }) {
             {me.bank.verified ? (
               <Pill tone="verified">Verified by finance</Pill>
             ) : (
-              <Pill tone="hold">Awaiting finance verification</Pill>
+              <Pill tone="hold" className="whitespace-normal">
+                Awaiting finance verification
+              </Pill>
             )}
           </div>
         </div>
       ) : (
-        <form onSubmit={submit} noValidate className="grid sm:grid-cols-2 gap-3">
+        <form onSubmit={submit} noValidate className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {formError && (
             <div className="sm:col-span-2">
               <FormError message={formError} />

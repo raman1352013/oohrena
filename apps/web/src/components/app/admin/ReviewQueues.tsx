@@ -494,7 +494,7 @@ function VendorDetailDialog({ id, onClose }: { id: string | undefined; onClose: 
             {d.error?.message ?? "Vendor not found"}
           </div>
         ) : (
-          <div className="grid md:grid-cols-2 gap-4 text-[13px]">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-[13px]">
             <div className="space-y-1.5">
               <div className="text-mute uppercase tracking-wider font-semibold text-[11px]">
                 Contact &amp; Tax

@@ -392,7 +392,7 @@ function NewSurveyDialog({
         />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField
               id="srv-category"
               label="Category"
@@ -509,7 +509,7 @@ function NewSurveyDialog({
                 />
               ))}
           </div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] items-end">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] items-end">
             <Field
               id="srv-lat"
               label="Latitude"
@@ -539,7 +539,7 @@ function NewSurveyDialog({
           {fix ? `Location ±${fix.accuracyM} m` : "Capture location"}
         </Btn>
       )}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field
           id="srv-met"
           label="Met with"

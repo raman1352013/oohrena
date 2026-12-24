@@ -769,7 +769,7 @@ function NewTicketDialog({
         onChange={(e) => set("subject", e.target.value)}
         error={p?.fields["subject"]}
       />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField
           id="tkt-category"
           label="Category"
@@ -797,7 +797,7 @@ function NewTicketDialog({
         onChange={(v) => set("description", v)}
         error={p?.fields["description"]}
       />
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field
           id="tkt-related"
           label="Record ID"

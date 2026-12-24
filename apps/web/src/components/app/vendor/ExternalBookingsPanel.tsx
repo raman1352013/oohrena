@@ -255,7 +255,7 @@ function BookingDialog({
         <DialogHeader>
           <DialogTitle>{booking ? `Edit ${booking.externalBookingId}` : "Add booking"}</DialogTitle>
         </DialogHeader>
-        <div className="grid sm:grid-cols-2 gap-3 text-[13px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px]">
           {!booking && inv.isSuccess && sites.length === 0 && (
             <div className="sm:col-span-2">
               <Notice tone="hold">

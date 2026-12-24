@@ -314,7 +314,7 @@ function BusinessStepForm({
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
 
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field
             id="legalName"
             label="Legal Company Name"
@@ -332,7 +332,7 @@ function BusinessStepForm({
           />
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="businessType" className="text-[13px] text-ink">
               Business Type
@@ -380,7 +380,7 @@ function BusinessStepForm({
           />
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Field
             id="pan"
             label="Company PAN"
@@ -436,7 +436,7 @@ function BusinessStepForm({
                 })
               }
             />
-            <div className="grid md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <StateDistrictCityFields
                 stateCode={form.officeAddress.stateCode}
                 district={form.officeAddress.district}
@@ -478,7 +478,7 @@ function BusinessStepForm({
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4 border-t border-line pt-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-line pt-3">
           <Field
             id="whatsapp"
             label="WhatsApp Contact (Optional)"
@@ -594,7 +594,7 @@ function CategoryStepForm({
           Select all categories that apply to your outdoor media operations:
         </p>
 
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {SELECTABLE_VENDOR_CATEGORIES.map((cat) => {
             const checked = selected.includes(cat);
             return (
@@ -710,7 +710,7 @@ function TerritoryStepForm({
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
 
-        <div className="grid md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <StateDistrictCityFields
             stateCode={form.stateCode}
             district={form.primaryDistrict}
@@ -732,7 +732,7 @@ function TerritoryStepForm({
           />
         </div>
 
-        <div className="grid sm:grid-cols-[1fr_240px] gap-3 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_240px] gap-3 items-end">
           <Field
             id="otherCities"
             label="Other Operational Cities (Comma-separated)"
@@ -759,7 +759,7 @@ function TerritoryStepForm({
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Field
             id="networkSize"
             label="Total Network Media Count"
@@ -892,7 +892,7 @@ function ExecutionStepForm({
 
         <div>
           <Label className="text-[13px] text-ink mb-2 block font-semibold">Services Offered</Label>
-          <div className="grid sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {EXECUTION_SERVICES.map((srv) => {
               const checked = services.includes(srv);
               return (
@@ -913,7 +913,7 @@ function ExecutionStepForm({
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4 border-t border-line pt-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-line pt-3">
           <Field
             id="teamSize"
             label="Field Staff / Team Size"
@@ -961,7 +961,7 @@ function ExecutionStepForm({
           <h4 className="font-semibold text-[13px] text-ink mb-2">
             Primary Field Operations Contact
           </h4>
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field
               id="execContactName"
               label="Contact Person Name"
@@ -1042,7 +1042,7 @@ function SlaStepForm({
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <FormError message={error} />
 
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="updateFreq" className="text-[13px] text-ink">
               Inventory Availability Frequency
@@ -1233,7 +1233,7 @@ function DeclarationStepForm({
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-4 border-t border-line pt-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-line pt-3">
           <Field
             id="signatoryName"
             label="Signatory Full Name"

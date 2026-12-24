@@ -375,7 +375,7 @@ function RecordDialog({ onClose }: { onClose: () => void }) {
           error={p?.fields["attendees"]}
         />
       )}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field
           id="trn-day"
           label="Day"

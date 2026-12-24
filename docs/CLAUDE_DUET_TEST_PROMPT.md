@@ -2,7 +2,7 @@
 
 **Owner ke liye (Hinglish):** `---` ke neeche ka poora text Claude Duet ko paste karo. Duet testing site par browser mein ek QA tester ki tarah har feature haath se click karega — har role se, har module mein — aur har case ka pass / fail, record ID aur screenshot ke saath report dega. Kuch bhi delete ya "saaf" nahi karega (live database testing ke liye hai, D40). Ek baar mein poora na ho to module wise chalao (jaise "sirf M01–M08 karo"). Results bharne ke liye Excel: [`uat/OOHRENA_UAT_SHEET.xlsx`](uat/OOHRENA_UAT_SHEET.xlsx) — sheet "Duet manual cases" (har case ki ek line) aur "Defect log"; "Summary" khud ginti karta hai.
 
-Last updated: 23 Dec 2026 (`main` = `fe4debb`). Developer-side automated tests GitHub CI par chalte hain — woh is prompt ka hissa nahi hain. 23 Dec ko Claude ne M01–M09, password reset aur vendor listing → verifier flow local pe browser mein check kiye (sab pass, `docs/REMAINING_WORK.md` U1–U6); is baar M10–M25 aur M26 (23 Dec ke fixes live pe) zaroor chalao.
+Last updated: 24 Dec 2026. Developer-side automated tests GitHub CI par chalte hain — woh is prompt ka hissa nahi hain. 24 Dec ko Claude ne full test suite, E2E script, M26 (local) aur 13 roles ke har screen ka sweep kiya; fixes T1–T8 `docs/REMAINING_WORK.md` mein. Is baar M10–M25, M26 aur M27 (24 Dec ke fixes live pe) zaroor chalao.
 
 ---
 
@@ -201,6 +201,13 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M26-4** Admin → Bookings → **Open** (or click the booking ID). Expected: the inquiry page opens at the Booking card with Work orders, payment status, Reschedule and Cancel.
 - **M26-5** Client A → Quotations → open a quote → **Download PDF**. Expected: the quote PDF opens. Also open `/print/quote/<QT-ID>` → Download PDF opens the PDF (not a "not found" page).
 - **M26-6** Vendor → Work Orders → Proof schedule dates read like "05 Feb 2027"; Verifier console → Site owner reads "I own this site · Verified", the address doesn't repeat the locality / city; Vendor → listing editor → Ownership and Illumination options are words ("Owned by me", "Not applicable").
+
+### M27 — Fixes of 24 Dec 2026 (check on the live site)
+- **M27-1** Admin → Inbox: Dates read like "24 Dec 2026 – 23 Jan 2027"; Source reads "Growth partner" / "Website" (never `growth_partner`). Reports → By source and the audit log Role column show words too.
+- **M27-2** Client A → Quotations: a quote that already has a booking shows **Booked** (the "Booked" status filter finds it); opening it says "Booked as BK-…".
+- **M27-3** Client A → Payments: Due and Paid on read like "31 Dec 2026". Vendor A → Finances: "Due by 09 Feb 2027".
+- **M27-4** Auditor → Service Work Orders opens without "Couldn't load"; Auditor → Location Masters has no "Add location" form.
+- **M27-5** Phone width (375 px): Client Overview and Vendor Overview don't scroll sideways. Laptop width: Admin → System doesn't scroll sideways.
 
 **Known open questions — note what you see, don't count them as failures:** D45 a newly approved listing is on the marketplace with a price before its media rate is approved (a quote for it can't be built yet); D46 a booking shows "Live" before its start date.
 

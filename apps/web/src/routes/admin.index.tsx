@@ -12,7 +12,7 @@ import {
   Images,
   Inbox as InboxIcon,
 } from "lucide-react";
-import type { LeadStatus } from "@oohrena/shared";
+import { LEAD_SOURCE_LABEL, type LeadStatus } from "@oohrena/shared";
 import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
 import {
   useAdminBookings,
@@ -326,13 +326,7 @@ function Inbox() {
       accessorKey: "from",
       sortable: true,
       className: "whitespace-nowrap text-[12px]",
-      cell: (l) => (
-        <>
-          {l.from}
-          <br />
-          {l.to}
-        </>
-      ),
+      cell: (l) => (l.from && l.to ? dayRange(l.from, l.to) : "—"),
     },
     {
       id: "budget",
@@ -349,8 +343,8 @@ function Inbox() {
       filterable: true,
       filterOptions: Array.from(new Set(rows.map((r) => r.source)))
         .sort()
-        .map((s) => ({ label: s.replace("_", " "), value: s })),
-      cell: (l) => <Pill>{l.source.replace("_", " ")}</Pill>,
+        .map((s) => ({ label: LEAD_SOURCE_LABEL[s] ?? s, value: s })),
+      cell: (l) => <Pill>{LEAD_SOURCE_LABEL[l.source] ?? l.source}</Pill>,
     },
     {
       id: "status",

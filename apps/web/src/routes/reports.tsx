@@ -1,9 +1,15 @@
 import { Navigate, createFileRoute, useNavigate } from "@tanstack/react-router";
-import type { VendorRole } from "@oohrena/shared";
+import {
+  LEAD_SOURCE_LABEL,
+  ROLE_LABELS,
+  type LeadSource,
+  type Role,
+  type VendorRole,
+} from "@oohrena/shared";
 import { VendorShell } from "@/components/app/vendor/VendorShell";
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { dayRange, inr } from "@/lib/format";
+import { dayRange, fmtDay, inr } from "@/lib/format";
 import { REPORT_TABS, reportTabsFor, type ReportTab } from "@/lib/admin-access";
 import { ROLE_HOME, isAdminSide, useCurrentUser } from "@/lib/auth";
 import { CityFilter } from "@/components/app/admin/CityFilter";
@@ -323,10 +329,11 @@ function FunnelReportTab() {
                 {
                   id: "source",
                   header: "Source",
-                  accessorKey: "source",
+                  accessorFn: (s) => LEAD_SOURCE_LABEL[s.source as LeadSource] ?? s.source,
                   sortable: true,
                   filterable: true,
                   className: "font-semibold",
+                  cell: (s) => LEAD_SOURCE_LABEL[s.source as LeadSource] ?? s.source,
                 },
                 {
                   id: "leads",
@@ -556,7 +563,7 @@ function ExceptionsReportTab() {
                     accessorKey: "dueDate",
                     sortable: true,
                     className: "text-destructive font-medium whitespace-nowrap",
-                    cell: (p) => p.dueDate.slice(0, 10),
+                    cell: (p) => fmtDay(p.dueDate),
                   },
                 ]}
               />
@@ -598,7 +605,7 @@ function ExceptionsReportTab() {
                     accessorKey: "dueDate",
                     sortable: true,
                     className: "text-mute text-[12px] whitespace-nowrap",
-                    cell: (i) => i.dueDate.slice(0, 10),
+                    cell: (i) => fmtDay(i.dueDate),
                   },
                 ]}
               />
@@ -770,10 +777,15 @@ function AuditSearchTab() {
     {
       id: "role",
       header: "Role",
-      accessorFn: (i) => i.role ?? "system",
+      accessorFn: (i) => (i.role ? (ROLE_LABELS[i.role as Role] ?? i.role) : "System"),
       sortable: true,
       filterable: true,
-      cell: (i) => (i.role ? <Pill>{i.role}</Pill> : <span className="text-mute">—</span>),
+      cell: (i) =>
+        i.role ? (
+          <Pill>{ROLE_LABELS[i.role as Role] ?? i.role}</Pill>
+        ) : (
+          <span className="text-mute">—</span>
+        ),
     },
     {
       id: "actor",

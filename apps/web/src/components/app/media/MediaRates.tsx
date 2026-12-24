@@ -306,7 +306,7 @@ function VersionCard({ i, v, vendor }: { i: MediaRateItem; v: MediaRateVersion; 
           <StatePill v={v} />
         </div>
       </div>
-      <div className="grid sm:grid-cols-2 gap-x-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
         <div>
           <Row k="Vendor rate" v={money(v.vendorRate)} />
           <Row k="Negotiated rate" v={money(v.negotiated)} />
@@ -545,7 +545,7 @@ function NewRateDialog({
       ) : (
         <Row k="Vendor rate" v={`${money(i.listingRate)} ${PRICING_UNIT_LABEL[i.unit]}`} />
       )}
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field
           id="rate-from"
           label="Valid from"

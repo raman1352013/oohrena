@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
   SWO_STATUS_LABEL,
+  WO_STATUS_LABEL,
   SWO_TYPE_LABEL,
   SWO_TYPES,
   type SwoItem,
@@ -38,6 +39,10 @@ export function ServiceWorkOrders() {
   const [status, setStatus] = useState<SwoStatus | "all">("all");
   const q = useServiceWorkOrders(status === "all" ? undefined : status);
   const [issuing, setIssuing] = useState(false);
+  // 24 Dec test: the auditor got 403 on booking work orders (needs deals.read), then "Couldn't load".
+  const readsDeals = useCan("deals.read");
+  const managesQuotes = useCan("quotes.manage");
+  const seesBookings = readsDeals || managesQuotes;
 
   return (
     <div className="space-y-4">
@@ -47,7 +52,7 @@ export function ServiceWorkOrders() {
         </Btn>
       </div>
       {issuing && <IssueForm onDone={() => setIssuing(false)} />}
-      <BookingWorkOrders />
+      {seesBookings && <BookingWorkOrders />}
       <Tabs tabs={QUEUE} value={status} onChange={setStatus} />
       {q.isPending ? (
         <Loading />
@@ -75,32 +80,31 @@ function BookingWorkOrders() {
         <Empty title="No booking work orders" />
       ) : (
         q.data.map((w) => (
-          <Row
+          // Own layout (not Row): Row keeps its label from shrinking, which pushed the status off a phone screen.
+          <div
             key={w.workOrderId}
-            k={
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[12px] font-semibold">{w.workOrderId}</span>
-                <span className="font-mono text-[12px] text-mute">{w.bookingId}</span>
-                <span className="font-mono text-[12px] text-mute">{w.vendorId}</span>
-                <span className="text-mute">
-                  {w.items.length} site{w.items.length === 1 ? "" : "s"}
-                </span>
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-[13px]"
+          >
+            <span className="flex flex-wrap items-center gap-2 min-w-0 text-mute">
+              <span className="font-mono text-[12px] font-semibold text-ink">{w.workOrderId}</span>
+              <span className="font-mono text-[12px]">{w.bookingId}</span>
+              <span className="font-mono text-[12px]">{w.vendorId}</span>
+              <span>
+                {w.items.length} site{w.items.length === 1 ? "" : "s"}
               </span>
-            }
-            v={
-              <Pill
-                tone={
-                  w.status === "completed"
-                    ? "verified"
-                    : w.status === "issue_raised" || w.status === "cancelled"
-                      ? "danger"
-                      : "neutral"
-                }
-              >
-                {w.status.replace("_", " ")}
-              </Pill>
-            }
-          />
+            </span>
+            <Pill
+              tone={
+                w.status === "completed"
+                  ? "verified"
+                  : w.status === "issue_raised" || w.status === "cancelled"
+                    ? "danger"
+                    : "neutral"
+              }
+            >
+              {WO_STATUS_LABEL[w.status] ?? w.status}
+            </Pill>
+          </div>
         ))
       )}
     </KCard>
@@ -162,7 +166,7 @@ function IssueForm({ onDone }: { onDone: () => void }) {
         <Empty title="No confirmed bookings" />
       ) : (
         <form onSubmit={submit} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="space-y-1.5 text-[13px] text-ink">
               <span>Booking</span>
               <select

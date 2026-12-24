@@ -6,16 +6,18 @@ import { createApp } from "./app.js";
 import { SystemEvent } from "./models/foundation.js";
 import { logger } from "./lib/logger.js";
 import { backupBucket, configureBackup } from "./services/backup.js";
-import { configureNotifications } from "./services/notifications.js";
+import { configureNotifications, ensureDefaultTemplates } from "./services/notifications.js";
 
 const cfg = loadConfig();
 configureNotifications(cfg);
 configureBackup(cfg);
 if (!backupBucket(cfg) && cfg.NODE_ENV !== "development") logger.warn("No backup bucket is set (BACKUP_S3_BUCKET or S3_BUCKET): the daily database backup can't run");
-if (cfg.NODE_ENV !== "development" && !cfg.S3_BUCKET) logger.warn("S3_BUCKET is not set: uploads go to the local disk, which is lost on redeploy on most hosts");
+if (cfg.NODE_ENV !== "development" && cfg.fileStorage === "disk") logger.warn("Uploads go to the local disk, which is lost on redeploy on most hosts: set S3_BUCKET or FILE_STORAGE=mongo");
+else logger.info(`Uploads are stored in: ${cfg.fileStorage}`);
 if (!cfg.SMTP_URL) logger.warn("SMTP_URL is not set: password reset, invite and verification emails are NOT delivered");
 await connectDb(cfg.MONGODB_URI);
 await initSettings();
+await ensureDefaultTemplates();
 await SystemEvent.create({ type: "deploy", detail: { event: "api_start", env: cfg.NODE_ENV, version: process.env.npm_package_version ?? null } });
 
 // Start distributed background job runner (hold release, reverify reminders, permit checks, etc.)

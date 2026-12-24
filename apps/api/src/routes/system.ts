@@ -16,12 +16,15 @@ import { Consent, SystemEvent } from "../models/foundation.js";
 import { backupName, backupStatus, runBackup, verifyBackupFile, withTempBackup } from "../services/backup.js";
 import { emailDeliveryStatus, sendTestEmail } from "../services/notifications.js";
 
-/** GET /api/v1/system/health — no sensitive data. */
+/**
+ * GET /api/v1/system/health — no sensitive data. `ip` is the caller's own address as this server sees it: rate limits and the
+ * audit log use it, and with a wrong TRUST_PROXY every visitor would share one (and so one limit of 10 sign-ins a minute).
+ */
 export function healthRoutes() {
   const r = Router();
-  r.get("/health", (_req, res) => {
+  r.get("/health", (req, res) => {
     const db = mongoose.connection.readyState === 1 ? "up" : "down";
-    res.status(db === "up" ? 200 : 503).json({ data: { status: db === "up" ? "ok" : "degraded", db, time: new Date().toISOString(), ...buildInfo() } });
+    res.status(db === "up" ? 200 : 503).json({ data: { status: db === "up" ? "ok" : "degraded", db, time: new Date().toISOString(), ip: req.ip ?? null, ...buildInfo() } });
   });
   return r;
 }

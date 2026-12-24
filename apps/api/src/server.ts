@@ -7,6 +7,7 @@ import { SystemEvent } from "./models/foundation.js";
 import { logger } from "./lib/logger.js";
 import { backupBucket, configureBackup } from "./services/backup.js";
 import { configureNotifications, ensureDefaultTemplates } from "./services/notifications.js";
+import { assertNoTestAccounts } from "./services/startup-checks.js";
 
 const cfg = loadConfig();
 configureNotifications(cfg);
@@ -16,6 +17,7 @@ if (cfg.NODE_ENV !== "development" && cfg.fileStorage === "disk") logger.warn("U
 else logger.info(`Uploads are stored in: ${cfg.fileStorage}`);
 if (!cfg.SMTP_URL) logger.warn("SMTP_URL is not set: password reset, invite and verification emails are NOT delivered");
 await connectDb(cfg.MONGODB_URI);
+await assertNoTestAccounts(cfg);
 await initSettings();
 await ensureDefaultTemplates();
 await SystemEvent.create({ type: "deploy", detail: { event: "api_start", env: cfg.NODE_ENV, version: process.env.npm_package_version ?? null } });

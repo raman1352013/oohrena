@@ -92,12 +92,15 @@ export function createApp(cfg: Config) {
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
   const redisClient = cfg.REDIS_URL ? new Redis(cfg.REDIS_URL) : null;
-  const store = redisClient
-    ? new RedisStore({
-        // @ts-expect-error - ioredis call signature
-        sendCommand: (...args: string[]) => redisClient.call(...args),
-      })
-    : undefined;
+  // One store per limiter: with a shared one every API call would count towards the 10 sign-ins a minute.
+  const storeFor = (limiter: string) =>
+    redisClient
+      ? new RedisStore({
+          prefix: `rl:${limiter}:`,
+          // @ts-expect-error - ioredis call signature
+          sendCommand: (...args: string[]) => redisClient.call(...args),
+        })
+      : undefined;
 
   // API answers are per-user and change on every save: never let a browser or CDN reuse one
   // (test report 14 Dec: lists showed old rows until a full reload). Routes that serve files set their own header.
@@ -105,9 +108,9 @@ export function createApp(cfg: Config) {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
-  app.use("/api", rateLimit({ store, ...limitHandler, windowMs: 60_000, limit: cfg.RATE_LIMIT_PER_MINUTE }));
+  app.use("/api", rateLimit({ store: storeFor("api"), ...limitHandler, windowMs: 60_000, limit: cfg.RATE_LIMIT_PER_MINUTE }));
   // Stricter limiter for credential endpoints (login/register), per IP.
-  const authLimiter = rateLimit({ store, ...limitHandler, windowMs: 60_000, limit: cfg.AUTH_RATE_LIMIT_PER_MINUTE });
+  const authLimiter = rateLimit({ store: storeFor("auth"), ...limitHandler, windowMs: 60_000, limit: cfg.AUTH_RATE_LIMIT_PER_MINUTE });
 
   const v1 = express.Router();
   v1.use(loadSession());

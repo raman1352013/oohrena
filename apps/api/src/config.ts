@@ -94,7 +94,8 @@ export type Config = z.infer<typeof Env> & {
 const DEV_KEY = Buffer.alloc(32, "oohrena-dev-only-key");
 
 export function loadConfig(overrides: Record<string, unknown> = {}): Config {
-  const env = Env.parse({ ...process.env, ...overrides });
+  const given: Record<string, unknown> = { ...process.env, ...overrides };
+  const env = Env.parse(given);
   if (env.NODE_ENV === "production" && env.BCRYPT_COST < 12) throw new Error("BCRYPT_COST must be >= 12 in production");
   const secure = env.NODE_ENV === "production" || env.NODE_ENV === "staging";
   let encryptionKey = DEV_KEY;
@@ -104,6 +105,12 @@ export function loadConfig(overrides: Record<string, unknown> = {}): Config {
   } else if (secure) throw new Error("DATA_ENCRYPTION_KEY is required in staging/production");
   // Password reset, staff invites and email verification are delivered by email; without SMTP nobody can recover an account.
   if (env.NODE_ENV === "production" && !env.SMTP_URL) throw new Error("SMTP_URL is required in production (password reset and invite emails)");
+  if (env.NODE_ENV === "production") {
+    // The address Atlas offers to copy names no database, and MongoDB then quietly keeps everything in one called "test".
+    if (!/^mongodb(\+srv)?:\/\/[^/]+\/[^/?]+/.test(env.MONGODB_URI)) throw new Error("MONGODB_URI must name the database, like mongodb+srv://USER:PASSWORD@HOST/oohrena?… (value not shown)");
+    // Every sign-in from a website that isn't listed answers 403.
+    if (!given.CORS_ORIGINS) throw new Error("CORS_ORIGINS is required in production: the website's exact addresses, like https://oohrena.com,https://www.oohrena.com");
+  }
   // Browsers send Origin as scheme://host[:port] with no path or trailing slash; normalise the configured
   // values the same way so "https://app.example/" in the dashboard still matches.
   const corsOrigins = env.CORS_ORIGINS.split(",")

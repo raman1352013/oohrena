@@ -53,6 +53,8 @@ const scheduleSchema = new Schema(
   },
   { versionKey: false },
 );
+// D16: a booking's cancellation stage reads its approved installation slot.
+scheduleSchema.index({ bookingId: 1, type: 1 });
 export const ProofSchedule = mongoose.model("ProofSchedule", scheduleSchema, "proof_schedule");
 
 const proofSchema = new Schema(

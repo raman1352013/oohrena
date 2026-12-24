@@ -116,7 +116,8 @@ const bookingSchema = new Schema(
     blockIds: { type: [String], default: [] },
     createdBy: { type: String, required: true },
     cancellation: {
-      type: new Schema({ at: Date, by: String, reason: String, daysBefore: Number, feePct: Number, fee: Number, refundable: Number, rule: String }, { _id: false }),
+      // D16: `stage` reached when cancelled and `basis` of the fee ("days" until the CA signs the stage %, then "stage").
+      type: new Schema({ at: Date, by: String, reason: String, daysBefore: Number, feePct: Number, fee: Number, refundable: Number, rule: String, stage: String, basis: String }, { _id: false }),
       default: null,
     },
   },

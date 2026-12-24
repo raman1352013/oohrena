@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { z } from "zod";
-import { can, BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, cancellationFor, fromDay, quoteDecisionInput, todayIST, type BookingStatus } from "@oohrena/shared";
+import { can, BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, fromDay, quoteDecisionInput, todayIST, type BookingStatus } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -16,6 +16,7 @@ import { nextId } from "../lib/ids.js";
 import { releaseBookingBlocks } from "../services/availability.js";
 import { clientDecision, quoteView, renderQuotePdf, serviceLineView, type QuoteDoc } from "../services/quotes.js";
 import { syncPayables } from "../services/finance.js";
+import { cancellationPreview } from "../services/cancellation.js";
 
 type Item = QuoteDoc["items"][number];
 export type BookingDoc = {
@@ -120,7 +121,16 @@ export function dealRoutes() {
     res.json({ data: { ...bookingView(b, audience), history: history.map(({ _id, ...h }) => h), workOrders: wos.map((w) => workOrderView(w, audience)) } });
   });
 
-  /** Cancellation with the system fee schedule; dates are released and open work orders cancelled. */
+  /** D16: what cancelling today would cost — the stage reached, the fee and its basis. Staff who read deals, or the owning client. */
+  r.get("/bookings/:id/cancellation", requireAuth, async (req, res) => {
+    const b = await Booking.findById(String(req.params.id)).lean<BookingDoc>();
+    const role = req.user!.role;
+    if (!b || !(can(role, "deals.read") || (role === "client" && b.clientId === req.user!.orgId))) throw notFound("Booking not found");
+    if (!BOOKING_TRANSITIONS[b.status as BookingStatus].includes("cancelled")) throw new AppError(409, "INVALID_TRANSITION", `A ${b.status} booking can't be cancelled`);
+    res.json({ data: await cancellationPreview(b) });
+  });
+
+  /** Cancellation with the system fee (D16: by stage once the CA has signed every stage %, by days before start until then); dates are released and open work orders cancelled. */
   r.post("/bookings/:id/cancel", requireAuth, validateBody(bookingCancelInput), async (req, res) => {
     const { reason } = req.body as z.infer<typeof bookingCancelInput>;
     const b = await Booking.findById(String(req.params.id)).lean<BookingDoc>();
@@ -128,9 +138,10 @@ export function dealRoutes() {
     if (!b || !(role === "admin" || (role === "client" && b.clientId === req.user!.orgId))) throw notFound("Booking not found");
     if (!BOOKING_TRANSITIONS[b.status as BookingStatus].includes("cancelled")) throw new AppError(409, "INVALID_TRANSITION", `A ${b.status} booking can't be cancelled`);
     const today = todayIST();
-    const c = cancellationFor(b.total, fromDay(b.start.getTime()), today);
-    const cancellation = { at: new Date(), by: req.user!.userId, reason, ...c };
     const out = await withTransaction(async (session) => {
+      const p = await cancellationPreview(b, session, today);
+      const c = { daysBefore: p.daysBefore, feePct: p.feePct, fee: p.fee, refundable: p.refundable, rule: p.rule, stage: p.stage, basis: p.basis };
+      const cancellation = { at: new Date(), by: req.user!.userId, reason, ...c };
       await releaseBookingBlocks(req, b._id, `Booking cancelled: ${reason}`, session);
       const after = await Booking.findOneAndUpdate({ _id: b._id, status: b.status as BookingStatus }, { $set: { status: "cancelled", cancellation } }, { returnDocument: "after", session }).lean<BookingDoc>();
       if (!after) throw new AppError(409, "CONFLICT", "Booking changed while cancelling; refresh and try again");

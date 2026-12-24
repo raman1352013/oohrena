@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { cancellationFor, todayIST } from "@oohrena/shared";
 import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
 import { Download } from "lucide-react";
 import { ApiError, assetUrl } from "@/lib/api";
 import { ask } from "@/components/app/ask";
 import {
   useUpdateClientProfile,
+  useCancellation,
   useClientActions,
   useMyBookings,
   useMyQuotes,
@@ -27,6 +27,7 @@ import { QuoteBreakdown, QuotePill } from "@/components/app/QuoteBreakdown";
 import { cn } from "@/lib/utils";
 import { ProofGallery } from "./ProofGallery";
 import { ArtworkVersions } from "@/components/app/ArtworkVersions";
+import { CancellationFee } from "@/components/app/CancellationFee";
 
 /** Real quotations addressed to this client: open one to see every line, earlier versions, and decide. */
 export function MyQuotations() {
@@ -384,7 +385,7 @@ export function MyBookings() {
   const [gallery, setGallery] = useState<string>();
   const [artwork, setArtwork] = useState<string>();
   const [reason, setReason] = useState("");
-  const fee = target ? cancellationFor(target.total, target.start, todayIST()) : undefined;
+  const fee = useCancellation(target?.bookingId);
   const rows = b.data ?? [];
 
   const cols: ColumnDef<BookingView>[] = [
@@ -528,13 +529,13 @@ export function MyBookings() {
           <DialogHeader>
             <DialogTitle>Cancel {target?.bookingId}?</DialogTitle>
           </DialogHeader>
-          {fee && target && (
+          {target && fee.isPending && <Loading rows={2} />}
+          {target && fee.isError && <Empty title={fee.error.message} />}
+          {target && fee.data && (
             <div className="space-y-3 text-[13px]">
-              <p className="rounded-lg bg-hold-soft border border-hold/30 p-3">
-                {fee.rule}.<br />
-                Cancellation fee <b>{inr(fee.fee)}</b> of {inr(target.total)}; refundable{" "}
-                <b>{inr(fee.refundable)}</b>
-              </p>
+              <div className="rounded-lg border border-hold/30 bg-hold-soft p-3">
+                <CancellationFee p={fee.data} />
+              </div>
               <label htmlFor="cr" className="font-medium">
                 Reason
               </label>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cancellationStageFeesInput, type CancellationStageFees } from "./cancellation";
 
 /**
  * Blueprint defaults for all platform thresholds and weights.
@@ -63,6 +64,12 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   "dispute.window_days": 5,
   // G-15: a failed email / SMS is sent again after these minutes (one retry per entry), then given up and logged.
   "notifications.retry_minutes": [5, 30, 120] as number[],
+
+  // D16 (owner, 24 Dec 2026): cancellation fee % per lifecycle stage, null = pending CA. While any stage is null the
+  // days-before-start schedule (10 / 25 / 50 / 100 %) is used. A change needs a second Admin; give the CA letter as the reason.
+  "cancellation.stage_fee_pct": {
+    quote_approved: null, advance_paid: null, creative_approved: null, printing_started: null, installed: null, campaign_live: null,
+  } as CancellationStageFees,
 
   // Finance & Scoring
   "bank.payout_hold_h": 48,
@@ -134,7 +141,13 @@ export const SENSITIVE_SETTING_KEYS: SystemSettingKey[] = [
   "rate.change_guard_pct",
   "score.weights",
   "marketplace.city_gating",
+  "cancellation.stage_fee_pct",
 ];
+
+/** Settings whose value has a fixed shape; anything else is refused with 400. */
+export const SETTING_SCHEMAS: Partial<Record<SystemSettingKey, z.ZodType>> = {
+  "cancellation.stage_fee_pct": cancellationStageFeesInput,
+};
 
 /** Every referral.* key changes what people earn, so all of them need a second admin. */
 export const isSensitiveSetting = (key: string): boolean =>

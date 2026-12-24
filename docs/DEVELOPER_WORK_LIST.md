@@ -11,7 +11,7 @@ Written 22 Dec 2026 for the next developer. State at that time: `main` = `be6784
 1. `AGENTS.md` — every product, security and code rule. `CLAUDE.md` — how work is done here (one task = one branch, decisions go to the owner, merge `--no-ff` and push `main`).
 2. `docs/HANDOFF_REMAINING_TASKS.md` — dated log of what was built and why (newest at the top).
 3. `docs/REMAINING_WORK.md` — the checklist (P1–P4); tick boxes there.
-4. `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` — **"Decisions needed" table** (D1–D47). Never pick an answer yourself; ask the owner and write the answer + date in the row before coding.
+4. `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` — **"Decisions needed" table** (D1–D48). Never pick an answer yourself; ask the owner and write the answer + date in the row before coding.
 5. `docs/GO_LIVE_RUNBOOK.md` — hosting and launch steps. `docs/CLAUDE_DUET_TEST_PROMPT.md` — the manual, browser-only test of every feature (Claude Duet / QA).
 
 Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availability, vendor work orders) — new data about a listing goes in its own collection keyed by `inventoryId`; every route has `requirePermission` + an object check (someone else's record → 404); zod on every input; `audit()` on every status change; a new staff route stays closed for city-limited people until it is listed in `middleware/city-guard.ts`; no Phase 2 items (AGENTS rule 13).
@@ -58,7 +58,8 @@ Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availabilit
 | P3B-7 Emergency access | Founder approval of the design (OD-11): reason, two-factor, time limit, ends by itself, reviewed after | 1 day |
 | P3B-9 Photo age rule | C-10: how old a photo may be (`photo.max_age_days` exists, unused) | ½ day |
 | Advance before booking | D15 (suggested "Awaiting advance" booking status) | ½–1 day |
-| Cancellation stages | D16: names of the six stages | ½–1 day |
+| ~~Cancellation stages~~ | **D16 decided and built 24 Dec 2026**; the CA's six % go into Admin → System → Cancellation stages | — |
+| Cancel a Live campaign | D48: refused today (suggested: keep for the pilot) | ½ day |
 | Production finance switch | D17: what it blocks | ½ day |
 | Monitoring started automatically | C-04: triggers and ₹ threshold | ½ day |
 | ~~Price model shown to clients~~ | **D41 decided and built 24 Dec 2026:** client rate = negotiated, only the 5 % fee | — |

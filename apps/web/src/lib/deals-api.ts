@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   BookingStatus,
+  CancellationBasis,
+  CancellationPreview,
+  CancellationStage,
   LeadSource,
   LeadStatus,
   PricingUnit,
@@ -106,6 +109,9 @@ export type BookingView = {
     fee: number;
     refundable: number;
     rule: string;
+    /** D16; missing on bookings cancelled before 24 Dec 2026. */
+    stage?: CancellationStage;
+    basis?: CancellationBasis;
   } | null;
   history?: {
     fromStatus: string | null;
@@ -371,6 +377,17 @@ export const useBookingDetail = (id: string | undefined) =>
     queryKey: ["booking", id],
     enabled: !!id,
     queryFn: () => api<BookingView>(`/bookings/${id}`),
+  });
+/** D16: today's cancellation fee. Never cached: the stage moves with payments, artwork, printing and installation. */
+export const fetchCancellation = (bookingId: string) =>
+  api<CancellationPreview>(`/bookings/${bookingId}/cancellation`);
+export const useCancellation = (bookingId: string | undefined) =>
+  useQuery({
+    queryKey: ["booking", bookingId, "cancellation"],
+    enabled: !!bookingId,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: () => fetchCancellation(bookingId!),
   });
 export function useClientActions() {
   const qc = useQueryClient();

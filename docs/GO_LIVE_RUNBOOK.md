@@ -212,7 +212,9 @@ Client ke saath saare commitments system ke hisaab se: koi reach / footfall ka n
 | — | Vendor agreement ka asli text (legal) | Nahi (activation kuch block nahi karta) |
 | D29 | Sales lead consent text | Sirf CRM use ke liye |
 | D39 | Support SLA 24 / 72 / 24 h confirm | Nahi |
-| D15 / D16 | Booking se pehle advance; cancellation stages | Nahi |
+| D15 | Booking se pehle advance — **decided 24 Dec 2026: launch ke baad** | Nahi |
+| D16 | Cancellation ke 6 stages — **built 24 Dec 2026**; CA ke 6 % aane par Admin → System → Cancellation stages mein bharo (dusra Admin approve kare). Tab tak din wala fee (10 / 25 / 50 / 100 %) | Nahi |
+| D48 | Live campaign cancel ho sakti hai? Abhi nahi hoti | Nahi |
 
 ---
 

@@ -171,6 +171,7 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [ ] G-L7 `TRUST_PROXY` on the live site: run `npm run smoke` after the next deploy; if "API sees the visitor's own address" fails, correct the number in both Blueprints
 - [x] D42 decided 24 Dec 2026: a separate production
 - [x] G-L10 The documented database role listed 44 of the app's 81 collections, and the API could not start with it. It is now made from the models (`npm run -s db:role -w @oohrena/api`), the rehearsal and CI run as that user, and production refuses a role that lacks a collection (`db-role.test.ts`)
+- [x] G-L11 Files and backups in Cloudflare R2: the app sent an encryption header that R2 lists as not implemented, and the SDK a checksum trailer for backups; neither is sent any more (R2 encrypts by itself). The rehearsal keeps all files and the backup in a pretend R2 that refuses both (`bucket-storage.test.ts`, `scripts/fake-r2.mjs`)
 - [ ] Owner: open the accounts for production (`docs/PRODUCTION_SETUP.md` §4), D36 official load numbers, the mailbox behind `privacy@oohrena.com`; hosting per `docs/PRODUCTION_SETUP.md` §4
 
 ---

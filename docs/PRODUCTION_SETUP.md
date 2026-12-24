@@ -6,7 +6,7 @@ Banaya: 22 Dec 2026. Steps ki detail: [`GO_LIVE_RUNBOOK.md`](GO_LIVE_RUNBOOK.md)
 
 - Abhi jo Render + Vercel + Atlas chal raha hai woh **testing environment** hai (D40). Asli clients ke liye ek **alag production** banana suggest hai: naya API service, naya database, naye buckets, apna domain. Testing waala waise hi chalta rahega jahan team aur Claude Duet test karte hain. (**D42 — owner ka faisla, 24 Dec 2026: haan, alag production.**)
 - Pilot ke liye mahina kharcha lagbhag **$35–60 (₹3,000–5,500)**. Poore production (achha database backup ke saath) ke liye lagbhag **$105–135 (₹9,500–12,000)** mahina.
-- Code taiyar hai (24 Dec 2026): `render.production.yaml` production ka Render Blueprint hai, aur `npm run rehearse` poora pehla din ek khaali production system par chala kar dekh chuka hai (82 / 82 checks, 122 campaign steps). Ab sirf accounts aur settings baaki hain — neeche §4, **upar se neeche, isi order mein**.
+- Code taiyar hai (24 Dec 2026): `render.production.yaml` production ka Render Blueprint hai, aur `npm run rehearse` poora pehla din ek khaali production system par chala kar dekh chuka hai (89 / 89 checks, 122 campaign steps; kam-adhikar wala database user, R2 jaisa bucket aur email ke saath). Ab sirf accounts aur settings baaki hain — neeche §4, **upar se neeche, isi order mein**.
 
 ## 2. Kya kya lena hai
 
@@ -51,7 +51,7 @@ Har step ka "ho gaya" check likha hai. Check fail ho to aage mat badho. Password
 | 8 | **Smoke:** `npm run smoke -- --web https://oohrena.com --api https://oohrena-api-prod.onrender.com/api/v1 --production` | "Website reaches the API" aur "API sees the visitor's own address" PASS. (Listing na hone tak "Marketplace search" FAIL dikhega, woh §5 runbook ke baad theek hoga) | tech | 5 min |
 | 9 | **Pehla Admin:** Render → service → Shell: `STAFF_PASSWORD='…' node apps/api/dist/scripts/create-staff.js --role admin --email … --name "…" --mobile +91…`. Login karke Admin → System → **Send test email** | Test mail inbox mein aaye | owner + tech | 15 min |
 | 10 | **Baaki staff** Admin → Users se: 1 aur Admin, 2 Finance, Verifier, City Manager | Sabne apna password khud banaya | owner | 20 min |
-| 11 | **Backup:** Admin → System → **Back up now** | "Last good backup" par aaj ki date | tech | 5 min |
+| 11 | **Files aur backup:** ek test photo upload karke kholo (R2 ke files bucket mein dikhni chahiye). Phir Admin → System → **Back up now** | Photo khule; "Last good backup" par aaj ki date | tech | 10 min |
 | 12 | Sab Admin / Finance 2FA enrol → Render mein `REQUIRE_2FA_PRIVILEGED=true` | Login par code maange | owner + staff | 30 min |
 | 13 | Uptime alert health URL par; restore drill (`BACKUP_RESTORE_RUNBOOK.md`) — pehle hafte mein | Drill ka result likha | tech | 1–2 ghante |
 

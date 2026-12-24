@@ -2,7 +2,8 @@
 // No seed and no demo data. Every account is made the real way: the first Admin with create-staff, staff by invite email
 // (read from a small local mail server), clients and vendors by signing up. Then vendor onboarding and KYC, the launch city,
 // the whole campaign (e2e-campaign.mjs), and last a mail server that stops answering, which must not hold anybody up.
-// The database asks for a login, and the API gets the same limited user as on Atlas (db-role.ts).
+// The database asks for a login, and the API gets the same limited user as on Atlas (db-role.ts). Files and the backup go to
+// a pretend Cloudflare R2 that refuses what the real one doesn't implement (fake-r2.mjs).
 //
 // Usage (repo root): npm run rehearse [-- --no-campaign] [-- --stay]
 //   --no-campaign  only the first-day set-up and the mail check
@@ -15,6 +16,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { MongoClient } from "mongodb";
+import { startFakeR2 } from "./fake-r2.mjs";
 
 const CAMPAIGN = !process.argv.includes("--no-campaign");
 const STAY = process.argv.includes("--stay");
@@ -133,6 +135,7 @@ if (!uri) {
 const dbUrl = new URL(uri);
 dbUrl.pathname = `/${DB}`;
 await new Promise((r) => smtp.listen(SMTP_PORT, "127.0.0.1", r));
+const r2 = await startFakeR2();
 
 // Only these variables, so nothing from this computer's own .env or shell helps the API along.
 const env = {
@@ -141,6 +144,7 @@ const env = {
   DATA_ENCRYPTION_KEY: crypto.randomBytes(32).toString("base64"), CORS_ORIGINS: WEB, PUBLIC_WEB_URL: WEB,
   // Gmail and Workspace sign in with the whole address, so the user name has an @ in it.
   SMTP_URL: `smtp://company%40mail.example:app-password@127.0.0.1:${SMTP_PORT}`, EMAIL_FROM: "OOHRENA <company@mail.example>",
+  S3_BUCKET: "files", S3_REGION: "auto", S3_ENDPOINT: r2.endpoint, S3_ACCESS_KEY_ID: "id", S3_SECRET_ACCESS_KEY: "secret", BACKUP_S3_BUCKET: "backups",
   // One computer plays everybody here; the real limits are tested in apps/api/test.
   AUTH_RATE_LIMIT_PER_MINUTE: "1000", RATE_LIMIT_PER_MINUTE: "5000",
 };
@@ -157,6 +161,7 @@ async function finish() {
     await gone;
   }
   smtp.close();
+  r2.stop();
   if (memory) await memory.stop();
   else {
     const c = await MongoClient.connect(uri);
@@ -252,11 +257,15 @@ try {
   const wrong = mailbox.flatMap(linksOf).filter((l) => !l.startsWith(WEB));
   check("Every link in every email opens our website", wrong.length === 0, wrong[0] ?? `${mailbox.length} emails`);
 
-  console.log("\n== The database, as the API's own user");
+  console.log("\n== Files, backup and the database");
+  const inBucket = (name) => [...r2.objects.keys()].filter((k) => k.startsWith(`${name}/`));
+  check("Photos, KYC and proof are in the file bucket", inBucket("files").length >= (CAMPAIGN ? 20 : 2), `${inBucket("files").length} files`);
   await call("Admin confirms the password", admin, "POST", "/auth/reauth", { password: PASSWORD });
-  const backup = await fetch(`${BASE}/admin/system/backups/download`, { method: "POST", headers: { authorization: `Bearer ${admin}` } });
-  const bytes = (await backup.arrayBuffer()).byteLength;
-  check("A full encrypted backup can be taken", backup.status === 200 && bytes > 10_000, `${backup.status}, ${Math.round(bytes / 1024)} KB`);
+  await call("Admin → System → Back up now", admin, "POST", "/admin/system/backups/run", {});
+  // Usually the second one: the daily job takes the first by itself soon after the start.
+  const backups = inBucket("backups").map((k) => r2.objects.get(k).body.length);
+  check("  it is in its own bucket", backups.at(-1) > 10_000, backups.map((b) => `${Math.round(b / 1024)} KB`).join(", "));
+  check("The bucket refused nothing", r2.refused.length === 0, r2.refused[0]);
   if (memory) {
     const app = await MongoClient.connect(dbUrl.href);
     const log = app.db().collection("audit_logs");

@@ -20,6 +20,7 @@ Database: indexes are created by the app on start (`syncIndexes`). There are **n
 - [ ] `README.md`, `docs/REMAINING_WORK.md`, `docs/HANDOFF_REMAINING_TASKS.md` updated
 - [ ] New environment variables added on Render / Vercel **before** the deploy (names in `PRODUCTION_SETUP.md` §5)
 - [ ] Data script (if any): snapshot taken, reverse script ready
+- [ ] New collection in this release? Before production: run the command that `npm run -s db:role -w @oohrena/api -- --update` prints (Atlas). Forgotten, the new version refuses to start and the old one keeps running
 - [ ] After deploy: health commit, smoke test, Admin → System → no new errors, Missing files unchanged
 - [ ] Note the release in the handoff with date and commit
 

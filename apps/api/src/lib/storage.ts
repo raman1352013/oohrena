@@ -58,7 +58,8 @@ export async function putPrivateObject(cfg: Config, bucket: string, key: string,
 }
 
 /** GridFS bucket in the app database: uploads survive redeploys without a separate storage account. */
-const gridfs = () => new mongoose.mongo.GridFSBucket(mongoose.connection.db!, { bucketName: "uploads" });
+export const UPLOADS_BUCKET = "uploads";
+const gridfs = () => new mongoose.mongo.GridFSBucket(mongoose.connection.db!, { bucketName: UPLOADS_BUCKET });
 
 async function writeBytes(cfg: Config, where: FileStorage, key: string, data: Buffer, mime: string) {
   if (where === "s3") {

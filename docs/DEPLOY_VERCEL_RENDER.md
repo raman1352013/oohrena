@@ -15,7 +15,7 @@ Order: database → bucket + email → Render (API) → Vercel (web) → put the
 ## 1. Database
 
 Any MongoDB **replica set** (transactions are required). MongoDB Atlas (M10+ for production, region Mumbai `ap-south-1`) is the simplest choice.
-- Create a database user for the app with the `oohrenaApp` role from `apps/api/scripts/mongo-app-role.js` (audit log is insert-only).
+- Create a database user for the app with the `oohrenaApp` role: `npm run -s db:role -w @oohrena/api` prints the Atlas CLI command (audit log is insert-only; the collections come from the code). Steps: [`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md) §4.
 - Network access: allow Render's outbound IPs (Render → service → Connect → Outbound), not `0.0.0.0/0`.
 - Turn on continuous backup / point-in-time restore.
 - Connection string → `MONGODB_URI`, with database name `oohrena`.

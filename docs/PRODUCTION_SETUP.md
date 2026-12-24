@@ -4,7 +4,7 @@ Banaya: 22 Dec 2026. Steps ki detail: [`GO_LIVE_RUNBOOK.md`](GO_LIVE_RUNBOOK.md)
 
 ## 1. Seedhi baat
 
-- Abhi jo Render + Vercel + Atlas chal raha hai woh **testing environment** hai (D40). Asli clients ke liye ek **alag production** banana suggest hai: naya API service, naya database, naye buckets, apna domain. Testing waala waise hi chalta rahega jahan team aur Claude Duet test karte hain. (Faisla: **D42**, neeche.)
+- Abhi jo Render + Vercel + Atlas chal raha hai woh **testing environment** hai (D40). Asli clients ke liye ek **alag production** banana suggest hai: naya API service, naya database, naye buckets, apna domain. Testing waala waise hi chalta rahega jahan team aur Claude Duet test karte hain. (**D42 — owner ka faisla, 24 Dec 2026: haan, alag production.**)
 - Pilot ke liye mahina kharcha lagbhag **$35–60 (₹3,000–5,500)**. Poore production (achha database backup ke saath) ke liye lagbhag **$105–135 (₹9,500–12,000)** mahina.
 - Code taiyar hai (24 Dec 2026): `render.production.yaml` production ka Render Blueprint hai, aur `npm run rehearse` poora pehla din ek khaali production system par chala kar dekh chuka hai (82 / 82 checks, 122 campaign steps). Ab sirf accounts aur settings baaki hain — neeche §4, **upar se neeche, isi order mein**.
 
@@ -42,7 +42,7 @@ Har step ka "ho gaya" check likha hai. Check fail ho to aage mat badho. Password
 | # | Step | Ho gaya kab | Kaun | Time |
 |---|---|---|---|---|
 | 1 | **Code:** GitHub par `production` branch, `main` ke us commit par jiska CI green hai: `git push origin main:production` | Branch GitHub par dikhe | dev | 2 min |
-| 2 | **Atlas:** naya project + cluster (Mumbai), backup on, app ka DB user, network mein sirf Render ke IPs (testing wali service → Connect → Outbound; region same hai, to IPs bhi same). Connection address mein host ke baad **`/oohrena`** likho | Address `…mongodb.net/oohrena?…` jaisa ho | tech | 30–45 min |
+| 2 | **Atlas:** naya project + cluster (Mumbai), backup on, app ka DB user (neeche "Atlas ka user"), network mein sirf Render ke IPs (testing wali service → Connect → Outbound; region same hai, to IPs bhi same). Connection address mein host ke baad **`/oohrena`** likho | Address `…mongodb.net/oohrena?…` jaisa ho | tech | 30–45 min |
 | 3 | **R2:** do private bucket (files, backups), versioning on, sirf in do bucket ki key | Dono bucket "private" | tech | 20 min |
 | 4 | **Email:** company Gmail → 2-Step Verification on → App passwords → naya. `SMTP_URL=smtps://NAAM%40gmail.com:APPPASSWORD@smtp.gmail.com:465` (`@` ki jagah `%40`, App Password bina space), `EMAIL_FROM=OOHRENA <NAAM@gmail.com>` | Step 9 mein test mail aaye | owner | 10 min |
 | 5 | **Render:** New → Blueprint → yeh repo → Branch `production`, **Blueprint Path `render.production.yaml`** → values bharo (§5). `CORS_ORIGINS` mein website ka address, `www` wala bhi: `https://oohrena.com,https://www.oohrena.com` (domain na ho to Vercel ka address) | Health URL `"status":"ok"` | tech | 30 min |
@@ -55,6 +55,14 @@ Har step ka "ho gaya" check likha hai. Check fail ho to aage mat badho. Password
 | 12 | Sab Admin / Finance 2FA enrol → Render mein `REQUIRE_2FA_PRIVILEGED=true` | Login par code maange | owner + staff | 30 min |
 | 13 | Uptime alert health URL par; restore drill (`BACKUP_RESTORE_RUNBOOK.md`) — pehle hafte mein | Drill ka result likha | tech | 1–2 ghante |
 
+**Atlas ka user (step 2):** app ko utna hi adhikar do jitna chahiye; audit log app bhi badal ya mita nahi sakti.
+
+1. Atlas CLI install karo ([MongoDB ka page](https://www.mongodb.com/docs/atlas/cli/current/install-atlas-cli/)), phir `atlas auth login` (browser khulega, owner login kare, project chuno).
+2. Project folder mein `npm run -s db:role -w @oohrena/api` chalao. Woh ek lambi `atlas customDbRoles create oohrenaApp …` command chhapta hai; usko copy karke chalao.
+3. Atlas → Database Access → Add New Database User → naam `oohrena_app`, password Atlas se generate, **Custom Roles → `oohrenaApp`**.
+
+CLI mein dikkat aaye to launch ke din built-in role `readWrite` sirf database `oohrena` par chal jaata hai (app chalegi, bas audit log ka database-level taala nahi hoga); pehle hafte mein `oohrenaApp` par le aao.
+
 Iske baad city aur sites: [`GO_LIVE_RUNBOOK.md`](GO_LIVE_RUNBOOK.md) §4–§6.
 
 **Galat set-up ab chup-chaap nahi chalega.** Yeh galti ho to saaf message ke saath ruk jaata hai:
@@ -64,11 +72,12 @@ Iske baad city aur sites: [`GO_LIVE_RUNBOOK.md`](GO_LIVE_RUNBOOK.md) §4–§6.
 | `MONGODB_URI` mein database ka naam nahi | Render deploy (API start nahi hogi) |
 | Testing wala database production mein laga diya (usme test Admin logins hain) | Render deploy |
 | `CORS_ORIGINS`, `SMTP_URL` ya `DATA_ENCRYPTION_KEY` khaali | Render deploy |
+| Database user ka role adhoora (nayi collection chhoot gayi) | Render deploy; message mein theek karne ka command |
 | `API_PROXY_ORIGIN` khaali ya galat likha | Vercel build |
 | Production website testing API se judi hai | `npm run smoke` |
 | `TRUST_PROXY` galat (sab visitors ek hi IP gine jaate, puri site par 10 login / minute) | `npm run smoke` |
 
-**Naya version production par bhejna:** `main` par push sirf testing site badalta hai. Testing par dekh lene ke baad `git push origin main:production` — Render aur Vercel dono saath update hote hain.
+**Naya version production par bhejna:** `main` par push sirf testing site badalta hai. Testing par dekh lene ke baad `git push origin main:production` — Render aur Vercel dono saath update hote hain. Us version mein nayi collection ho to pehle Atlas ka role badhao: `npm run -s db:role -w @oohrena/api -- --update` jo command chhape, woh chalao (bhool gaye to naya version start nahi hota, purana chalta rehta hai).
 
 Email ke baare mein: ZeptoMail apne naye account ka review ~2 working days batata hai, Amazon SES mein pehla jawab 24 ghante tak. Isliye pehle din Gmail; domain wali email (`no-reply@oohrena.com`, SPF + DKIM) review hote hi — sirf `SMTP_URL` aur `EMAIL_FROM` badalna hai. Render ke **free** plan par email ke ports band hote hain; Starter (paid) chahiye.
 
@@ -78,11 +87,11 @@ Email ke baare mein: ZeptoMail apne naye account ka review ~2 working days batat
 
 `NODE_ENV=production` tabhi chalega jab `SMTP_URL` aur `BCRYPT_COST ≥ 12` set hon — warna API start hi nahi hogi (jaan-boojh kar).
 
-## 6. Decision chahiye
+## 6. Decisions
 
 | # | Kya | Suggest |
 |---|---|---|
-| D42 | Asli clients ke liye alag production environment, ya testing waale par hi | **Alag production** (upar §4). Testing waala team / Duet ke testing ke liye chalta rahe. |
+| D42 | Asli clients ke liye alag production environment, ya testing waale par hi | **Decided 24 Dec 2026: alag production** (upar §4). Testing waala team / Duet ke testing ke liye chalta rahe. |
 | — | Pilot mein Atlas Flex ya seedha M10 | Pehle 4–6 hafte Flex + app ka roz ka backup R2 mein; asli paise ka kaam badhte hi M10 |
 | — | Render Starter ya Standard | Production mein Standard (PDF / photo ke time 512 MB kam pad sakta hai) |
 

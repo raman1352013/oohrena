@@ -3,7 +3,7 @@ import mongoose, { Schema, type InferSchemaType } from "mongoose";
 /**
  * Append-only audit trail (Modules 3, 9, 10, Blueprint §11.4).
  * App-level: every update/delete/replace path through Mongoose throws.
- * DB-level: run scripts/mongo-app-role.js so the app's DB user can only insert/find here.
+ * DB-level: the API's database user gets the role from scripts/db-role.ts and can only insert/find here.
  */
 const auditLogSchema = new Schema(
   {

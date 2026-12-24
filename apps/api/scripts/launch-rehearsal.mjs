@@ -2,6 +2,7 @@
 // No seed and no demo data. Every account is made the real way: the first Admin with create-staff, staff by invite email
 // (read from a small local mail server), clients and vendors by signing up. Then vendor onboarding and KYC, the launch city,
 // the whole campaign (e2e-campaign.mjs), and last a mail server that stops answering, which must not hold anybody up.
+// The database asks for a login, and the API gets the same limited user as on Atlas (db-role.ts).
 //
 // Usage (repo root): npm run rehearse [-- --no-campaign] [-- --stay]
 //   --no-campaign  only the first-day set-up and the mail check
@@ -21,7 +22,7 @@ const API_PORT = Number(process.env.REHEARSAL_PORT ?? 4100);
 const SMTP_PORT = API_PORT + 1;
 const WEB = process.env.REHEARSAL_WEB ?? "https://oohrena.example";
 const PASSWORD = `Rehearse!${crypto.randomBytes(8).toString("hex")}A1`;
-const DB = `oohrena_rehearsal_${Date.now().toString(36)}`;
+let DB = `oohrena_rehearsal_${Date.now().toString(36)}`;
 const out = fs.mkdtempSync(path.join(os.tmpdir(), "oohrena-rehearsal-"));
 const at = (name) => `${name}@test.oohrena.local`; // the addresses e2e-campaign.mjs signs in with
 
@@ -104,14 +105,30 @@ async function call(label, token, method, url, body, want = [200, 201]) {
 const signIn = async (email) => (await call(`Sign in ${email}`, null, "POST", "/auth/login", { email, password: PASSWORD })).data?.token;
 const PDF = new Blob([Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")], { type: "application/pdf" });
 
+function withLogin(address, user) {
+  const u = new URL(address);
+  u.username = user;
+  u.password = encodeURIComponent(PASSWORD);
+  u.searchParams.set("authSource", "admin");
+  return u.href;
+}
+
 /* ---------- start ---------- */
 if (!fs.existsSync("apps/api/dist/server.js")) throw new Error("Build the API first (npm run rehearse does it), and run this from the repo root");
 let memory = null;
 let uri = process.env.REHEARSAL_MONGODB_URI;
 if (!uri) {
   const { MongoMemoryReplSet } = await import("mongodb-memory-server");
-  memory = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
+  memory = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger", auth: { enable: true, customRootName: "root", customRootPwd: PASSWORD } } });
   uri = memory.getUri();
+  // Like Atlas: the role and the user live in "admin", the data in "oohrena".
+  DB = "oohrena";
+  const role = spawnSync(process.execPath, ["apps/api/dist/scripts/db-role.js", "--json", "--db", DB], { encoding: "utf8" });
+  const root = await MongoClient.connect(withLogin(uri, "root"));
+  await root.db("admin").command(JSON.parse(role.stdout));
+  await root.db("admin").command({ createUser: "oohrena_app", pwd: PASSWORD, roles: [{ role: "oohrenaApp", db: "admin" }] });
+  await root.close();
+  uri = withLogin(uri, "oohrena_app");
 }
 const dbUrl = new URL(uri);
 dbUrl.pathname = `/${DB}`;
@@ -234,6 +251,20 @@ try {
   }
   const wrong = mailbox.flatMap(linksOf).filter((l) => !l.startsWith(WEB));
   check("Every link in every email opens our website", wrong.length === 0, wrong[0] ?? `${mailbox.length} emails`);
+
+  console.log("\n== The database, as the API's own user");
+  await call("Admin confirms the password", admin, "POST", "/auth/reauth", { password: PASSWORD });
+  const backup = await fetch(`${BASE}/admin/system/backups/download`, { method: "POST", headers: { authorization: `Bearer ${admin}` } });
+  const bytes = (await backup.arrayBuffer()).byteLength;
+  check("A full encrypted backup can be taken", backup.status === 200 && bytes > 10_000, `${backup.status}, ${Math.round(bytes / 1024)} KB`);
+  if (memory) {
+    const app = await MongoClient.connect(dbUrl.href);
+    const log = app.db().collection("audit_logs");
+    const refused = async (work) => /not authorized/i.test(await work.then(() => "done", (e) => e.message));
+    check("It can't change, delete or drop the audit log", (await refused(log.updateOne({}, { $set: { action: "x" } }))) && (await refused(log.deleteOne({}))) && (await refused(log.drop())), `${await log.countDocuments()} entries`);
+    check("It can't drop the database", await refused(app.db().dropDatabase()));
+    await app.close();
+  }
 
   console.log("\n== The mail server stops answering");
   const client = await signIn(at("client"));

@@ -41,7 +41,7 @@ Scope §4 and AGENTS rule 13. The data is structured so these can come later; **
 | # | Decision | Affects |
 |---|---|---|
 | D41 | Price model shown to clients | Quotes, client screens |
-| D42 | Separate production environment | Launch |
+| ~~D42~~ | Separate production environment — decided 24 Dec 2026: yes | Launch |
 | D15 / D17 / D48 | Advance before booking; finance switch; cancelling a Live campaign | Module 10, 12 |
 | D33 / D34 / D35 | Per-area access; permission editing; ordinary Admin | Module 03 |
 | D36 | Load-test pass marks | P4-5 |

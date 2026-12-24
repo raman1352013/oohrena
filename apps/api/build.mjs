@@ -20,6 +20,7 @@ await build({
     server: "src/server.ts",
     "scripts/create-staff": "scripts/create-staff.ts",
     "scripts/backup-restore": "scripts/backup-restore.ts",
+    "scripts/db-role": "scripts/db-role.ts",
   },
   outdir: "dist",
   bundle: true,

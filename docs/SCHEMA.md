@@ -70,7 +70,7 @@ erDiagram
 
 #### `audit_logs`
 - **Fields:** `_id` (ObjectId), `action` (string), `entity` (string), `entityId` (string), `before` (object), `after` (object), `reason` (string), `userId` (ref `users`), `role` (string), `ip` (string), `at` (Date).
-- **Security:** Append-only at database role level (`mongo-app-role.js` restricts DB user to `insert` and `find` only).
+- **Security:** Append-only at database role level (`scripts/db-role.ts` restricts the DB user to `insert` and `find` only).
 - **Indexes:** `{ entity: 1, entityId: 1, at: -1 }`, `{ userId: 1, at: -1 }`, `{ action: 1, at: -1 }`.
 
 ---

@@ -57,7 +57,7 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 **Wait for the owner**
 
 - [ ] **Advance before booking** — D15 (owner 24 Dec 2026: after launch)
-- [ ] **Cancellation stages** — D16 decided 24 Dec 2026 (six stages, % pending CA, days-based fee until then) — to build
+- [x] **Cancellation stages** — D16 decided and built 24 Dec 2026 (six stages, % pending CA, days-based fee until then) — `cancellation-stages.test.ts`; open: the CA's numbers, D48 (cancel a Live campaign)
 - [x] **Monitoring switched on by itself** — C-04 decided 24 Dec 2026: stays manual (Admin with a reason), nothing to build
 - [ ] **Production finance switch** — D17
 - [ ] **D33–D36** — area-level access, changing permissions on screen, a limited Admin, load thresholds
@@ -107,7 +107,7 @@ Audit and gap list: `docs/MVP_COMPLETION_AUDIT.md`. Work in the order of its §4
 - [x] **G-02 All Clear deadline (Founder D-07)** (due `proof.layer2.window_days` = 10 calendar days from the day the approved installation proof was uploaded, never already overdue when approved late; `POST /all-clears/:id/deadline` with a reason: Admin/Ops extension within `proof.layer2.max_extensions` × `proof.layer2.extension_max_days`, beyond it Admin-only override (Ops 403); overdue → due again with fresh reminders; history on the case, audited `allclear.extend` / `allclear.deadline_override`; vendor notified; limit = Founder C-09, decision D14) — `all-clear.test.ts`
 - [x] **G-15 Notification retry** (failed email/SMS retried after `notifications.retry_minutes` = 5 / 30 / 120 min by job `notification_retry`, then left failed; `attempts`, `lastAttemptAt`, `nextAttemptAt`, `attemptLog` on each row and in `GET /notifications/delivery`; message text kept only while a retry is due; invite / password reset / OTP / email-verify never stored or retried; SMS provider still open — Founder C-13) — `notification-retry.test.ts`
 - [ ] **G-01 advance before booking** — waits on owner decision D15
-- [ ] **G-13 cancellation stages** — waits on owner decision D16 (stage names; % pending CA)
+- [x] **G-13 cancellation stages** — built 24 Dec 2026 (D16); the % wait for the CA
 - [ ] **G-17 production finance switch** — waits on owner decision D17
 - [x] **G-08 Ownership document, verified before approval** (`POST /asset-ownership/me/:inventoryId/documents`, kind `ownership_document`, AES-256-GCM, max 5; verify needs a document (409); listing approval needs a verified declaration (409); new document → back to declared; changed owner / authorisation clears documents; Verifier/Ops/Auditor/Admin may open them, logged `asset_ownership.document.view`; vendor upload on Site Ownership, staff see document links and Verify is disabled until one is attached) — `ownership-document.test.ts`
 - [x] **G-14 Closure: Founder's eight conditions (D-10)** (closure checklist rows in the Founder's order: work orders completed — vendor work orders done and no open service work order; Layer 1 proof approved every site; All Clear verified every site; monitoring verified where the campaign requires it; every exception resolved (stricter than the old "no open mandatory" row, kept only for old closure records); finance reconciled; complete proof report issued; client acceptance or `dispute.window_days` elapsed; plus Admin final verification and booking period; the checklist labels them D-10.1 … D-10.8; window start = report issue until Founder C-08) — `closure.test.ts`

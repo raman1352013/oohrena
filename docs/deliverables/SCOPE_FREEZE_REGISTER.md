@@ -17,7 +17,7 @@ Mandate Part 16 deliverable **#11**. Frozen scope = the **12 Build Now modules**
 | 07 | Media inventory | Built | Listings with permit, owner + document, site GPS, photo kinds, verifier console, re-verification, bulk CSV, site surveys (`vendor-inventory`, `permit`, `ownership-document`, `site-gps`, `verifier-console`, `survey`) | Photo age rule P3B-9 (C-10) |
 | 08 | Rate card management | Built | Media rates (vendor / negotiated / client, versions, second approval, linked to the agreement); partner rate cards (`media-rates`, `partner-network`) | — |
 | 09 | Partner management | Built | Official partner applications per category, service catalogue, typed service work orders (`official-partners`, `service-work-orders`) | — |
-| 10 | Campaign management | Built | Inquiry → quote → booking → work orders; campaign stages with history; creative → printing → QC → dispatch (`quotes-bookings`, `campaign-stages`, `execution`) | Advance before booking D15; cancellation stages D16 |
+| 10 | Campaign management | Built | Inquiry → quote → booking → work orders; campaign stages with history; creative → printing → QC → dispatch (`quotes-bookings`, `campaign-stages`, `execution`) | Advance before booking D15; the CA's % for the cancellation stages (D16 built) |
 | 11 | Proof & verification | Built | Installation proof (GPS, duplicates), All Clear (10 days), independent monitoring, exceptions, final verification, proof report PDF (`installation-proof`, `all-clear`, `monitoring`, `proof-report`) | Automatic monitoring triggers C-04 |
 | 12 | Reports, basic finance, audit & security | Built | Invoices, maker-checker payments, refunds, payouts, reconciliation, reports, audit hash chain, backup / restore (`finance`, `reports-notifications`, `audit-chain`, `backup-restore`) | Production finance switch D17; load test P4-5 (D36) |
 
@@ -42,7 +42,7 @@ Scope §4 and AGENTS rule 13. The data is structured so these can come later; **
 |---|---|---|
 | D41 | Price model shown to clients | Quotes, client screens |
 | D42 | Separate production environment | Launch |
-| D15 / D16 / D17 | Advance before booking; cancellation stages; finance switch | Module 10, 12 |
+| D15 / D17 / D48 | Advance before booking; finance switch; cancelling a Live campaign | Module 10, 12 |
 | D33 / D34 / D35 | Per-area access; permission editing; ordinary Admin | Module 03 |
 | D36 | Load-test pass marks | P4-5 |
 | C-04 / C-10 / OD-11 | Monitoring triggers; photo age; emergency access design | Modules 11, 07, 03 |

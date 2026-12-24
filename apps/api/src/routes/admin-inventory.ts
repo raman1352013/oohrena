@@ -80,7 +80,7 @@ export function adminInventoryRoutes(cfg: Config) {
             cityId: i.cityId ?? null,
             vendor: v ? { vendorId: v._id, legalName: v.legalName, kycStatus: v.kycStatus } : null,
             gps: gps.get(i._id) ?? null,
-            suggestedPrice: roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100)),
+            suggestedPrice: i.rate, // D41: no margin on media
             openDuplicates: dups.filter((d) => d.entityA === i._id || d.entityB === i._id).map((d) => ({ flagId: String(d._id), other: d.entityA === i._id ? d.entityB : d.entityA, score: d.score, reasons: d.reasons })),
           };
         }),

@@ -216,6 +216,10 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M28-4** A booking whose installation is approved before its start date shows **Confirmed** (Admin → Bookings, Finance → Bookings) and turns **Live** on its start date (within the hour).
 - **M28-5** Signed out → marketplace city filter lists the cities that have sites (it was empty on the live site before 24 Dec).
 
+### M29 — D41 only the 5 % platform fee (24 Dec 2026, check on the live site)
+- **M29-1** Admin → Media Rates → a rate being negotiated: the form asks only for the **Negotiated rate**, with the note that the client rate is the negotiated rate. After a second Admin approves, the marketplace shows that rate.
+- **M29-2** A quote built from that rate: media line at the negotiated rate, then "Platform / service fee (5%)" and GST. The client never sees a markup on the media line.
+
 **Known open questions — note what you see, don't count them as failures:** none from 24 Dec (D45 and D46 are decided — see M28).
 
 ## Report

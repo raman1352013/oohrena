@@ -17,7 +17,7 @@ describe("media rates under an agreement", () => {
   /** One version through the real steps: the vendor proposes, Operations prices, a second Admin approves. */
   const rateVersion = async (vendorRate: number) => {
     expect((await post(`/media-rates/${inv}`, v.token, { vendorRate, validFrom: today, validUntil: dayPlus(200) })).status).toBe(201);
-    expect((await post(`/media-rates/${inv}/price`, ops, { negotiated: vendorRate, clientRate: vendorRate + 10000 })).status).toBe(200);
+    expect((await post(`/media-rates/${inv}/price`, ops, { negotiated: vendorRate })).status).toBe(200);
     const d = await post(`/media-rates/${inv}/decision`, admin2, { decision: "approve" });
     expect(d.status, JSON.stringify(d.body)).toBe(200);
     return (d.body.data as MediaRateItem).versions.at(-1)!;
@@ -48,10 +48,10 @@ describe("media rates under an agreement", () => {
 
     const mine = (await get(`/agreements/${agreementId}`, v.token)).body.data as AgreementItem;
     expect(mine.rates).toEqual([{ inventoryId: inv, title: expect.any(String), version: 3, unit: "per_month", vendorRate: 47000, negotiated: 47000, validFrom: today, validUntil: dayPlus(200), inUse: true }]);
-    // Staff also see the client rate; the vendor never does.
+    // Staff also see the client rate (= negotiated since D41); the vendor's view has no client rate field.
     const staff = (await get(`/agreements/${agreementId}`, admin)).body.data as AgreementItem;
-    expect(staff.rates![0]).toMatchObject({ clientRate: 57000, inUse: true });
-    expect(JSON.stringify(mine)).not.toContain("57000");
+    expect(staff.rates![0]).toMatchObject({ clientRate: 47000, inUse: true });
+    expect(JSON.stringify(mine)).not.toContain("clientRate");
     const pdf = await get(`/agreements/${agreementId}?format=pdf`, v.token);
     expect(pdf.status).toBe(200);
     expect(pdf.headers["content-type"]).toMatch(/pdf/);

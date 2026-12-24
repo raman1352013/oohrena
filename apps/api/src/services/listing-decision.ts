@@ -63,7 +63,9 @@ export async function decideListing(
   if (to === "approved") {
     set.approvedBy = req.user!.userId;
     set.approvedAt = new Date();
-    set.indicativePrice = indicativePrice ?? i.indicativePrice ?? roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100));
+    // D41 (owner, 24 Dec 2026): no OOHRENA margin on media, so the starting price is the vendor's own rate; the marketplace
+    // shows a price only once a media rate is approved (D45), and then the negotiated rate.
+    set.indicativePrice = indicativePrice ?? i.indicativePrice ?? i.rate;
     // Approval verifies a real listing unless an admin has explicitly marked it as DEMO.
     if (i.dataType !== "DEMO") set.dataType = "VERIFIED";
   }

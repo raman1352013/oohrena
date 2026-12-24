@@ -8,7 +8,8 @@ import { RATE_VERSION_STATUSES, rateDecisionInput, rateOfferInput, type RateVers
  *
  *  vendorRate  what the vendor asks                 (vendor, OOHRENA)
  *  negotiated  what OOHRENA pays the vendor         (vendor, OOHRENA)
- *  clientRate  what OOHRENA quotes to clients       (OOHRENA only)
+ *  clientRate  what OOHRENA quotes to clients       (OOHRENA only) — equal to `negotiated` since D41 (owner, 24 Dec 2026):
+ *              the client pays the vendor's agreed rate and OOHRENA earns only the platform fee on the quote
  *
  * A revised rate is a new version; a decided version is never edited. Only an approved version inside its validity is usable.
  */
@@ -33,12 +34,15 @@ export type MediaRateStartInput = z.infer<typeof mediaRateStartInput>;
 export const mediaRateOfferInput = rateOfferInput;
 export const mediaRateDecisionInput = rateDecisionInput;
 
-/** OOHRENA sets the agreed and the client rate and sends the version for approval. */
+/** D41: the client rate is the negotiated rate — OOHRENA earns only the platform fee shown on the quote. */
+export const CLIENT_RATE_RULE = "The client rate is the negotiated rate: OOHRENA earns only the 5 % platform fee on the quote";
+
+/** OOHRENA sets the agreed rate and sends the version for approval; the client rate follows it (D41). */
 export const mediaRatePriceInput = z
-  .object({ negotiated: rupees, clientRate: rupees })
+  .object({ negotiated: rupees, clientRate: rupees.optional() })
   .strict()
   .superRefine((v, ctx) => {
-    if (v.clientRate < v.negotiated) ctx.addIssue({ code: "custom", path: ["clientRate"], message: "Client rate can't be below the negotiated rate" });
+    if (v.clientRate !== undefined && v.clientRate !== v.negotiated) ctx.addIssue({ code: "custom", path: ["clientRate"], message: CLIENT_RATE_RULE });
   });
 export type MediaRatePriceInput = z.infer<typeof mediaRatePriceInput>;
 

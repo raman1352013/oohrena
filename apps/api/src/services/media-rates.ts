@@ -258,11 +258,12 @@ export async function priceMediaRate(req: Request, l: Listing, input: MediaRateP
   const before = mediaRateOn(rate.versions.map((x) => ({ ...x, status: x.status as RateVersionStatus, unit: x.unit as PricingUnit })), todayIST(), l.pricingUnit as PricingUnit);
   await updateLatest(rate, "negotiating", {
     $set: {
-      [`${at}.negotiated`]: input.negotiated, [`${at}.clientRate`]: input.clientRate, [`${at}.previousClientRate`]: before?.clientRate ?? null,
+      // D41 (owner, 24 Dec 2026): the client pays the negotiated rate; OOHRENA's income is the platform fee on the quote.
+      [`${at}.negotiated`]: input.negotiated, [`${at}.clientRate`]: input.negotiated, [`${at}.previousClientRate`]: before?.clientRate ?? null,
       [`${at}.pricedBy`]: req.user!.userId, [`${at}.pricedAt`]: new Date(), [`${at}.status`]: "pending_approval",
     },
   });
-  await audit(req, { action: "media_rate.price", entity: "media_rate", entityId: l._id, before: { version: v.version, status: "negotiating", clientRate: before?.clientRate ?? null }, after: { version: v.version, status: "pending_approval", ...input } });
+  await audit(req, { action: "media_rate.price", entity: "media_rate", entityId: l._id, before: { version: v.version, status: "negotiating", clientRate: before?.clientRate ?? null }, after: { version: v.version, status: "pending_approval", negotiated: input.negotiated, clientRate: input.negotiated } });
 }
 
 export async function decideMediaRate(req: Request, l: Listing, input: RateDecisionInput) {

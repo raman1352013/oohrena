@@ -50,18 +50,23 @@ describe("media rates per listing (acceptance 7)", () => {
     expect((await post(inv, vA.token, body)).status).toBe(409);
   });
 
-  it("negotiates with offers from both sides and checks the two rates", async () => {
+  it("negotiates with offers from both sides; the client rate is the negotiated rate (D41)", async () => {
     expect((await post(`${inv}/offers`, ops, { amount: 35000, note: "Long campaign" })).status).toBe(200);
     expect((await post(`${inv}/offers`, vA.token, { amount: 37000 })).status).toBe(200);
     expect((await post(`${inv}/offers`, vB.token, { amount: 1 })).status).toBe(404);
     expect((await post(`${inv}/offers`, auditor, { amount: 1 })).status).toBe(403);
-    expect((await post(`${inv}/price`, vA.token, { negotiated: 37000, clientRate: 50000 })).status).toBe(403);
-    expect((await post(`${inv}/price`, ops, { negotiated: 37000, clientRate: 36000 })).status).toBe(400);
-    expect((await post(`${inv}/price`, ops, { negotiated: 38000, clientRate: 50000 })).status).toBe(400); // above the vendor's last offer
+    expect((await post(`${inv}/price`, vA.token, { negotiated: 37000 })).status).toBe(403);
+    // D41 (owner, 24 Dec 2026): no OOHRENA margin on media — a different client rate is refused, above or below.
+    for (const clientRate of [50000, 36000]) {
+      const bad = await post(`${inv}/price`, ops, { negotiated: 37000, clientRate });
+      expect(bad.status).toBe(400);
+      expect(bad.body.error.details.fieldErrors.clientRate[0]).toMatch(/negotiated rate/);
+    }
+    expect((await post(`${inv}/price`, ops, { negotiated: 38000 })).status).toBe(400); // above the vendor's last offer
     expect((await post(`${inv}/decision`, admin, { decision: "approve" })).status).toBe(409);
-    const p = await post(`${inv}/price`, admin, { negotiated: 37000, clientRate: 50000 });
+    const p = await post(`${inv}/price`, admin, { negotiated: 37000 });
     expect(p.status, JSON.stringify(p.body)).toBe(200);
-    expect(p.body.data.versions[0]).toMatchObject({ state: "pending_approval", negotiated: 37000, clientRate: 50000, changePct: null, bigChange: false });
+    expect(p.body.data.versions[0]).toMatchObject({ state: "pending_approval", negotiated: 37000, clientRate: 37000, changePct: null, bigChange: false });
     expect((await post(`${inv}/offers`, vA.token, { amount: 36000 })).status).toBe(409);
   });
 
@@ -76,10 +81,10 @@ describe("media rates per listing (acceptance 7)", () => {
     expect((await post(`${inv}/decision`, admin2, { decision: "approve" })).status).toBe(409);
 
     const staff = await view(inv, auditor);
-    expect(staff).toMatchObject({ currentVersion: 1, versions: [{ state: "current", clientRate: 50000 }] });
+    expect(staff).toMatchObject({ currentVersion: 1, versions: [{ state: "current", clientRate: 37000 }] });
     const own = await view(inv, vA.token);
     expect(own).toMatchObject({ currentVersion: 1, versions: [{ state: "current", negotiated: 37000 }] });
-    expect(JSON.stringify([own, await list(vA.token)])).not.toMatch(/clientRate|50000|pricedBy|changePct/);
+    expect(JSON.stringify([own, await list(vA.token)])).not.toMatch(/clientRate|pricedBy|changePct/);
     expect((await request(app).get(`${R}/${inv}`).set(bearer(vB.token))).status).toBe(404);
     expect((await request(app).get(R).set(bearer(client))).status).toBe(403);
     const actions = (await AuditLog.find({ entity: "media_rate", entityId: inv }).sort({ _id: 1 }).lean()).map((a) => a.action);
@@ -88,26 +93,26 @@ describe("media rates per listing (acceptance 7)", () => {
 
   it("a revised rate is a new version; the old one stays in use until the new one starts and stays readable", async () => {
     expect((await post(inv, vA.token, { vendorRate: 48000, validFrom: dayPlus(60), validUntil: dayPlus(300) })).status).toBe(201);
-    const p = await post(`${inv}/price`, ops, { negotiated: 48000, clientRate: 65000 });
-    expect(p.body.data.versions[1]).toMatchObject({ changePct: 30, bigChange: true }); // above rate.change_guard_pct (25)
+    const p = await post(`${inv}/price`, ops, { negotiated: 48000 });
+    expect(p.body.data.versions[1]).toMatchObject({ changePct: 29.7, bigChange: true }); // 37,000 → 48,000, above rate.change_guard_pct (25)
     expect((await post(`${inv}/decision`, admin, { decision: "approve" })).status).toBe(200);
     expect((await view(inv, ops)).versions.map((v) => v.state)).toEqual(["current", "scheduled"]);
 
     await MediaRate.updateOne({ _id: inv }, { $set: { "versions.1.validFrom": today } });
     const now = await view(inv, ops);
     expect(now.currentVersion).toBe(2);
-    expect(now.versions.map((v) => [v.state, v.clientRate])).toEqual([["superseded", 50000], ["current", 65000]]);
-    // The listing itself is untouched (VBCC is not re-shaped).
-    expect(await Inventory.findById(inv).lean()).toMatchObject({ rate: 40000, status: "approved", indicativePrice: 50000 });
+    expect(now.versions.map((v) => [v.state, v.clientRate])).toEqual([["superseded", 37000], ["current", 48000]]);
+    // The listing itself is untouched (VBCC is not re-shaped); its price followed version 1 when that was approved.
+    expect(await Inventory.findById(inv).lean()).toMatchObject({ rate: 40000, status: "approved", indicativePrice: 37000 });
     // The marketplace price follows once the new rate has started.
     expect(await runMediaRateSync()).toEqual({ processedCount: 1 });
-    expect(await Inventory.findById(inv).lean()).toMatchObject({ rate: 40000, indicativePrice: 65000 });
+    expect(await Inventory.findById(inv).lean()).toMatchObject({ rate: 40000, indicativePrice: 48000 });
     expect(await runMediaRateSync()).toEqual({ processedCount: 0 });
   });
 
   it("a rejected version keeps its reason and changes nothing in use", async () => {
     await post(inv, vA.token, { vendorRate: 90000, validFrom: today, validUntil: until });
-    await post(`${inv}/price`, ops, { negotiated: 90000, clientRate: 120000 });
+    await post(`${inv}/price`, ops, { negotiated: 90000 });
     expect((await post(`${inv}/decision`, admin, { decision: "reject", reason: "Too high for this road" })).status).toBe(200);
     const v = await view(inv, vA.token);
     expect(v.currentVersion).toBe(2);
@@ -124,7 +129,7 @@ describe("media rates per listing (acceptance 7)", () => {
   });
 
   it("an ended rate is expired, not usable, and nothing older comes back; lists filter and count by state", async () => {
-    await post(`${inv2}/price`, ops, { negotiated: 40000, clientRate: 52000 });
+    await post(`${inv2}/price`, ops, { negotiated: 40000 });
     await post(`${inv2}/decision`, admin, { decision: "approve" });
     expect((await list(ops, "?state=expiring")).items.map((i) => i.inventoryId)).toEqual([inv2]); // ends in 20 days, reminder 30
     await MediaRate.updateOne({ _id: inv }, { $set: { "versions.1.validFrom": dayPlus(-30), "versions.1.validUntil": dayPlus(-2) } });
@@ -140,7 +145,7 @@ describe("media rates per listing (acceptance 7)", () => {
 
   it("a rate whose dates passed, or whose pricing unit changed, can't be approved", async () => {
     await post(inv, vA.token, { vendorRate: 41000, validFrom: today, validUntil: until });
-    await post(`${inv}/price`, ops, { negotiated: 41000, clientRate: 55000 });
+    await post(`${inv}/price`, ops, { negotiated: 41000 });
     await Inventory.updateOne({ _id: inv }, { $set: { pricingUnit: "per_day" } });
     expect((await post(`${inv}/decision`, admin, { decision: "approve" })).status).toBe(409);
     await Inventory.updateOne({ _id: inv }, { $set: { pricingUnit: "per_month" } });

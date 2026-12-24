@@ -42,7 +42,7 @@ const fail = (c, d) => record("FAIL", c, d);
 async function get(url, init = {}) {
   const started = Date.now();
   try {
-    const res = await fetch(url, { redirect: "follow", ...init, signal: AbortSignal.timeout(90_000) });
+    const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(90_000), ...init });
     return { res, ms: Date.now() - started };
   } catch (e) {
     return { res: null, ms: Date.now() - started, error: e instanceof Error ? e.message : String(e) };
@@ -90,9 +90,15 @@ else pass("Website reaches the API (/api)", `the same server as ${API_ORIGIN}, $
 // Rate limits (10 sign-ins a minute) count per visitor address. If the API sees a proxy instead, all visitors share one limit.
 if (w && !("ip" in w)) warn("API sees the visitor's own address", "this API is older than 24 Dec 2026 — can't be checked");
 else if (w) {
-  // Over IPv4, as Vercel is reached. Asks Cloudflare which address this computer has on the internet.
-  const trace = await get("https://1.1.1.1/cdn-cgi/trace");
-  const own = /^ip=(.+)$/m.exec((await trace.res?.text().catch(() => "")) ?? "")?.[1];
+  // Asks Cloudflare which address this computer has on the internet. Only an IPv4 one compares, as Vercel is reached over IPv4;
+  // the second name is for networks that block 1.1.1.1.
+  let own = null;
+  for (const host of ["1.1.1.1", "www.cloudflare.com"]) {
+    const trace = await get(`https://${host}/cdn-cgi/trace`, { signal: AbortSignal.timeout(8_000) });
+    const ip = /^ip=(.+)$/m.exec((await trace.res?.text().catch(() => "")) ?? "")?.[1];
+    if (ip && !ip.includes(":")) own = ip;
+    if (own) break;
+  }
   const net = (ip) => String(ip).replace(/^::ffff:/, "").split(".").slice(0, 2).join(".");
   const fix = "every visitor would share one rate limit: raise or lower TRUST_PROXY in Render by one, redeploy, run this again";
   if (!own) warn("API sees the visitor's own address", `it sees ${w.ip}; compare with "what is my ip" on this computer (${fix})`);

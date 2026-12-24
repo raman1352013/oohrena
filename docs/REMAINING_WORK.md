@@ -162,7 +162,12 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] P4-5 load test — `apps/api/scripts/load-test.mjs`, `docs/P4_LOAD_TEST.md` (local run passes D36's suggested marks)
 - [x] D41 price model decided 24 Dec 2026 and built (`feat/d41-fee-only-pricing`): client rate = negotiated rate, only the 5 % platform fee
 - [x] D47 decided 24 Dec 2026: printing / installation keep their margin as now (D41 is media only) — no code change
-- [ ] Owner: D42 separate production, D36 official load numbers; hosting per runbook §1
+- [x] G-L3 `npm run rehearse` — the first day of a production on an empty database: built API in production mode, first Admin, staff by invite email, sign-ups, KYC, city, whole campaign; also in CI (`apps/api/scripts/launch-rehearsal.mjs`)
+- [x] G-L4 A mail server that doesn't answer held an inquiry for 90 s and a KYC / listing approval for 30 s, and emails left before the change was saved — now after the commit, at most 3 s, the rest in the background, retried after a restart (`mail-delivery.test.ts`)
+- [x] G-L5 Production doesn't start on a testing database, without a database name or without `CORS_ORIGINS`; the Vercel build stops without `API_PROXY_ORIGIN` (`startup-checks.test.ts`)
+- [x] G-L6 `render.production.yaml`; `npm run smoke` checks the website → API way and `TRUST_PROXY`; with `REDIS_URL` page calls no longer use up the sign-in limit
+- [ ] G-L7 `TRUST_PROXY` on the live site: run `npm run smoke` after the next deploy; if "API sees the visitor's own address" fails, correct the number in both Blueprints
+- [ ] Owner: D42 separate production, D36 official load numbers, the mailbox behind `privacy@oohrena.com`; hosting per `docs/PRODUCTION_SETUP.md` §4
 
 ---
 

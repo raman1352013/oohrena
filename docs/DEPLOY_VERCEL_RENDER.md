@@ -28,7 +28,8 @@ Any MongoDB **replica set** (transactions are required). MongoDB Atlas (M10+ for
 
 ## 3. API on Render
 
-Render → **New → Blueprint** → select this repository; `render.yaml` creates `oohrena-api`.
+Render → **New → Blueprint** → select this repository; `render.yaml` creates `oohrena-api`, the **testing** service, from `main`.
+For **production** set *Blueprint Path* to `render.production.yaml` and the branch to `production` (steps: [`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md) §4).
 Render asks for every `sync: false` value:
 
 | Variable | Value | Secret? |
@@ -44,8 +45,9 @@ Render asks for every `sync: false` value:
 | `S3_ENDPOINT` | R2: `https://<account-id>.r2.cloudflarestorage.com`; leave empty for AWS | no |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | bucket-scoped key | yes |
 
-Already set by `render.yaml`: `NODE_VERSION=22`, `NODE_ENV=production`, `TRUST_PROXY=2`,
-`MONGOMS_DISABLE_POSTINSTALL=1`, `REQUIRE_2FA_PRIVILEGED=false`.
+Already set by `render.yaml`: `NODE_VERSION=22`, `NODE_ENV=staging`, `TRUST_PROXY=2`,
+`MONGOMS_DISABLE_POSTINSTALL=1`, `REQUIRE_2FA_PRIVILEGED=false`. `render.production.yaml` sets `NODE_ENV=production` and `BCRYPT_COST=12` and also asks for `BACKUP_S3_BUCKET`.
+With `NODE_ENV=production` the API refuses to start without a database name in `MONGODB_URI`, without `CORS_ORIGINS`, or on a database that has working seeded test accounts.
 Optional: `REDIS_URL` (only when running 2+ instances), `LOG_LEVEL`, `RATE_LIMIT_PER_MINUTE`,
 `AUTH_RATE_LIMIT_PER_MINUTE`, `SESSION_TTL_HOURS`, `HOLD_HOURS`, `PARTNER_COMMISSION_PCT` (`DEFAULT_MARGIN_PCT` is not used since D41).
 **Never** set `SEED_PASSWORD` on production.
@@ -73,6 +75,7 @@ Vercel → **Add New → Project** → import the repo:
 | `MONGOMS_DISABLE_POSTINSTALL` | `1` |
 
 Leave `VITE_API_URL` **unset** (same-origin through the rewrite). These are build-time values: redeploy after changing them.
+A production build without `API_PROXY_ORIGIN` stops with an error instead of deploying a site nobody can sign in to.
 
 Then go back to Render and make sure `CORS_ORIGINS` and `PUBLIC_WEB_URL` contain the exact Vercel URL (`https://…`, no trailing slash). Redeploy the API.
 

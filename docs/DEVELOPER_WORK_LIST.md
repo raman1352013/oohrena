@@ -88,7 +88,8 @@ npm run test:api            # if mongod hangs locally: TEST_MONGODB_URI (README 
 npm run build -w @oohrena/api && npm run build -w @oohrena/web
 # end to end, API only:
 npm run dev:api:memory      # terminal 1, wait for the demo data
-npm run e2e                 # terminal 2: 99 steps, 41 checks, exits 1 on any failure
+npm run e2e                 # terminal 2: 99 steps, 42 checks, exits 1 on any failure
+npm run rehearse            # production mode on an empty database: first-day set-up + the campaign (about 1 min)
 # browser: npm run dev:web → http://localhost:8080, seeded accounts (password = SEED_PASSWORD in apps/api/.env)
 ```
 

@@ -14,7 +14,7 @@ import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from ".
 import { toOwnerView, writeHistory } from "../services/inventory.js";
 import { getPermitView, listPermits } from "../services/permit.js";
 import { fieldCheckSiteGps, getSiteGpsView, siteGpsViews } from "../services/site-gps.js";
-import { decideListing, roundTo100 } from "../services/listing-decision.js";
+import { decideListing } from "../services/listing-decision.js";
 import { getSetting } from "../services/settings.js";
 import { allOf, byListing, cityScopeOf, duplicateScope, listingScope } from "../services/city-scope.js";
 
@@ -80,7 +80,7 @@ export function adminInventoryRoutes(cfg: Config) {
             cityId: i.cityId ?? null,
             vendor: v ? { vendorId: v._id, legalName: v.legalName, kycStatus: v.kycStatus } : null,
             gps: gps.get(i._id) ?? null,
-            suggestedPrice: roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100)),
+            suggestedPrice: i.rate, // D41: no margin on media
             openDuplicates: dups.filter((d) => d.entityA === i._id || d.entityB === i._id).map((d) => ({ flagId: String(d._id), other: d.entityA === i._id ? d.entityB : d.entityA, score: d.score, reasons: d.reasons })),
           };
         }),

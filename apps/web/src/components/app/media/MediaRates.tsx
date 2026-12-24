@@ -2,6 +2,7 @@ import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 import {
   MEDIA_RATE_STATE_LABEL,
+  CLIENT_RATE_RULE,
   PRICING_UNIT_LABEL,
   fromDay,
   toDay,
@@ -429,7 +430,6 @@ function PriceForm({ i, v }: { i: MediaRateItem; v: MediaRateVersion }) {
   const price = usePriceMediaRate();
   const asked = [...v.offers].reverse().find((o) => o.side === "vendor")?.amount ?? v.vendorRate;
   const [negotiated, setNegotiated] = useState(String(asked));
-  const [clientRate, setClientRate] = useState("");
   const [err, setErr] = useState<Errors>({});
   return (
     <form
@@ -438,15 +438,11 @@ function PriceForm({ i, v }: { i: MediaRateItem; v: MediaRateVersion }) {
       onSubmit={(e) => {
         e.preventDefault();
         const n = Number(negotiated);
-        const c = Number(clientRate);
-        const bad: Errors = {
-          ...(n > 0 ? {} : { negotiated: "Enter an amount" }),
-          ...(c > 0 ? {} : { clientRate: "Enter an amount" }),
-        };
+        const bad: Errors = n > 0 ? {} : { negotiated: "Enter an amount" };
         setErr(bad);
         if (Object.keys(bad).length) return;
         price.mutate(
-          { id: i.inventoryId, body: { negotiated: n, clientRate: c } },
+          { id: i.inventoryId, body: { negotiated: n } },
           {
             onSuccess: () => toast.success("Sent for approval"),
             onError: (e) => {
@@ -468,19 +464,11 @@ function PriceForm({ i, v }: { i: MediaRateItem; v: MediaRateVersion }) {
         error={err["negotiated"]}
         onChange={(e) => setNegotiated(e.target.value)}
       />
-      <Field
-        id={`${i.inventoryId}-client`}
-        label="Client rate (₹)"
-        type="number"
-        inputMode="decimal"
-        required
-        value={clientRate}
-        error={err["clientRate"]}
-        onChange={(e) => setClientRate(e.target.value)}
-      />
       <Btn type="submit" size="sm" loading={price.isPending}>
         Send for approval
       </Btn>
+      {/* D41 (owner, 24 Dec 2026): no separate client rate any more. */}
+      <p className="w-full text-[12px] text-mute">{CLIENT_RATE_RULE}.</p>
     </form>
   );
 }

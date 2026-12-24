@@ -11,7 +11,7 @@ Written 22 Dec 2026 for the next developer. State at that time: `main` = `be6784
 1. `AGENTS.md` — every product, security and code rule. `CLAUDE.md` — how work is done here (one task = one branch, decisions go to the owner, merge `--no-ff` and push `main`).
 2. `docs/HANDOFF_REMAINING_TASKS.md` — dated log of what was built and why (newest at the top).
 3. `docs/REMAINING_WORK.md` — the checklist (P1–P4); tick boxes there.
-4. `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` — **"Decisions needed" table** (D1–D41). Never pick an answer yourself; ask the owner and write the answer + date in the row before coding.
+4. `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` — **"Decisions needed" table** (D1–D47). Never pick an answer yourself; ask the owner and write the answer + date in the row before coding.
 5. `docs/GO_LIVE_RUNBOOK.md` — hosting and launch steps. `docs/CLAUDE_DUET_TEST_PROMPT.md` — the manual, browser-only test of every feature (Claude Duet / QA).
 
 Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availability, vendor work orders) — new data about a listing goes in its own collection keyed by `inventoryId`; every route has `requirePermission` + an object check (someone else's record → 404); zod on every input; `audit()` on every status change; a new staff route stays closed for city-limited people until it is listed in `middleware/city-guard.ts`; no Phase 2 items (AGENTS rule 13).
@@ -61,7 +61,8 @@ Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availabilit
 | Cancellation stages | D16: names of the six stages | ½–1 day |
 | Production finance switch | D17: what it blocks | ½ day |
 | Monitoring started automatically | C-04: triggers and ₹ threshold | ½ day |
-| Price model shown to clients | D41: 5 % platform fee or ~33 % commission — **needed before the first real quote** | ½ day |
+| ~~Price model shown to clients~~ | **D41 decided and built 24 Dec 2026:** client rate = negotiated, only the 5 % fee | — |
+| Printing / installation charges | D47: at cost like media (suggested) or with a margin | ½ day |
 | Smaller P1 / P2 leftovers | What a coin is worth; pending-coin release; partner payout bank + withdraw; input GST (vendors have no GSTIN); helper text for Work Orders / All Clear / Site Ownership / Partner; mandatory KYC document list (F12) | per item |
 | Confirm defaults | D9–D12, D19–D39 run on a suggested default; D29 consent text before real CRM use | — |
 
@@ -96,7 +97,7 @@ Then update `README.md` status, `docs/REMAINING_WORK.md`, the build plan checkbo
 
 | Stage | What it means | Earliest | Needs |
 |---|---|---|---|
-| **Pilot launch** | A first set of verified sites live, first clients served, payments recorded offline | **1–3 days** after setup starts | SMTP email; file bucket + backup bucket; 2 Admin + 2 Finance + Verifier + City Manager logins; launch city through readiness review; **D41** answered; first 15–25 sites through the per-site steps (runbook §5); smoke test (runbook §6) |
+| **Pilot launch** | A first set of verified sites live, first clients served, payments recorded offline | **1–3 days** after setup starts | SMTP email; file bucket + backup bucket; 2 Admin + 2 Finance + Verifier + City Manager logins; launch city through readiness review; first 15–25 sites through the per-site steps (runbook §5); smoke test (runbook §6) |
 | **MVP acceptance** | Everything the Mandate asks, signed off | **about 2–3 weeks** | §3 done (5–9 days), §4 answers and builds (4–7 days after answers), UAT by the Orai team (2–3 days), one real campaign end to end, restore drill, CA letter, management sign-off |
 
 The estimates assume one developer full time; owner answers and real-site work (documents, GPS at the site) move them most.

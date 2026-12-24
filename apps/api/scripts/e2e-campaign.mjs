@@ -131,11 +131,12 @@ chain.push(await run("1. Vendor lists a site, Admin verifies it", async () => {
   await deny("Vendor B (KYC pending)", "Other vendor edits this listing → 404", T.vendor2, "POST", `/vendors/me/inventory/${ids.inv}/submit`, undefined, 404);
   await deny("Client A", "Client approves a listing → 403", T.client, "POST", `/admin/inventory/${ids.inv}/decision`, { decision: "approve", indicativePrice: 1 }, 403);
   await deny("Admin", "Reject listing without reason → 400", T.admin, "POST", `/admin/inventory/${ids.inv}/decision`, { decision: "reject" }, 400);
-  await step("Admin", "Approve listing (goes live)", T.admin, "POST", `/admin/inventory/${ids.inv}/decision`, { decision: "approve", indicativePrice: 48000 });
+  await step("Admin", "Approve listing (goes live)", T.admin, "POST", `/admin/inventory/${ids.inv}/decision`, { decision: "approve", indicativePrice: 40000 }); // D41: no margin on media
   await step("Vendor A (media owner)", "Set availability to managed", T.vendor, "PATCH", `/vendors/me/inventory/${ids.inv}/availability-mode`, { mode: "managed" });
   const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
   await step("Vendor A (media owner)", "Propose a media rate", T.vendor, "POST", `/media-rates/${ids.inv}`, { vendorRate: 40000, validFrom: today, validUntil: new Date(Date.now() + 300 * 86400_000).toISOString().slice(0, 10) });
-  await step("Ops", "Set negotiated and client rate", T.ops, "POST", `/media-rates/${ids.inv}/price`, { negotiated: 40000, clientRate: 48000 });
+  await deny("Ops", "D41: a client rate above the negotiated rate → 400", T.ops, "POST", `/media-rates/${ids.inv}/price`, { negotiated: 40000, clientRate: 48000 }, 400);
+  await step("Ops", "Set negotiated rate (client rate follows it, D41)", T.ops, "POST", `/media-rates/${ids.inv}/price`, { negotiated: 40000 });
   await deny("Ops", "Ops approves a rate → 403", T.ops, "POST", `/media-rates/${ids.inv}/decision`, { decision: "approve" }, 403);
   await step("Admin", "Approve media rate", T.admin, "POST", `/media-rates/${ids.inv}/decision`, { decision: "approve" });
   await step("public", "Listing visible in public search", null, "GET", "/inventory/search?city=Gwalior");

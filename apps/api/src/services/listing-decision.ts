@@ -17,7 +17,6 @@ import { scheduleAfterApproval } from "./reverification.js";
 
 export type ListingDecision = "approve" | "reject" | "suspend" | "reinstate" | "correction";
 const NEXT: Record<ListingDecision, ListingStatus> = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "approved", correction: "correction_requested" };
-export const roundTo100 = (n: number) => Math.round(n / 100) * 100;
 
 /**
  * Admin decision on a listing (moved here from routes/admin-inventory.ts so the V1.13 verifier console uses the
@@ -63,7 +62,9 @@ export async function decideListing(
   if (to === "approved") {
     set.approvedBy = req.user!.userId;
     set.approvedAt = new Date();
-    set.indicativePrice = indicativePrice ?? i.indicativePrice ?? roundTo100(i.rate * (1 + cfg.DEFAULT_MARGIN_PCT / 100));
+    // D41 (owner, 24 Dec 2026): no OOHRENA margin on media, so the starting price is the vendor's own rate; the marketplace
+    // shows a price only once a media rate is approved (D45), and then the negotiated rate.
+    set.indicativePrice = indicativePrice ?? i.indicativePrice ?? i.rate;
     // Approval verifies a real listing unless an admin has explicitly marked it as DEMO.
     if (i.dataType !== "DEMO") set.dataType = "VERIFIED";
   }

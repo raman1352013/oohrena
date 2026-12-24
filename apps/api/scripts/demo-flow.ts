@@ -166,11 +166,11 @@ export async function runDemoFlow(apiBase: string, PW: string, log: (msg: string
     await call(API, admin, "POST", `/asset-ownership/${id}/verify`, { result: "verified" });
     await call(API, vendor, "PUT", `/vendors/me/inventory/${id}/gps`, { source: "device", lat: l.lat, lng: l.lng, accuracyM: 8 });
     await call(API, vendor, "POST", `/vendors/me/inventory/${id}/submit`);
-    await call(API, admin, "POST", `/admin/inventory/${id}/decision`, { decision: "approve", indicativePrice: l.price });
+    await call(API, admin, "POST", `/admin/inventory/${id}/decision`, { decision: "approve", indicativePrice: l.rate }); // D41: no margin
     await call(API, vendor, "PATCH", `/vendors/me/inventory/${id}/availability-mode`, { mode: "managed" });
     // Module 08: the vendor proposes, Operations prices, Admin approves. The last two stay open for the demo.
     await call(API, vendor, "POST", `/media-rates/${id}`, { vendorRate: l.rate, validFrom: todayIST(), validUntil: day(365) });
-    if (i < LISTINGS.length - 1) await call(API, ops, "POST", `/media-rates/${id}/price`, { negotiated: l.rate, clientRate: l.price });
+    if (i < LISTINGS.length - 1) await call(API, ops, "POST", `/media-rates/${id}/price`, { negotiated: l.rate }); // D41: client rate = negotiated
     if (i < LISTINGS.length - 2) await call(API, admin, "POST", `/media-rates/${id}/decision`, { decision: "approve" });
     inventory.push(id);
     log(`  listing ${id}  ${l.city} — ${l.title}  (approved, live)`);

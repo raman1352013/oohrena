@@ -39,6 +39,11 @@ export function publicLocationRoutes() {
     res.json({ data: { states: INDIAN_STATES, entries } });
   });
 
+  /** Only what Admins added or switched off: the website has the India list built in and puts these on top. */
+  r.get("/locations/added", async (_req, res) => {
+    res.json({ data: await loadCustomRows() });
+  });
+
   return r;
 }
 

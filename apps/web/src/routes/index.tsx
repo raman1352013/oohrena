@@ -28,6 +28,7 @@ import {
   SUBJECT_TO_VENDOR,
   type CategoryId,
   tidyName,
+  todayIST,
 } from "@oohrena/shared";
 import { ROLE_HOME, useSession } from "@/lib/auth";
 import { inr, selectCls } from "@/lib/format";
@@ -108,14 +109,6 @@ const VENDOR_STEPS: { title: string; body: string; icon: LucideIcon }[] = [
   },
 ];
 
-const PILOT_CITIES = [
-  { name: "Orai", state: "U.P." },
-  { name: "Jhansi", state: "U.P." },
-  { name: "Gwalior", state: "M.P." },
-  { name: "Guna", state: "M.P." },
-  { name: "Shivpuri", state: "M.P." },
-] as const;
-
 const wrap = "max-w-[1216px] mx-auto px-4 md:px-8";
 
 function Landing() {
@@ -178,19 +171,7 @@ function Hero({ signedIn, homeHref }: { signedIn: boolean; homeHref: string | un
           <HeroSearch />
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1 animate-float-up [animation-delay:160ms]">
-          {PILOT_CITIES.map((c) => (
-            <Link
-              key={c.name}
-              to="/marketplace"
-              search={{ city: c.name }}
-              className="cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-line bg-card/90 backdrop-blur-xs px-3.5 py-1.5 text-[12px] font-medium text-ink shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron hover:text-saffron-deep hover:shadow-md"
-            >
-              <MapPin size={12} className="text-saffron-deep" aria-hidden />
-              {c.name} ({c.state})
-            </Link>
-          ))}
-        </div>
+        <SiteCities />
 
         <div className="flex flex-wrap items-center justify-center gap-4 text-[13px] animate-float-up [animation-delay:220ms]">
           {signedIn && homeHref ? (
@@ -212,6 +193,27 @@ function Hero({ signedIn, homeHref }: { signedIn: boolean; homeHref: string | un
         </div>
       </div>
     </section>
+  );
+}
+
+/** The cities with the most live sites; nothing until the first site is live. */
+function SiteCities() {
+  const cities = [...(useSiteCities().data ?? [])].sort((a, b) => b.count - a.count).slice(0, 8);
+  if (!cities.length) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2 pt-1 animate-float-up [animation-delay:160ms]">
+      {cities.map(({ city }) => (
+        <Link
+          key={city}
+          to="/marketplace"
+          search={{ city }}
+          className="cursor-pointer inline-flex items-center gap-1.5 rounded-full border border-line bg-card/90 backdrop-blur-xs px-3.5 py-1.5 text-[12px] font-medium text-ink shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-saffron hover:text-saffron-deep hover:shadow-md"
+        >
+          <MapPin size={12} className="text-saffron-deep" aria-hidden />
+          {city}
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -255,7 +257,7 @@ function HeroSearch() {
             value={city}
             onChange={setCity}
             only={siteCities.data?.map((c) => c.city) ?? []}
-            placeholder="All cities (Orai, Jhansi, Gwalior…)"
+            placeholder="All cities"
             ariaLabel="City"
             className="h-8 w-full border-0 bg-transparent px-0 text-[14px] font-medium shadow-none focus:ring-0"
           />
@@ -293,7 +295,7 @@ function HeroSearch() {
         <input
           type="date"
           value={from}
-          min={new Date().toISOString().slice(0, 10)}
+          min={todayIST()}
           onChange={(e) => setFrom(e.target.value)}
           className="h-8 w-full border-0 bg-transparent px-0 text-[13px] font-medium outline-none"
         />

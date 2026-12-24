@@ -13,6 +13,7 @@ import {
   type CityManagerInput,
   type CityReadinessInput,
   type CityReadinessView,
+  type CustomLocationRow,
 } from "@oohrena/shared";
 import { api } from "./api";
 
@@ -21,15 +22,25 @@ export type LocationMasterResponse = {
   entries: LocationMasterEntry[];
 };
 
-const FALLBACK_ENTRIES = buildLocationEntries();
+const masterWith = (added: CustomLocationRow[]): LocationMasterResponse => ({
+  states: INDIAN_STATES,
+  entries: buildLocationEntries(added).filter((e) => e.active),
+});
+const BUILT_IN = masterWith([]);
 
-/** Public active State -> District -> City catalog (built-in India dataset + Admin DB additions). */
+/**
+ * Active State -> District -> City catalogue. The India list is part of the website already; only what an Admin
+ * added or switched off comes over the network (the whole list is 230 KB, on every first page).
+ */
 export function useLocationMaster() {
   return useQuery({
     queryKey: ["geo", "locations"],
-    queryFn: () => api<LocationMasterResponse>("/geo/locations"),
+    queryFn: async () => {
+      const added = await api<CustomLocationRow[]>("/geo/locations/added");
+      return added.length ? masterWith(added) : BUILT_IN;
+    },
     staleTime: 5 * 60_000,
-    placeholderData: { states: INDIAN_STATES, entries: FALLBACK_ENTRIES },
+    placeholderData: BUILT_IN,
   });
 }
 

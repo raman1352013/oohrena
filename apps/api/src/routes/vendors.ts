@@ -5,7 +5,7 @@ import { VendorProfile } from "../models/vendor-profile.js";
 import { DOC_MIME, KYC_DOC_TYPES, MAX_DOC_BYTES, REQUIRED_KYC_DOCS, inviteVendorStaffInput, registerVendorInput, updateVendorStaffInput, vendorBankInput, type RegisterVendorInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
-import { chosenCities, chosenCity } from "../lib/city-resolver.js";
+import { chosenCities, chosenCity, placeOf } from "../lib/city-resolver.js";
 import { encryptString } from "../lib/crypto.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
@@ -91,7 +91,7 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
     const docs = await kycDocsFor(v._id);
     res.json({
       data: {
-        vendorId: v._id, legalName: v.legalName, pan: maskPan(v.pan), gstin: v.gstin, city: v.city, categories: v.categories,
+        vendorId: v._id, legalName: v.legalName, pan: maskPan(v.pan), gstin: v.gstin, city: v.city, place: await placeOf(v.cityId), categories: v.categories,
         kycStatus: v.kycStatus, kycReason: v.kycReason, approvedAt: v.approvedAt,
         documents: docs,
         missingDocuments: REQUIRED_KYC_DOCS.filter((t) => !docs.some((d) => d.type === t)),

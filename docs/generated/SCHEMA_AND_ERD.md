@@ -798,6 +798,7 @@ Model `CreditNote` · apps/api/src/models/finance.ts · indexes: `invoiceId`, `b
 | `invoiceId` | String | yes |  | `invoices` |
 | `bookingId` | String | yes |  | `bookings` |
 | `clientId` | String |  |  | `clients` |
+| `supplier` | Mixed |  |  |  |
 | `originalAmount` | Number | yes |  |  |
 | `cancellationFee` | Number | yes |  |  |
 | `refundAmount` | Number | yes |  |  |
@@ -1061,6 +1062,7 @@ Model `Invoice` · apps/api/src/models/finance.ts · indexes: `bookingId (unique
 | `billTo.companyName` | String |  |  |  |
 | `billTo.gstin` | String |  |  |  |
 | `billTo.address` | Mixed |  |  |  |
+| `supplier` | Mixed |  |  |  |
 | `lines` | [Sub-document] |  |  |  |
 | `lines[].description` | String |  |  |  |
 | `lines[].inventoryId` | String |  |  | `inventory` |
@@ -1155,6 +1157,7 @@ Model `Lead` · apps/api/src/models/lead.ts · indexes: `clientId`, `partnerId`,
 | `createdBy` | String | yes |  |  |
 | `inventoryIds` | [Mixed] |  |  | `inventory` |
 | `city` | String |  |  |  |
+| `stateCode` | String |  |  |  |
 | `cityIds` | [Mixed] |  |  | `city_rollouts` |
 | `category` | String |  | hoarding, unipole, wall_wrap, erickshaw_auto, transit, railway_metro, led_screen, mobile_led_van, indoor_retail |  |
 | `from` | Date | yes |  |  |
@@ -1974,7 +1977,7 @@ Model `SystemSetting` · apps/api/src/models/settings.ts · indexes: `key (uniqu
 |---|---|---|---|---|
 | `_id` | String | yes |  |  |
 | `key` | String | yes |  |  |
-| `value` | Mixed | yes |  |  |
+| `value` | Mixed |  |  |  |
 | `version` | Number |  |  |  |
 | `effectiveFrom` | Date |  |  |  |
 | `changedBy` | String | yes |  |  |

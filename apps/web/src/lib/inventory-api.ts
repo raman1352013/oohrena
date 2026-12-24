@@ -1,4 +1,10 @@
-import type { PhotoKind, ReverifyItem, ReverifyOverview, SiteGpsView } from "@oohrena/shared";
+import type {
+  PhotoKind,
+  ReverifyItem,
+  ReverifyOverview,
+  SiteGpsView,
+  StateCode,
+} from "@oohrena/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   VendorProfileInput,
@@ -34,12 +40,15 @@ export type MaskedBank = {
   verified: boolean;
   updatedAt: string;
 } | null;
+/** Where the vendor is, from the location master; null while Admin hasn't linked the city. */
+export type VendorPlace = { stateCode: StateCode; district: string; city: string } | null;
 export type VendorMe = {
   vendorId: string;
   legalName: string;
   pan: string;
   gstin: string | null;
   city: string;
+  place: VendorPlace;
   categories?: VendorCategory[] | undefined;
   kycStatus: KycStatus;
   kycReason: string | null;

@@ -1,4 +1,4 @@
-import { buildLocationEntries, cityKeyOf, matchMasterCity, type CityMatch, type CustomLocationRow, type MasterCity, type StateCode } from "@oohrena/shared";
+import { buildLocationEntries, cityKeyOf, findLocationByCity, matchMasterCity, type CityMatch, type CustomLocationRow, type MasterCity, type StateCode } from "@oohrena/shared";
 import { CityRollout } from "../models/city-rollout.js";
 import { LocationMaster } from "../models/location-master.js";
 import { badRequest } from "./errors.js";
@@ -47,6 +47,14 @@ export async function cityRowFor(m: MasterCity): Promise<string> {
 export async function resolveCityId(city: string | null | undefined, hint: CityHint = {}): Promise<string | null> {
   const m = await matchCity(city, hint);
   return m.status === "linked" ? cityRowFor(m.match) : null;
+}
+
+/** State, district and city of a linked record, for forms that start from it. */
+export async function placeOf(cityId: string | null | undefined): Promise<MasterCity | null> {
+  const row = cityId ? await CityRollout.findById(cityId).select("stateCode city").lean() : null;
+  if (!row) return null;
+  const at = findLocationByCity(row.city, buildLocationEntries(await customRowsFor([row.city])), [row.stateCode as StateCode]);
+  return at?.stateCode === row.stateCode ? at : null;
 }
 
 export const uniqueIds = (ids: (string | null | undefined)[]) => [...new Set(ids.filter((x): x is string => !!x))].sort();

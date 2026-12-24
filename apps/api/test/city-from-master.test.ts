@@ -52,12 +52,15 @@ describe("cities come from the location master", () => {
       const r = await register(o);
       expect(r.status, JSON.stringify(r.body)).toBe(201);
       const v = (await Vendor.findById(r.body.data.vendorId).lean())!;
-      return [v.city, await linkOf(v.cityId)];
+      // What onboarding starts from: the state and district of the linked city, nothing when it isn't linked.
+      const me = await request(app).get("/api/v1/vendors/me").set(bearer(r.body.data.token));
+      const at = me.body.data.place as { stateCode: string; district: string; city: string } | null;
+      return [v.city, await linkOf(v.cityId), at && `${at.city}, ${at.district}, ${at.stateCode}`];
     };
-    expect(await saved({ city: " orai " })).toEqual(["Orai", "Orai/UP"]);
-    expect(await saved({ city: "Hamirpur", stateCode: "UP" })).toEqual(["Hamirpur", "Hamirpur/UP"]);
-    expect(await saved({ city: "Hamirpur", stateCode: "HP" })).toEqual(["Hamirpur", "Hamirpur/HP"]);
-    expect(await saved({ city: "Hamirpur" })).toEqual(["Hamirpur", null]); // an older form without the state: an Admin decides
+    expect(await saved({ city: " orai " })).toEqual(["Orai", "Orai/UP", "Orai, Jalaun, UP"]);
+    expect(await saved({ city: "Hamirpur", stateCode: "UP" })).toEqual(["Hamirpur", "Hamirpur/UP", "Hamirpur, Hamirpur, UP"]);
+    expect(await saved({ city: "Hamirpur", stateCode: "HP" })).toEqual(["Hamirpur", "Hamirpur/HP", "Hamirpur, Hamirpur, HP"]);
+    expect(await saved({ city: "Hamirpur" })).toEqual(["Hamirpur", null, null]); // an older form without the state: an Admin decides
   });
 
   it("listing: create and edit take a city of the master; an older typed one stays until it is changed", async () => {

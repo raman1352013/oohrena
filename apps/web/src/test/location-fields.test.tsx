@@ -24,7 +24,14 @@ describe("places come from the location master", () => {
     qc.setQueryData(["geo", "locations"], {
       states: [],
       entries: buildLocationEntries([
-        { stateCode: "UP", district: "Jalaun", city: "Orai", area: "Station Road", active: true },
+        {
+          locationId: "LOC-000001",
+          stateCode: "UP",
+          district: "Jalaun",
+          city: "Orai",
+          area: "Station Road",
+          active: true,
+        },
       ]),
     });
   });
@@ -113,9 +120,9 @@ describe("places come from the location master", () => {
 
   it("locality offers the areas an Admin listed for that city", () => {
     render(<LocalityField id="loc" city="orai" value="" onChange={() => undefined} />);
-    expect([...host.querySelectorAll("datalist option")].map((o) => o.getAttribute("value"))).toEqual(
-      ["Station Road"],
-    );
+    expect(
+      [...host.querySelectorAll("datalist option")].map((o) => o.getAttribute("value")),
+    ).toEqual(["Station Road"]);
     render(<LocalityField id="loc" city="Bhopal" value="" onChange={() => undefined} />);
     expect(host.querySelector("datalist")).toBeNull();
   });

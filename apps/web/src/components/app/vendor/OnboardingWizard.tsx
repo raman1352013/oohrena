@@ -9,7 +9,6 @@ import {
   DECLARATION_ITEMS,
   EXECUTION_SERVICES,
   EXECUTION_SERVICE_LABEL,
-  findLocationByCity,
   SELECTABLE_VENDOR_CATEGORIES,
   type StateCode,
   isSelectableVendorCategory,
@@ -26,7 +25,7 @@ import {
   type WizardStep,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
-import { useVendorMe } from "@/lib/inventory-api";
+import { useVendorMe, type VendorPlace } from "@/lib/inventory-api";
 import {
   useOnboarding,
   useSaveStep,
@@ -35,7 +34,12 @@ import {
 } from "@/lib/vendor-onboarding-api";
 import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
-import { MasterCitiesField, StateDistrictCityFields } from "@/components/app/LocationFields";
+import { SelectField } from "@/components/app/fields";
+import {
+  MasterCitiesField,
+  MasterCitySelect,
+  StateDistrictCityFields,
+} from "@/components/app/LocationFields";
 import { BankPanel, KycPanel } from "./KycPanel";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -156,7 +160,7 @@ export function OnboardingWizard({ onSubmitted }: OnboardingWizardProps) {
             <BusinessStepForm
               defaultValues={state.data.business}
               legalNameFallback={me.legalName}
-              cityFallback={me.city}
+              place={me.place}
               panFallback={me.pan}
               onSaved={goNext}
             />
@@ -174,7 +178,7 @@ export function OnboardingWizard({ onSubmitted }: OnboardingWizardProps) {
           {activeStep === "territory" && (
             <TerritoryStepForm
               defaultValues={state.data.territory}
-              cityFallback={me.city}
+              place={me.place}
               onSaved={goNext}
               onBack={goBack}
             />
@@ -222,6 +226,7 @@ export function OnboardingWizard({ onSubmitted }: OnboardingWizardProps) {
 
           {activeStep === "declaration" && (
             <DeclarationStepForm
+              city={me.city}
               missingPrereqs={missingPrereqs}
               onBack={goBack}
               onSubmitted={onSubmitted}
@@ -233,54 +238,101 @@ export function OnboardingWizard({ onSubmitted }: OnboardingWizardProps) {
   );
 }
 
+/** The server's answer to a step: its message, and each problem on its own field. */
+function useStepErrors() {
+  const [message, setMessage] = useState<string>();
+  const [fields, setFields] = useState<Record<string, string[]>>({});
+  return {
+    message,
+    of: (field: string) => fields[field]?.[0],
+    clear: () => {
+      setMessage(undefined);
+      setFields({});
+    },
+    show: (err: Error) => {
+      setMessage(err.message);
+      setFields(err instanceof ApiError ? err.fieldErrors : {});
+    },
+  };
+}
+
+/** A whole number that starts empty: these answers are the vendor's own, so none is made up. */
+function NumberField({
+  value,
+  onValue,
+  ...field
+}: Omit<React.ComponentProps<typeof Field>, "value" | "onChange" | "type"> & {
+  value: number | undefined;
+  onValue: (value: number | undefined) => void;
+}) {
+  return (
+    <Field
+      {...field}
+      type="number"
+      inputMode="numeric"
+      value={value ?? ""}
+      onChange={(e) => onValue(e.target.value === "" ? undefined : Number(e.target.value))}
+    />
+  );
+}
+
 /* ========================================================================= */
 /* 1. Step: Business Form                                                    */
 /* ========================================================================= */
+type BusinessForm = Omit<
+  OnboardingBusinessInput,
+  "businessType" | "yearEstablished" | "officeAddress"
+> & {
+  businessType: OnboardingBusinessInput["businessType"] | "";
+  yearEstablished: number | undefined;
+  officeAddress: Omit<OnboardingBusinessInput["officeAddress"], "stateCode"> & {
+    stateCode: StateCode | "";
+  };
+};
+
 function BusinessStepForm({
   defaultValues,
   legalNameFallback,
-  cityFallback,
+  place,
   panFallback,
   onSaved,
 }: {
   defaultValues?: OnboardingBusinessInput | undefined;
   legalNameFallback: string;
-  cityFallback: string;
+  place: VendorPlace;
   panFallback?: string | null | undefined;
   onSaved: () => void;
 }) {
   const saveMutation = useSaveStep("business");
-  const fallbackGeo = findLocationByCity(cityFallback);
-  const [form, setForm] = useState<OnboardingBusinessInput>({
+  const [form, setForm] = useState<BusinessForm>({
     legalName: defaultValues?.legalName ?? legalNameFallback,
     tradeName: defaultValues?.tradeName ?? "",
-    designation: defaultValues?.designation ?? "Director",
+    designation: defaultValues?.designation ?? "",
     whatsapp: defaultValues?.whatsapp ?? "",
     website: defaultValues?.website ?? "",
     officeAddress: {
       line1: defaultValues?.officeAddress?.line1 ?? "",
       line2: defaultValues?.officeAddress?.line2 ?? "",
-      city: defaultValues?.officeAddress?.city ?? fallbackGeo?.city ?? cityFallback,
-      district: defaultValues?.officeAddress?.district ?? fallbackGeo?.district ?? "",
-      stateCode: defaultValues?.officeAddress?.stateCode ?? fallbackGeo?.stateCode ?? "MP",
+      city: defaultValues?.officeAddress?.city ?? place?.city ?? "",
+      district: defaultValues?.officeAddress?.district ?? place?.district ?? "",
+      stateCode: defaultValues?.officeAddress?.stateCode ?? place?.stateCode ?? "",
       pin: defaultValues?.officeAddress?.pin ?? "",
     },
-    businessType: defaultValues?.businessType ?? "pvt_ltd",
-    yearEstablished: defaultValues?.yearEstablished ?? 2018,
+    businessType: defaultValues?.businessType ?? "",
+    yearEstablished: defaultValues?.yearEstablished,
     pan: defaultValues?.pan ?? (panFallback || ""),
     gstin: defaultValues?.gstin ?? "",
     udyam: defaultValues?.udyam ?? "",
     language: defaultValues?.language ?? "english",
   });
-  const [error, setError] = useState<string>();
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const errors = useStepErrors();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(undefined);
-    setFieldErrors({});
+    errors.clear();
 
-    const payload: OnboardingBusinessInput = {
+    // What is still empty comes back from the server as a message on its field.
+    const payload = {
       ...form,
       tradeName: form.tradeName ? form.tradeName : undefined,
       whatsapp: form.whatsapp ? form.whatsapp : undefined,
@@ -291,35 +343,28 @@ function BusinessStepForm({
         ...form.officeAddress,
         line2: form.officeAddress.line2 ? form.officeAddress.line2 : undefined,
       },
-    };
+    } as OnboardingBusinessInput;
 
     saveMutation.mutate(payload, {
       onSuccess: () => {
         toast.success("Business details saved");
         onSaved();
       },
-      onError: (err) => {
-        if (err instanceof ApiError) {
-          setError(err.message);
-          setFieldErrors(err.fieldErrors);
-        } else {
-          setError(err.message);
-        }
-      },
+      onError: errors.show,
     });
   }
 
   return (
     <KCard title="Step 1 — Business Details">
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <FormError message={error} />
+        <FormError message={errors.message} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Field
             id="legalName"
             label="Legal Company Name"
             value={form.legalName}
-            error={fieldErrors["legalName"]?.[0]}
+            error={errors.of("legalName")}
             onChange={(e) => setForm({ ...form, legalName: e.target.value })}
             required
           />
@@ -327,46 +372,31 @@ function BusinessStepForm({
             id="tradeName"
             label="Trade / Brand Name"
             value={form.tradeName ?? ""}
-            error={fieldErrors["tradeName"]?.[0]}
+            error={errors.of("tradeName")}
             onChange={(e) => setForm({ ...form, tradeName: e.target.value })}
           />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="businessType" className="text-[13px] text-ink">
-              Business Type
-            </Label>
-            <select
-              id="businessType"
-              value={form.businessType}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  businessType: e.target.value as OnboardingBusinessInput["businessType"],
-                })
-              }
-              className={selectCls}
-            >
-              {BUSINESS_TYPES.map((bt) => (
-                <option key={bt} value={bt}>
-                  {BUSINESS_TYPE_LABEL[bt]}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SelectField
+            id="businessType"
+            label="Business Type"
+            required
+            value={form.businessType}
+            onChange={(v) => setForm({ ...form, businessType: v as BusinessForm["businessType"] })}
+            empty="Select type"
+            options={BUSINESS_TYPES.map((bt) => ({ value: bt, label: BUSINESS_TYPE_LABEL[bt] }))}
+            error={errors.of("businessType")}
+          />
 
-          <Field
+          <NumberField
             id="yearEstablished"
             label="Year Established"
-            type="number"
             min={1900}
             max={new Date().getFullYear()}
             value={form.yearEstablished}
-            error={fieldErrors["yearEstablished"]?.[0]}
-            onChange={(e) =>
-              setForm({ ...form, yearEstablished: parseInt(e.target.value, 10) || 2020 })
-            }
+            error={errors.of("yearEstablished")}
+            onValue={(yearEstablished) => setForm({ ...form, yearEstablished })}
             required
           />
 
@@ -374,7 +404,7 @@ function BusinessStepForm({
             id="designation"
             label="Your Designation"
             value={form.designation}
-            error={fieldErrors["designation"]?.[0]}
+            error={errors.of("designation")}
             onChange={(e) => setForm({ ...form, designation: e.target.value })}
             required
           />
@@ -385,7 +415,7 @@ function BusinessStepForm({
             id="pan"
             label="Company PAN"
             value={form.pan}
-            error={fieldErrors["pan"]?.[0]}
+            error={errors.of("pan")}
             onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })}
             maxLength={10}
             required
@@ -394,7 +424,7 @@ function BusinessStepForm({
             id="gstin"
             label="GSTIN (Optional)"
             value={form.gstin ?? ""}
-            error={fieldErrors["gstin"]?.[0]}
+            error={errors.of("gstin")}
             onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
             maxLength={15}
           />
@@ -403,7 +433,7 @@ function BusinessStepForm({
             label="Udyam Number (Optional)"
             placeholder="UDYAM-XX-00-0000000"
             value={form.udyam ?? ""}
-            error={fieldErrors["udyam"]?.[0]}
+            error={errors.of("udyam")}
             onChange={(e) => setForm({ ...form, udyam: e.target.value.toUpperCase() })}
           />
         </div>
@@ -415,7 +445,7 @@ function BusinessStepForm({
               id="line1"
               label="Address Line 1"
               value={form.officeAddress.line1}
-              error={fieldErrors["officeAddress.line1"]?.[0]}
+              error={errors.of("officeAddress.line1")}
               onChange={(e) =>
                 setForm({
                   ...form,
@@ -428,7 +458,7 @@ function BusinessStepForm({
               id="line2"
               label="Address Line 2 (Optional)"
               value={form.officeAddress.line2 ?? ""}
-              error={fieldErrors["officeAddress.line2"]?.[0]}
+              error={errors.of("officeAddress.line2")}
               onChange={(e) =>
                 setForm({
                   ...form,
@@ -445,17 +475,15 @@ function BusinessStepForm({
                 districtId="district"
                 cityId="city"
                 required
-                stateError={fieldErrors["officeAddress.stateCode"]?.[0]}
-                districtError={fieldErrors["officeAddress.district"]?.[0]}
-                cityError={fieldErrors["officeAddress.city"]?.[0]}
+                stateError={errors.of("officeAddress.stateCode")}
+                districtError={errors.of("officeAddress.district")}
+                cityError={errors.of("officeAddress.city")}
                 onChange={(next) =>
                   setForm({
                     ...form,
                     officeAddress: {
                       ...form.officeAddress,
-                      stateCode: (next.stateCode || form.officeAddress.stateCode) as StateCode,
-                      district: next.district,
-                      city: next.city,
+                      ...next,
                     },
                   })
                 }
@@ -464,7 +492,7 @@ function BusinessStepForm({
                 id="pin"
                 label="PIN Code"
                 value={form.officeAddress.pin}
-                error={fieldErrors["officeAddress.pin"]?.[0]}
+                error={errors.of("officeAddress.pin")}
                 onChange={(e) =>
                   setForm({
                     ...form,
@@ -484,7 +512,7 @@ function BusinessStepForm({
             label="WhatsApp Contact (Optional)"
             placeholder="+919876543210"
             value={form.whatsapp ?? ""}
-            error={fieldErrors["whatsapp"]?.[0]}
+            error={errors.of("whatsapp")}
             onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
           />
           <Field
@@ -492,7 +520,7 @@ function BusinessStepForm({
             label="Website (Optional)"
             placeholder="https://..."
             value={form.website ?? ""}
-            error={fieldErrors["website"]?.[0]}
+            error={errors.of("website")}
             onChange={(e) => setForm({ ...form, website: e.target.value })}
           />
           <div className="space-y-1.5">
@@ -629,7 +657,6 @@ function CategoryStepForm({
               label="Describe Other Category"
               value={otherCategory}
               onChange={(e) => setOtherCategory(e.target.value)}
-              placeholder="e.g. Specialized 3D Anamorphic Display Manufacturer"
               required
             />
           </div>
@@ -651,56 +678,64 @@ function CategoryStepForm({
 /* ========================================================================= */
 /* 3. Step: Territory Form                                                   */
 /* ========================================================================= */
+type TerritoryForm = Omit<
+  OnboardingTerritoryInput,
+  "stateCode" | "networkSize" | "approxSites" | "responseTimeH"
+> & {
+  stateCode: StateCode | "";
+  networkSize: number | undefined;
+  approxSites: number | undefined;
+  responseTimeH: number | undefined;
+};
+
 function TerritoryStepForm({
   defaultValues,
-  cityFallback,
+  place,
   onSaved,
   onBack,
 }: {
   defaultValues?: OnboardingTerritoryInput | undefined;
-  cityFallback: string;
+  place: VendorPlace;
   onSaved: () => void;
   onBack: () => void;
 }) {
   const saveMutation = useSaveStep("territory");
-  const fallbackGeo = findLocationByCity(cityFallback);
-  const [form, setForm] = useState<OnboardingTerritoryInput>({
-    primaryCity: defaultValues?.primaryCity ?? fallbackGeo?.city ?? cityFallback,
-    primaryDistrict: defaultValues?.primaryDistrict ?? fallbackGeo?.district ?? "",
-    stateCode: defaultValues?.stateCode ?? fallbackGeo?.stateCode ?? "MP",
+  const [form, setForm] = useState<TerritoryForm>({
+    primaryCity: defaultValues?.primaryCity ?? place?.city ?? "",
+    primaryDistrict: defaultValues?.primaryDistrict ?? place?.district ?? "",
+    stateCode: defaultValues?.stateCode ?? place?.stateCode ?? "",
     otherCities: defaultValues?.otherCities ?? [],
-    statesServed: defaultValues?.statesServed ?? [
-      defaultValues?.stateCode ?? fallbackGeo?.stateCode ?? "MP",
-    ],
-    networkSize: defaultValues?.networkSize ?? 10,
-    approxSites: defaultValues?.approxSites ?? 15,
-    outsideCity: defaultValues?.outsideCity ?? true,
-    responseTimeH: defaultValues?.responseTimeH ?? 24,
+    statesServed: defaultValues?.statesServed ?? [],
+    networkSize: defaultValues?.networkSize,
+    approxSites: defaultValues?.approxSites,
+    outsideCity: defaultValues?.outsideCity ?? false,
+    responseTimeH: defaultValues?.responseTimeH,
   });
-  const [error, setError] = useState<string>();
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const errors = useStepErrors();
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(undefined);
-    setFieldErrors({});
+    errors.clear();
 
-    saveMutation.mutate(form, {
+    const { stateCode, statesServed } = form;
+    const payload = {
+      ...form,
+      statesServed: !stateCode || statesServed.includes(stateCode) ? statesServed : [stateCode],
+    } as OnboardingTerritoryInput;
+
+    saveMutation.mutate(payload, {
       onSuccess: () => {
         toast.success("Territory details saved");
         onSaved();
       },
-      onError: (err) => {
-        setError(err.message);
-        if (err instanceof ApiError) setFieldErrors(err.fieldErrors);
-      },
+      onError: errors.show,
     });
   }
 
   return (
     <KCard title="Step 3 — Operational Territory">
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <FormError message={error} />
+        <FormError message={errors.message} />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <StateDistrictCityFields
@@ -713,13 +748,13 @@ function TerritoryStepForm({
             districtLabel="Primary District"
             cityLabel="Primary City"
             required
-            stateError={fieldErrors["stateCode"]?.[0]}
-            districtError={fieldErrors["primaryDistrict"]?.[0]}
-            cityError={fieldErrors["primaryCity"]?.[0]}
+            stateError={errors.of("stateCode")}
+            districtError={errors.of("primaryDistrict")}
+            cityError={errors.of("primaryCity")}
             onChange={(next) =>
               setForm({
                 ...form,
-                stateCode: (next.stateCode || form.stateCode) as StateCode,
+                stateCode: next.stateCode,
                 primaryDistrict: next.district,
                 primaryCity: next.city,
               })
@@ -732,39 +767,37 @@ function TerritoryStepForm({
           label="Other cities"
           value={form.otherCities}
           state={form.stateCode}
-          error={fieldErrors["otherCities"]?.[0]}
+          error={errors.of("otherCities")}
           onChange={(otherCities) => setForm({ ...form, otherCities })}
         />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Field
+          <NumberField
             id="networkSize"
             label="Total Network Media Count"
-            type="number"
             min={0}
             value={form.networkSize}
-            onChange={(e) => setForm({ ...form, networkSize: parseInt(e.target.value, 10) || 0 })}
+            error={errors.of("networkSize")}
+            onValue={(networkSize) => setForm({ ...form, networkSize })}
             required
           />
-          <Field
+          <NumberField
             id="approxSites"
             label="Approx Geographic Sites"
-            type="number"
             min={0}
             value={form.approxSites}
-            onChange={(e) => setForm({ ...form, approxSites: parseInt(e.target.value, 10) || 0 })}
+            error={errors.of("approxSites")}
+            onValue={(approxSites) => setForm({ ...form, approxSites })}
             required
           />
-          <Field
+          <NumberField
             id="responseTimeH"
             label="Response Time (Hours)"
-            type="number"
             min={1}
             max={720}
             value={form.responseTimeH}
-            onChange={(e) =>
-              setForm({ ...form, responseTimeH: parseInt(e.target.value, 10) || 24 })
-            }
+            error={errors.of("responseTimeH")}
+            onValue={(responseTimeH) => setForm({ ...form, responseTimeH })}
             required
           />
         </div>
@@ -806,13 +839,11 @@ function ExecutionStepForm({
 }) {
   const saveMutation = useSaveStep("execution");
   const [services, setServices] = useState<OnboardingExecutionInput["services"]>(
-    defaultValues?.services ?? ["printing", "mounting", "gps_proof"],
+    defaultValues?.services ?? [],
   );
-  const [teamSize, setTeamSize] = useState(defaultValues?.teamSize ?? 10);
-  const [dailyCapacity, setDailyCapacity] = useState(defaultValues?.dailyCapacity ?? 15);
-  const [emergencyResponseH, setEmergencyResponseH] = useState(
-    defaultValues?.emergencyResponseH ?? 12,
-  );
+  const [teamSize, setTeamSize] = useState(defaultValues?.teamSize);
+  const [dailyCapacity, setDailyCapacity] = useState(defaultValues?.dailyCapacity);
+  const [emergencyResponseH, setEmergencyResponseH] = useState(defaultValues?.emergencyResponseH);
   const [equipment, setEquipment] = useState(defaultValues?.equipment ?? "");
   const [usesSubcontractors, setUsesSubcontractors] = useState(
     defaultValues?.usesSubcontractors ?? false,
@@ -820,7 +851,8 @@ function ExecutionStepForm({
   const [execContact, setExecContact] = useState(
     defaultValues?.executionContact ?? { name: "", mobile: "" },
   );
-  const [error, setError] = useState<string>();
+  const [missing, setMissing] = useState<string>();
+  const errors = useStepErrors();
 
   function toggleService(srv: OnboardingExecutionInput["services"][number]) {
     if (services.includes(srv)) {
@@ -832,13 +864,11 @@ function ExecutionStepForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(undefined);
-    if (services.length === 0) return setError("Select at least one execution service");
-    if (!execContact.name.trim() || !execContact.mobile.trim()) {
-      return setError("Execution contact name and 10-digit mobile are required");
-    }
+    errors.clear();
+    setMissing(services.length ? undefined : "Select at least one execution service");
+    if (!services.length) return;
 
-    const payload: OnboardingExecutionInput = {
+    const payload = {
       services,
       subcontractedServices: [],
       teamSize,
@@ -851,21 +881,21 @@ function ExecutionStepForm({
         name: execContact.name.trim(),
         mobile: execContact.mobile.trim(),
       },
-    };
+    } as OnboardingExecutionInput;
 
     saveMutation.mutate(payload, {
       onSuccess: () => {
         toast.success("Execution capabilities saved");
         onSaved();
       },
-      onError: (err) => setError(err.message),
+      onError: errors.show,
     });
   }
 
   return (
     <KCard title="Step 4 — Execution & Field Operations">
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <FormError message={error} />
+        <FormError message={missing ?? errors.message} />
 
         <div>
           <Label className="text-[13px] text-ink mb-2 block font-semibold">Services Offered</Label>
@@ -891,32 +921,32 @@ function ExecutionStepForm({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-t border-line pt-3">
-          <Field
+          <NumberField
             id="teamSize"
             label="Field Staff / Team Size"
-            type="number"
             min={1}
             value={teamSize}
-            onChange={(e) => setTeamSize(parseInt(e.target.value, 10) || 1)}
+            error={errors.of("teamSize")}
+            onValue={setTeamSize}
             required
           />
-          <Field
+          <NumberField
             id="dailyCapacity"
             label="Daily Mounting Capacity (Sites/Day)"
-            type="number"
             min={1}
             value={dailyCapacity}
-            onChange={(e) => setDailyCapacity(parseInt(e.target.value, 10) || 1)}
+            error={errors.of("dailyCapacity")}
+            onValue={setDailyCapacity}
             required
           />
-          <Field
+          <NumberField
             id="emergencyResponseH"
             label="Emergency Response (Hours)"
-            type="number"
             min={1}
             max={720}
             value={emergencyResponseH}
-            onChange={(e) => setEmergencyResponseH(parseInt(e.target.value, 10) || 12)}
+            error={errors.of("emergencyResponseH")}
+            onValue={setEmergencyResponseH}
             required
           />
         </div>
@@ -928,7 +958,6 @@ function ExecutionStepForm({
           <textarea
             rows={2}
             className="w-full rounded-md border border-input bg-card p-2 text-sm text-ink placeholder:text-mute focus:outline-none focus:ring-1 focus:ring-ring"
-            placeholder="e.g. 2 Solvent Printers 10ft, 1 UV Flatbed, 3 Hydraulic Scaffolding Vehicles"
             value={equipment}
             onChange={(e) => setEquipment(e.target.value)}
           />
@@ -943,14 +972,16 @@ function ExecutionStepForm({
               id="execContactName"
               label="Contact Person Name"
               value={execContact.name}
+              error={errors.of("executionContact.name")}
               onChange={(e) => setExecContact({ ...execContact, name: e.target.value })}
               required
             />
             <Field
               id="execContactMobile"
               label="Mobile Number"
-              placeholder="+919876543210"
+              type="tel"
               value={execContact.mobile}
+              error={errors.of("executionContact.mobile")}
               onChange={(e) => setExecContact({ ...execContact, mobile: e.target.value })}
               required
             />
@@ -983,75 +1014,71 @@ function SlaStepForm({
   onBack: () => void;
 }) {
   const saveMutation = useSaveStep("sla");
-  const [updateFrequency, setUpdateFrequency] = useState<OnboardingSlaInput["updateFrequency"]>(
-    defaultValues?.updateFrequency ?? "daily",
-  );
-  const [canHold, setCanHold] = useState(defaultValues?.canHold ?? true);
-  const [maxHoldH, setMaxHoldH] = useState(defaultValues?.maxHoldH ?? 48);
-  const [proofWithinSla, setProofWithinSla] = useState(defaultValues?.proofWithinSla ?? true);
-  const [proofTimeH, setProofTimeH] = useState(defaultValues?.proofTimeH ?? 24);
-  const [error, setError] = useState<string>();
+  const [updateFrequency, setUpdateFrequency] = useState<
+    OnboardingSlaInput["updateFrequency"] | ""
+  >(defaultValues?.updateFrequency ?? "");
+  // What the vendor commits to starts un-ticked, like every other checklist (D18).
+  const [canHold, setCanHold] = useState(defaultValues?.canHold ?? false);
+  const [maxHoldH, setMaxHoldH] = useState(defaultValues?.maxHoldH);
+  const [proofWithinSla, setProofWithinSla] = useState(defaultValues?.proofWithinSla ?? false);
+  const [proofTimeH, setProofTimeH] = useState(defaultValues?.proofTimeH);
+  const errors = useStepErrors();
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(undefined);
+    errors.clear();
 
-    const payload: OnboardingSlaInput = {
+    const payload = {
       updateFrequency,
       blackoutDates: [],
       canHold,
       maxHoldH: canHold ? maxHoldH : undefined,
       proofWithinSla,
       proofTimeH,
-    };
+    } as OnboardingSlaInput;
 
     saveMutation.mutate(payload, {
       onSuccess: () => {
         toast.success("SLA parameters saved");
         onSaved();
       },
-      onError: (err) => setError(err.message),
+      onError: errors.show,
     });
   }
 
   return (
     <KCard title="Step 5 — Availability & Proof SLA">
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <FormError message={error} />
+        <FormError message={errors.message} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="updateFreq" className="text-[13px] text-ink">
-              Inventory Availability Frequency
-            </Label>
-            <select
-              id="updateFreq"
-              value={updateFrequency}
-              onChange={(e) =>
-                setUpdateFrequency(e.target.value as OnboardingSlaInput["updateFrequency"])
-              }
-              className={selectCls}
-            >
-              {AVAILABILITY_UPDATE_FREQUENCIES.map((f) => (
-                <option key={f} value={f}>
-                  {f === "daily"
-                    ? "Daily sync"
-                    : f === "weekly"
-                      ? "Weekly sync"
-                      : "On request / Inquiry"}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SelectField
+            id="updateFreq"
+            label="Inventory Availability Frequency"
+            required
+            value={updateFrequency}
+            onChange={(v) => setUpdateFrequency(v as OnboardingSlaInput["updateFrequency"] | "")}
+            empty="Select how often"
+            options={AVAILABILITY_UPDATE_FREQUENCIES.map((f) => ({
+              value: f,
+              label:
+                f === "daily"
+                  ? "Daily sync"
+                  : f === "weekly"
+                    ? "Weekly sync"
+                    : "On request / Inquiry",
+            }))}
+            error={errors.of("updateFrequency")}
+          />
 
-          <Field
+          <NumberField
             id="proofTimeH"
             label="Proof Upload SLA After Execution (Hours)"
-            type="number"
             min={1}
             max={720}
             value={proofTimeH}
-            onChange={(e) => setProofTimeH(parseInt(e.target.value, 10) || 24)}
+            error={errors.of("proofTimeH")}
+            onValue={setProofTimeH}
             required
           />
         </div>
@@ -1066,14 +1093,14 @@ function SlaStepForm({
 
           {canHold && (
             <div className="pl-6 w-full max-w-xs">
-              <Field
+              <NumberField
                 id="maxHoldH"
                 label="Maximum Hold Duration (Hours)"
-                type="number"
                 min={1}
                 max={720}
                 value={maxHoldH}
-                onChange={(e) => setMaxHoldH(parseInt(e.target.value, 10) || 48)}
+                error={errors.of("maxHoldH")}
+                onValue={setMaxHoldH}
                 required
               />
             </div>
@@ -1104,10 +1131,12 @@ function SlaStepForm({
 /* 8. Step: Declaration Form & Final Submit                                  */
 /* ========================================================================= */
 function DeclarationStepForm({
+  city,
   missingPrereqs,
   onBack,
   onSubmitted,
 }: {
+  city: string;
   missingPrereqs: WizardStep[];
   onBack: () => void;
   onSubmitted?: ((result: OnboardingSubmitResult) => void) | undefined;
@@ -1117,7 +1146,7 @@ function DeclarationStepForm({
   const [accepted, setAccepted] = useState<Record<string, boolean>>({});
   const [signatoryName, setSignatoryName] = useState("");
   const [designation, setDesignation] = useState("Authorized Signatory");
-  const [place, setPlace] = useState("");
+  const [place, setPlace] = useState(city);
   const [error, setError] = useState<string>();
 
   const allAccepted = DECLARATION_ITEMS.every((item) => accepted[item.key]);
@@ -1214,7 +1243,6 @@ function DeclarationStepForm({
           <Field
             id="signatoryName"
             label="Signatory Full Name"
-            placeholder="e.g. Ramesh Chandra"
             value={signatoryName}
             onChange={(e) => setSignatoryName(e.target.value)}
             required
@@ -1226,14 +1254,20 @@ function DeclarationStepForm({
             onChange={(e) => setDesignation(e.target.value)}
             required
           />
-          <Field
-            id="signatoryPlace"
-            label="Place of Signing"
-            placeholder="e.g. Gwalior, MP"
-            value={place}
-            onChange={(e) => setPlace(e.target.value)}
-            required
-          />
+          <div className="space-y-1.5">
+            <Label className="text-[13px] text-ink">
+              Place of Signing{" "}
+              <span aria-hidden className="text-destructive">
+                *
+              </span>
+            </Label>
+            <MasterCitySelect
+              value={place}
+              onChange={setPlace}
+              placeholder="Select city"
+              ariaLabel="Place of Signing"
+            />
+          </div>
         </div>
 
         <div className="flex justify-between items-center pt-3 border-t border-line">

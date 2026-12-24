@@ -52,7 +52,7 @@ export function LeadQuickSearch({ dark = false }: { dark?: boolean | undefined }
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search Lead ID (e.g. LD-2026-000001)"
+        placeholder="Lead ID"
         aria-label="Open a Lead ID"
         className={cn(
           "bg-transparent outline-none flex-1 text-[13px]",

@@ -1,3 +1,4 @@
+import { buildLocationEntries } from "@oohrena/shared";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AuditLog } from "../src/models/audit-log.js";
@@ -72,6 +73,10 @@ describe("Location Master API (State -> District -> City)", () => {
     // Inactive custom entry hidden from public dropdowns, still visible in admin list
     const pub2 = await request(app).get("/api/v1/geo/locations");
     expect(pub2.body.data.entries.some((e: { city: string }) => e.city === "Badagaon")).toBe(false);
+    // The website reads only the added rows and puts them on its built-in list: the same result, a few bytes instead of 230 KB.
+    const added = await request(app).get("/api/v1/geo/locations/added");
+    expect(added.body.data).toEqual([expect.objectContaining({ locationId: locId, stateCode: "MP", city: "Badagaon", active: false })]);
+    expect(buildLocationEntries(added.body.data).filter((e) => e.active)).toEqual(pub2.body.data.entries);
 
     const adminList = await request(app)
       .get("/api/v1/admin/locations")

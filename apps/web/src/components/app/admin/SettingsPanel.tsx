@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { isSensitiveSetting, type SystemSettingItem } from "@oohrena/shared";
-import { Btn, Empty, KCard, Loading, Pill, Row, Stats } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, Stats } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { fmtDate } from "@/lib/format";
 import {
@@ -19,6 +19,16 @@ function formatVal(v: unknown): string {
   if (v === null || v === undefined) return "—";
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
+}
+
+/** Like Row, but the left side holds the value: a long one wraps instead of pushing the page sideways. */
+function DriftRow({ k, v }: { k: ReactNode; v: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-2 text-[13px]">
+      <div className="min-w-0 break-all">{k}</div>
+      <div className="shrink-0">{v}</div>
+    </div>
+  );
 }
 
 /** F8: what live stores vs what the code says. Unknown keys can be removed; a default is proposed through the usual maker-checker. */
@@ -62,7 +72,7 @@ function SettingsDrift() {
   return (
     <KCard title="Settings that differ from the code" bodyClass="px-5 divide-y divide-line">
       {unknown.map((s) => (
-        <Row
+        <DriftRow
           key={s.key}
           k={
             <span className="flex flex-wrap items-center gap-2">
@@ -85,7 +95,7 @@ function SettingsDrift() {
         />
       ))}
       {differs.map((s) => (
-        <Row
+        <DriftRow
           key={s.key}
           k={
             <span className="flex flex-wrap items-center gap-2">

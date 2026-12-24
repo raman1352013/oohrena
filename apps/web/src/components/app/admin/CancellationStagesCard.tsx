@@ -82,7 +82,8 @@ export function CancellationStagesCard({ item }: { item: SystemSettingItem }) {
               <Field
                 key={s}
                 id={`stage-${s}`}
-                label={`${CANCELLATION_STAGE_LABEL[s]} (%, blank = pending CA)`}
+                label={`${CANCELLATION_STAGE_LABEL[s]} (%)`}
+                placeholder="Pending CA"
                 inputMode="numeric"
                 value={draft[s]}
                 error={err[s]}

@@ -1,6 +1,7 @@
 import request from "supertest";
 import { expect } from "vitest";
 import type { Express } from "express";
+import { todayIST } from "@oohrena/shared";
 import { bearer, panFor, vendorPayload } from "./helpers.js";
 import { Vendor } from "../src/models/foundation.js";
 import { AssetOwnership } from "../src/models/partner-network.js";
@@ -86,7 +87,8 @@ export async function liveListing(app: Express, vendorToken: string, adminToken:
 }
 
 /** Calendar date N days from today (UTC-based; tests only need "comfortably in the future"). */
-export const dayPlus = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+/** The calendar day in India, like the API: with UTC every run between 00:00 and 05:30 IST was a day off. */
+export const dayPlus = (n: number) => todayIST(Date.now() + n * 86_400_000);
 
 /** Runs the full chain: listing → client inquiry → review/assign → quote → release → client approval → booking → work order. */
 export async function bookedWorkOrder(app: Express, adminToken: string, vendor: { token: string; vendorId: string }, o: { from?: string; to?: string; listing?: Record<string, unknown> } = {}) {

@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { ProofGallery } from "./ProofGallery";
 import { ArtworkVersions } from "@/components/app/ArtworkVersions";
 import { CancellationFee } from "@/components/app/CancellationFee";
+import { todayIST } from "@oohrena/shared";
 
 /** Real quotations addressed to this client: open one to see every line, earlier versions, and decide. */
 export function MyQuotations() {
@@ -324,7 +325,7 @@ function QuoteDialog({
             )}
             {q.data.status === "approved" && !bookingId && (
               <Notice>
-                {q.data.validUntil < new Date().toISOString().slice(0, 10)
+                {q.data.validUntil < todayIST()
                   ? `Approved. The quote's validity ended on ${fmtDay(q.data.validUntil)}; OOHRENA will confirm new dates or send a revised quote.`
                   : "Approved. OOHRENA is confirming the booking; it appears under Bookings with its invoice."}
               </Notice>

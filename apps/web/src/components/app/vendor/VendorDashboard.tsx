@@ -32,9 +32,10 @@ import { useVendorRequests } from "@/lib/marketplace-api";
 import { useVendorOverdue } from "@/lib/execution-api";
 import { Empty, KCard, Loading, Photo, Pill, PilotBanner } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
+import { todayIST } from "@oohrena/shared";
 
 const OPEN_WO = ["scheduled", "installed", "inspection_due", "issue_raised"];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayIST();
 const day = (s: string) => s.slice(0, 10);
 const fmt = (s: string) =>
   new Date(s).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });

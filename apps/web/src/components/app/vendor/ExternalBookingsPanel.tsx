@@ -7,6 +7,7 @@ import {
   daysInclusive,
   type ExternalBookingItem,
   type ExternalBookingStage,
+  todayIST,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useMyInventory } from "@/lib/inventory-api";
@@ -31,7 +32,7 @@ const STAGE_TONE: Record<ExternalBookingStage, "navy" | "verified" | "neutral" |
   cancelled: "danger",
 };
 
-const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const iso = (t: number) => todayIST(t);
 
 /** Conflict errors name the taken days so the vendor can pick others. */
 const errText = (e: Error) => {

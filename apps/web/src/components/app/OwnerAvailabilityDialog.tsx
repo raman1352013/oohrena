@@ -4,6 +4,7 @@ import {
   AVAILABILITY_STATE_LABEL,
   BLOCK_TYPE_LABEL,
   type AvailabilityState,
+  todayIST,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useAvailabilityActions, useOwnerCalendar, type Entry } from "@/lib/marketplace-api";
@@ -15,8 +16,8 @@ import { Label } from "@/components/ui/label";
 import { dayRange, selectCls } from "@/lib/format";
 import { AvailabilityCalendar } from "@/components/app/AvailabilityCalendar";
 
-const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
-const today = () => iso(Date.now());
+const iso = (t: number) => todayIST(t);
+const today = () => todayIST();
 
 const errText = (e: Error) => {
   const days =

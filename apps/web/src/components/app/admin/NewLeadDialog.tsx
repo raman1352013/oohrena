@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { adminLeadCreateInput } from "@oohrena/shared";
+import { adminLeadCreateInput, todayIST } from "@oohrena/shared";
 import { api, ApiError } from "@/lib/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,7 +11,7 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { selectCls } from "@/lib/format";
 
-const plus = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const plus = (n: number) => todayIST(Date.now() + n * 86_400_000);
 
 /** Admin logs an inquiry that arrived by phone, WhatsApp, partner or agency — it gets a Lead ID like any web inquiry. */
 export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {

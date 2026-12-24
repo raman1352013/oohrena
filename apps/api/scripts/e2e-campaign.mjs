@@ -39,7 +39,7 @@ function photo(seed) {
 let pseq = Math.floor(Math.random() * 100000);
 const png = () => new Blob([photo(++pseq)], { type: "image/png" });
 const PDF = new Blob([Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")], { type: "application/pdf" });
-const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n) => new Date(Date.now() + 5.5 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 
 // ---------- HTTP with timing ----------
 async function raw(token, method, path, body) {

@@ -7,6 +7,7 @@ import {
   minDaysFor,
   registerClientInput,
   type DayAvailability,
+  todayIST,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useRegisterClient, useSession } from "@/lib/auth";
@@ -31,7 +32,7 @@ export type QuoteSite = { inventoryId: string; title: string; category: string; 
 const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const plus = (from: string, days: number) => iso(new Date(Date.parse(from) + days * DAY));
-const today = () => iso(new Date());
+const today = () => todayIST();
 /** A calendar day (YYYY-MM-DD) as "2 Jan 2027"; no time, no timezone shift. */
 const dayText = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", {

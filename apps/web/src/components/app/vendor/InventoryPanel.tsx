@@ -9,7 +9,7 @@ import {
   Table2,
   Upload,
 } from "lucide-react";
-import { CATEGORY_DEFS, IMPORT_COLUMNS, PRICING_UNIT_LABEL } from "@oohrena/shared";
+import { CATEGORY_DEFS, IMPORT_COLUMNS, PRICING_UNIT_LABEL, todayIST } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { useMyWorkOrders } from "@/lib/deals-api";
@@ -629,8 +629,7 @@ function InventoryGanttTimeline({
   const wos = useMyWorkOrders();
   const reqs = useVendorRequests();
 
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
+  const start = new Date(`${todayIST()}T00:00:00Z`);
   const mondayDelta = (start.getUTCDay() + 6) % 7;
   start.setUTCDate(start.getUTCDate() - mondayDelta + shiftWeeks * 7);
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 import "../src/app.js"; // registers every model
 import { appRole, missingRights } from "../src/lib/db-role.js";
@@ -33,8 +33,29 @@ describe("the API's database role", () => {
     for (const resource of [{ db, collection: "" }, { db: "", collection: "" }, { anyResource: true }]) expect(missingRights([{ actions: ["update", "remove"], resource }], db)).toEqual([]);
   });
 
-  it("a database without logins passes; only production is checked", async () => {
-    await expect(assertDatabaseRights({ NODE_ENV: "production" })).resolves.toBeUndefined();
-    await expect(assertDatabaseRights({ NODE_ENV: "staging" })).resolves.toBeUndefined();
+  it("stops production only on a clear answer that a collection is missing", async () => {
+    const start = (NODE_ENV: "production" | "staging" = "production") => assertDatabaseRights({ NODE_ENV });
+    await expect(start()).resolves.toBeUndefined(); // the test database has no logins
+
+    const conn = mongoose.connection.db!;
+    const answer = vi.spyOn(conn, "command");
+    const rights = (names: string[]) => names.map((collection) => ({ actions: ["update", "remove"], resource: { db: conn.databaseName, collection } }));
+    const says = (authenticatedUserPrivileges: unknown) => answer.mockResolvedValue({ authInfo: { authenticatedUsers: [{ user: "app" }], authenticatedUserPrivileges } } as never);
+    const { changeable } = appRole();
+
+    says(rights(changeable));
+    await expect(start()).resolves.toBeUndefined();
+    says(rights(changeable.filter((c) => c !== "media_rates")));
+    await expect(start()).rejects.toThrow(/may not change 1 of the app's collections \(media_rates\).*db:role/);
+    await expect(start("staging")).resolves.toBeUndefined();
+
+    // Atlas's small plans limit some commands: no answer, or one without the rights, is not a missing right.
+    for (const cut of [[], undefined, [{ actions: ["find"], resource: { db: conn.databaseName, collection: "" } }]]) {
+      says(cut);
+      await expect(start()).resolves.toBeUndefined();
+    }
+    answer.mockRejectedValue(new Error("command connectionStatus is not allowed in this atlas tier"));
+    await expect(start()).resolves.toBeUndefined();
+    answer.mockRestore();
   });
 });

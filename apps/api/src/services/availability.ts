@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import type { ClientSession } from "mongoose";
 import {
-  capacityFor, dayMs, fromDay, minDaysFor, toDay, todayIST, daysInclusive,
+  capacityFor, dayMs, fromDay, minDaysFor, toDay, todayIST, daysInclusive, whenText,
   type AvailabilityState, type AvailabilitySummary, type DayAvailability,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -9,6 +9,7 @@ import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
 import { ACTIVE_BLOCK_STATUSES, AvailabilityBlock, AvailabilityRequest } from "../models/availability.js";
+import { Booking, Quote } from "../models/booking.js";
 import { User } from "../models/foundation.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { notify } from "./notifications.js";
@@ -117,8 +118,10 @@ export async function placeHold(cfg: Config, req: Request, input: { inventoryId:
       if (vUser) {
         await notify("hold.requested", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], {
           inventoryId: inv._id,
+          title: inv.title,
           from: input.from,
           to: input.to,
+          respondBy: whenText(expiresAt),
         });
       }
     }
@@ -181,6 +184,26 @@ export async function vendorRespond(req: Request, vendorId: string, requestId: s
     await audit(req, { action: `availability.vendor.${response}`, entity: "inventory", entityId: r.inventoryId, before: { status: "pending" }, after: { status, holdId: r.holdId, channel: "vendor_portal" }, reason: note ?? null }, session);
     return { requestId: String(r._id), holdId: r.holdId, status };
   });
+}
+
+/**
+ * Of the holds a vendor confirmed, those that no longer keep the dates: the booking made from them was cancelled, or the
+ * hold was let go or lapsed before a booking. The answer itself stays "confirmed" (the response figures count it).
+ */
+export async function endedHolds(holdIds: string[]) {
+  const [holds, quotes] = await Promise.all([
+    AvailabilityBlock.find({ _id: { $in: holdIds } }).select("status expiresAt").lean(),
+    Quote.find({ holdIds: { $in: holdIds } }).select("holdIds").lean(),
+  ]);
+  const bookings = await Booking.find({ quoteId: { $in: quotes.map((q) => q._id) } }).select("quoteId status").lean();
+  const out = new Map<string, "cancelled" | "expired">();
+  for (const h of holds) {
+    const id = String(h._id);
+    const booking = bookings.find((b) => quotes.some((q) => q._id === b.quoteId && q.holdIds.includes(id)));
+    if (booking ? booking.status === "cancelled" : h.status === "released") out.set(id, "cancelled");
+    else if (!booking && (h.status === "expired" || (h.expiresAt && h.expiresAt.getTime() <= Date.now()))) out.set(id, "expired");
+  }
+  return out;
 }
 
 /** Admin or owning vendor blocks dates (maintenance, offline, sold elsewhere). Uses the same capacity guard. */

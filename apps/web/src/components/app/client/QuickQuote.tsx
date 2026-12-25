@@ -7,6 +7,7 @@ import {
   minDaysFor,
   registerClientInput,
   type DayAvailability,
+  todayIST,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useRegisterClient, useSession } from "@/lib/auth";
@@ -31,7 +32,7 @@ export type QuoteSite = { inventoryId: string; title: string; category: string; 
 const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const plus = (from: string, days: number) => iso(new Date(Date.parse(from) + days * DAY));
-const today = () => iso(new Date());
+const today = () => todayIST();
 /** A calendar day (YYYY-MM-DD) as "2 Jan 2027"; no time, no timezone shift. */
 const dayText = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", {
@@ -40,6 +41,9 @@ const dayText = (d: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
+
+/** The form opens below the photos and the calendar, and each step has another height: show its top. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "start" });
 
 type Length = QuoteLength;
 const LENGTHS: { id: Length; label: string }[] = [
@@ -127,7 +131,10 @@ export function QuickQuote({
 
   if (done)
     return (
-      <div className="rounded-lg border border-verified/30 bg-verified-soft p-5 text-center">
+      <div
+        ref={intoView}
+        className="rounded-lg border border-verified/30 bg-verified-soft p-5 text-center"
+      >
         <CheckCircle2 className="mx-auto text-verified" size={32} />
         <div className="font-semibold mt-2">Inquiry received</div>
         <p className="font-mono text-[15px] mt-1">{done}</p>
@@ -209,6 +216,8 @@ export function QuickQuote({
   if (step === "account")
     return (
       <form
+        key="account"
+        ref={intoView}
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -312,7 +321,13 @@ export function QuickQuote({
     );
 
   return (
-    <form onSubmit={next} noValidate className="space-y-4 text-[13px]">
+    <form
+      key="campaign"
+      ref={intoView}
+      onSubmit={next}
+      noValidate
+      className="space-y-4 text-[13px]"
+    >
       <div className="flex items-center justify-between">
         <div className="font-semibold text-[15px]">
           {sites.length > 1 ? `Get a quote for ${sites.length} sites` : "Get a quote"}

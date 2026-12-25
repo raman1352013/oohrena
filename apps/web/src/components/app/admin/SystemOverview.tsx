@@ -7,6 +7,7 @@ import {
   useSystemOverview,
   type SystemOverviewData,
 } from "@/lib/admin-users-api";
+import { fieldLabel } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useBackupActions, useBackups } from "@/lib/management-api";
 import { fmtDate } from "@/lib/format";
@@ -154,8 +155,9 @@ function Backups() {
                 k={
                   <span className="flex flex-wrap items-center gap-2">
                     <Pill tone={ok ? "neutral" : "danger"}>{e.type}</Pill>
-                    {bytes > 0 && size(bytes)}
-                    {str(e.detail, "error") ?? str(e.detail, "where")}
+                    {[bytes > 0 && size(bytes), str(e.detail, "error") ?? str(e.detail, "where")]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 }
                 v={fmtDate(e.at)}
@@ -214,14 +216,18 @@ function EmailDelivery({ email }: { email: SystemOverviewData["email"] }) {
       <Row k="Links open" v={<span className="font-mono">{email.linksOpen}</span>} />
       <Row
         k="Last sent"
-        v={email.lastSent ? `${fmtDate(email.lastSent.at)} · ${email.lastSent.event}` : "—"}
+        v={
+          email.lastSent
+            ? `${fmtDate(email.lastSent.at)} · ${fieldLabel(email.lastSent.event)}`
+            : "—"
+        }
       />
       <Row
         k="Last failed"
         v={
           email.lastFailed ? (
             <span className="text-destructive">
-              {fmtDate(email.lastFailed.at)} · {email.lastFailed.event}
+              {fmtDate(email.lastFailed.at)} · {fieldLabel(email.lastFailed.event)}
               {email.lastFailed.error ? ` · ${email.lastFailed.error}` : ""}
             </span>
           ) : (

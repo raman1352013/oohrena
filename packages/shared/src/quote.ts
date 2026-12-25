@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PRICING_UNITS, type PricingUnit } from "./inventory";
 import { daysInclusive, isoDate, toDay } from "./availability";
+import { stateCode } from "./geo";
 import { mobile } from "./schemas/auth";
 
 /** Module 6 — quotation & booking rules. Totals are always computed with these functions on the server. */
@@ -154,6 +155,8 @@ export const adminLeadCreateInput = z.object({
   contact: z.object({ name: z.string().trim().min(2).max(120), company: z.string().trim().max(160).optional(), email: z.string().trim().email().optional(), mobile }),
   inventoryIds: z.array(z.string().trim()).max(20).default([]),
   city: z.string().trim().max(80).optional(),
+  /** The state chosen with the city. Only needed where two states have a city of this name. */
+  stateCode: stateCode.optional(),
   from: isoDate, to: isoDate,
   budget: z.coerce.number().positive().optional(),
   requirement: z.string().trim().min(10, "Describe the requirement (at least 10 characters)").max(3000),

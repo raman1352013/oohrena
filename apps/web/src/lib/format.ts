@@ -1,3 +1,21 @@
+import { fieldLabel } from "@/lib/api";
+
+/** "1 site", "2 sites". */
+export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** A stored value in words: {"widthFt": 20, "lit": true} → "Width ft: 20 · Lit: Yes". */
+export function valueText(v: unknown): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (Array.isArray(v)) return v.map(valueText).join(", ") || "—";
+  if (typeof v === "object")
+    return (
+      Object.entries(v)
+        .map(([k, x]) => `${fieldLabel(k)}: ${valueText(x)}`)
+        .join(" · ") || "—"
+    );
+  return String(v);
+}
+
 export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 /** Unit rates keep paise (₹13.5 per sq ft); totals use `inr`. */
 export const inrRate = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -48,14 +66,14 @@ export const fmtDate = (d: string | null | undefined) =>
       })
     : "—";
 
-/** A calendar day (YYYY-MM-DD, no time) as "31 Dec 2027". */
+/** A calendar day (YYYY-MM-DD) or the Indian day of a moment, as "31 Dec 2027". */
 export const fmtDay = (d: string | null | undefined) =>
   d
-    ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", {
+    ? new Date(d).toLocaleDateString("en-IN", {
         day: "2-digit",
         month: "short",
         year: "numeric",
-        timeZone: "UTC",
+        timeZone: "Asia/Kolkata",
       })
     : "—";
 

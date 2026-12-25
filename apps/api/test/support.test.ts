@@ -1,6 +1,6 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isTicketPastSla, type TicketDetail, type TicketList, type TicketSlaReport } from "@oohrena/shared";
+import { daysInclusive, isTicketPastSla, todayIST, type TicketDetail, type TicketList, type TicketSlaReport } from "@oohrena/shared";
 import { cityRowFor } from "../src/lib/city-resolver.js";
 import { nextId } from "../src/lib/ids.js";
 import { AuditLog } from "../src/models/audit-log.js";
@@ -251,6 +251,9 @@ describe("support tickets", () => {
     expect(rep.status, JSON.stringify(rep.body)).toBe(200);
     const sla = rep.body.data as TicketSlaReport;
     expect(sla).toMatchObject({ responseH: 2, resolveH: 4 });
+    // Without dates it covers the last 30 days, today included.
+    expect(sla.to).toBe(todayIST());
+    expect(daysInclusive(sla.from, sla.to)).toBe(30);
     expect(sla.total.total).toBeGreaterThanOrEqual(5);
     expect(sla.total.reopened).toBeGreaterThanOrEqual(1);
     expect(sla.byDepartment.find((d) => d.key === dpt)!.pastSla).toBeGreaterThanOrEqual(1);

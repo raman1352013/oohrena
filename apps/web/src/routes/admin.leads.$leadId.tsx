@@ -686,6 +686,7 @@ function QuoteEditor({
                     <td key={k} className="pr-2 py-1">
                       <input
                         type="date"
+                        aria-label={`${x.title} ${k}`}
                         className={cell}
                         value={x[k]}
                         min={todayIST()}
@@ -700,10 +701,18 @@ function QuoteEditor({
                       <Pill tone="danger">No approved rate</Pill>
                     )}
                   </td>
-                  {(["qty", "billableUnits", "production", "installation"] as const).map((k) => (
+                  {(
+                    [
+                      ["qty", "quantity"],
+                      ["billableUnits", "billable units"],
+                      ["production", "production"],
+                      ["installation", "installation"],
+                    ] as const
+                  ).map(([k, name]) => (
                     <td key={k} className="pr-2 py-1">
                       <input
                         inputMode="decimal"
+                        aria-label={`${x.title} ${name}`}
                         className={cell}
                         value={x[k]}
                         onChange={(e) => set(i, k, e.target.value)}
@@ -927,7 +936,7 @@ function BookingSection({ l }: { l: LeadDetail }) {
           {b.cancellation && (
             <p className="rounded-lg bg-destructive/5 border border-destructive/20 p-3">
               Cancelled {fmtDate(b.cancellation.at)}: {b.cancellation.reason}. {b.cancellation.rule}{" "}
-              → fee {inr(b.cancellation.fee)}, refundable {inr(b.cancellation.refundable)}.
+              → fee {inr(b.cancellation.fee)}.
             </p>
           )}
           <div>

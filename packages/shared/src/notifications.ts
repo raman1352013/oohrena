@@ -11,6 +11,8 @@ export const NOTIFICATION_EVENTS = [
   "quote.released",
   "quote.decision",
   "booking.created",
+  "booking.rescheduled",
+  "booking.cancelled",
   "workorder.issued",
   "hold.requested",
   "proof.rejected",

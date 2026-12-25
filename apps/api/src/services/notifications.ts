@@ -1,4 +1,4 @@
-import { NO_RETRY_EVENTS, type NotificationChannel, type NotificationEvent } from "@oohrena/shared";
+import { NO_RETRY_EVENTS, dayText, type NotificationChannel, type NotificationEvent } from "@oohrena/shared";
 import { nextId } from "../lib/ids.js";
 import { Notification, NotificationTemplate } from "../models/notification.js";
 import { User } from "../models/foundation.js";
@@ -128,21 +128,21 @@ const DEFAULT_TEMPLATES: Array<{
       event: "lead.created",
       channel: "email",
       subject: "New Inquiry {{leadId}} Received — OOHRENA",
-      body: "Inquiry {{leadId}} has been created for {{requirement}}. Our team is reviewing availability.",
+      body: "Inquiry {{leadId}} is created. Requirement: {{requirement}}. Our team is reviewing availability.",
     },
     {
       templateId: "TPL-QUOTE-RELEASED-EMAIL",
       event: "quote.released",
       channel: "email",
       subject: "Quotation {{quoteId}} is ready for your review",
-      body: "Your quotation {{quoteId}} for lead {{leadId}} is released. Total: Rs. {{total}}. Valid until {{validUntil}}.",
+      body: "Your quotation {{quoteId}} for inquiry {{leadId}} is ready. Total: ₹{{total}}. Valid until {{validUntil}}.",
     },
     {
       templateId: "TPL-QUOTE-DECISION-EMAIL",
       event: "quote.decision",
       channel: "email",
       subject: "Client Decision on Quotation {{quoteId}}: {{decision}}",
-      body: "Client has {{decision}} quotation {{quoteId}}. Note: {{comment}}.",
+      body: "The client's decision on quotation {{quoteId}}: {{decision}}. Note: {{comment}}.",
     },
     {
       templateId: "TPL-BOOKING-CREATED-EMAIL",
@@ -150,6 +150,20 @@ const DEFAULT_TEMPLATES: Array<{
       channel: "email",
       subject: "Booking Confirmed: {{bookingId}} — OOHRENA",
       body: "Booking {{bookingId}} is confirmed. Campaign period: {{start}} to {{end}}.",
+    },
+    {
+      templateId: "TPL-BOOKING-RESCHEDULED-EMAIL",
+      event: "booking.rescheduled",
+      channel: "email",
+      subject: "New dates for booking {{bookingId}}",
+      body: "Booking {{bookingId}} now runs from {{start}} to {{end}}. Earlier dates: {{oldStart}} to {{oldEnd}}.",
+    },
+    {
+      templateId: "TPL-BOOKING-CANCELLED-EMAIL",
+      event: "booking.cancelled",
+      channel: "email",
+      subject: "Booking {{bookingId}} is cancelled",
+      body: "Booking {{bookingId}} ({{start}} to {{end}}) is cancelled. {{note}}",
     },
     {
       templateId: "TPL-WORKORDER-ISSUED-EMAIL",
@@ -212,7 +226,7 @@ const DEFAULT_TEMPLATES: Array<{
       event: "hold.requested",
       channel: "email",
       subject: "Action Required: Hold request for {{inventoryId}}",
-      body: "A hold has been requested on listing {{inventoryId}} for {{from}} to {{to}}. Please confirm or decline.",
+      body: "A hold has been requested on {{title}} ({{inventoryId}}) for {{from}} to {{to}}. Confirm or decline it by {{respondBy}}; after that the request expires.",
     },
     {
       templateId: "TPL-PROOF-REJECTED-EMAIL",
@@ -233,7 +247,7 @@ const DEFAULT_TEMPLATES: Array<{
       event: "payment.verified",
       channel: "email",
       subject: "Payment Verified: {{paymentId}}",
-      body: "Payment {{paymentId}} for Rs. {{amount}} has been verified by OOHRENA Finance.",
+      body: "Payment {{paymentId}} for ₹{{amount}} has been verified by OOHRENA Finance.",
     },
     {
       templateId: "TPL-ISSUE-RAISED-EMAIL",
@@ -254,14 +268,14 @@ const DEFAULT_TEMPLATES: Array<{
       event: "vendor.kyc.decision",
       channel: "email",
       subject: "KYC Decision: Your profile is {{status}}",
-      body: "Your KYC status is now {{status}}. Reason/note: {{reason}}.",
+      body: "Your KYC status is now {{status}}. Note: {{reason}}.",
     },
     {
       templateId: "TPL-INVENTORY-DECISION-EMAIL",
       event: "inventory.decision",
       channel: "email",
-      subject: "Listing Decision: {{inventoryId}} is {{status}}",
-      body: "Your listing {{inventoryId}} is now {{status}}. Note: {{reason}}.",
+      subject: "Listing {{inventoryId}}: {{status}}",
+      body: "Status of your listing {{title}} ({{inventoryId}}): {{status}}. Note: {{reason}}.",
     },
     {
       templateId: "TPL-VENDOR-ONBOARDING-SUBMITTED-EMAIL",
@@ -274,8 +288,8 @@ const DEFAULT_TEMPLATES: Array<{
       templateId: "TPL-PROOF-OVERDUE-EMAIL",
       event: "proof.overdue",
       channel: "email",
-      subject: "Urgent: Overdue Proof for Work Order {{workOrderId}}",
-      body: "Proof slot {{scheduleId}} on listing {{inventoryId}} was due on {{dueDate}} and remains overdue.",
+      subject: "Overdue proof of display: {{count}}",
+      body: "Proof of display is overdue for:\n\n{{list}}",
     },
     {
       templateId: "TPL-TASK-ASSIGNED-EMAIL",
@@ -317,7 +331,7 @@ const DEFAULT_TEMPLATES: Array<{
       event: "vendor.invited",
       channel: "email",
       subject: "Your OOHRENA vendor account for {{legalName}}",
-      body: "Hello {{fullName}}, your vendor account for {{legalName}} is ready. Set your password here: {{inviteLink}}. The link works for 7 days.",
+      body: "Hello {{fullName}},\n\nYour vendor account for {{legalName}} is ready. Set your password within 7 days using this link:\n{{inviteLink}}",
     },
     {
       templateId: "TPL-ALLCLEAR-REQUESTED-EMAIL",
@@ -366,7 +380,7 @@ const DEFAULT_TEMPLATES: Array<{
       event: "permit.expiring",
       channel: "email",
       subject: "Permit for {{inventoryId}} expires on {{validTo}}",
-      body: "Permit {{permitNumber}} for {{inventoryId}} expires on {{validTo}} ({{daysLeft}} days). Upload the renewed permit; the site can't be booked past that date.",
+      body: "Permit {{permitNumber}} for {{inventoryId}} expires on {{validTo}}. Days left: {{daysLeft}}. Upload the renewed permit; the site can't be booked past that date.",
     },
     {
       templateId: "TPL-PERMIT-EXPIRED-EMAIL",
@@ -380,7 +394,7 @@ const DEFAULT_TEMPLATES: Array<{
       event: "reverify.due",
       channel: "email",
       subject: "Re-verify {{inventoryId}} by {{dueOn}}",
-      body: "{{title}} ({{inventoryId}}) must be re-verified by {{dueOn}} ({{daysLeft}} days). Add fresh site photos and the current permit, then press \"Ask for re-verification\". After that date the listing leaves the marketplace until it is verified again.",
+      body: "{{title}} ({{inventoryId}}) must be re-verified by {{dueOn}}. Days left: {{daysLeft}}. Add fresh site photos and the current permit, then press \"Ask for re-verification\". After that date the listing leaves the marketplace until it is verified again.",
     },
     {
       templateId: "TPL-REVERIFY-EXPIRED-EMAIL",
@@ -422,7 +436,7 @@ const DEFAULT_TEMPLATES: Array<{
       event: "user.invited",
       channel: "email",
       subject: "You have been invited to OOHRENA ({{role}})",
-      body: "Hello {{fullName}},\n\nAn OOHRENA administrator created a {{role}} account for you. Set your password within 7 days using this link:\n{{inviteLink}}\n\nIf you were not expecting this, contact your administrator.",
+      body: "Hello {{fullName}},\n\nAn OOHRENA administrator created an account for you ({{role}}). Set your password within 7 days using this link:\n{{inviteLink}}\n\nIf you were not expecting this, contact your administrator.",
     },
     {
       templateId: "TPL-VERIFY-EMAIL",
@@ -440,18 +454,23 @@ const DEFAULT_TEMPLATES: Array<{
     },
   ];
 
-let templatesReady: Promise<unknown> | null = null;
-/**
- * Adds the default templates that are missing (an edited one is never overwritten). Once per process, in one write: it used
- * to be 45 writes before every email, seconds of waiting when the database is in another city.
- */
-export function ensureDefaultTemplates(): Promise<unknown> {
-  templatesReady ??= NotificationTemplate.bulkWrite(
-    DEFAULT_TEMPLATES.map((t) => ({
-      updateOne: { filter: { templateId: t.templateId }, update: { $setOnInsert: { _id: t.templateId, ...t, approvedBy: "SYSTEM", active: true } }, upsert: true },
-    })),
+/** Adds the default templates that are missing and gives the ones nobody edited the current wording (an Admin's edit is never overwritten). */
+export const syncDefaultTemplates = () =>
+  NotificationTemplate.bulkWrite(
+    DEFAULT_TEMPLATES.flatMap((t) => {
+      const { templateId, subject, body } = t;
+      return [
+        { updateOne: { filter: { templateId }, update: { $setOnInsert: { _id: templateId, ...t, approvedBy: "SYSTEM", active: true } }, upsert: true } },
+        { updateOne: { filter: { templateId, approvedBy: "SYSTEM", $or: [{ subject: { $ne: subject } }, { body: { $ne: body } }] }, update: { $set: { subject, body } } } },
+      ];
+    }),
     { ordered: false },
-  ).catch((err: unknown) => {
+  );
+
+let templatesReady: Promise<unknown> | null = null;
+/** Once per process, in one write: it used to be 45 writes before every email, seconds of waiting when the database is in another city. */
+export function ensureDefaultTemplates(): Promise<unknown> {
+  templatesReady ??= syncDefaultTemplates().catch((err: unknown) => {
     templatesReady = null;
     // Another instance starting at the same moment added them first.
     if ((err as { code?: number }).code !== 11000) throw err;
@@ -470,10 +489,22 @@ function sanitizeContext(ctx: Record<string, unknown>) {
   return safe;
 }
 
-function renderTemplate(text: string, ctx: Record<string, unknown>): string {
-  return text.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_, key) => {
-    return ctx[key] !== undefined && ctx[key] !== null ? String(ctx[key]) : "";
-  });
+/** How a value reads in a message: a day, a number or a code (missing_proof) is never printed raw. */
+function inWords(v: unknown): string {
+  if (v === undefined || v === null) return "";
+  if (typeof v === "number") return v.toLocaleString("en-IN");
+  const s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return dayText(s);
+  return /^[a-z]+(_[a-z]+)+$/.test(s) ? s.replaceAll("_", " ") : s;
+}
+
+/** "Note: {{x}}." goes with its label when there is no note; a value that ends its own sentence gets no second full stop. */
+export function renderTemplate(text: string, ctx: Record<string, unknown>): string {
+  return text
+    .replace(/ ?\b(?:Reason\/note|Reason|Note|Details): \{\{(\w+)\}\}\.?/g, (part, key: string) => (inWords(ctx[key]) ? part : ""))
+    .replace(/\{\{(\w+)\}\}/g, (_, key: string) => inWords(ctx[key]))
+    .replace(/(?<!\.)([.!?])\.(?!\.)/g, "$1")
+    .trim();
 }
 
 export type Recipient = {
@@ -493,6 +524,7 @@ type SendResult = { ok: true; providerRef: string } | { ok: false; error: string
  * Triggers notification sending for an event: one row per message, sent to everyone at the same time.
  * Safe: logs to notifications collection, calls the provider, never reveals sensitive fields.
  * Inside a transaction it waits for the commit and returns []. A row that comes back "queued" is still being sent.
+ * Someone whose account is suspended gets nothing: they have left, or may no longer see this work.
  */
 export async function notify(
   event: NotificationEvent,
@@ -506,8 +538,9 @@ export async function notify(
   if (!templates.length) return [];
   const safeCtx = sanitizeContext(rawContext);
   const waitMs = opts.waitMs ?? SEND_WAIT_MS;
+  const suspended = new Set((await User.find({ _id: { $in: recipients.map((r) => r.userId) }, status: "suspended" }).select("_id").lean()).map((u) => u._id));
 
-  const messages = recipients.flatMap((r) =>
+  const messages = recipients.filter((r) => !suspended.has(r.userId)).flatMap((r) =>
     templates.flatMap((t) => {
       const to = t.channel === "email" ? r.email : r.mobile;
       return to ? [{ userId: r.userId, t, to, subject: renderTemplate(t.subject, safeCtx), body: renderTemplate(t.body, safeCtx) }] : [];
@@ -638,29 +671,8 @@ export async function recipientsForUsers(userIds: string[]): Promise<Recipient[]
   return users.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
 }
 
-/** Check overdue proofs and send reminder notifications to vendor and admin */
-export async function checkOverdueProofsAndNotify() {
-  const { overdueSlots } = await import("./execution.js");
-  const overdue = await overdueSlots();
-  if (!overdue.length) return 0;
-
-  const admins = await User.find({ role: "admin" }).select("_id email mobile").lean();
-  let count = 0;
-
-  for (const s of overdue) {
-    const vUser = await User.findOne({ orgId: s.vendorId }).select("_id email mobile").lean();
-    const recipients: Recipient[] = [];
-    if (vUser) recipients.push({ userId: vUser._id, email: vUser.email, mobile: vUser.mobile });
-    recipients.push(...admins.map((a) => ({ userId: a._id, email: a.email, mobile: a.mobile })));
-
-    await notify("proof.overdue", recipients, {
-      scheduleId: String(s._id),
-      workOrderId: s.workOrderId,
-      inventoryId: s.inventoryId,
-      dueDate: s.dueDate.toISOString().slice(0, 10),
-    });
-    count++;
-  }
-
-  return count;
+/** Everyone with a login at these clients and vendors. */
+export async function recipientsForOrgs(orgIds: (string | null | undefined)[]): Promise<Recipient[]> {
+  const users = await User.find({ orgId: { $in: orgIds.filter((x): x is string => !!x) } }).select("_id email mobile").lean();
+  return users.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
 }

@@ -40,7 +40,7 @@ async function login(API: string, PW: string, email: string) {
   return d.token as string;
 }
 
-const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const day = (n: number) => new Date(Date.now() + 5.5 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
 // ---- Placeholder site photo: an illustrated hoarding at dusk, drawn as a PNG (no image library). ----
 type RGB = [number, number, number];
 const CRC = Array.from({ length: 256 }, (_, n) => {

@@ -6,7 +6,8 @@ import { requirePermission } from "../middleware/auth.js";
 import { currentVendor } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { AvailabilityBlock, AvailabilityRequest } from "../models/availability.js";
-import { placeHold, releaseHold, toHoldView, vendorRespond } from "../services/availability.js";
+import { Inventory } from "../models/inventory.js";
+import { endedHolds, placeHold, releaseHold, toHoldView, vendorRespond } from "../services/availability.js";
 import { allOf, byListing, cityScopeOf } from "../services/city-scope.js";
 import { assertIdInCities } from "../middleware/city-guard.js";
 
@@ -51,7 +52,12 @@ export function availabilityRequestRoutes() {
   r.get("/", requirePermission("availability.respond"), async (req, res) => {
     const v = await currentVendor(req);
     const items = await AvailabilityRequest.find({ vendorId: v._id }).sort({ requestedAt: -1 }).limit(100).lean();
-    res.json({ data: items.map(reqView) });
+    const [sites, ended] = await Promise.all([
+      Inventory.find({ _id: { $in: items.map((i) => i.inventoryId) } }).select("title").lean(),
+      endedHolds(items.filter((i) => i.status === "confirmed").map((i) => i.holdId)),
+    ]);
+    const titles = new Map(sites.map((s) => [s._id, s.title]));
+    res.json({ data: items.map((i) => ({ ...reqView(i), title: titles.get(i.inventoryId) ?? null, status: ended.get(i.holdId) ?? reqView(i).status })) });
   });
   r.post("/:id/vendor-response", requirePermission("availability.respond"), validateBody(vendorResponseInput), async (req, res) => {
     const v = await currentVendor(req);

@@ -98,7 +98,7 @@ describe("P-8 Layer 1 installation proof", () => {
     const r = await installationProof(app, vendor.token, x.woId, x.inv);
     const q = (await request(app).get("/api/v1/admin/installation-proofs").set(A())).body.data;
     const row = q.find((s: { submissionId: string }) => s.submissionId === r.body.data.submissionId);
-    expect(row).toMatchObject({ workOrderId: x.woId, inventoryId: x.inv, installerName: "Ramesh Kumar", flagged: true });
+    expect(row).toMatchObject({ workOrderId: x.woId, inventoryId: x.inv, title: expect.stringMatching(/^Fixture Hoarding/), installerName: "Ramesh Kumar", flagged: true });
     expect(row.proofs).toHaveLength(5);
     const single = (await request(app).get("/api/v1/admin/proofs").set(A())).body.data;
     expect(single.some((p: { submissionId: string | null }) => p.submissionId === r.body.data.submissionId)).toBe(false);

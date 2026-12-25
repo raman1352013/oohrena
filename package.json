@@ -14,7 +14,8 @@
     "check": "npm run typecheck && npm run lint -w @oohrena/web && npm run test:web",
     "e2e": "node apps/api/scripts/e2e-campaign.mjs apps/api/.env e2e-result.json",
     "smoke": "node apps/api/scripts/smoke-live.mjs",
-    "rehearse": "npm run build -w @oohrena/api && node apps/api/scripts/launch-rehearsal.mjs"
+    "rehearse": "npm run build -w @oohrena/api && node apps/api/scripts/launch-rehearsal.mjs",
+    "practice": "npm run build -w @oohrena/api && node apps/api/scripts/launch-rehearsal.mjs --by-hand"
   },
   "engines": { "node": ">=22" }
 }

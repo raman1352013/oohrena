@@ -11,6 +11,7 @@ import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Booking, WorkOrder } from "../models/booking.js";
 import { Campaign, ExecutionUpdate, Issue, Proof, ProofSchedule } from "../models/execution.js";
 import { Client, Vendor } from "../models/foundation.js";
+import { Inventory } from "../models/inventory.js";
 import { decideInstallationProof, submitInstallationProof } from "../services/installation-proof.js";
 import { withIdempotency } from "../lib/idempotency.js";
 import { changeWorkOrderStatus, decideProof, loadWorkOrderFor, overdueSlots, proofView, raiseIssue, updateIssue, uploadProof } from "../services/execution.js";
@@ -99,13 +100,18 @@ export function executionRoutes(cfg: Config) {
   });
 
   /* ---------- Admin verification ---------- */
+  /** Site names beside the IDs of the working lists: an ID alone doesn't say which hoarding it is. */
+  const siteTitles = async (rows: { inventoryId: string }[]) =>
+    new Map((await Inventory.find({ _id: { $in: [...new Set(rows.map((x) => x.inventoryId))] } }).select("title").lean()).map((i) => [i._id, i.title]));
+
   r.get("/admin/proofs", requirePermission("proofs.read"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(PROOF_STATUSES).default("uploaded"), bookingId: z.string().trim().optional() }), req);
     // Layer 1 photos are decided as a set in /admin/installation-proofs, never one by one.
     const filter: Record<string, unknown> = { status: q.status, submissionId: null };
     if (q.bookingId) filter.bookingId = q.bookingId;
     const items = await Proof.find(allOf(filter, await byBooking(cityScopeOf(req)))).sort({ uploadedAt: 1 }).limit(200).lean();
-    res.json({ data: items.map((p) => proofView(cfg, p as never, "admin")) });
+    const titles = await siteTitles(items);
+    res.json({ data: items.map((p) => ({ ...proofView(cfg, p as never, "admin"), title: titles.get(p.inventoryId) ?? null })) });
   });
 
   r.post("/admin/proofs/:id/decision", requirePermission("proofs.decide"), validateBody(proofDecisionInput), async (req, res) => {
@@ -117,13 +123,14 @@ export function executionRoutes(cfg: Config) {
   r.get("/admin/installation-proofs", requirePermission("proofs.read"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(PROOF_STATUSES).default("uploaded") }), req);
     const items = await Proof.find(allOf({ submissionId: { $ne: null }, status: q.status }, await byBooking(cityScopeOf(req)))).sort({ uploadedAt: 1 }).limit(500).lean();
+    const titles = await siteTitles(items);
     const sets = new Map<string, typeof items>();
     for (const p of items) sets.set(p.submissionId!, [...(sets.get(p.submissionId!) ?? []), p]);
     res.json({
       data: [...sets.entries()].map(([submissionId, ps]) => {
         const f = ps[0]!;
         return {
-          submissionId, workOrderId: f.workOrderId, bookingId: f.bookingId, campaignId: f.campaignId, inventoryId: f.inventoryId, vendorId: f.vendorId,
+          submissionId, workOrderId: f.workOrderId, bookingId: f.bookingId, campaignId: f.campaignId, inventoryId: f.inventoryId, title: titles.get(f.inventoryId) ?? null, vendorId: f.vendorId,
           installerName: f.installerName ?? null, installerMobile: f.installerMobile ?? null, quantityInstalled: f.quantityInstalled ?? null,
           uploadedAt: f.uploadedAt, status: f.status, flagged: ps.some((p) => (p.flags ?? []).length > 0),
           proofs: ps.map((p) => proofView(cfg, p as never, "admin")),
@@ -138,7 +145,9 @@ export function executionRoutes(cfg: Config) {
   });
 
   r.get("/admin/proofs/overdue", requirePermission("proofs.read"), async (req, res) => {
-    res.json({ data: (await overdueSlots(await byBooking(cityScopeOf(req)))).map(slotView) });
+    const slots = await overdueSlots(await byBooking(cityScopeOf(req)));
+    const titles = await siteTitles(slots);
+    res.json({ data: slots.map((s) => ({ ...slotView(s), title: titles.get(s.inventoryId) ?? null })) });
   });
 
   /* ---------- Client gallery: verified proof only, own bookings only ---------- */

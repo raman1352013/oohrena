@@ -54,8 +54,10 @@ export function fieldLabel(key: string) {
 export function withFieldProblems(message: string, details: unknown) {
   const fe = (details as { fieldErrors?: Record<string, string[] | undefined> } | undefined)
     ?.fieldErrors;
+  // "site.title" says more than "site", which holds the same problems without their field.
+  const inside = Object.keys(fe ?? {}).filter((k) => k.includes("."));
   const parts = Object.entries(fe ?? {})
-    .filter(([, v]) => v?.length)
+    .filter(([k, v]) => v?.length && !inside.some((i) => i.startsWith(`${k}.`)))
     .map(([k, v]) => `${fieldLabel(k)}: ${v![0]}`);
   return parts.length ? `${message.replace(/\.?$/, "")} — ${parts.join("; ")}` : message;
 }

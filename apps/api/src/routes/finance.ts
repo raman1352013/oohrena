@@ -2,8 +2,8 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import {
-  MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, refundMetaInput, vendorPayoutMetaInput,
-  type BankVerifyInput, type PaymentDirection,
+  MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, refundDue, refundMetaInput, toDay, todayIST, vendorPayoutMetaInput,
+  type BankVerifyInput, type CompanyDetails, type PaymentDirection,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { withIdempotency } from "../lib/idempotency.js";
@@ -25,12 +25,15 @@ import { logReportExport } from "../services/reports.js";
 import { allOf, byBooking, byVendor, cityScopeOf, recordScope } from "../services/city-scope.js";
 import { assertBodyInCities } from "../middleware/city-guard.js";
 
+/** A payment due today is not late yet. */
+const startOfToday = () => new Date(toDay(todayIST()));
+
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_DOC_BYTES, files: 1, fields: 20 } });
 type InvDoc = Awaited<ReturnType<typeof createInvoice>>;
 const invoiceView = (i: InvDoc) => ({
   invoiceId: i._id, bookingId: i.bookingId, clientId: i.clientId ?? null, billTo: i.billTo, lines: i.lines, subtotal: i.subtotal, serviceFee: i.serviceFee,
   cgst: i.cgst, sgst: i.sgst, igst: i.igst ?? 0, gst: i.gst, total: i.total,
-  sacCode: i.sacCode ?? "998361", placeOfSupply: i.placeOfSupply ?? null, isInterState: i.isInterState ?? false,
+  supplier: (i.supplier as CompanyDetails | null) ?? null, sacCode: i.sacCode ?? "998361", placeOfSupply: i.placeOfSupply ?? null, isInterState: i.isInterState ?? false,
   advancePct: i.advancePct, advanceAmount: i.advanceAmount,
   issuedAt: i.issuedAt, dueDate: fromDay(i.dueDate.getTime()), status: i.status,
 });
@@ -38,18 +41,18 @@ const payableView = (p: { bookingId: string; vendorId: string; base: number; gst
   bookingId: p.bookingId, vendorId: p.vendorId, base: p.base, gst: p.gst, amount: p.amount, paid: p.paid, balance: p.amount - p.paid, status: p.status, dueDate: fromDay(p.dueDate.getTime()),
 });
 
-/** Refund owed = min(refundable, verified received) − verified refunded; listed when > 0. Unverified refunds are shown, not subtracted. */
+/** Refund owed = verified payments less the cancellation fee (`refundDue`) − verified refunds; listed when > 0. Unverified refunds are shown, not subtracted. */
 async function pendingRefunds(scope: Record<string, unknown> = {}) {
   const bookings = await Booking.find(allOf({ status: "cancelled", "cancellation.refundable": { $gt: 0 } }, scope)).sort({ updatedAt: -1 }).limit(500).lean();
   const out = [];
   for (const b of bookings) {
     const rec = await reconcile(b._id);
-    const owed = Math.min(b.cancellation?.refundable ?? 0, rec.client.received) - rec.client.refunded;
+    const owed = refundDue({ fee: b.cancellation?.fee ?? 0, refundable: b.cancellation?.refundable ?? 0 }, rec.client.received) - rec.client.refunded;
     if (owed <= 0.5) continue;
     const unverified = await Payment.find({ bookingId: b._id, direction: "refund", status: "unverified" }).select("amount").lean();
     out.push({
       bookingId: b._id, clientId: b.clientId ?? null, received: rec.client.received, refunded: rec.client.refunded,
-      refundable: b.cancellation?.refundable ?? 0, owed: Math.round(owed), awaitingVerification: unverified.reduce((n, p) => n + p.amount, 0),
+      fee: b.cancellation?.fee ?? 0, owed: Math.round(owed), awaitingVerification: unverified.reduce((n, p) => n + p.amount, 0),
       rule: b.cancellation?.rule ?? null,
     });
   }
@@ -73,30 +76,32 @@ export function financeRoutes(cfg: Config) {
     const on = await byBooking(scope);
     const bookings = await Booking.find(allOf({ status: { $in: ["confirmed", "live", "completed", "cancelled"] } }, deals)).select("_id").lean();
     for (const b of bookings) await syncPayables(b._id);
-    const [toVerify, invoicesOpen, payablesDue, refundsPending, uninvoiced] = await Promise.all([
+    const [toVerify, invoicesOpen, payablesDue, refundsPending, uninvoiced, banksToVerify] = await Promise.all([
       Payment.countDocuments(allOf({ status: "unverified" }, on)),
       Invoice.countDocuments(allOf({ status: { $in: ["issued", "partially_paid"] } }, on)),
       VendorPayable.countDocuments(allOf({ status: { $in: ["due", "partially_paid"] } }, on)),
       pendingRefunds(deals).then((rows) => rows.length),
       Booking.countDocuments(allOf({ status: { $in: ["confirmed", "live", "completed"] }, _id: { $nin: (await Invoice.find({}).select("bookingId").lean()).map((i) => i.bookingId) } }, deals)),
+      VendorBank.countDocuments(allOf({ verifiedAt: null }, await byVendor(scope))),
     ]);
-    const overdueInvoices = await Invoice.countDocuments(allOf({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: new Date() } }, on));
-    res.json({ data: { toVerify, invoicesOpen, overdueInvoices, payablesDue, refundsPending, uninvoicedBookings: uninvoiced } });
+    const overdueInvoices = await Invoice.countDocuments(allOf({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: startOfToday() } }, on));
+    res.json({ data: { toVerify, invoicesOpen, overdueInvoices, payablesDue, refundsPending, uninvoicedBookings: uninvoiced, banksToVerify } });
   });
 
   /** Bookings with their money position — the Finance working list. */
   r.get("/bookings", requirePermission("finance.manage"), async (req, res) => {
     const bookings = await Booking.find(allOf({ status: { $ne: "draft" } }, recordScope(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(200).lean();
+    const notes = new Map((await CreditNote.find({ bookingId: { $in: bookings.map((b) => b._id) } }).select("bookingId").lean()).map((c) => [c.bookingId, c._id]));
     const out = [];
     for (const b of bookings) {
       const rec = await reconcile(b._id);
       const inv = await Invoice.findOne({ bookingId: b._id }).select("_id status dueDate").lean();
       // Live test 17 Dec: sites named (F5, F2 looked like duplicates without them) and the overdue invoice marked (F4).
-      const overdue = !!inv && ["issued", "partially_paid"].includes(String(inv.status)) && !!inv.dueDate && inv.dueDate < new Date();
+      const overdue = !!inv && ["issued", "partially_paid"].includes(String(inv.status)) && !!inv.dueDate && inv.dueDate < startOfToday();
       out.push({
         bookingId: b._id, status: b.status, total: b.total, start: fromDay(b.start.getTime()), end: fromDay(b.end.getTime()),
         sites: (b.items ?? []).map((i) => ({ inventoryId: i.inventoryId, title: i.title, city: i.city })),
-        invoiceId: inv?._id ?? null, invoiceStatus: inv?.status ?? null, invoiceDueDate: inv?.dueDate ? fromDay(inv.dueDate.getTime()) : null, overdue,
+        invoiceId: inv?._id ?? null, invoiceStatus: inv?.status ?? null, invoiceDueDate: inv?.dueDate ? fromDay(inv.dueDate.getTime()) : null, overdue, creditNoteId: notes.get(b._id) ?? null,
         client: rec.client, vendors: rec.vendors, checksOk: rec.checks.every((c) => c.ok),
       });
     }
@@ -106,7 +111,7 @@ export function financeRoutes(cfg: Config) {
   /* ---------- Invoices ---------- */
   r.post("/invoices", requirePermission("finance.record"), validateBody(invoiceCreateInput), async (req, res) => {
     const { bookingId, advancePct, dueDate } = req.body as z.infer<typeof invoiceCreateInput>;
-    res.status(201).json({ data: invoiceView(await createInvoice(req, bookingId, advancePct, dueDate)) });
+    res.status(201).json({ data: invoiceView(await createInvoice(cfg, req, bookingId, advancePct, dueDate)) });
   });
   r.get("/invoices", requirePermission("finance.manage"), async (req, res) => {
     res.json({ data: (await Invoice.find(await byBooking(cityScopeOf(req))).sort({ issuedAt: -1 }).limit(200).lean()).map((i) => invoiceView(i as never)) });
@@ -318,7 +323,7 @@ export function financeRoutes(cfg: Config) {
       { kind: "table", head: ["Vendor", "Payable", "GST", "Paid", "Balance", "Status"], rows: rec.vendors.map((v) => [v.vendorId, pdfMoney(v.payable), pdfMoney(v.payableGst), pdfMoney(v.paid), pdfMoney(v.balance), v.status]) },
       { kind: "heading", text: "Platform" },
       { kind: "kv", rows: [["Commission", pdfMoney(rec.platform.commission)], ["Service fee", pdfMoney(rec.platform.serviceFee)], ["Output GST", pdfMoney(rec.platform.outputGst)], ["Input GST", pdfMoney(rec.platform.inputGst)], ["Net GST", pdfMoney(rec.platform.netGst)], ["Gross margin", pdfMoney(rec.platform.grossMargin)]] },
-      ...(rec.cancellation ? [{ kind: "text" as const, text: `Cancellation: ${rec.cancellation.rule}; fee ${pdfMoney(rec.cancellation.fee)}, refundable ${pdfMoney(rec.cancellation.refundable)}.` }] : []),
+      ...(rec.cancellation ? [{ kind: "text" as const, text: `Cancellation: ${rec.cancellation.rule}; fee ${pdfMoney(rec.cancellation.fee)}, refund due ${pdfMoney(refundDue(rec.cancellation, rec.client.received))}.` }] : []),
       { kind: "heading", text: "Consistency checks" },
       { kind: "table", head: ["Check", "OK", "Detail"], rows: rec.checks.map((c) => [c.name, c.ok ? "Yes" : "NO", c.detail]), widths: [200, 40, 259] },
     ]);
@@ -339,8 +344,9 @@ export function financeRoutes(cfg: Config) {
 export function ownFinanceRoutes() {
   const r = Router();
   r.get("/clients/me/payments", requirePermission("payments.read.own"), async (req, res) => {
-    const [invoices, payments] = await Promise.all([Invoice.find({ clientId: req.user!.orgId }).sort({ issuedAt: -1 }).lean(), Payment.find({ clientId: req.user!.orgId, direction: { $in: ["client_receipt", "refund"] }, status: { $ne: "rejected" } }).sort({ paidOn: -1 }).lean()]);
-    res.json({ data: { invoices: invoices.map((i) => invoiceView(i as never)), payments: payments.map((p) => paymentView(p as never, "client")) } });
+    const [invoices, payments, creditNotes] = await Promise.all([Invoice.find({ clientId: req.user!.orgId }).sort({ issuedAt: -1 }).lean(), Payment.find({ clientId: req.user!.orgId, direction: { $in: ["client_receipt", "refund"] }, status: { $ne: "rejected" } }).sort({ paidOn: -1 }).lean(), CreditNote.find({ clientId: req.user!.orgId }).select("invoiceId").lean()]);
+    const notes = new Map(creditNotes.map((c) => [c.invoiceId, c._id]));
+    res.json({ data: { invoices: invoices.map((i) => ({ ...invoiceView(i as never), creditNoteId: notes.get(i._id) ?? null })), payments: payments.map((p) => paymentView(p as never, "client")) } });
   });
   r.get("/clients/me/credit-notes", requirePermission("payments.read.own"), async (req, res) => {
     const items = await CreditNote.find({ clientId: req.user!.orgId }).sort({ issuedAt: -1 }).lean();

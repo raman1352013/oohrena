@@ -63,9 +63,13 @@ export const ROUTE_ROLES: { prefix: string; roles: readonly Role[] }[] = [
     roles: [...ADMIN_SIDE_ROLES, "finance", "client", "vendor", "growth_partner"],
   },
 ];
-/** Only same-app paths are accepted as a post-login destination. */
+/** Only same-app paths are accepted as a post-login destination, and none of the pages for people who aren't signed in. */
 export const safeRedirect = (v: unknown) =>
-  typeof v === "string" && v.startsWith("/") && !v.startsWith("//") ? v : undefined;
+  typeof v === "string" &&
+  /^\/(?!\/)/.test(v) &&
+  !/^\/(login|register|forgot-password|reset-password)\b/.test(v)
+    ? v
+    : undefined;
 
 export const PUBLIC_PATHS = [
   "/",

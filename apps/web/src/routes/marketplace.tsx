@@ -25,6 +25,7 @@ import {
   CATEGORY_IDS,
   type CategoryId,
   tidyName,
+  todayIST,
 } from "@oohrena/shared";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -106,7 +107,7 @@ export const Route = createFileRoute("/marketplace")({
 });
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const plus = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
+const plus = (n: number) => todayIST(Date.now() + n * 86_400_000);
 const priceText = (l: PublicListing) =>
   l.indicativePrice
     ? `${inr(l.indicativePrice)} ${PRICING_UNIT_LABEL[l.pricingUnit]}`

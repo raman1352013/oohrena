@@ -2,15 +2,15 @@ import express, { Router } from "express";
 import { z } from "zod";
 import {
   availabilityModeInput, availabilityQuery, blockInput,
-  CATEGORY_IDS, CRITICAL_FIELDS, IMPORT_COLUMNS, LISTING_STATUSES, MAX_PHOTO_BYTES, MAX_PHOTOS_PER_LISTING, PHOTO_MIME,
-  categoryDef, inventoryCreateInput, toDay, todayIST, inventoryImportInput, inventoryUpdateInput, normaliseAttributes,
+  CATEGORY_IDS, CRITICAL_FIELDS, IMPORT_COLUMNS, LISTING_STATUSES, MAX_PHOTO_BYTES, MAX_PHOTOS_PER_LISTING, OPTIONAL_IMPORT_COLUMNS, PHOTO_MIME,
+  categoryDef, cityKeyOf, inventoryCreateInput, matchMasterCity, stateCodeOf, stateName, toDay, todayIST, inventoryImportInput, inventoryUpdateInput, normaliseAttributes,
   type InventoryCreateInput, type InventoryUpdateInput,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { parseCsv } from "../lib/csv.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
-import { resolveCityId } from "../lib/city-resolver.js";
+import { chosenCity, customRowsFor, notInMaster, resolveCityId } from "../lib/city-resolver.js";
 import { computePerceptualHash } from "../lib/phash.js";
 import { saveUpload } from "../lib/storage.js";
 import { withTransaction } from "../lib/tx.js";
@@ -65,8 +65,9 @@ export function vendorInventoryRoutes(cfg: Config) {
   r.post("/", requireVendorRole("owner", "manager"), validateBody(inventoryCreateInput), async (req, res) => {
     const v = await currentVendor(req);
     const input = req.body as InventoryCreateInput;
+    const at = await chosenCity(input.city, { stateCode: input.stateCode, pin: input.pin });
     const id = await nextInventoryId(input.category);
-    const doc = await Inventory.create({ _id: id, ...toDoc(input, v._id, req.user!.userId) });
+    const doc = await Inventory.create({ _id: id, ...toDoc({ ...input, city: at.city }, v._id, req.user!.userId), cityId: at.cityId });
     await audit(req, { action: "inventory.create", entity: "inventory", entityId: id, after: { status: "draft", category: input.category, title: input.title } });
     res.status(201).json({ data: toOwnerView(doc.toObject() as InventoryDoc) });
   });
@@ -82,11 +83,13 @@ export function vendorInventoryRoutes(cfg: Config) {
     if (rows.length < 2) throw badRequest("The file needs a header row and at least one data row");
     if (rows.length > 501) throw badRequest("Import up to 500 rows at a time");
     const header = rows[0]!.map((h) => h.trim().toLowerCase());
-    const missingCols = IMPORT_COLUMNS.filter((c) => !["landmark", "description", "quantity"].includes(c) && !header.includes(c));
+    const missingCols = IMPORT_COLUMNS.filter((c) => !OPTIONAL_IMPORT_COLUMNS.includes(c) && !header.includes(c));
     if (missingCols.length) throw badRequest(`Missing columns: ${missingCols.join(", ")}`, { missingColumns: missingCols });
 
     const errors: { row: number; field: string; message: string }[] = [];
     const valid: InventoryCreateInput[] = [];
+    const cityCol = header.indexOf("city");
+    const masterRows = await customRowsFor(rows.slice(1).map((cells) => cells[cityCol] ?? ""));
     rows.slice(1).forEach((cells, idx) => {
       const rec: Record<string, string> = {};
       header.forEach((h, i) => { rec[h] = (cells[i] ?? "").trim(); });
@@ -99,12 +102,18 @@ export function vendorInventoryRoutes(cfg: Config) {
         if (key) attributes[key] = val;
       }
       const parsed = inventoryCreateInput.safeParse({
-        title: rec["title"], category: rec["category"], city: rec["city"], locality: rec["locality"], landmark: rec["landmark"],
+        title: rec["title"], category: rec["category"], city: rec["city"], stateCode: rec["state"] ? (stateCodeOf(rec["state"]) ?? rec["state"]) : undefined,
+        locality: rec["locality"], landmark: rec["landmark"],
         address: rec["address"], pin: rec["pin"], lat: rec["lat"], lng: rec["lng"], rate: rec["rate"],
         pricingUnit: rec["pricing_unit"], quantity: rec["quantity"] || 1, description: rec["description"], attributes,
       });
-      if (parsed.success) valid.push(parsed.data);
-      else for (const issue of parsed.error.issues) errors.push({ row: idx + 2, field: issue.path.join(".") || "row", message: issue.message });
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) errors.push({ row: idx + 2, field: issue.path.join(".").replace("stateCode", "state") || "row", message: issue.message });
+        return;
+      }
+      const m = matchMasterCity(parsed.data.city, { stateCode: parsed.data.stateCode, pin: parsed.data.pin }, masterRows);
+      if (m.status === "unknown") errors.push({ row: idx + 2, field: "city", message: notInMaster(parsed.data.city) });
+      else valid.push(m.status === "linked" ? { ...parsed.data, city: m.match.city, stateCode: m.match.stateCode } : { ...parsed.data, city: m.options[0]!.city });
     });
     if (errors.length) {
       return res.status(400).json({ error: { code: "VALIDATION_ERROR", message: `${new Set(errors.map((e) => e.row)).size} row(s) have problems. Nothing was imported.`, details: { rows: errors, validRows: valid.length } } });
@@ -114,7 +123,8 @@ export function vendorInventoryRoutes(cfg: Config) {
       const ids: string[] = [];
       for (const input of valid) {
         const id = await nextInventoryId(input.category, session);
-        await Inventory.create([{ _id: id, ...toDoc(input, v._id, req.user!.userId) }], { session });
+        const cityId = await resolveCityId(input.city, { stateCode: input.stateCode, pin: input.pin });
+        await Inventory.create([{ _id: id, ...toDoc(input, v._id, req.user!.userId), cityId }], { session });
         ids.push(id);
       }
       return ids;
@@ -220,13 +230,20 @@ export function vendorInventoryRoutes(cfg: Config) {
       const check = inventoryCreateInput.safeParse({ ...merged, category: cur.category, attributes: attrs });
       if (!check.success) throw badRequest("Please check the highlighted fields", check.error.flatten());
 
+      // A new place comes from the location master; a city typed before that rule stays until somebody changes it.
+      const moved = patch.stateCode !== undefined || cityKeyOf(check.data.city) !== cityKeyOf(cur.city);
+      const at = moved ? await chosenCity(check.data.city, { stateCode: patch.stateCode, pin: check.data.pin }) : null;
+      if (at) check.data.city = at.city;
       const nextFlat = flatten({ ...cur, ...toDoc(check.data, cur.vendorId, cur.createdBy) });
       const changes = diff(flatten(cur), nextFlat);
+      // The city of the same name in another state is another place too.
+      if (at?.cityId && cur.cityId && at.cityId !== cur.cityId && !changes.some((c) => c.field === "city")) changes.push({ field: "city", old: cur.city, new: `${at.city}, ${stateName(at.stateCode!)}` });
       if (!changes.length) return toOwnerView(cur);
       const critical = changes.some((c) => (CRITICAL_FIELDS as readonly string[]).includes(c.field) || categoryDef(cur.category)?.attributes.some((a) => "critical" in a && a.critical && c.field === `attributes.${a.key}`));
       const set: Record<string, unknown> = { ...toDoc(check.data, cur.vendorId, cur.createdBy), version: cur.version + 1 };
       delete set.status; delete set.createdBy; delete set.vendorId; delete set.category;
-      if (!cur.cityId || changes.some((c) => c.field === "city")) set.cityId = await resolveCityId(check.data.city, { pin: check.data.pin });
+      if (at) set.cityId = at.cityId;
+      else if (!cur.cityId) set.cityId = await resolveCityId(check.data.city, { pin: check.data.pin });
       let newStatus: string = cur.status;
       if (cur.status === "rejected") newStatus = "draft";
       if (cur.status === "approved" && critical) newStatus = "pending";

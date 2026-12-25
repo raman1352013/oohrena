@@ -4,6 +4,7 @@ import {
   AVAILABILITY_STATE_LABEL,
   BLOCK_TYPE_LABEL,
   type AvailabilityState,
+  todayIST,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useAvailabilityActions, useOwnerCalendar, type Entry } from "@/lib/marketplace-api";
@@ -12,11 +13,11 @@ import { Btn, Pill } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { Field } from "@/components/app/AuthShell";
 import { Label } from "@/components/ui/label";
-import { dayRange, selectCls } from "@/lib/format";
+import { dayRange, fmtDate, selectCls } from "@/lib/format";
 import { AvailabilityCalendar } from "@/components/app/AvailabilityCalendar";
 
-const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
-const today = () => iso(Date.now());
+const iso = (t: number) => todayIST(t);
+const today = () => todayIST();
 
 const errText = (e: Error) => {
   const days =
@@ -287,9 +288,7 @@ function EntryRow({
       {e.leadId && <span className="font-mono text-[12px] text-mute">{e.leadId}</span>}
       <span className="flex-1 text-mute text-[12px] truncate">
         {e.reason}
-        {e.expiresAt && e.kind === "hold"
-          ? ` · expires ${new Date(e.expiresAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}`
-          : ""}
+        {e.expiresAt && e.kind === "hold" ? ` · expires ${fmtDate(e.expiresAt)}` : ""}
       </span>
       {canEnd && (
         <button

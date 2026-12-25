@@ -1,13 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
-  LEAD_STATUSES, LEAD_TRANSITIONS, adminLeadCreateInput, bookingCreateInput, bookingRescheduleInput, dayMs, fromDay,
+  LEAD_STATUSES, LEAD_TRANSITIONS, adminLeadCreateInput, bookingCreateInput, bookingRescheduleInput, dayMs, dayText, fromDay,
   overrideInput, quoteCreateInput, quoteUpdateInput, toDay, todayIST, workOrderInput,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
-import { resolveCityId, uniqueIds } from "../lib/city-resolver.js";
+import { chosenCity, uniqueIds } from "../lib/city-resolver.js";
 import { nextId } from "../lib/ids.js";
 import { cityIdsOfListings } from "../models/city-link.js";
 import { withIdempotency } from "../lib/idempotency.js";
@@ -24,7 +24,7 @@ import { overdueSlots, startExecution, checkOverdueProofsAndNotify } from "../se
 import { syncPayables } from "../services/finance.js";
 import { Issue, Proof } from "../models/execution.js";
 import { toPublic } from "../services/inventory.js";
-import { notify } from "../services/notifications.js";
+import { notify, recipientsForOrgs } from "../services/notifications.js";
 import { createQuote, effectiveStatus, quoteView, releaseQuote, reviseQuote, updateDraft, type QuoteDoc } from "../services/quotes.js";
 import { currentMediaRates } from "../services/media-rates.js";
 import { bookingView, workOrderView, type BookingDoc } from "./deals.js";
@@ -47,12 +47,13 @@ export function adminTowerRoutes(cfg: Config) {
     const input = req.body as z.infer<typeof adminLeadCreateInput>;
     if (toDay(input.to) < toDay(input.from)) throw badRequest("End date must be on or after the start date");
     if (input.clientId && !(await Client.exists({ _id: input.clientId }))) throw notFound("Client not found");
+    const at = input.city ? await chosenCity(input.city, { stateCode: input.stateCode }) : null;
     // A person limited to some cities can only take inquiries for those cities.
-    if (req.user!.cityIds) assertNewRecordCities(req, uniqueIds([...(await cityIdsOfListings(input.inventoryIds)), input.city ? await resolveCityId(input.city) : null]));
+    if (req.user!.cityIds) assertNewRecordCities(req, uniqueIds([...(await cityIdsOfListings(input.inventoryIds)), at?.cityId]));
     const leadId = await nextId("LD");
     const lead = await Lead.create({
       _id: leadId, source: input.source, clientId: input.clientId ?? null, createdBy: req.user!.userId, inventoryIds: input.inventoryIds,
-      city: input.city ?? null, from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), budget: input.budget ?? null,
+      city: at?.city ?? null, stateCode: at?.stateCode ?? null, from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), budget: input.budget ?? null,
       requirement: input.requirement, status: "new", contact: input.contact,
     });
     await audit(req, { action: "lead.create", entity: "lead", entityId: leadId, after: { source: input.source, clientId: input.clientId ?? null } });
@@ -209,7 +210,7 @@ export function adminTowerRoutes(cfg: Config) {
     if (q.status !== "approved") throw new AppError(409, "INVALID_TRANSITION", `A booking can only be created from a client-approved quote (this one is ${effectiveStatus(q)})`);
     if (await Booking.exists({ quoteId })) throw new AppError(409, "CONFLICT", "A booking already exists for this quote");
     if (q.validUntil.getTime() < toDay(todayIST()))
-      throw new AppError(409, "CONFLICT", `This quote was valid until ${fromDay(q.validUntil.getTime())}. Extend its validity with an override (the client approves again) before booking`);
+      throw new AppError(409, "CONFLICT", `This quote was valid until ${dayText(q.validUntil)}. Extend its validity with an override (the client approves again) before booking`);
     const lead = await Lead.findById(q.leadId).lean();
     const booking = await withTransaction(async (session) => {
       const bookingId = await nextId("BK", session);
@@ -226,15 +227,7 @@ export function adminTowerRoutes(cfg: Config) {
       return b!.toObject() as unknown as BookingDoc;
     });
     await syncPayables(booking._id);
-    const bkRecipients = [];
-    if (booking.clientId) {
-      const clientUser = await User.findOne({ orgId: booking.clientId }).select("_id email mobile").lean();
-      if (clientUser) bkRecipients.push({ userId: clientUser._id, email: clientUser.email, mobile: clientUser.mobile });
-    }
-    const vendorIds = [...new Set(booking.items.map((i) => i.vendorId))];
-    const vendorUsers = await User.find({ orgId: { $in: vendorIds } }).select("_id email mobile").lean();
-    bkRecipients.push(...vendorUsers.map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile })));
-    await notify("booking.created", bkRecipients, {
+    await notify("booking.created", await recipientsForOrgs([booking.clientId, ...booking.items.map((i) => i.vendorId)]), {
       bookingId: booking._id,
       start: fromDay(booking.start.getTime()),
       end: fromDay(booking.end.getTime()),
@@ -294,6 +287,13 @@ export function adminTowerRoutes(cfg: Config) {
       await BookingHistory.create([{ bookingId: b._id, fromStatus: b.status, toStatus: b.status, changedBy: req.user!.userId, reason: `Rescheduled from ${fromDay(b.start.getTime())} to ${newFrom}: ${reason}` }], { session });
       await audit(req, { action: "booking.reschedule", entity: "booking", entityId: b._id, before: { start: fromDay(b.start.getTime()) }, after: { start: newFrom, days: shift / dayMs }, reason }, session);
       return after!;
+    });
+    await notify("booking.rescheduled", await recipientsForOrgs([b.clientId, ...b.items.map((i) => i.vendorId)]), {
+      bookingId: b._id,
+      start: fromDay(out.start.getTime()),
+      end: fromDay(out.end.getTime()),
+      oldStart: fromDay(b.start.getTime()),
+      oldEnd: fromDay(b.end.getTime()),
     });
     res.json({ data: bookingView(out, "admin") });
   });

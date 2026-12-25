@@ -10,8 +10,10 @@ export function CancellationFee({ p }: { p: CancellationPreview }) {
       </div>
       {p.basis === "days" && <div>{p.rule}</div>}
       <div>
-        Cancellation fee <b>{inr(p.fee)}</b> ({p.feePct}%) of {inr(p.total)}; refundable{" "}
-        <b>{inr(p.refundable)}</b>
+        Cancellation fee <b>{inr(p.fee)}</b> ({p.feePct}% of {inr(p.total)})
+      </div>
+      <div>
+        Paid <b>{inr(p.received)}</b> · Refund <b>{inr(p.refund)}</b>
       </div>
     </div>
   );

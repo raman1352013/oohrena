@@ -1,6 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { isSensitiveSetting, type SystemSettingItem } from "@oohrena/shared";
+import {
+  isSensitiveSetting,
+  settingChange,
+  settingName,
+  settingText,
+  type CompanyDetails,
+  type SystemSettingItem,
+} from "@oohrena/shared";
 import { Btn, Empty, KCard, Loading, Pill, Stats } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { fmtDate } from "@/lib/format";
@@ -14,7 +21,12 @@ import {
 } from "@/lib/settings-api";
 import { UserName } from "@/components/app/admin/UserName";
 import { CancellationStagesCard } from "@/components/app/admin/CancellationStagesCard";
+import { CompanyDetailsCard, CompanyRows } from "@/components/app/admin/CompanyDetailsCard";
 
+/** Settings with a card of their own above the list. */
+const OWN_CARD = ["company.details", "cancellation.stage_fee_pct"];
+
+/** The stored form, for the edit box. */
 function formatVal(v: unknown): string {
   if (v === null || v === undefined) return "—";
   if (typeof v === "object") return JSON.stringify(v);
@@ -38,7 +50,9 @@ function SettingsDrift() {
   const remove = useRemoveUnknownSetting();
   if (q.isPending) return <Loading rows={1} />;
   if (q.isError) return <Empty title="Couldn't compare settings" />;
-  const { unknown, differs } = q.data;
+  const { unknown } = q.data;
+  // The company and the stage fees are meant to differ from the empty default.
+  const differs = q.data.differs.filter((s) => !OWN_CARD.includes(s.key));
   if (!unknown.length && !differs.length) return null;
 
   async function drop(key: string) {
@@ -56,7 +70,7 @@ function SettingsDrift() {
     const r = await ask({
       title: `Use code default for ${key}`,
       action: "Propose",
-      body: formatVal(value),
+      body: settingText(key, value),
     });
     if (r)
       update.mutate(
@@ -78,7 +92,7 @@ function SettingsDrift() {
             <span className="flex flex-wrap items-center gap-2">
               <Pill tone="danger">Not used</Pill>
               <span className="font-mono text-[12px]">{s.key}</span>
-              <span className="text-mute font-mono text-[12px]">{formatVal(s.value)}</span>
+              <span className="text-mute text-[12px]">{settingText(s.key, s.value)}</span>
             </span>
           }
           v={
@@ -100,8 +114,10 @@ function SettingsDrift() {
           k={
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[12px]">{s.key}</span>
-              <span className="font-mono text-[12px]">{formatVal(s.value)}</span>
-              <span className="text-mute text-[12px]">code: {formatVal(s.codeDefault)}</span>
+              <span className="text-[12px]">{settingText(s.key, s.value)}</span>
+              <span className="text-mute text-[12px]">
+                code: {settingText(s.key, s.codeDefault)}
+              </span>
               {s.pendingValue !== null && <Pill tone="hold">Pending</Pill>}
             </span>
           }
@@ -141,11 +157,13 @@ export function SettingsPanel() {
   const items = settings ?? [];
   const pendingCount = items.filter((s) => s.status === "pending_approval").length;
   const stageFees = items.find((s) => s.key === "cancellation.stage_fee_pct");
+  const company = items.find((s) => s.key === "company.details");
 
   const filtered = items.filter(
     (s) =>
-      s.key.toLowerCase().includes(filter.toLowerCase()) ||
-      formatVal(s.value).toLowerCase().includes(filter.toLowerCase()),
+      !OWN_CARD.includes(s.key) &&
+      (s.key.toLowerCase().includes(filter.toLowerCase()) ||
+        settingText(s.key, s.value).toLowerCase().includes(filter.toLowerCase())),
   );
 
   function startEdit(item: SystemSettingItem) {
@@ -188,15 +206,18 @@ export function SettingsPanel() {
 
   async function handleApprove(item: SystemSettingItem) {
     const res = await ask({
-      title: `Approve change for ${item.key}?`,
+      title: `Approve ${settingName(item.key)}`,
       action: "Approve",
       label: "Approval note",
       body: (
         <div className="space-y-1 text-[12px] text-mute mb-2">
-          <div>
-            Proposed value:{" "}
-            <code className="text-ink font-semibold">{formatVal(item.pendingValue)}</code>
-          </div>
+          {item.key === "company.details" ? (
+            <CompanyRows d={item.pendingValue as CompanyDetails} />
+          ) : (
+            <div className="text-ink font-semibold">
+              {settingChange(item.key, item.value, item.pendingValue)}
+            </div>
+          )}
           <div>
             Requested by:{" "}
             <span className="font-semibold">
@@ -223,10 +244,15 @@ export function SettingsPanel() {
 
   async function handleReject(item: SystemSettingItem) {
     const res = await ask({
-      title: `Refuse the change to ${item.key}`,
+      title: `Refuse ${settingName(item.key)}`,
       action: "Refuse",
       danger: true,
-      body: `${formatVal(item.value)} stays. Asked for: ${formatVal(item.pendingValue)}`,
+      body:
+        item.key === "company.details" ? (
+          <CompanyRows d={item.pendingValue as CompanyDetails} />
+        ) : (
+          settingChange(item.key, item.value, item.pendingValue)
+        ),
     });
     if (!res) return;
     reject.mutate(
@@ -253,14 +279,28 @@ export function SettingsPanel() {
         ]}
       />
 
-      {stageFees && <CancellationStagesCard item={stageFees} />}
+      {company && (
+        <CompanyDetailsCard
+          item={company}
+          onApprove={() => void handleApprove(company)}
+          onRefuse={() => void handleReject(company)}
+        />
+      )}
+      {stageFees && (
+        <CancellationStagesCard
+          item={stageFees}
+          onApprove={() => void handleApprove(stageFees)}
+          onRefuse={() => void handleReject(stageFees)}
+        />
+      )}
 
       <KCard
         title="System Settings & Thresholds"
         right={
           <input
             type="search"
-            placeholder="Filter settings…"
+            aria-label="Filter settings"
+            placeholder="Filter"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="h-8 px-2.5 text-[12px] bg-card border border-line rounded-lg text-ink w-48"
@@ -290,16 +330,16 @@ export function SettingsPanel() {
                       <div className="text-[12px] text-mute flex flex-wrap items-center gap-x-4 gap-y-1">
                         <div className="min-w-0">
                           Value:{" "}
-                          <code className="text-ink font-semibold bg-muted px-1.5 py-0.5 rounded break-all">
-                            {formatVal(s.value)}
-                          </code>
+                          <span className="text-ink font-semibold bg-muted px-1.5 py-0.5 rounded break-words">
+                            {settingText(s.key, s.value)}
+                          </span>
                         </div>
                         {isPending && (
                           <div className="min-w-0">
                             Proposed:{" "}
-                            <code className="text-saffron-deep font-semibold bg-saffron/10 px-1.5 py-0.5 rounded break-all">
-                              {formatVal(s.pendingValue)}
-                            </code>
+                            <span className="text-saffron-deep font-semibold bg-saffron/10 px-1.5 py-0.5 rounded break-words">
+                              {settingText(s.key, s.pendingValue)}
+                            </span>
                           </div>
                         )}
                         <div>v{s.version}</div>
@@ -353,10 +393,14 @@ export function SettingsPanel() {
                       )}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="text-[12px] text-ink font-medium block mb-1">
+                          <label
+                            htmlFor="setting-value"
+                            className="text-[12px] text-ink font-medium block mb-1"
+                          >
                             New value
                           </label>
                           <input
+                            id="setting-value"
                             required
                             value={editValue}
                             onChange={(e) => setEditValue(e.target.value)}
@@ -364,12 +408,15 @@ export function SettingsPanel() {
                           />
                         </div>
                         <div>
-                          <label className="text-[12px] text-ink font-medium block mb-1">
-                            Reason for change
+                          <label
+                            htmlFor="setting-reason"
+                            className="text-[12px] text-ink font-medium block mb-1"
+                          >
+                            Reason
                           </label>
                           <input
+                            id="setting-reason"
                             required
-                            placeholder="Reason for updating threshold"
                             value={editReason}
                             onChange={(e) => setEditReason(e.target.value)}
                             className="w-full h-9 px-3 bg-card border border-line rounded-lg text-ink text-[12px]"

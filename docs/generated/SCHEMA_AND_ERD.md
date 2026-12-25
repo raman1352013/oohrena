@@ -1,6 +1,6 @@
 # Database schema and ER diagram
 
-Generated 2026-12-24 by `apps/api/scripts/gen-docs.ts` from the Mongoose models in `apps/api/src/models`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-25 by `apps/api/scripts/gen-docs.ts` from the Mongoose models in `apps/api/src/models`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
 One MongoDB database for every city (city is a field / link, never a separate database — acceptance 16). Records point at each other **by ID** (`vendorId`, `inventoryId`, …), never by embedding another module's document. IDs are server-generated (`nextId(PREFIX)`, see `docs/IDS_AND_STATUSES.md`) and never change.
 
@@ -798,6 +798,7 @@ Model `CreditNote` · apps/api/src/models/finance.ts · indexes: `invoiceId`, `b
 | `invoiceId` | String | yes |  | `invoices` |
 | `bookingId` | String | yes |  | `bookings` |
 | `clientId` | String |  |  | `clients` |
+| `supplier` | Mixed |  |  |  |
 | `originalAmount` | Number | yes |  |  |
 | `cancellationFee` | Number | yes |  |  |
 | `refundAmount` | Number | yes |  |  |
@@ -1061,6 +1062,7 @@ Model `Invoice` · apps/api/src/models/finance.ts · indexes: `bookingId (unique
 | `billTo.companyName` | String |  |  |  |
 | `billTo.gstin` | String |  |  |  |
 | `billTo.address` | Mixed |  |  |  |
+| `supplier` | Mixed |  |  |  |
 | `lines` | [Sub-document] |  |  |  |
 | `lines[].description` | String |  |  |  |
 | `lines[].inventoryId` | String |  |  | `inventory` |
@@ -1155,6 +1157,7 @@ Model `Lead` · apps/api/src/models/lead.ts · indexes: `clientId`, `partnerId`,
 | `createdBy` | String | yes |  |  |
 | `inventoryIds` | [Mixed] |  |  | `inventory` |
 | `city` | String |  |  |  |
+| `stateCode` | String |  |  |  |
 | `cityIds` | [Mixed] |  |  | `city_rollouts` |
 | `category` | String |  | hoarding, unipole, wall_wrap, erickshaw_auto, transit, railway_metro, led_screen, mobile_led_van, indoor_retail |  |
 | `from` | Date | yes |  |  |
@@ -1296,7 +1299,7 @@ Model `Notification` · apps/api/src/models/notification.ts · indexes: `notific
 | `userId` | String | yes |  | `users` |
 | `channel` | String | yes | email, sms, whatsapp |  |
 | `template` | String | yes |  |  |
-| `event` | String |  | lead.created, quote.released, quote.decision, booking.created, workorder.issued, hold.requested, proof.rejected, proof.verified, payment.verified, issue.raised, issue.resolved, vendor.kyc.decision, … |  |
+| `event` | String |  | lead.created, quote.released, quote.decision, booking.created, booking.rescheduled, booking.cancelled, workorder.issued, hold.requested, proof.rejected, proof.verified, payment.verified, issue.raised, … |  |
 | `recipient` | String |  |  |  |
 | `status` | String |  | queued, sent, failed |  |
 | `sentAt` | Date |  |  |  |
@@ -1321,7 +1324,7 @@ Model `NotificationTemplate` · apps/api/src/models/notification.ts · indexes: 
 |---|---|---|---|---|
 | `_id` | String | yes |  |  |
 | `templateId` | String | yes |  |  |
-| `event` | String | yes | lead.created, quote.released, quote.decision, booking.created, workorder.issued, hold.requested, proof.rejected, proof.verified, payment.verified, issue.raised, issue.resolved, vendor.kyc.decision, … |  |
+| `event` | String | yes | lead.created, quote.released, quote.decision, booking.created, booking.rescheduled, booking.cancelled, workorder.issued, hold.requested, proof.rejected, proof.verified, payment.verified, issue.raised, … |  |
 | `channel` | String | yes | email, sms, whatsapp |  |
 | `subject` | String | yes |  |  |
 | `body` | String | yes |  |  |
@@ -1974,7 +1977,7 @@ Model `SystemSetting` · apps/api/src/models/settings.ts · indexes: `key (uniqu
 |---|---|---|---|---|
 | `_id` | String | yes |  |  |
 | `key` | String | yes |  |  |
-| `value` | Mixed | yes |  |  |
+| `value` | Mixed |  |  |  |
 | `version` | Number |  |  |  |
 | `effectiveFrom` | Date |  |  |  |
 | `changedBy` | String | yes |  |  |

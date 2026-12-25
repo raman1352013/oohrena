@@ -22,6 +22,7 @@ import {
   problemsOf,
   type Errors,
 } from "@/components/app/fields";
+import { LocalityField } from "@/components/app/LocationFields";
 import { Notice } from "@/components/app/kit";
 import { ApiError } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
@@ -88,17 +89,19 @@ export function CategoryBoxes({
 
 function ContactFields({
   kind,
+  city,
   f,
   set,
   errors,
 }: {
   kind: SalesLeadKind;
+  city: string;
   f: Contact;
   set: (p: Partial<Contact>) => void;
   errors: Errors;
 }) {
   const text = (
-    k: "businessName" | "contactName" | "mobile" | "email" | "area" | "industry" | "campaign",
+    k: "businessName" | "contactName" | "mobile" | "email" | "industry" | "campaign",
     label: string,
     more: Pick<React.InputHTMLAttributes<HTMLInputElement>, "required" | "type" | "inputMode"> = {},
   ) => (
@@ -118,7 +121,14 @@ function ContactFields({
         {text("contactName", "Contact person", { required: true })}
         {text("mobile", "Mobile", { required: true, type: "tel", inputMode: "tel" })}
         {text("email", "Email", { type: "email" })}
-        {text("area", "Area")}
+        <LocalityField
+          id="lead-area"
+          label="Area"
+          city={city}
+          value={f.area}
+          error={errors["area"]}
+          onChange={(e) => set({ area: e.target.value })}
+        />
         {kind === "advertiser" && text("industry", "Industry")}
         <SelectField
           id="lead-source"
@@ -247,6 +257,7 @@ export function AddLeadDialog({
       </div>
       <ContactFields
         kind={kind}
+        city={cities.find((c) => c.cityId === cityId)?.city ?? ""}
         f={f}
         set={(x) => setF((o) => ({ ...o, ...x }))}
         errors={p?.fields ?? {}}
@@ -338,6 +349,7 @@ export function EditLeadDialog({ l, onClose }: { l: SalesLeadDetail; onClose: ()
     >
       <ContactFields
         kind={l.kind}
+        city={l.city}
         f={f}
         set={(x) => setF((o) => ({ ...o, ...x }))}
         errors={p?.fields ?? {}}

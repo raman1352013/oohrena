@@ -39,6 +39,11 @@ export function publicLocationRoutes() {
     res.json({ data: { states: INDIAN_STATES, entries } });
   });
 
+  /** Only what Admins added or switched off: the website has the India list built in and puts these on top. */
+  r.get("/locations/added", async (_req, res) => {
+    res.json({ data: await loadCustomRows() });
+  });
+
   return r;
 }
 
@@ -54,7 +59,7 @@ export function adminLocationRoutes() {
   r.post("/", requirePermission("settings.manage"), validateBody(locationMasterCreateInput), async (req, res) => {
     const { stateCode, zone, district, city, area } = req.body;
     const cleanDistrict = district.trim();
-    const cleanCity = city.trim();
+    const cleanCity = city.trim().replace(/\s+/g, " ");
     const cleanArea = (area ?? "").trim();
     const resolvedZone = (zone ?? "").trim() || zoneForDistrict(stateCode as StateCode, cleanDistrict);
 

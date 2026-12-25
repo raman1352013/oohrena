@@ -14,6 +14,9 @@ import {
   TICKET_STATUS_LABEL,
   TICKET_VIEW_LABEL,
   can,
+  dayMs,
+  fromDay,
+  toDay,
   todayIST,
   type TicketAction,
   type TicketCategory,
@@ -646,6 +649,7 @@ function AssignDialog({ t, onClose }: { t: TicketDetail; onClose: () => void }) 
       title={t.department ? "Reassign ticket" : "Assign ticket"}
       action="Assign"
       busy={assign.isPending}
+      disabled={!q.data?.departments.length}
       error={p?.message}
       onClose={onClose}
       onSubmit={() =>
@@ -823,9 +827,7 @@ function NewTicketDialog({
 /* ---------- SLA report ---------- */
 function SlaReport() {
   const today = todayIST();
-  const [from, setFrom] = useState(
-    new Date(Date.parse(`${today}T00:00:00+05:30`) - 29 * 86_400_000).toISOString().slice(0, 10),
-  );
+  const [from, setFrom] = useState(fromDay(toDay(today) - 29 * dayMs));
   const [to, setTo] = useState(today);
   const q = useTicketSla(from, to);
   const r = q.data;

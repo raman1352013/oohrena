@@ -6,6 +6,7 @@ import {
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
+import { chosenCity, resolveCityId } from "../lib/city-resolver.js";
 import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { cityNames, userNames } from "../lib/names.js";
@@ -117,6 +118,12 @@ export async function surveyVendors(s: CityScope, q: string): Promise<SurveyVend
   return rows.map((v) => ({ vendorId: v._id, legalName: v.legalName, city: v.cityId ? (cities.get(v.cityId) ?? null) : null }));
 }
 
+/** A new site's city comes from the location master, as on a listing. */
+async function siteFromMaster(site: InventoryCreateInput): Promise<InventoryCreateInput> {
+  const at = await chosenCity(site.city, { stateCode: site.stateCode, pin: site.pin }, "site.city");
+  return { ...site, city: at.city, ...(at.stateCode ? { stateCode: at.stateCode } : {}) };
+}
+
 export async function createSurvey(req: Request, input: SurveyCreateInput) {
   const u = req.user!;
   const fail = (field: string, m: string): never => {
@@ -133,9 +140,10 @@ export async function createSurvey(req: Request, input: SurveyCreateInput) {
   // The survey belongs to the surveyor's city when they have one; otherwise to the vendor's.
   const cityId = u.cityIds?.length === 1 ? u.cityIds[0]! : (v!.cityId ?? null);
   if (u.cityIds && (!cityId || !coversCities(u.cityIds, [cityId]))) fail("vendorId", "This vendor is outside your area");
+  const site = input.site ? await siteFromMaster(input.site) : null;
   const _id = await nextId("SRV");
   await SiteSurvey.create({
-    _id, vendorId: input.vendorId, inventoryId: input.inventoryId, site: input.site, cityId, status: "draft", surveyedBy: u.userId, surveyDay: todayIST(),
+    _id, vendorId: input.vendorId, inventoryId: input.inventoryId, site, cityId, status: "draft", surveyedBy: u.userId, surveyDay: todayIST(),
     metWith: input.metWith, notes: input.notes, history: [step(u.userId, input.inventoryId ? `Survey of ${input.inventoryId} started` : "Survey of a new site started")],
   });
   await audit(req, { action: "survey.create", entity: "site_survey", entityId: _id, after: { vendorId: input.vendorId, inventoryId: input.inventoryId, cityId } });
@@ -148,8 +156,9 @@ export async function updateSurvey(req: Request, s: SiteSurveyDoc, input: Survey
   const set: Record<string, unknown> = {};
   if (input.site) {
     const g = gpsOf(s);
+    const site = await siteFromMaster(input.site);
     // The pin of a new site is the one taken on the device at the site.
-    set.site = g ? { ...input.site, lat: g.lat, lng: g.lng } : input.site;
+    set.site = g ? { ...site, lat: g.lat, lng: g.lng } : site;
   }
   if (input.metWith !== undefined) set.metWith = input.metWith;
   if (input.notes !== undefined) set.notes = input.notes;
@@ -241,6 +250,7 @@ export async function decideSurvey(req: Request, s: SiteSurveyDoc, input: Survey
       await Inventory.create(
         [{
           _id: id, ...toDoc({ ...site, lat: gps.lat, lng: gps.lng }, s.vendorId, s.surveyedBy),
+          cityId: await resolveCityId(site.city, { stateCode: site.stateCode, pin: site.pin }),
           photos: s.photos.map((p) => ({ fileId: p.fileId, sha256: p.sha256, pHash: p.pHash ?? null, uploadedBy: s.surveyedBy, uploadedAt: p.at, capturedAt: p.capturedAt ?? null, kind: p.kind ?? null })),
         }],
         { session },

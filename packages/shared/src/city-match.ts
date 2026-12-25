@@ -22,7 +22,9 @@ export function statesForPin(pin: string | null | undefined): StateCode[] {
   if (two === 16) return ["CH", "PB", "HR"];
   if (two === 17) return ["HP"];
   if (two >= 18 && two <= 19) return ["JK", "LA"];
-  if (two >= 20 && two <= 28) return ["UP", "UK"];
+  if ([248, 249, 263].includes(three)) return ["UK"];
+  if ([244, 246, 247, 262].includes(three)) return ["UP", "UK"];
+  if (two >= 20 && two <= 28) return ["UP"];
   if (two >= 30 && two <= 34) return ["RJ"];
   if (two >= 36 && two <= 39) return ["GJ", "DH"];
   if (two >= 40 && two <= 44) return ["MH"];

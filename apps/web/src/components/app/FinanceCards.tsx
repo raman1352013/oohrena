@@ -1,7 +1,30 @@
+import { FileText } from "lucide-react";
+import { assetUrl } from "@/lib/api";
+import { useCan } from "@/lib/auth";
 import { fmtDay, inr } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useBookingPaymentStatus, useMyPayables, useMyPayments } from "@/lib/finance-api";
 import { KCard, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
+
+/** The tax invoice (TXI-) or credit note (CRN-) as a PDF. */
+export function MoneyPdf({ id, className }: { id: string; className?: string | undefined }) {
+  const kind = id.startsWith("CRN-") ? "credit-notes" : "invoices";
+  return (
+    <a
+      href={assetUrl(`/api/v1/finance/${kind}/${id}?format=pdf`)}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(
+        "inline-flex items-center gap-1 font-mono text-[12px] text-saffron-deep hover:underline",
+        className,
+      )}
+    >
+      <FileText size={13} aria-hidden />
+      {id}
+    </a>
+  );
+}
 
 /** Client: own invoices and payments (verified = received). */
 export function ClientPayments() {
@@ -13,9 +36,15 @@ export function ClientPayments() {
     {
       id: "invoiceId",
       header: "Invoice ID",
-      accessorKey: "invoiceId",
+      accessorFn: (i) => [i.invoiceId, i.creditNoteId].filter(Boolean).join(" "),
       sortable: true,
-      className: "font-mono text-[12px] whitespace-nowrap",
+      className: "whitespace-nowrap",
+      cell: (i) => (
+        <div className="grid justify-items-start gap-1">
+          <MoneyPdf id={i.invoiceId} />
+          {i.creditNoteId && <MoneyPdf id={i.creditNoteId} />}
+        </div>
+      ),
     },
     {
       id: "booking",
@@ -305,7 +334,7 @@ export function VendorPayables() {
 
 /** Admin: payment status only — no amounts, evidence or bank data. */
 export function AdminPaymentStatus({ bookingId }: { bookingId: string }) {
-  const s = useBookingPaymentStatus(bookingId);
+  const s = useBookingPaymentStatus(useCan("finance.status.read") ? bookingId : undefined);
   if (!s.data) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-[12px]">

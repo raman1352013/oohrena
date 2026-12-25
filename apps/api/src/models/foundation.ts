@@ -161,7 +161,8 @@ vendorSchema.index({ pan: 1 }, { name: "pan_unique_when_set", unique: true, part
 // Admin review queue: pending vendors that submitted onboarding, oldest first.
 vendorSchema.index({ kycStatus: 1, "onboarding.submittedAt": 1 });
 vendorSchema.pre("save", async function () {
-  if (!this.cityId || this.isModified("city")) {
+  // The link follows the city's name; one given together with the city (its state is known) stands.
+  if (!this.cityId || (this.isModified("city") && !this.isModified("cityId"))) {
     const office = (this.business as { officeAddress?: { stateCode?: string; pin?: string } } | null)?.officeAddress;
     this.cityId = await resolveCityId(this.city, { stateCode: office?.stateCode });
   }

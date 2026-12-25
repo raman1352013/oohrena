@@ -5,9 +5,13 @@
 // The database asks for a login, and the API gets the same limited user as on Atlas (db-role.ts). Files and the backup go to
 // a pretend Cloudflare R2 that refuses what the real one doesn't implement (fake-r2.mjs).
 //
-// Usage (repo root): npm run rehearse [-- --no-campaign] [-- --stay]
-//   --no-campaign  only the first-day set-up and the mail check
-//   --stay         leave the API and database running afterwards (Ctrl+C stops them) and print how to sign in
+// Usage (repo root):
+//   npm run rehearse                      checks everything and stops
+//   npm run rehearse -- --no-campaign     only the first-day set-up and the mail check
+//   npm run practice                      (--by-hand) makes only the first Admin and leaves it running with the website: the
+//                                         first day of production, to click through (docs/GO_LIVE_RUNBOOK.md, "Ghar par practice")
+//   npm run rehearse -- --stay            checks everything, then leaves it running with the website: records for every role
+// The website is built as on Vercel and opens on http://localhost:8090; the emails are written to a file. Ctrl+C stops it.
 // REHEARSAL_MONGODB_URI = a replica set you started yourself; the default is an in-memory one. Exit code 1 on any failure.
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -18,14 +22,17 @@ import path from "node:path";
 import { MongoClient } from "mongodb";
 import { startFakeR2 } from "./fake-r2.mjs";
 
+const BY_HAND = process.argv.includes("--by-hand");
 const CAMPAIGN = !process.argv.includes("--no-campaign");
-const STAY = process.argv.includes("--stay");
+const STAY = BY_HAND || process.argv.includes("--stay");
 const API_PORT = Number(process.env.REHEARSAL_PORT ?? 4100);
 const SMTP_PORT = API_PORT + 1;
-const WEB = process.env.REHEARSAL_WEB ?? "https://oohrena.example";
+const WEB_PORT = 8090;
+const WEB = STAY ? `http://localhost:${WEB_PORT}` : "https://oohrena.example";
 const PASSWORD = `Rehearse!${crypto.randomBytes(8).toString("hex")}A1`;
 let DB = `oohrena_rehearsal_${Date.now().toString(36)}`;
 const out = fs.mkdtempSync(path.join(os.tmpdir(), "oohrena-rehearsal-"));
+const mailFile = path.join(out, "emails.txt");
 const at = (name) => `${name}@test.oohrena.local`; // the addresses e2e-campaign.mjs signs in with
 
 /* ---------- a small mail server that keeps what it receives ---------- */
@@ -49,6 +56,7 @@ const smtp = net.createServer((s) => {
       buf = buf.slice(end + (inData ? 5 : 2));
       if (inData) {
         mailbox.push({ ...msg, raw: chunk });
+        if (STAY) fs.appendFileSync(mailFile, `${textOf(mailbox.at(-1))}\n\n${"-".repeat(60)}\n`);
         msg = { to: [], raw: "" };
         inData = false;
         say("250 queued");
@@ -72,8 +80,16 @@ const smtp = net.createServer((s) => {
     }
   });
 });
-/** The message as text; quoted-printable is undone so that links are whole. */
-const textOf = (m) => m.raw.replace(/=\r\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+/** The message as text; quoted-printable is undone so that links are whole and "₹" and "—" read as written. */
+const bytesToText = (s) => s.replace(/(?:=[0-9A-F]{2})+/g, (b) => Buffer.from(b.replaceAll("=", ""), "hex").toString("utf8"));
+const textOf = (m) => {
+  const cut = m.raw.indexOf("\r\n\r\n");
+  const head = m.raw.slice(0, cut)
+    .replace(/\?=\r\n\s+=\?UTF-8\?Q\?/gi, "")
+    .replace(/=\?UTF-8\?Q\?(.*?)\?=/gi, (_, t) => bytesToText(t.replaceAll("_", " ")))
+    .replace(/=\?UTF-8\?B\?(.*?)\?=/gi, (_, t) => Buffer.from(t, "base64").toString("utf8"));
+  return head + bytesToText(m.raw.slice(cut).replace(/=\r\n/g, ""));
+};
 const linksOf = (m) => [...textOf(m).matchAll(/https?:\/\/[^\s<>"]+/g)].map((x) => x[0]);
 const lastLinkTo = (email) => {
   const m = mailbox.findLast((x) => x.to.includes(email) && textOf(x).includes("/reset-password?token="));
@@ -117,6 +133,14 @@ function withLogin(address, user) {
 
 /* ---------- start ---------- */
 if (!fs.existsSync("apps/api/dist/server.js")) throw new Error("Build the API first (npm run rehearse does it), and run this from the repo root");
+// The website, before anything else runs: building it keeps this process busy for a few minutes.
+const webLog = STAY ? fs.openSync(path.join(out, "web.log"), "w") : null;
+if (STAY) {
+  console.log("Building the website, a few minutes …");
+  const built = spawnSync("npm run build -w @oohrena/web", { shell: true, stdio: ["ignore", webLog, webLog], env: { ...process.env, NITRO_PRESET: "node-server", API_PROXY_ORIGIN: `http://127.0.0.1:${API_PORT}` } });
+  if (built.status !== 0) throw new Error(`The website didn't build: ${path.join(out, "web.log")}`);
+}
+let site = null;
 let memory = null;
 let uri = process.env.REHEARSAL_MONGODB_URI;
 if (!uri) {
@@ -155,6 +179,7 @@ let stopped = null;
 api.on("exit", (code) => (stopped = code ?? "signal"));
 
 async function finish() {
+  site?.kill();
   if (stopped === null) {
     const gone = new Promise((r) => api.once("exit", r));
     api.kill();
@@ -170,21 +195,8 @@ async function finish() {
   }
 }
 
-try {
-  const t0 = Date.now();
-  for (;;) {
-    if (stopped !== null) throw new Error(`the API stopped at start-up:\n${fs.readFileSync(apiLog, "utf8").slice(-1500)}`);
-    if ((await fetch(`${BASE}/system/health`).catch(() => null))?.ok) break;
-    if (Date.now() - t0 > 120_000) throw new Error("the API didn't answer within 2 minutes");
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  check("The API starts in production mode on an empty database", true, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
-
-  console.log("\n== First Admin (the built create-staff script, as in Render → Shell)");
-  const made = spawnSync(process.execPath, ["apps/api/dist/scripts/create-staff.js", "--role", "admin", "--email", at("admin"), "--name", "First Admin", "--mobile", "+919000000001"], { env: { ...env, STAFF_PASSWORD: PASSWORD }, encoding: "utf8" });
-  check("create-staff makes the first Admin", made.status === 0, (made.stdout + made.stderr).trim().split("\n").at(-1));
-  const admin = await signIn(at("admin"));
-
+/** Everything after the first Admin: staff, sign-ups, the city, the campaign, files and backup, a dead mail server. */
+async function restOfTheDay(admin) {
   console.log("\n== Screens of an empty system");
   await call("Marketplace", null, "GET", "/inventory/search");
   await call("City list", null, "GET", "/inventory/cities");
@@ -239,6 +251,16 @@ try {
   check("  every check passes", review.data?.ready === true, (review.data?.checks ?? []).filter((c) => !c.ok).map((c) => `${c.label}: ${c.detail}`).join(", "));
   await call("City → Pilot", admin, "PATCH", `/admin/cities/${city?.cityId}/status`, { status: "pilot", reason: "Launch" });
 
+  console.log("\n== Company details for the invoices (Admin → System)");
+  // Made up, with a right check digit; the city, state and GSTIN belong together.
+  const company = {
+    legalName: "Rehearsal Outdoor Pvt Ltd", gstin: "23ABCDE1234F1Z8", address: { line1: "1 City Centre", city: "Gwalior", stateCode: "MP", pin: "474011" },
+    bank: { accountName: "Rehearsal Outdoor Pvt Ltd", accountNo: "123456789012", ifsc: "ABCD0123456", bankName: "Rehearsal Bank" },
+  };
+  await call("One Admin enters them", admin, "PUT", "/admin/settings/company.details", { value: company, reason: "GST certificate" });
+  await call("  and can't approve them alone", admin, "POST", "/admin/settings/company.details/approve", {}, [400]);
+  await call("  a second Admin approves", await signIn(at("admin2")), "POST", "/admin/settings/company.details/approve", {});
+
   console.log("\n== Forgot password");
   await call("A client asks for a new password", null, "POST", "/auth/forgot-password", { email: at("client") });
   check("  the email arrives", !!lastLinkTo(at("client"))?.startsWith(WEB));
@@ -253,6 +275,10 @@ try {
     const lines = text.split("\n");
     for (const l of lines.filter((x) => /^FAIL|section stopped/.test(x))) console.log(`      ${l}`);
     check("Listing → quote → booking → proof report", code === 0, lines.find((l) => l.startsWith("Flow steps")) ?? text.slice(-300));
+  }
+  if (CAMPAIGN) {
+    const bill = (await call("The invoice", await signIn(at("finance")), "GET", "/finance/invoices")).data?.[0];
+    check("  carries the company's GSTIN and bank account", bill?.supplier?.gstin === company.gstin && bill?.supplier?.bank?.accountNo === company.bank.accountNo, bill && `${bill.supplier?.gstin}, place of supply ${bill.placeOfSupply}`);
   }
   const wrong = mailbox.flatMap(linksOf).filter((l) => !l.startsWith(WEB));
   check("Every link in every email opens our website", wrong.length === 0, wrong[0] ?? `${mailbox.length} emails`);
@@ -285,13 +311,31 @@ try {
   ];
   check("Nobody waits longer than 3 s", slow.every((r) => r.ms < 3_000), slow.map((r) => `${r.ms} ms`).join(", "));
   silent = false;
+}
+
+try {
+  const t0 = Date.now();
+  for (;;) {
+    if (stopped !== null) throw new Error(`the API stopped at start-up:\n${fs.readFileSync(apiLog, "utf8").slice(-1500)}`);
+    if ((await fetch(`${BASE}/system/health`).catch(() => null))?.ok) break;
+    if (Date.now() - t0 > 120_000) throw new Error("the API didn't answer within 2 minutes");
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  check("The API starts in production mode on an empty database", true, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+
+  console.log("\n== First Admin (the built create-staff script, as in Render → Shell)");
+  const made = spawnSync(process.execPath, ["apps/api/dist/scripts/create-staff.js", "--role", "admin", "--email", at("admin"), "--name", "First Admin", "--mobile", "+919000000001"], { env: { ...env, STAFF_PASSWORD: PASSWORD }, encoding: "utf8" });
+  check("create-staff makes the first Admin", made.status === 0, (made.stdout + made.stderr).trim().split("\n").at(-1));
+  const admin = await signIn(at("admin"));
+  if (!BY_HAND) await restOfTheDay(admin);
+  if (STAY) site = spawn(process.execPath, ["apps/web/.output/server/index.mjs"], { env: { ...process.env, PORT: String(WEB_PORT), HOST: "127.0.0.1" }, stdio: ["ignore", webLog, webLog] });
 } catch (e) {
   check("The rehearsal runs to the end", false, e instanceof Error ? e.message : String(e));
 }
 
 console.log(`\n${passed} passed · ${failed} failed · API log: ${apiLog}`);
 if (STAY && stopped === null) {
-  console.log(`\nStill running: ${BASE} — sign in as ${at("admin")} (or finance, verifier, ops, client, vendor …) with ${PASSWORD}\nCtrl+C stops it and deletes the database.`);
+  console.log(`\nOpen ${WEB} and sign in as ${at("admin")}${BY_HAND ? "" : " (or finance, verifier, ops, client, vendor …)"} with ${PASSWORD}\nEmails: ${mailFile}\nCtrl+C stops everything and deletes this practice data.`);
   await new Promise((r) => process.once("SIGINT", r));
 }
 await finish();

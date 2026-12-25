@@ -52,7 +52,7 @@ export function LeadQuickSearch({ dark = false }: { dark?: boolean | undefined }
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search Lead ID (e.g. LD-2026-000001)"
+        placeholder="Lead ID"
         aria-label="Open a Lead ID"
         className={cn(
           "bg-transparent outline-none flex-1 text-[13px]",
@@ -175,7 +175,7 @@ export function AppHeader() {
   return (
     <header className="app-top-header no-print bg-navy text-navy-foreground h-14 px-4 md:px-6 flex items-center gap-3 md:gap-6 sticky top-0 z-40">
       <PublicMenu signedIn={!!user} />
-      <Link to="/" className="flex items-center gap-2 shrink-0">
+      <Link to="/" aria-label="OOHRENA" className="flex items-center gap-2 shrink-0">
         <PinLogo size={26} />
         <span className="font-bold tracking-wide hidden sm:inline">OOHRENA</span>
       </Link>

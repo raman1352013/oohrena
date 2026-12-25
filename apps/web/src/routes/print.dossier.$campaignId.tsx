@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Download } from "lucide-react";
-import { dayRange, inr } from "@/lib/format";
+import { dayRange, fmtDate, inr } from "@/lib/format";
 import { assetUrl } from "@/lib/api";
 import { useCampaignReport } from "@/lib/reports-api";
 import { Btn, Empty, Loading, PinLogo, Pill } from "@/components/app/kit";
@@ -120,9 +120,7 @@ function Dossier() {
                     <span>{p.type.toUpperCase()} PROOF</span>
                     <span className="font-mono text-[11px] text-mute">{p.inventoryId}</span>
                   </div>
-                  <div className="text-mute text-[12px]">
-                    Uploaded: {p.uploadedAt.slice(0, 16).replace("T", " ")}
-                  </div>
+                  <div className="text-mute text-[12px]">Uploaded: {fmtDate(p.uploadedAt)}</div>
                   <div className="text-[12px] font-mono bg-muted px-2 py-0.5 rounded">
                     {p.gpsLabel}
                   </div>

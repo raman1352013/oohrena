@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { LEAD_STATUSES, partnerLeadInput } from "@oohrena/shared";
+import { LEAD_STATUSES, partnerLeadInput, type StateCode } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { inr } from "@/lib/format";
 import { Btn, KCard, Notice, Pill, Stats } from "@/components/app/kit";
@@ -56,6 +56,7 @@ function Partner() {
     clientMobile: "",
     clientEmail: "",
     city: "",
+    stateCode: "",
     budget: "",
     requirement: "",
   });
@@ -71,6 +72,7 @@ function Partner() {
       clientName: form.clientName,
       clientMobile: form.clientMobile,
       city: form.city,
+      ...(form.stateCode ? { stateCode: form.stateCode as StateCode } : {}),
       ...(form.clientEmail ? { clientEmail: form.clientEmail } : {}),
       ...(form.budget ? { budget: Number(form.budget) } : {}),
       requirement: form.requirement,
@@ -80,7 +82,6 @@ function Partner() {
     if (!p.success) {
       const fe = p.error.flatten().fieldErrors as Record<string, string[] | undefined>;
       setFieldErr(Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v?.[0] ?? ""])));
-      if (fe["city"]?.length) setErrorMsg(`City: ${fe["city"][0]}`);
       return;
     }
     setFieldErr({});
@@ -92,6 +93,7 @@ function Partner() {
         clientMobile: "",
         clientEmail: "",
         city: "",
+        stateCode: "",
         budget: "",
         requirement: "",
       });
@@ -204,8 +206,10 @@ function Partner() {
                 <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-4">
                   <CascadingCityPicker
                     city={form.city}
-                    onCityChange={(city) => setForm((p) => ({ ...p, city }))}
+                    state={form.stateCode}
+                    onChange={(at) => setForm((p) => ({ ...p, ...at }))}
                     required
+                    cityError={fieldErr["city"]}
                     idPrefix="ref"
                   />
                 </div>
@@ -220,7 +224,10 @@ function Partner() {
                 />
                 <div className="md:col-span-3 space-y-1.5">
                   <Label htmlFor="ref-req" className="text-[13px] text-ink">
-                    Requirement
+                    Requirement{" "}
+                    <span aria-hidden className="text-destructive">
+                      *
+                    </span>
                   </Label>
                   <Textarea
                     id="ref-req"

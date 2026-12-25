@@ -6,6 +6,7 @@ import {
   daysUntil,
   permitCovers,
   permitStateOf,
+  dayText,
   todayIST,
   type PermitInput,
   type PermitView,
@@ -102,7 +103,7 @@ export async function assertPermitCovers(inventoryId: string, to: string, sessio
   const p = await AssetPermit.findById(inventoryId).session(session ?? null).lean<PermitDoc>();
   const lite = p ? { required: p.required, validTo: p.validTo ?? null } : null;
   if (!permitCovers(lite, to)) {
-    throw new AppError(409, "PERMIT_EXPIRED", `The permit for ${inventoryId} ends on ${p!.validTo ?? "an unknown date"}; it can't be booked up to ${to}`, { inventoryId, validTo: p!.validTo ?? null });
+    throw new AppError(409, "PERMIT_EXPIRED", `The permit for ${inventoryId} ends on ${p!.validTo ? dayText(p!.validTo) : "an unknown date"}; it can't be booked up to ${dayText(to)}`, { inventoryId, validTo: p!.validTo ?? null });
   }
 }
 

@@ -1,4 +1,10 @@
-import type { PhotoKind, ReverifyItem, ReverifyOverview, SiteGpsView } from "@oohrena/shared";
+import type {
+  PhotoKind,
+  ReverifyItem,
+  ReverifyOverview,
+  SiteGpsView,
+  StateCode,
+} from "@oohrena/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   VendorProfileInput,
@@ -34,12 +40,15 @@ export type MaskedBank = {
   verified: boolean;
   updatedAt: string;
 } | null;
+/** Where the vendor is, from the location master; null while Admin hasn't linked the city. */
+export type VendorPlace = { stateCode: StateCode; district: string; city: string } | null;
 export type VendorMe = {
   vendorId: string;
   legalName: string;
   pan: string;
   gstin: string | null;
   city: string;
+  place: VendorPlace;
   categories?: VendorCategory[] | undefined;
   kycStatus: KycStatus;
   kycReason: string | null;
@@ -174,6 +183,7 @@ type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
 
 const K = {
   vendorMe: ["vendor", "me"] as const,
+  onboarding: ["vendor", "onboarding"] as const,
   myInventory: ["vendor", "inventory"] as const,
   history: (id: string) => ["inventory", id, "history"] as const,
   adminVendors: ["admin", "vendors"] as const,
@@ -194,7 +204,10 @@ export function useUploadKycDoc() {
       form.append("file", file);
       return api<KycDoc>("/vendors/me/documents", { form });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: K.vendorMe }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: K.vendorMe });
+      void qc.invalidateQueries({ queryKey: K.onboarding });
+    },
   });
 }
 
@@ -208,7 +221,10 @@ export function useSaveBank() {
       ifsc: string;
       bankName?: string | undefined;
     }) => api<MaskedBank>("/vendors/me/bank", { method: "PUT", body: b }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: K.vendorMe }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: K.vendorMe });
+      void qc.invalidateQueries({ queryKey: K.onboarding });
+    },
   });
 }
 

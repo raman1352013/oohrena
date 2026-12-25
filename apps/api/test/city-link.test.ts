@@ -53,10 +53,11 @@ describe("City Master linking", () => {
     expect((await Campaign.findOne({ bookingId: b.bookingId }).lean() as unknown as { cityIds: string[] }).cityIds).toEqual([city._id]);
   });
 
-  it("an unknown city can be drafted but not approved until it is linked", async () => {
-    const c = await request(app).post("/api/v1/vendors/me/inventory").set(bearer(vendor.token)).send(listingBody({ city: "Konch Khurd", pin: "285205" }));
+  it("a listing with a city typed before 24 Dec can't be approved until it is linked", async () => {
+    const c = await request(app).post("/api/v1/vendors/me/inventory").set(bearer(vendor.token)).send(listingBody({ city: "Konch", pin: "285205" }));
     expect(c.status).toBe(201);
     const id = c.body.data.inventoryId as string;
+    await Inventory.updateOne({ _id: id }, { $set: { city: "Konch Khurd", cityId: null } });
     expect((await Inventory.findById(id).lean())!.cityId).toBeNull();
     await request(app).post(`/api/v1/vendors/me/inventory/${id}/photos`).set(bearer(vendor.token)).attach("photos", png(Math.random()), { filename: "s.png", contentType: "image/png" });
     await declareSite(app, vendor.token, id);

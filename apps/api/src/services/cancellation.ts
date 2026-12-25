@@ -5,6 +5,7 @@ import {
   cancellationQuote,
   cancellationStageOf,
   fromDay,
+  refundDue,
   todayIST,
   type CancellationPreview,
   type CancellationStage,
@@ -46,10 +47,14 @@ export async function cancellationPreview(b: BookingLike, session?: ClientSessio
   const reached = await stagesReached(b, session);
   const fees = await getSetting("cancellation.stage_fee_pct");
   const q = cancellationQuote(b.total, fromDay(b.start.getTime()), today, cancellationStageOf(reached), fees);
+  const receipts = await Payment.find({ bookingId: b._id, direction: "client_receipt", status: "verified" }).select("amount").session(session ?? null).lean();
+  const received = receipts.reduce((n, p) => n + p.amount, 0);
   return {
     ...q,
     bookingId: b._id,
     total: b.total,
+    received,
+    refund: Math.round(refundDue(q, received)),
     stages: CANCELLATION_STAGES.map((stage) => ({ stage, label: CANCELLATION_STAGE_LABEL[stage], pct: fees[stage] ?? null, reached: reached[stage] })),
   };
 }

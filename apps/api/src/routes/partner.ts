@@ -3,6 +3,7 @@ import { z } from "zod";
 import { fromDay, partnerLeadInput, todayIST, type PartnerLeadInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
+import { chosenCity } from "../lib/city-resolver.js";
 import { badRequest, forbidden } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { requirePermission } from "../middleware/auth.js";
@@ -37,6 +38,7 @@ export function partnerRoutes(cfg: Config) {
     const fromDate = input.startDate ? new Date(input.startDate) : new Date(todayIST());
     const toDate = input.endDate ? new Date(input.endDate) : new Date(Date.now() + 30 * 86400_000);
 
+    const at = await chosenCity(input.city, { stateCode: input.stateCode });
     const leadId = await nextId("LD");
     const lead = await Lead.create({
       _id: leadId,
@@ -44,7 +46,8 @@ export function partnerRoutes(cfg: Config) {
       partnerId,
       createdBy: req.user!.userId,
       requirement: input.requirement,
-      city: input.city,
+      city: at.city,
+      stateCode: at.stateCode,
       budget: input.budget ?? null,
       from: fromDate,
       to: toDate,
@@ -60,7 +63,7 @@ export function partnerRoutes(cfg: Config) {
       action: "partner.lead_created",
       entity: "lead",
       entityId: leadId,
-      after: { leadId, partnerId, clientName: input.clientName, city: input.city },
+      after: { leadId, partnerId, clientName: input.clientName, city: at.city },
     });
 
     await notify(

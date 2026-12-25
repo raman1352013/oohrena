@@ -382,9 +382,10 @@ function TemporaryPasswordDialog({
             Shown only once. {user.email} must choose a new password at the next sign-in.
           </Notice>
           <p className="text-[13px] text-mute">
-            Issued {issuedAt.toLocaleTimeString("en-IN", { timeStyle: "short" })}. Another reset
-            replaces this password, so share only the latest one. Spaces before or after it are
-            ignored at sign-in.
+            Issued{" "}
+            {issuedAt.toLocaleTimeString("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" })}
+            . Another reset replaces this password, so share only the latest one. Spaces before or
+            after it are ignored at sign-in.
           </p>
           <div className="flex items-center gap-2">
             <input

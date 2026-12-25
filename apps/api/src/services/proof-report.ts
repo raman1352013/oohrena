@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Request } from "express";
 import {
-  fromDay, gpsLabel, isStaffRole,
+  dayIST, fromDay, gpsLabel, isStaffRole, timeIST,
   type ProofReportAcceptanceInput, type ProofReportSite, type ProofReportSnapshot, type ProofReportView,
 } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
@@ -161,7 +161,7 @@ function renderReport(s: ProofReportSnapshot, acceptance: { decision: string; by
   const blocks: PdfBlock[] = [
     ...(incomplete ? [{ kind: "heading" as const, text: "INCOMPLETE — not the final report" }, { kind: "text" as const, text: s.blockers.join("\n") || "Admin final verification is pending." }] : []),
     { kind: "heading", text: "Cover" },
-    { kind: "kv", rows: [["Report", `${s.reportId} · version ${s.version}`], ["Campaign", s.campaignId], ["Booking", s.bookingId], ["Client", s.client ?? "—"], ["Period", `${s.start} → ${s.end}`], ["Generated", s.generatedAt.slice(0, 16).replace("T", " ") + " UTC"]] },
+    { kind: "kv", rows: [["Report", `${s.reportId} · version ${s.version}`], ["Campaign", s.campaignId], ["Booking", s.bookingId], ["Client", s.client ?? "—"], ["Period", `${s.start} → ${s.end}`], ["Generated", timeIST(s.generatedAt)]] },
     { kind: "heading", text: "Campaign summary" },
     { kind: "kv", rows: [["Sites", s.sites.length], ["Budget", pdfMoney(s.budget)]] },
     { kind: "heading", text: "Site-wise proof index" },
@@ -171,9 +171,9 @@ function renderReport(s: ProofReportSnapshot, acceptance: { decision: string; by
       {
         kind: "kv",
         rows: [
-          ["Creative", x.creative ? `v${x.creative.version} approved ${x.creative.approvedAt?.slice(0, 10) ?? ""}` : "—"],
-          ["Printing QC / dispatch", x.printing.length ? x.printing.map((p) => `${p.qc}${p.acceptedQty != null ? ` (${p.acceptedQty} accepted, ${p.rejectedQty ?? 0} rejected)` : ""}${p.dispatchedAt ? `, dispatched ${p.dispatchedAt.slice(0, 10)}${p.dispatchedQty != null ? ` (${p.dispatchedQty})` : ""}` : ""}${p.deliveredAt ? `, delivered ${p.deliveredAt.slice(0, 10)} to ${p.receivedBy}${p.damage ? ` — damage: ${p.damage}` : ""}` : ""}`).join("; ") : "—"],
-          ["Layer 1 installation", x.layer1.submissionId ? `${x.layer1.submissionId} · ${x.layer1.installer ?? ""} · ${x.layer1.uploadedAt?.slice(0, 16).replace("T", " ") ?? ""}` : x.layer1.status],
+          ["Creative", x.creative ? `v${x.creative.version} approved ${x.creative.approvedAt ? dayIST(x.creative.approvedAt) : ""}` : "—"],
+          ["Printing QC / dispatch", x.printing.length ? x.printing.map((p) => `${p.qc}${p.acceptedQty != null ? ` (${p.acceptedQty} accepted, ${p.rejectedQty ?? 0} rejected)` : ""}${p.dispatchedAt ? `, dispatched ${dayIST(p.dispatchedAt)}${p.dispatchedQty != null ? ` (${p.dispatchedQty})` : ""}` : ""}${p.deliveredAt ? `, delivered ${dayIST(p.deliveredAt)} to ${p.receivedBy}${p.damage ? ` — damage: ${p.damage}` : ""}` : ""}`).join("; ") : "—"],
+          ["Layer 1 installation", x.layer1.submissionId ? `${x.layer1.submissionId} · ${x.layer1.installer ?? ""} · ${x.layer1.uploadedAt ? timeIST(x.layer1.uploadedAt) : ""}` : x.layer1.status],
           ["Photos (before / after)", `${x.layer1.beforePhotos} / ${x.layer1.afterPhotos}`],
           ["Location", x.layer1.gps ?? "—"],
           ["Layer 2 All Clear", x.layer2.allClearId ? `${x.layer2.allClearId} · ${x.layer2.status}${x.layer2.late ? " (late)" : ""} · ${x.layer2.declarant ?? ""}` : x.layer2.status],
@@ -186,12 +186,12 @@ function renderReport(s: ProofReportSnapshot, acceptance: { decision: string; by
       ? { kind: "table", head: ["Exception", "Type", "Status", "Note", "Corrective"], rows: s.exceptions.map((e) => [e.issueId, e.category, e.status, e.text.slice(0, 40), e.correctiveWorkOrderIds.join(", ") || "—"]) }
       : { kind: "text", text: "None reported." },
     { kind: "heading", text: "Admin verification" },
-    { kind: "kv", rows: [["Status", s.adminVerification.status.replace(/_/g, " ")], ["Date", s.adminVerification.at?.slice(0, 10) ?? "—"]] },
+    { kind: "kv", rows: [["Status", s.adminVerification.status.replace(/_/g, " ")], ["Date", s.adminVerification.at ? dayIST(s.adminVerification.at) : "—"]] },
     { kind: "heading", text: "Finance summary" },
     { kind: "kv", rows: [["Invoice", s.finance.invoiceId ?? "—"], ["Invoiced", pdfMoney(s.finance.invoiced)], ["Received (verified)", pdfMoney(s.finance.received)]] },
     { kind: "heading", text: "Client acceptance" },
     acceptance
-      ? { kind: "kv", rows: [["Decision", acceptance.decision.replace(/_/g, " ")], ["By", acceptance.by], ["Date", acceptance.at.toISOString().slice(0, 10)], ["Remarks", acceptance.remarks ?? "—"]] }
+      ? { kind: "kv", rows: [["Decision", acceptance.decision.replace(/_/g, " ")], ["By", acceptance.by], ["Date", dayIST(acceptance.at)], ["Remarks", acceptance.remarks ?? "—"]] }
       : { kind: "text", text: "Pending." },
     { kind: "text", text: `Record checksum (SHA-256): ${sha256}` },
   ];

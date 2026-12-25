@@ -23,7 +23,7 @@ import {
   type VerifyItem,
   type VerifyMethod,
 } from "@oohrena/shared";
-import { addressLine, fmtDate, fmtDay, inr, latlng, selectCls } from "@/lib/format";
+import { addressLine, count, fmtDate, fmtDay, inr, latlng, selectCls } from "@/lib/format";
 import { useSession } from "@/lib/auth";
 import {
   useAdminAskReverify,
@@ -132,7 +132,7 @@ function reverifyDue(i: ReverifyItem) {
   if (i.daysLeft === null) return "No date";
   if (i.daysLeft < 0) return `Was due ${fmtDay(i.dueOn)}`;
   if (i.daysLeft === 0) return "Due today";
-  return `Due ${fmtDay(i.dueOn)} · ${i.daysLeft} days`;
+  return `Due ${fmtDay(i.dueOn)} · ${count(i.daysLeft, "day")}`;
 }
 
 function ReverifyQueue({ onOpen }: { onOpen: (id: string) => void }) {
@@ -148,7 +148,7 @@ function ReverifyQueue({ onOpen }: { onOpen: (id: string) => void }) {
     });
     if (!r) return;
     cycle.mutate(r.reason, {
-      onSuccess: (d) => toast.success(`${d.started} listings due ${fmtDay(d.dueOn)}`),
+      onSuccess: (d) => toast.success(`${count(d.started, "listing")} due ${fmtDay(d.dueOn)}`),
       onError: (x) => toast.error(x.message),
     });
   }

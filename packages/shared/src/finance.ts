@@ -23,6 +23,9 @@ export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 export const PAYABLE_STATUSES = ["pending", "due", "partially_paid", "paid", "cancelled"] as const;
 export type PayableStatus = (typeof PAYABLE_STATUSES)[number];
 
+/** An amount in a message: 32214 → "₹32,214". */
+export const rupees = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
 /** Vendor payable for one booking: vendor cost, plus GST only if the vendor is GST-registered. */
 export function payableFor(vendorCost: number, vendorHasGstin: boolean) {
   const gst = vendorHasGstin ? Math.round((vendorCost * GST_PCT) / 100) : 0;
@@ -32,8 +35,8 @@ export function payableFor(vendorCost: number, vendorHasGstin: boolean) {
 export type Reconciliation = {
   bookingId: string; status: string; currency: "INR";
   client: { billed: number; billedGst: number; received: number; refunded: number; balanceDue: number; advanceDue: number; advanceReceived: boolean };
-  /** payoutBlockers: why Finance can't pay this vendor yet (unverified bank, client hasn't paid enough); empty = can pay. */
-  vendors: { vendorId: string; payable: number; payableGst: number; paid: number; balance: number; status: PayableStatus; payoutBlockers: string[] }[];
+  /** payoutBlockers: why Finance can't pay this vendor yet (unverified bank, client hasn't paid enough); empty = `payoutNow` can be paid. */
+  vendors: { vendorId: string; payable: number; payableGst: number; paid: number; balance: number; status: PayableStatus; payoutBlockers: string[]; payoutNow: number }[];
   platform: { commission: number; serviceFee: number; outputGst: number; inputGst: number; netGst: number; grossMargin: number };
   cancellation: { feePct: number; fee: number; refundable: number; rule: string } | null;
   checks: { name: string; ok: boolean; detail: string }[];

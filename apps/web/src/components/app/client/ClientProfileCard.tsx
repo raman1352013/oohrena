@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clientProfileUpdate } from "@oohrena/shared";
+import { clientProfileUpdate, stateName } from "@oohrena/shared";
 import { toast } from "sonner";
 import { Btn, KCard, Loading, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
@@ -92,12 +92,7 @@ export function ClientProfileCard() {
         if (k && !next[k]) next[k] = i.message;
       }
       setErrs(next);
-      const unplaced = next.city ?? next.state;
-      setError(
-        Object.keys(next).length && !unplaced
-          ? undefined
-          : (unplaced ?? p.error.issues[0]?.message),
-      );
+      setError(Object.keys(next).length ? undefined : p.error.issues[0]?.message);
       return;
     }
     setErrs({});
@@ -139,7 +134,6 @@ export function ClientProfileCard() {
             <Field
               id="cp-gstin"
               label="GSTIN"
-              className="font-mono"
               value={form.gstin}
               error={errs.gstin}
               onChange={set("gstin")}
@@ -165,10 +159,20 @@ export function ClientProfileCard() {
             <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <CascadingCityPicker
                 city={form.city}
-                stateValue={form.state}
-                onCityChange={(city) => setForm((p) => (p ? { ...p, city } : p))}
-                onStateChange={(stName) => setForm((p) => (p ? { ...p, state: stName } : p))}
+                state={form.state}
+                onChange={(at) =>
+                  setForm((p) =>
+                    p
+                      ? {
+                          ...p,
+                          city: at.city,
+                          state: at.stateCode ? stateName(at.stateCode) : "",
+                        }
+                      : p,
+                  )
+                }
                 required={!!form.line1}
+                cityError={errs.city ?? errs.state}
                 idPrefix="cp"
               />
             </div>

@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { CAMPAIGN_STAGE_LABEL, CLOSURE_CHECK_LABEL, type CampaignCloseInput, type CampaignClosureView, type ClosureCheck } from "@oohrena/shared";
+import { CAMPAIGN_STAGE_LABEL, CLOSURE_CHECK_LABEL, rupees, type CampaignCloseInput, type CampaignClosureView, type ClosureCheck } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -65,7 +65,7 @@ export async function campaignClosure(campaignId: string, now = new Date()): Pro
     row("exceptions_resolved", openIssues.length === 0, openIssues.length ? `${openIssues.length} open${openMandatory ? ` (${openMandatory} mandatory)` : ""}` : "None open"),
     row(
       "finance_reconciled", financeOk,
-      financeOk ? "Balanced" : [failedChecks.join("; "), unverified ? `${unverified} payment(s) awaiting verification` : "", rec.client.balanceDue > 1 ? `client owes ₹${Math.round(rec.client.balanceDue)}` : "", vendorDue > 1 ? `₹${Math.round(vendorDue)} still payable to vendors` : ""].filter(Boolean).join("; "),
+      financeOk ? "Balanced" : [failedChecks.join("; "), unverified ? `${unverified} payment(s) awaiting verification` : "", rec.client.balanceDue > 1 ? `client owes ${rupees(Math.round(rec.client.balanceDue))}` : "", vendorDue > 1 ? `${rupees(Math.round(vendorDue))} still payable to vendors` : ""].filter(Boolean).join("; "),
     ),
     row("report_issued", latest?.completeness === "COMPLETE", latest ? `${latest._id} v${latest.version} ${latest.completeness}` : "No report"),
     row("client_acceptance", accepted || (elapsed && !revision && latest?.completeness === "COMPLETE"), accepted ? "Accepted" : revision ? "Client asked for a revision" : elapsed ? `${windowDays}-day window elapsed` : `Waiting (${windowDays}-day window)`),

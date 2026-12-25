@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { ROLE_LABELS, can, type ApprovalCall, type ApprovalItem, type ApprovalQueue, type ApprovalType, type Permission, type Role } from "@oohrena/shared";
+import { ROLE_LABELS, can, settingChange, settingName, type ApprovalCall, type ApprovalItem, type ApprovalQueue, type ApprovalType, type Permission, type Role } from "@oohrena/shared";
 import { AllClear } from "../models/all-clear.js";
 import { Booking } from "../models/booking.js";
 import { CityRollout } from "../models/city-rollout.js";
@@ -159,7 +159,7 @@ const SOURCES: ApprovalSource[] = [
     permission: "settings.approve",
     load: async (s) =>
       s.own || s.asked ? [] : (await SystemSetting.find({ pendingChangedBy: { $ne: null } }).limit(LIMIT).lean()).filter((d) => d.pendingValue !== null && d.pendingValue !== undefined).map((d) => ({
-        type: "setting", typeLabel: "Setting change", id: d.key, title: d.key, detail: `${JSON.stringify(d.value)} → ${JSON.stringify(d.pendingValue)} — ${d.pendingReason ?? ""}`, cityIds: [], requestedBy: d.pendingChangedBy ?? null, notBy: [d.pendingChangedBy], requestedAt: when(d.pendingRequestedAt), permission: "settings.approve" as const, tab: "system",
+        type: "setting", typeLabel: "Setting change", id: d.key, title: settingName(d.key), detail: `${settingChange(d.key, d.value, d.pendingValue)} — ${d.pendingReason ?? ""}`, cityIds: [], requestedBy: d.pendingChangedBy ?? null, notBy: [d.pendingChangedBy], requestedAt: when(d.pendingRequestedAt), permission: "settings.approve" as const, tab: "system",
         approve: { method: "POST" as const, path: `/admin/settings/${encodeURIComponent(d.key)}/approve`, body: {} }, reject: { method: "POST" as const, path: `/admin/settings/${encodeURIComponent(d.key)}/reject`, body: {} },
       })),
   },

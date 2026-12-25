@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import {
   MAX_TICKET_FILES, TICKET_ACTIONS, TICKET_ACTION_RULES, TICKET_ASSIGNABLE, TICKET_FILE_MIME, TICKET_OPEN, TICKET_SOURCE_LABEL, TICKET_CATEGORY_LABEL, TICKET_STATUS_LABEL,
-  can, isTicketPastSla, managersAbove, ticketDue, todayIST,
+  can, dayMs, fromDay, isTicketPastSla, managersAbove, ticketDue, toDay, todayIST, whenText,
   type SessionUser, type TicketAction, type TicketActionInput, type TicketAssignInput, type TicketAssignees, type TicketCategory, type TicketCreateInput, type TicketDetail,
   type TicketHistoryType, type TicketItem, type TicketPriority, type TicketSlaReport, type TicketSlaRow, type TicketSource, type TicketStatus,
 } from "@oohrena/shared";
@@ -280,7 +280,6 @@ export async function createTicket(req: Request, input: TicketCreateInput) {
 }
 
 /* ---------- Notifications ---------- */
-const fmtWhen = (d: Date) => d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 /** The company side: the person who raised it, plus the vendor's owner / the client login. */
 async function raiserRecipients(t: SupportTicketDoc): Promise<Recipient[]> {
   const ids = new Set<string>();
@@ -297,7 +296,7 @@ async function handlerRecipients(t: SupportTicketDoc): Promise<Recipient[]> {
 }
 async function tell(event: "support.assigned" | "support.escalated" | "support.reply" | "support.resolved" | "support.reopened", to: Recipient[], t: SupportTicketDoc, note = "") {
   if (!to.length) return;
-  await notify(event, to, { ticketId: t._id, subject: t.subject, note: note || "—", at: fmtWhen(new Date()) });
+  await notify(event, to, { ticketId: t._id, subject: t.subject, note, at: whenText(new Date()) });
 }
 
 /* ---------- Working on a ticket ---------- */
@@ -485,7 +484,7 @@ const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((s, x) => s + x
 export async function slaReport(scope: Record<string, unknown>, from?: string, to?: string): Promise<TicketSlaReport> {
   const today = todayIST();
   const end = to ?? today;
-  const start = from ?? new Date(Date.parse(`${end}T00:00:00+05:30`) - 29 * 86_400_000).toISOString().slice(0, 10);
+  const start = from ?? fromDay(toDay(end) - 29 * dayMs);
   if (start > end) throw badRequest("The start date is after the end date", { fieldErrors: { from: ["The start date is after the end date"] } });
   const range = { $gte: new Date(`${start}T00:00:00+05:30`), $lt: new Date(Date.parse(`${end}T00:00:00+05:30`) + 86_400_000) };
   const [rows, sla] = await Promise.all([SupportTicket.find(allOf(scope, { createdAt: range })).limit(10_000).lean<SupportTicketDoc[]>(), slaHours()]);

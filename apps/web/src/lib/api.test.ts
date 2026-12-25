@@ -74,5 +74,11 @@ describe("withFieldProblems(): name the fields the server refused", () => {
       "Please check the highlighted fields — GSTIN: Enter a valid GSTIN; Mobile: Enter a 10-digit mobile",
     );
     expect(withFieldProblems("Not found", undefined)).toBe("Not found");
+    // A problem inside an object names its own field, once.
+    expect(
+      withFieldProblems("Check", {
+        fieldErrors: { site: ["Enter the site name"], "site.title": ["Enter the site name"] },
+      }),
+    ).toBe("Check — Site title: Enter the site name");
   });
 });

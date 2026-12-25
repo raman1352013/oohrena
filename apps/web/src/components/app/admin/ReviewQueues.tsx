@@ -12,7 +12,7 @@ import {
 } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import { inr } from "@/lib/format";
+import { count, fmtDate, inr } from "@/lib/format";
 import {
   useAdminInventory,
   useAdminVendor,
@@ -33,7 +33,6 @@ import { gpsDetail } from "@/lib/site-gps-api";
 import { useGpsFieldCheck } from "@/lib/site-gps-api";
 import { useAdminAskReverify } from "@/lib/verifier-api";
 import { KycPill, ListingPill } from "@/components/app/status";
-import { fmtDate } from "@/lib/format";
 import {
   Dialog,
   DialogContent,
@@ -279,7 +278,7 @@ export function VendorKycQueue() {
         { label: "Rejected", value: "rejected" },
         { label: "Suspended", value: "suspended" },
       ],
-      cell: (v) => <KycPill status={v.kycStatus} />,
+      cell: (v) => <KycPill status={v.kycStatus} missing={v.missingDocuments.length} />,
     },
     {
       id: "actions",
@@ -420,10 +419,11 @@ export function VendorKycQueue() {
                     {v.vendorId} · {tidyName(v.city ?? "")}
                   </div>
                 </div>
-                <KycPill status={v.kycStatus} />
+                <KycPill status={v.kycStatus} missing={v.missingDocuments.length} />
               </div>
               <div className="text-[12px] text-mute">
-                {v.contactName ?? "—"} · {v.documentCount} docs · {v.listingCount} sites
+                {v.contactName ?? "—"} · {count(v.documentCount, "document")} ·{" "}
+                {count(v.listingCount, "site")}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Btn variant="secondary" size="sm" onClick={() => setDetailId(v.vendorId)}>

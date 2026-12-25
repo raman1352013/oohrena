@@ -415,14 +415,14 @@ export async function inquiryFromLead(req: Request, l: SalesLeadDoc, input: Inqu
   mustBeOpen(l);
   if (toDay(input.from) < toDay(todayIST())) throw badRequest("Start date can't be in the past", { fieldErrors: { from: ["Start date can't be in the past"] } });
   if (input.inventoryIds.length && (await Inventory.countDocuments({ _id: { $in: input.inventoryIds }, status: "approved" })) !== new Set(input.inventoryIds).size) throw badRequest("Choose sites from the marketplace", { fieldErrors: { inventoryIds: ["Choose sites from the marketplace"] } });
-  const city = await CityRollout.findById(l.cityId).select("city").lean();
+  const city = await CityRollout.findById(l.cityId).select("city stateCode").lean();
   const by = req.user!.userId;
   const at = new Date();
   const client = await User.findOne({ role: "client", $or: [{ mobile: l.mobile }, ...(l.email ? [{ email: l.email }] : [])] }).select("orgId").lean();
   const leadId = await withTransaction(async (session) => {
     const id = await nextId("LD", session);
     await Lead.create([{
-      _id: id, source: "sales", clientId: client?.orgId ?? null, createdBy: by, inventoryIds: [...new Set(input.inventoryIds)], city: city!.city, from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), budget: input.budget,
+      _id: id, source: "sales", clientId: client?.orgId ?? null, createdBy: by, inventoryIds: [...new Set(input.inventoryIds)], city: city!.city, stateCode: city!.stateCode, from: new Date(toDay(input.from)), to: new Date(toDay(input.to)), budget: input.budget,
       requirement: input.requirement, status: "new", contact: { name: l.contactName, email: l.email ?? undefined, mobile: l.mobile, company: l.businessName },
     }], { session });
     const done = await SalesLead.findOneAndUpdate(

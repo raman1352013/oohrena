@@ -562,7 +562,7 @@ export function OwnershipDocs({ docs }: { docs: AssetOwnershipItem["documents"] 
               rel="noreferrer"
               className="underline"
             >
-              {`Document ${i + 1} · ${fmtDay(d.uploadedAt.slice(0, 10))}`}
+              {`Document ${i + 1} · ${fmtDay(d.uploadedAt)}`}
             </a>
           ))}
         </span>
@@ -583,7 +583,10 @@ export function OwnershipAdmin() {
     if (!r) return;
     verify.mutate(
       { inventoryId, result: "rejected", note: r.reason },
-      { onError: (e) => toast.error(e.message) },
+      {
+        onSuccess: () => toast.success("Ownership rejected"),
+        onError: (e) => toast.error(e.message),
+      },
     );
   }
 
@@ -649,7 +652,10 @@ export function OwnershipAdmin() {
                   onClick={() =>
                     verify.mutate(
                       { inventoryId: o.inventoryId, result: "verified" },
-                      { onError: (e) => toast.error(e.message) },
+                      {
+                        onSuccess: () => toast.success("Ownership verified"),
+                        onError: (e) => toast.error(e.message),
+                      },
                     )
                   }
                 >

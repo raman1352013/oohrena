@@ -3,12 +3,14 @@ import {
   coinIdemKey,
   REFERRAL_COIN_SETTING,
   referralKindFor,
+  todayIST,
   type CoinBucket,
   type CoinReason,
   type OnboardingReward,
   type WalletBalance,
 } from "@oohrena/shared";
 import { nextId } from "../lib/ids.js";
+import { istDay } from "../lib/names.js";
 import { badRequest } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
 import { User, Vendor } from "../models/foundation.js";
@@ -117,12 +119,9 @@ export async function onUserRegistered(
 
   // Daily cap
   const dailyCap = (await getSetting("referral.daily_cap")) ?? 20;
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
-
   const countToday = await Referral.countDocuments({
     referrerUserId: referrer._id,
-    createdAt: { $gte: startOfDay },
+    createdAt: istDay(todayIST()),
   }).session(session ?? null);
 
   if (countToday >= dailyCap) return null;

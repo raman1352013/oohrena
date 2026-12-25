@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { z } from "zod";
-import { can, BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, fromDay, quoteDecisionInput, todayIST, type BookingStatus } from "@oohrena/shared";
+import { can, BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, fromDay, quoteDecisionInput, rupees, todayIST, type BookingStatus } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -17,11 +17,13 @@ import { releaseBookingBlocks } from "../services/availability.js";
 import { clientDecision, quoteView, renderQuotePdf, serviceLineView, type QuoteDoc } from "../services/quotes.js";
 import { syncPayables } from "../services/finance.js";
 import { cancellationPreview } from "../services/cancellation.js";
+import { staffRecipients } from "../services/city-scope.js";
+import { notify, recipientsForOrgs } from "../services/notifications.js";
 
 type Item = QuoteDoc["items"][number];
 export type BookingDoc = {
   _id: string; quoteId: string; leadId: string; clientId?: string | null; status: string; items: Item[]; services?: QuoteDoc["services"]; start: Date; end: Date;
-  subtotal: number; serviceFee: number; gst: number; total: number; blockIds: string[]; cancellation?: Record<string, unknown> | null; createdAt: Date; updatedAt: Date;
+  subtotal: number; serviceFee: number; gst: number; total: number; blockIds: string[]; cityIds?: string[]; cancellation?: Record<string, unknown> | null; createdAt: Date; updatedAt: Date;
 };
 type WorkOrderDoc = { _id: string; bookingId: string; vendorId: string; items: Item[]; instructions: string; creativeNote?: string | null; creatives?: { fileId: string; name: string; mime: string; size: number; uploadedAt: Date }[]; status: string; issuedAt: Date; acknowledgedAt?: Date | null; assignedUserId?: string | null };
 
@@ -30,6 +32,16 @@ const itemView = (i: Item, audience: "admin" | "client" | "vendor" | "field") =>
   ...(audience !== "vendor" && audience !== "field" ? { rate: i.rate, billableUnits: i.billableUnits, media: i.media, production: i.production, installation: i.installation, lineTotal: i.lineTotal } : {}),
   ...(audience === "admin" ? { vendorId: i.vendorId, vendorCost: i.vendorCost } : {}),
 });
+
+/** Tells everyone a cancelled booking concerns. A vendor reads neither the client's reason nor the money. */
+async function tellCancelled(b: BookingDoc, reason: string, money: { fee: number; received: number; refund: number }) {
+  const sums = `Cancellation fee: ${rupees(money.fee)}. Paid so far: ${rupees(money.received)}. Refund: ${rupees(money.refund)}.`;
+  const dates = { bookingId: b._id, start: fromDay(b.start.getTime()), end: fromDay(b.end.getTime()) };
+  const staff = await staffRecipients(money.refund > 0 ? ["admin", "ops", "finance"] : ["admin", "ops"], b.cityIds ?? []);
+  await notify("booking.cancelled", await recipientsForOrgs([b.clientId]), { ...dates, note: sums });
+  await notify("booking.cancelled", await recipientsForOrgs(b.items.map((i) => i.vendorId)), { ...dates, note: "Its dates are free again and its open work orders are cancelled." });
+  await notify("booking.cancelled", staff, { ...dates, note: `Reason: ${reason}. ${sums}` });
+}
 
 export function bookingView(b: BookingDoc, audience: "admin" | "client") {
   return {
@@ -138,7 +150,7 @@ export function dealRoutes() {
     if (!b || !(role === "admin" || (role === "client" && b.clientId === req.user!.orgId))) throw notFound("Booking not found");
     if (!BOOKING_TRANSITIONS[b.status as BookingStatus].includes("cancelled")) throw new AppError(409, "INVALID_TRANSITION", `A ${b.status} booking can't be cancelled`);
     const today = todayIST();
-    const out = await withTransaction(async (session) => {
+    const { out, money } = await withTransaction(async (session) => {
       const p = await cancellationPreview(b, session, today);
       const c = { daysBefore: p.daysBefore, feePct: p.feePct, fee: p.fee, refundable: p.refundable, rule: p.rule, stage: p.stage, basis: p.basis };
       const cancellation = { at: new Date(), by: req.user!.userId, reason, ...c };
@@ -158,6 +170,7 @@ export function dealRoutes() {
               invoiceId: inv._id,
               bookingId: b._id,
               clientId: b.clientId ?? null,
+              supplier: inv.supplier ?? null,
               originalAmount: inv.total,
               cancellationFee: c.fee,
               refundAmount: c.refundable,
@@ -175,9 +188,10 @@ export function dealRoutes() {
       }
 
       await audit(req, { action: "booking.cancel", entity: "booking", entityId: b._id, before: { status: b.status }, after: { status: "cancelled", ...c }, reason }, session);
-      return after;
+      return { out: after, money: { fee: p.fee, received: p.received, refund: p.refund } };
     });
     await syncPayables(b._id);
+    await tellCancelled(b, reason, money);
     res.json({ data: bookingView(out, role === "admin" ? "admin" : "client") });
   });
 

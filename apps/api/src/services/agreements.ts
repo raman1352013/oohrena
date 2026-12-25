@@ -2,7 +2,9 @@ import type { Request } from "express";
 import {
   agreementOn,
   agreementState,
+  dayIST,
   mediaRateOn,
+  dayText,
   todayIST,
   type AgreementAcceptInput,
   type AgreementIssueInput,
@@ -183,7 +185,7 @@ export async function endAgreement(req: Request, id: string, reason: string) {
 export async function agreementPdf(a: AgreementItem) {
   const plain = (s: string) => s.replace(/\u20B9/g, "Rs. ");
   return renderPdf(`Agreement ${a.agreementId}`, `${a.templateName}, version ${a.templateVersion}`, [
-    { kind: "kv", rows: [["Vendor", `${a.vendorName} (${a.vendorId})`], ["From", a.effectiveFrom], ["Until", a.expiresOn], ["Accepted by", a.acceptedName ? `${a.acceptedName}, ${a.acceptedAt!.slice(0, 10)}` : "Not accepted yet"], ...(a.endedAt ? [["Ended", `${a.endedAt.slice(0, 10)}: ${a.endReason ?? ""}`] as [string, string]] : [])] },
+    { kind: "kv", rows: [["Vendor", `${a.vendorName} (${a.vendorId})`], ["From", a.effectiveFrom], ["Until", a.expiresOn], ["Accepted by", a.acceptedName ? `${a.acceptedName}, ${dayIST(a.acceptedAt!)}` : "Not accepted yet"], ...(a.endedAt ? [["Ended", `${dayIST(a.endedAt)}: ${a.endReason ?? ""}`] as [string, string]] : [])] },
     ...plain(a.body ?? "").split(/\n{2,}/).map((text) => ({ kind: "text" as const, text })),
     ...(a.rates?.length
       ? [
@@ -212,7 +214,7 @@ export async function activationView(vendorId: string, staff: boolean): Promise<
   const kyc = v.kycStatus === "approved";
   const checks: VendorActivationView["checks"] = [
     { key: "kyc", ok: kyc, detail: kyc ? "Approved" : `KYC is ${v.kycStatus}` },
-    { key: "agreement", ok: !!current, detail: current ? `${current.agreementId} until ${current.expiresOn}` : "No agreement in force" },
+    { key: "agreement", ok: !!current, detail: current ? `${current.agreementId} until ${dayText(current.expiresOn)}` : "No agreement in force" },
     { key: "site", ok: sites > 0, detail: sites ? `${sites} verified` : "No verified site" },
   ];
   const ready = checks.every((c) => c.ok);

@@ -7,6 +7,7 @@ import {
   daysInclusive,
   type ExternalBookingItem,
   type ExternalBookingStage,
+  todayIST,
 } from "@oohrena/shared";
 import { ApiError } from "@/lib/api";
 import { useMyInventory } from "@/lib/inventory-api";
@@ -17,10 +18,11 @@ import {
   useExternalBookings,
   useUpdateExternalBooking,
 } from "@/lib/external-bookings-api";
-import { dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
+import { count, dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
 import { Btn, Empty, KCard, Loading, Notice, Pill, Stats, btnClass } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { ask } from "@/components/app/ask";
+import { problemsOf, type Errors } from "@/components/app/fields";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 
@@ -31,7 +33,7 @@ const STAGE_TONE: Record<ExternalBookingStage, "navy" | "verified" | "neutral" |
   cancelled: "danger",
 };
 
-const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const iso = (t: number) => todayIST(t);
 
 /** Conflict errors name the taken days so the vendor can pick others. */
 const errText = (e: Error) => {
@@ -42,7 +44,7 @@ const errText = (e: Error) => {
   return days?.length
     ? `${e.message}: ${days
         .slice(0, 5)
-        .map((d) => d.date)
+        .map((d) => fmtDay(d.date))
         .join(", ")}${days.length > 5 ? "…" : ""}`
     : e.message;
 };
@@ -160,7 +162,8 @@ export function ExternalBookingsPanel({ canWrite }: { canWrite: boolean }) {
                 <div className="text-[13px] tabular-nums">
                   <div>{dayRange(b.from, b.to)}</div>
                   <div className="text-[12px] text-mute">
-                    {daysInclusive(b.from, b.to)} days{b.qty > 1 ? ` · ${b.qty} units` : ""}
+                    {count(daysInclusive(b.from, b.to), "day")}
+                    {b.qty > 1 ? ` · ${b.qty} units` : ""}
                   </div>
                 </div>
                 <div className="text-[13px] font-semibold tabular-nums w-24 text-right">
@@ -208,6 +211,7 @@ function BookingDialog({
   const create = useCreateExternalBooking();
   const update = useUpdateExternalBooking();
   const [err, setErr] = useState<string>();
+  const [errs, setErrs] = useState<Errors>({});
   const [f, setF] = useState({
     inventoryId: booking?.inventoryId ?? "",
     clientName: booking?.clientName ?? "",
@@ -226,7 +230,8 @@ function BookingDialog({
 
   const save = () => {
     setErr(undefined);
-    if (!booking && !f.inventoryId) return setErr("Choose a site");
+    setErrs({});
+    if (!booking && !f.inventoryId) return setErrs({ inventoryId: "Choose a site" });
     const common = {
       clientName: f.clientName.trim(),
       campaignName: f.campaignName.trim() || undefined,
@@ -241,7 +246,11 @@ function BookingDialog({
         toast.success(booking ? "Booking updated" : "Booking added — dates blocked on OOHRENA");
         onClose();
       },
-      onError: (e: Error) => setErr(errText(e)),
+      onError: (e: Error) => {
+        const { fields } = problemsOf(e);
+        setErrs(fields);
+        if (!Object.keys(fields).length) setErr(errText(e));
+      },
     };
     if (booking)
       update.mutate({ id: booking.externalBookingId, ...common, reason: f.reason.trim() }, done);
@@ -271,7 +280,12 @@ function BookingDialog({
             </div>
           )}
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="xb-site">Site</Label>
+            <Label htmlFor="xb-site">
+              Site{" "}
+              <span aria-hidden className="text-destructive">
+                *
+              </span>
+            </Label>
             <select
               id="xb-site"
               className={selectCls}
@@ -286,21 +300,50 @@ function BookingDialog({
                 </option>
               ))}
             </select>
+            {errs["inventoryId"] && (
+              <p className="text-[12px] text-destructive">{errs["inventoryId"]}</p>
+            )}
           </div>
-          <Field id="xb-client" label="Client" value={f.clientName} onChange={set("clientName")} />
+          <Field
+            id="xb-client"
+            label="Client"
+            required
+            value={f.clientName}
+            error={errs["clientName"]}
+            onChange={set("clientName")}
+          />
           <Field
             id="xb-campaign"
             label="Campaign"
             value={f.campaignName}
+            error={errs["campaignName"]}
             onChange={set("campaignName")}
           />
-          <Field id="xb-from" label="From" type="date" value={f.from} onChange={set("from")} />
-          <Field id="xb-to" label="To" type="date" min={f.from} value={f.to} onChange={set("to")} />
+          <Field
+            id="xb-from"
+            label="From"
+            type="date"
+            required
+            value={f.from}
+            error={errs["from"]}
+            onChange={set("from")}
+          />
+          <Field
+            id="xb-to"
+            label="To"
+            type="date"
+            required
+            min={f.from}
+            value={f.to}
+            error={errs["to"]}
+            onChange={set("to")}
+          />
           <Field
             id="xb-amount"
             label="Amount (₹, private)"
             inputMode="numeric"
             value={f.amount}
+            error={errs["amount"]}
             onChange={set("amount")}
           />
           <Field
@@ -308,6 +351,7 @@ function BookingDialog({
             label="Units (blank = whole site)"
             inputMode="numeric"
             value={f.qty}
+            error={errs["qty"]}
             onChange={set("qty")}
           />
           <Field
@@ -315,6 +359,7 @@ function BookingDialog({
             className="sm:col-span-2"
             label="Notes"
             value={f.notes}
+            error={errs["notes"]}
             onChange={set("notes")}
           />
           {booking && (
@@ -322,7 +367,9 @@ function BookingDialog({
               id="xb-reason"
               className="sm:col-span-2"
               label="Reason for change"
+              required
               value={f.reason}
+              error={errs["reason"]}
               onChange={set("reason")}
             />
           )}

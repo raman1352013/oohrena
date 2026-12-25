@@ -43,7 +43,9 @@ describe("site surveys", () => {
   it("a field executive starts a survey of a new site for a vendor in their city", async () => {
     expect((await post("/surveys", field.token, { vendorId: vendor.vendorId })).status).toBe(400);
     expect((await post("/surveys", field.token, { vendorId: "VND-999999", site: site() })).status).toBe(400);
-    expect((await post("/surveys", field.token, { vendorId: vendor.vendorId, site: site({ rate: 0 }) })).status).toBe(400);
+    const wrong = await post("/surveys", field.token, { vendorId: vendor.vendorId, site: site({ rate: 0, title: "" }) });
+    expect(wrong.status).toBe(400);
+    expect(Object.keys(wrong.body.error.details.fieldErrors).sort()).toEqual(["site", "site.rate", "site.title"]);
     // Another city's field executive can't survey this vendor (the vendor doesn't exist for them).
     expect((await post("/surveys", farField.token, { vendorId: vendor.vendorId, site: site() })).status).toBe(404);
     expect((await post("/surveys", vendor.token, { vendorId: vendor.vendorId, site: site() })).status).toBe(403);

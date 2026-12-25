@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   AlertCircle,
@@ -21,6 +21,7 @@ import {
 import {
   MAX_DOC_BYTES,
   PAYMENT_MODES,
+  refundDue,
   todayIST,
   type PaymentDirection,
   type PaymentStatus,
@@ -51,6 +52,7 @@ import {
 } from "@/components/ui/dialog";
 import { Btn, Empty, KCard, Loading, Pill, Row, Stats, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
+import { MoneyPdf } from "@/components/app/FinanceCards";
 import { WorkspaceShell, type NavItem } from "@/components/app/WorkspaceShell";
 import { ask } from "@/components/app/ask";
 import { Field, FormError } from "@/components/app/AuthShell";
@@ -174,7 +176,7 @@ function FinancePage() {
             item("queue", "To verify", ShieldCheck, o?.toVerify),
             item("bookings", "Bookings", CalendarCheck, o?.uninvoicedBookings),
             item("payables", "Vendor payables", HandCoins, o?.payablesDue),
-            item("banks", "Bank accounts", Landmark),
+            item("banks", "Bank accounts", Landmark, o?.banksToVerify),
             item("refunds", "Refunds", RotateCcw, o?.refundsPending),
           ],
         },
@@ -575,7 +577,8 @@ function Bookings() {
         <div>
           <div>{inr(b.total)}</div>
           <div className="text-[11px] font-normal text-mute">
-            Rec: {inr(b.client.received)} · Due: {inr(b.client.balanceDue)}
+            Rec: {inr(b.client.received)} · {b.client.balanceDue < 0 ? "Refund" : "Due"}:{" "}
+            {inr(Math.abs(b.client.balanceDue))}
           </div>
         </div>
       ),
@@ -593,9 +596,13 @@ function Bookings() {
       ],
       cell: (b) =>
         b.invoiceId ? (
-          <Pill tone={b.invoiceStatus === "paid" ? "verified" : "hold"}>
-            {b.invoiceId} · {b.invoiceStatus?.replace("_", " ")}
-          </Pill>
+          <div className="grid justify-items-start gap-1 whitespace-nowrap">
+            <MoneyPdf id={b.invoiceId} />
+            {b.creditNoteId && <MoneyPdf id={b.creditNoteId} />}
+            <Pill tone={b.invoiceStatus === "paid" ? "verified" : "hold"}>
+              {b.invoiceStatus?.replace("_", " ")}
+            </Pill>
+          </div>
         ) : (
           <Pill tone="danger">No invoice</Pill>
         ),
@@ -605,9 +612,9 @@ function Bookings() {
       header: "Vendor Payables",
       accessorFn: (b) => b.vendors.map((v) => `${v.vendorId} ${v.status}`).join(", "),
       cell: (b) => (
-        <div className="space-y-1 text-[12px]">
+        <div className="min-w-64 space-y-1 text-[12px]">
           {b.vendors.map((v) => (
-            <div key={v.vendorId} className="flex items-center gap-1.5">
+            <div key={v.vendorId} className="flex flex-wrap items-center gap-x-1.5">
               <span className="font-mono">{v.vendorId}:</span>
               <span>{inr(v.payable)}</span>
               <span className="text-mute">({v.status.replace("_", " ")})</span>
@@ -629,7 +636,7 @@ function Bookings() {
                         kind: "vendor-payments",
                         booking: b,
                         vendorId: v.vendorId,
-                        suggested: v.balance,
+                        suggested: v.payoutNow,
                       })
                     }
                   >
@@ -686,11 +693,13 @@ function Bookings() {
               Record payment
             </Btn>
           )}
-          {b.status === "cancelled" && b.client.received > b.client.refunded && (
+          {b.status === "cancelled" && b.client.balanceDue < 0 && (
             <Btn
               variant="secondary"
               className="h-8 px-2.5 text-[12px]"
-              onClick={() => setRec({ kind: "refunds", booking: b })}
+              onClick={() =>
+                setRec({ kind: "refunds", booking: b, suggested: -b.client.balanceDue })
+              }
             >
               Record refund
             </Btn>
@@ -718,16 +727,17 @@ function Bookings() {
         exportable
         exportFilename="financial-reconciliation.csv"
       />
-      <RecordDialog rec={rec} onClose={() => setRec(undefined)} />
+      {rec && <RecordDialog rec={rec} onClose={() => setRec(undefined)} />}
       <ReconciliationDialog bookingId={view} onClose={() => setView(undefined)} />
     </KCard>
   );
 }
 
-function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => void }) {
+/** Mounted anew each time it opens: an amount or evidence of the last booking must never stay in the form. */
+function RecordDialog({ rec, onClose }: { rec: Rec; onClose: () => void }) {
   const act = useFinanceActions();
   const [f, setF] = useState({
-    amount: "",
+    amount: rec.suggested ? String(rec.suggested) : "",
     mode: "neft",
     reference: "",
     paidOn: todayIST(),
@@ -736,9 +746,8 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
   });
   const [file, setFile] = useState<File>();
   const [err, setErr] = useState<string>();
-  // New key each time the dialog opens for a booking; kept across retries of this one entry.
-  const idempotencyKey = useMemo(() => (rec ? `pay-${crypto.randomUUID()}` : ""), [rec]);
-  if (!rec) return null;
+  // One key for this entry, kept across its retries.
+  const [idempotencyKey] = useState(() => `pay-${crypto.randomUUID()}`);
   const title =
     rec.kind === "payments"
       ? "Record client payment"
@@ -747,9 +756,8 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
         : "Record refund";
   const submit = () => {
     setErr(undefined);
-    const amount = Number(f.amount || String(rec.suggested ?? ""));
     const problems = [
-      !(amount > 0) ? "Enter the amount" : "",
+      !(Number(f.amount) > 0) ? "Enter the amount" : "",
       !file ? "Attach the evidence: UTR screenshot, receipt or bank advice (PDF/JPG/PNG)" : "",
     ].filter(Boolean);
     if (problems.length || !file) return setErr(problems.join(" · "));
@@ -762,7 +770,7 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
         fields: {
           bookingId: rec.booking.bookingId,
           ...(rec.vendorId ? { vendorId: rec.vendorId } : {}),
-          amount: f.amount || String(rec.suggested ?? ""),
+          amount: f.amount,
           mode: f.mode,
           reference: f.reference,
           paidOn: f.paidOn,
@@ -773,8 +781,6 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
       {
         onSuccess: (p) => {
           toast.success(`${p.paymentId} recorded — waiting for a second Finance user to verify`);
-          setF({ ...f, amount: "", reference: "", note: "", reason: "" });
-          setFile(undefined);
           onClose();
         },
         onError: (e) => setErr(e.message),
@@ -800,7 +806,7 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
             id="pa"
             label="Amount (₹)"
             inputMode="decimal"
-            placeholder={rec.suggested ? String(rec.suggested) : ""}
+            required
             value={f.amount}
             onChange={(e) => setF({ ...f, amount: e.target.value })}
           />
@@ -853,7 +859,10 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
           />
           <div className="sm:col-span-2 space-y-1.5">
             <label htmlFor="pf" className="font-medium">
-              Evidence (required)
+              Evidence{" "}
+              <span aria-hidden className="text-destructive">
+                *
+              </span>
             </label>
             <input
               id="pf"
@@ -869,7 +878,11 @@ function RecordDialog({ rec, onClose }: { rec: Rec | undefined; onClose: () => v
             Cancel
           </Btn>
           <Btn disabled={act.record.isPending} onClick={submit}>
-            Record payment
+            {rec.kind === "payments"
+              ? "Record payment"
+              : rec.kind === "vendor-payments"
+                ? "Record payout"
+                : "Record refund"}
           </Btn>
         </DialogFooter>
       </DialogContent>
@@ -906,7 +919,10 @@ function ReconciliationDialog({
                 <Row k="GST on invoice" v={inr(r.data.client.billedGst)} />
                 <Row k="Received (verified)" v={inr(r.data.client.received)} />
                 <Row k="Refunded (verified)" v={inr(r.data.client.refunded)} />
-                <Row k="Balance due" v={inr(r.data.client.balanceDue)} />
+                <Row
+                  k={r.data.client.balanceDue < 0 ? "Refund due" : "Balance due"}
+                  v={inr(Math.abs(r.data.client.balanceDue))}
+                />
               </div>
               <div>
                 <div className="font-semibold mb-1">Platform</div>
@@ -930,7 +946,7 @@ function ReconciliationDialog({
             {r.data.cancellation && (
               <p className="text-mute">
                 Cancellation: {r.data.cancellation.rule} · fee {inr(r.data.cancellation.fee)} ·
-                refundable {inr(r.data.cancellation.refundable)}
+                refund {inr(refundDue(r.data.cancellation, r.data.client.received))}
               </p>
             )}
             <div>
@@ -1088,8 +1104,7 @@ function Refunds() {
               <span className="flex-1 min-w-48">
                 Owed {inr(r.owed)}
                 <span className="block text-[12px] text-mute">
-                  Received {inr(r.received)} · Refunded {inr(r.refunded)} · Refundable{" "}
-                  {inr(r.refundable)}
+                  Received {inr(r.received)} · Fee {inr(r.fee)} · Refunded {inr(r.refunded)}
                 </span>
               </span>
               {r.awaitingVerification > 0 && (
@@ -1107,14 +1122,16 @@ function Refunds() {
           );
         })
       )}
-      <RecordDialog rec={rec} onClose={() => setRec(undefined)} />
+      {rec && <RecordDialog rec={rec} onClose={() => setRec(undefined)} />}
     </KCard>
   );
 }
 
 function Payables() {
   const list = usePayables();
+  const bookings = useFinanceBookings();
   const act = useFinanceActions();
+  const [rec, setRec] = useState<Rec>();
   const [bank, setBank] = useState<Record<string, string>>({});
   const show = (p: PayableRow) =>
     fetchVendorBank(p.vendorId)
@@ -1130,71 +1147,100 @@ function Payables() {
       {!list.data?.length ? (
         <Empty title="No payables" />
       ) : (
-        list.data.map((p) => (
-          <div
-            key={`${p.bookingId}-${p.vendorId}`}
-            className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
-          >
-            <span className="font-mono text-[12px] w-36">{p.bookingId}</span>
-            <span className="flex-1 min-w-48">
-              {p.vendorName ?? p.vendorId}{" "}
-              <span className="font-mono text-[12px] text-mute">{p.vendorId}</span>
-              {!!p.sites?.length && (
-                <span className="block text-[12px] text-mute">
-                  {p.sites.map((s) => s.title).join(", ")}
-                </span>
-              )}
-              {bank[p.vendorId] && (
-                <span className="block text-[12px] font-mono">{bank[p.vendorId]}</span>
-              )}
-            </span>
-            <span>
-              {inr(p.paid)} / {inr(p.amount)}
-              {p.gst ? (
-                <span className="text-mute text-[12px]"> (incl. GST {inr(p.gst)})</span>
-              ) : null}
-            </span>
-            <span className="text-[12px] text-mute">due {fmtDay(p.dueDate)}</span>
-            <Pill
-              tone={
-                p.status === "paid"
-                  ? "verified"
-                  : p.status === "due" || p.status === "partially_paid"
-                    ? "saffron"
-                    : "neutral"
-              }
+        list.data.map((p) => {
+          const booking = bookings.data?.find((b) => b.bookingId === p.bookingId);
+          const payable = p.status === "due" || p.status === "partially_paid";
+          const position = payable
+            ? booking?.vendors.find((v) => v.vendorId === p.vendorId)
+            : undefined;
+          return (
+            <div
+              key={`${p.bookingId}-${p.vendorId}`}
+              className="px-5 py-3 flex flex-wrap items-center gap-3 text-[13px]"
             >
-              {p.status.replace("_", " ")}
-            </Pill>
-            <button
-              className="text-[12px] text-saffron-deep font-semibold"
-              onClick={() => void show(p)}
-            >
-              Bank details (logged)
-            </button>
-            {bank[p.vendorId]?.includes("not yet verified") && (
-              <button
-                className="text-[12px] text-ink font-semibold"
-                onClick={() =>
-                  act.verifyBank.mutate(
-                    { vendorId: p.vendorId },
-                    {
-                      onSuccess: () => {
-                        toast.success("Bank details verified");
-                        void show(p);
-                      },
-                      // A duplicate account is refused here; Finance → Bank accounts takes the review note.
-                      onError: (e) => toast.error(e.message),
-                    },
-                  )
+              <span className="font-mono text-[12px] w-36">{p.bookingId}</span>
+              <span className="flex-1 min-w-48">
+                {p.vendorName ?? p.vendorId}{" "}
+                <span className="font-mono text-[12px] text-mute">{p.vendorId}</span>
+                {!!p.sites?.length && (
+                  <span className="block text-[12px] text-mute">
+                    {p.sites.map((s) => s.title).join(", ")}
+                  </span>
+                )}
+                {bank[p.vendorId] && (
+                  <span className="block text-[12px] font-mono">{bank[p.vendorId]}</span>
+                )}
+                {!!position?.payoutBlockers.length && (
+                  <span className="block text-[12px] text-destructive">
+                    {position.payoutBlockers.join(" · ")}
+                  </span>
+                )}
+              </span>
+              <span>
+                {inr(p.paid)} / {inr(p.amount)}
+                {p.gst ? (
+                  <span className="text-mute text-[12px]"> (incl. GST {inr(p.gst)})</span>
+                ) : null}
+              </span>
+              <span className="text-[12px] text-mute">due {fmtDay(p.dueDate)}</span>
+              <Pill
+                tone={
+                  p.status === "paid"
+                    ? "verified"
+                    : p.status === "due" || p.status === "partially_paid"
+                      ? "saffron"
+                      : "neutral"
                 }
               >
-                Mark bank verified
+                {p.status.replace("_", " ")}
+              </Pill>
+              <button
+                className="text-[12px] text-saffron-deep font-semibold"
+                onClick={() => void show(p)}
+              >
+                Bank details (logged)
               </button>
-            )}
-          </div>
-        ))
+              {bank[p.vendorId]?.includes("not yet verified") && (
+                <button
+                  className="text-[12px] text-ink font-semibold"
+                  onClick={() =>
+                    act.verifyBank.mutate(
+                      { vendorId: p.vendorId },
+                      {
+                        onSuccess: () => {
+                          toast.success("Bank details verified");
+                          void show(p);
+                        },
+                        // A duplicate account is refused here; Finance → Bank accounts takes the review note.
+                        onError: (e) => toast.error(e.message),
+                      },
+                    )
+                  }
+                >
+                  Mark bank verified
+                </button>
+              )}
+              {booking && position && !position.payoutBlockers.length && (
+                <Btn
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    setRec({
+                      kind: "vendor-payments",
+                      booking,
+                      vendorId: p.vendorId,
+                      suggested: position.payoutNow,
+                    })
+                  }
+                >
+                  Record payout
+                </Btn>
+              )}
+            </div>
+          );
+        })
       )}
+      {rec && <RecordDialog rec={rec} onClose={() => setRec(undefined)} />}
     </KCard>
   );
 }

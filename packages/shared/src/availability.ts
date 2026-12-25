@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { stateCode } from "./geo";
 import { CATEGORY_IDS, categoryDef } from "./inventory";
 
 /** Module 5 — availability. Per-day capacity model:
@@ -44,6 +45,14 @@ export const fromDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 export const daysInclusive = (from: string, to: string) => Math.round((toDay(to) - toDay(from)) / dayMs) + 1;
 /** Today's calendar date in India (Asia/Kolkata, UTC+5:30). */
 export const todayIST = (now = Date.now()) => fromDay(now + 5.5 * 3600_000);
+/** The Indian day of a moment (an upload, an invoice). A stored calendar day (UTC midnight) keeps its day. */
+export const dayIST = (at: Date | string | number) => todayIST(new Date(at).getTime());
+/** A calendar day in the words of a message: "30 Dec 2026". */
+export const dayText = (day: string | number | Date) => new Date(day).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** A moment in the words of a message, Indian time: "25 Dec 2026, 1:14 am". */
+export const whenText = (at: string | number | Date) => new Date(at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
+/** The moment itself, as documents print it: "2026-12-25 01:14 IST". */
+export const timeIST = (at: Date | string | number) => `${new Date(new Date(at).getTime() + 5.5 * 3600_000).toISOString().slice(0, 16).replace("T", " ")} IST`;
 
 const range = z.object({ from: isoDate, to: isoDate }).refine((r) => toDay(r.to) >= toDay(r.from), { path: ["to"], message: "End date must be on or after the start date" })
   .refine((r) => daysInclusive(r.from, r.to) <= 366, { path: ["to"], message: "Choose a range of one year or less" });
@@ -119,6 +128,8 @@ export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export const leadCreateInput = z.object({
   inventoryIds: z.array(z.string().trim().min(1)).max(20, "Add up to 20 media items per inquiry").default([]),
   city: z.string().trim().max(80).optional(),
+  /** The state chosen with the city. Only needed where two states have a city of this name. */
+  stateCode: stateCode.optional(),
   category: z.enum(CATEGORY_IDS).optional(),
   from: isoDate, to: isoDate,
   qty: z.coerce.number({ error: "Enter a quantity" }).int("Enter a whole number").min(1, "Quantity must be at least 1").max(10000, "Quantity is too large").default(1),

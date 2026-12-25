@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
-  EMPLOYEE_STATUSES, STAFF_ROLES, departmentCreateInput, departmentUpdateInput, employeeCreateInput, employeeExitInput, employeeUpdateInput, employeeStatusOf, scopeFor,
+  EMPLOYEE_STATUSES, ROLE_LABELS, STAFF_ROLES, departmentCreateInput, departmentUpdateInput, employeeCreateInput, employeeExitInput, employeeUpdateInput, employeeStatusOf, scopeFor,
   type AssignablePerson, type DepartmentCreateInput, type DepartmentUpdateInput, type EmployeeCreateInput, type EmployeeExitInput, type EmployeeUpdateInput, type EmploymentStatus, type MyEmployee, type Role,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -118,7 +118,7 @@ export function employeeRoutes(cfg: Config) {
       await audit(req, { action: "employee.create", entity: "employee", entityId: _id, after: { userId, departmentId: input.departmentId, designation, managerId: input.managerId, joinedOn: input.joinedOn } }, session);
       return { e: e!.toObject() as EmployeeDoc, account };
     });
-    const invite = out.account ? await sendInvite(cfg, "user.invited", out.account.user, out.account.inviteToken, { role: out.account.user.role, fullName: out.account.user.fullName }) : null;
+    const invite = out.account ? await sendInvite(cfg, "user.invited", out.account.user, out.account.inviteToken, { role: ROLE_LABELS[out.account.user.role], fullName: out.account.user.fullName }) : null;
     res.status(201).json({ data: { employee: (await employeeViews([out.e]))[0], ...(invite ?? {}) } });
   });
 

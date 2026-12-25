@@ -52,9 +52,16 @@ export function cancellationQuote(total: number, startDate: string, cancelDate: 
 }
 export type CancellationQuote = ReturnType<typeof cancellationQuote>;
 
-/** What `GET /bookings/:id/cancellation` returns: today's fee and every stage with its % and whether it was reached. */
+/** What goes back to the client: their verified payments less the fee. Someone who paid only the advance still pays the fee. */
+export const refundDue = (c: { fee: number; refundable: number }, received: number) => Math.max(0, Math.min(c.refundable, received - c.fee));
+
+/** What `GET /bookings/:id/cancellation` returns: today's fee and refund, and every stage with its % and whether it was reached. */
 export type CancellationPreview = CancellationQuote & {
   bookingId: string;
   total: number;
+  /** Verified client payments so far. */
+  received: number;
+  /** `refundDue` for them. */
+  refund: number;
   stages: { stage: CancellationStage; label: string; pct: number | null; reached: boolean }[];
 };

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Globe2, MapPin, Plus } from "lucide-react";
 import {
+  citiesForDistrict,
   districtsForState,
   INDIAN_STATES,
   locationMasterCreateInput,
@@ -12,11 +13,80 @@ import {
 import { Btn, KCard, Loading, Pill, Stats } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { Field, FormError } from "@/components/app/AuthShell";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { selectCls } from "@/lib/format";
 import { useAdminLocations, useCreateLocation, useToggleLocation } from "@/lib/geo-api";
 import { ApiError } from "@/lib/api";
 import { useCan } from "@/lib/auth";
+
+/** A name from the master, or a new one after "+ New …": a misspelt name must not make a second city by accident. */
+function PickOrAdd({
+  id,
+  label,
+  noun,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  noun: string;
+  value: string;
+  options: string[];
+  onChange: (v: string) => void;
+}) {
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-[13px] text-ink">
+        {label}
+      </Label>
+      {adding ? (
+        <div className="flex gap-1.5">
+          <Input
+            id={id}
+            required
+            autoFocus
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className="h-11 bg-card"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setAdding(false);
+              onChange("");
+            }}
+            className="px-2 text-[11px] text-mute hover:text-ink underline shrink-0"
+          >
+            List
+          </button>
+        </div>
+      ) : (
+        <select
+          id={id}
+          required
+          value={value}
+          onChange={(e) => {
+            const add = e.target.value === "__new__";
+            setAdding(add);
+            onChange(add ? "" : e.target.value);
+          }}
+          className={selectCls}
+        >
+          <option value="">Select {noun}</option>
+          {options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+          <option value="__new__">+ New {noun}…</option>
+        </select>
+      )}
+    </div>
+  );
+}
 
 /** Admin Location Masters screen: browse 5-level State -> Zone -> District -> City -> Area and add custom locations. */
 export function LocationMasters() {
@@ -29,7 +99,6 @@ export function LocationMasters() {
   const [stateCode, setStateCode] = useState<StateCode>("UP");
   const [zone, setZone] = useState("");
   const [district, setDistrict] = useState("");
-  const [newDistrictMode, setNewDistrictMode] = useState(false);
   const [city, setCity] = useState("");
   const [area, setArea] = useState("");
   const [err, setErr] = useState<string>();
@@ -49,8 +118,6 @@ export function LocationMasters() {
       custom: custom.length,
     };
   }, [rows]);
-
-  const existingDistricts = useMemo(() => districtsForState(stateCode, rows), [stateCode, rows]);
 
   function addLocation(e: React.FormEvent) {
     e.preventDefault();
@@ -229,8 +296,8 @@ export function LocationMasters() {
                   onChange={(e) => {
                     setStateCode(e.target.value as StateCode);
                     setDistrict("");
+                    setCity("");
                     setZone("");
-                    setNewDistrictMode(false);
                   }}
                   className={selectCls}
                 >
@@ -241,73 +308,31 @@ export function LocationMasters() {
                   ))}
                 </select>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="master-district" className="text-[13px] text-ink">
-                  District
-                </Label>
-                {newDistrictMode ? (
-                  <div className="flex gap-1.5">
-                    <input
-                      id="master-district"
-                      required
-                      value={district}
-                      onChange={(e) => {
-                        const d = e.target.value;
-                        setDistrict(d);
-                        if (!zone) setZone(zoneForDistrict(stateCode, d));
-                      }}
-                      className="h-11 w-full rounded-lg border border-line bg-card px-3 text-[13px] text-ink focus:border-navy focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNewDistrictMode(false);
-                        setDistrict("");
-                      }}
-                      className="px-2 text-[11px] text-mute hover:text-ink underline shrink-0"
-                    >
-                      List
-                    </button>
-                  </div>
-                ) : (
-                  <select
-                    id="master-district"
-                    required
-                    value={district}
-                    onChange={(e) => {
-                      if (e.target.value === "__new__") {
-                        setNewDistrictMode(true);
-                        setDistrict("");
-                      } else {
-                        const d = e.target.value;
-                        setDistrict(d);
-                        setZone(zoneForDistrict(stateCode, d));
-                      }
-                    }}
-                    className={selectCls}
-                  >
-                    <option value="">Select district</option>
-                    {existingDistricts.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                    <option value="__new__">+ New district…</option>
-                  </select>
-                )}
-              </div>
+              <PickOrAdd
+                id="master-district"
+                label="District"
+                noun="district"
+                value={district}
+                options={districtsForState(stateCode, rows)}
+                onChange={(d) => {
+                  setDistrict(d);
+                  setCity("");
+                  setZone(d ? zoneForDistrict(stateCode, d) : "");
+                }}
+              />
               <Field
                 id="master-zone"
                 label="Zone"
                 value={zone}
                 onChange={(e) => setZone(e.target.value)}
               />
-              <Field
+              <PickOrAdd
                 id="master-city"
                 label="City / Town"
-                required
+                noun="city"
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
+                options={district ? citiesForDistrict(stateCode, district, rows) : []}
+                onChange={setCity}
               />
               <Field
                 id="master-area"

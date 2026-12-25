@@ -1,8 +1,8 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
 import {
-  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, fromDay, payableFor, toDay, todayIST,
-  type PaymentDirection, type PayableStatus, type Reconciliation,
+  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, dayIST, fromDay, payableFor, placeOfSupplyLabel, refundDue, rupees, splitGst, stateName, toDay, todayIST,
+  type CompanyDetails, type PaymentDirection, type PayableStatus, type Reconciliation,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
@@ -17,6 +17,7 @@ import { Invoice, Payment, PaymentHistory, VendorPayable } from "../models/finan
 import { Client, User, Vendor } from "../models/foundation.js";
 import { VendorBank } from "../models/vendor-kyc.js";
 import { notify } from "./notifications.js";
+import { getSetting } from "./settings.js";
 
 type BookingDoc = { _id: string; clientId?: string | null; status: string; items: { inventoryId: string; title: string; vendorId: string; lineTotal: number; vendorCost: number; from: Date; to: Date }[]; services?: { cost: number }[]; subtotal: number; serviceFee: number; gst: number; total: number; end: Date; cancellation?: { fee: number; feePct: number; refundable: number; rule: string } | null };
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -29,22 +30,16 @@ async function loadBooking(id: string) {
 }
 
 /* ---------- Invoices ---------- */
-export async function createInvoice(req: Request, bookingId: string, advancePct: number, dueDate?: string) {
+export async function createInvoice(cfg: Pick<Config, "NODE_ENV">, req: Request, bookingId: string, advancePct: number, dueDate?: string) {
   const b = await loadBooking(bookingId);
   if (!["confirmed", "live", "completed", "closed"].includes(b.status)) throw new AppError(409, "CONFLICT", `Invoices are raised for confirmed bookings (this one is ${b.status})`);
   if (await Invoice.exists({ bookingId })) throw new AppError(409, "CONFLICT", "This booking already has an invoice");
+  const supplier = await getSetting("company.details");
+  if (!supplier && cfg.NODE_ENV === "production") {
+    throw new AppError(409, "COMPANY_DETAILS_MISSING", "An invoice needs the company's GSTIN and bank account. An Admin enters them in Admin → System → Company details; a second Admin approves.");
+  }
   const client = b.clientId ? await Client.findById(b.clientId).lean() : null;
-  const clientGstin = client?.gstin?.trim().toUpperCase();
-  const clientState = client?.billingAddress?.state?.trim().toLowerCase();
-  // Default platform state is Maharashtra (27). Inter-state if client GSTIN doesn't start with '27',
-  // or billing address state is outside Maharashtra when GSTIN is unregistered.
-  const isInterState = clientGstin ? !clientGstin.startsWith("27") : (clientState ? clientState !== "maharashtra" : false);
-  const placeOfSupply = client?.billingAddress?.state || (clientGstin ? `State ${clientGstin.slice(0, 2)}` : "Maharashtra");
-
-  const igst = isInterState ? b.gst : 0;
-  const gstHalf = isInterState ? 0 : Math.round(b.gst / 2);
-  const cgst = gstHalf;
-  const sgst = isInterState ? 0 : b.gst - gstHalf;
+  const { place, isInterState, cgst, sgst, igst } = splitGst(b.gst, supplier?.address.stateCode ?? null, { gstin: client?.gstin, state: client?.billingAddress?.state });
 
   const due = dueDate ?? fromDay(toDay(todayIST()) + INVOICE_DUE_DAYS * 86_400_000);
   if (toDay(due) < toDay(todayIST())) throw badRequest("Due date can't be in the past");
@@ -52,16 +47,17 @@ export async function createInvoice(req: Request, bookingId: string, advancePct:
   const inv = await Invoice.create({
     _id: id, bookingId, clientId: b.clientId ?? null,
     billTo: { companyName: client?.companyName ?? null, gstin: client?.gstin ?? null, address: client?.billingAddress ?? null },
+    supplier,
     lines: [...b.items.map((i) => ({ description: `${i.title} (${fromDay(i.from.getTime())} – ${fromDay(i.to.getTime())})`, inventoryId: i.inventoryId, amount: i.lineTotal })), { description: "Platform / service fee", inventoryId: null, amount: b.serviceFee }],
     subtotal: b.subtotal, serviceFee: b.serviceFee,
     cgst, sgst, igst, gst: b.gst,
     sacCode: "998361",
-    placeOfSupply,
+    placeOfSupply: place ? placeOfSupplyLabel(place) : null,
     isInterState,
     total: b.total,
     advancePct, advanceAmount: Math.round((b.total * advancePct) / 100), dueDate: new Date(toDay(due)), issuedBy: req.user!.userId,
   });
-  await audit(req, { action: "invoice.issue", entity: "invoice", entityId: id, after: { bookingId, total: b.total, advancePct, isInterState, igst, cgst, sgst } });
+  await audit(req, { action: "invoice.issue", entity: "invoice", entityId: id, after: { bookingId, total: b.total, advancePct, supplierGstin: supplier?.gstin ?? null, isInterState, igst, cgst, sgst } });
   return inv.toObject();
 }
 
@@ -124,18 +120,19 @@ async function assertReferenceFree(direction: string, reference: string, exceptI
 export async function payoutGuard(bookingId: string, vendorId: string) {
   const [bank, rows] = await Promise.all([
     VendorBank.findOne({ vendorId }).select("verifiedAt").lean(),
-    Payment.find({ bookingId, status: { $in: ["unverified", "verified"] } }).select("direction status amount").lean(),
+    Payment.find({ bookingId, status: { $in: ["unverified", "verified"] } }).select("direction status amount vendorId").lean(),
   ]);
   const total = (f: (p: (typeof rows)[number]) => boolean) => sum(rows.filter(f).map((p) => p.amount));
   const netReceived = total((p) => p.direction === "client_receipt" && p.status === "verified") - total((p) => p.direction === "refund" && p.status === "verified");
   const payoutsRecorded = total((p) => p.direction === "vendor_payout");
   const room = Math.max(0, round2(netReceived - payoutsRecorded));
+  const waiting = total((p) => p.direction === "vendor_payout" && p.status === "unverified" && p.vendorId === vendorId);
   const bankVerified = !!bank?.verifiedAt;
   const blockers = [
     ...(bank ? (bankVerified ? [] : ["Vendor's bank account is not verified"]) : ["Vendor has no bank account on file"]),
-    ...(room > 0 ? [] : ["Client payments received don't cover a payout yet"]),
+    ...(room > 0 ? [] : [waiting > 0 ? `A payout of ${rupees(waiting)} waits for verification` : "Client payments received don't cover a payout yet"]),
   ];
-  return { bankVerified, netReceived, payoutsRecorded, room, blockers };
+  return { bankVerified, netReceived, payoutsRecorded, room, waiting, blockers };
 }
 
 type Meta = { bookingId: string; amount: number; mode: string; reference: string; paidOn: string; note?: string | undefined; vendorId?: string | undefined; reason?: string | undefined };
@@ -154,22 +151,22 @@ export async function recordPayment(cfg: Config, req: Request, direction: Paymen
     if (!inv) throw new AppError(409, "CONFLICT", "Raise the invoice before recording client payments");
     invoiceId = inv._id;
     const outstanding = inv.total - (await pending({}));
-    if (meta.amount > outstanding + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the outstanding ₹${Math.round(outstanding)} (including entries waiting for verification)`);
+    if (meta.amount > outstanding + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the outstanding ${rupees(Math.round(outstanding))} (including entries waiting for verification)`);
   } else if (direction === "vendor_payout") {
     await syncPayables(b._id);
     const pay = await VendorPayable.findOne({ bookingId: b._id, vendorId: meta.vendorId }).lean();
     if (!pay) throw notFound("No payable for this vendor on this booking");
     if (pay.status === "pending" || pay.status === "cancelled") throw new AppError(409, "CONFLICT", pay.status === "pending" ? "The payable isn't due yet — it becomes due once proof of display is verified" : "This payable was cancelled");
     const left = pay.amount - (await pending({ vendorId: meta.vendorId }));
-    if (meta.amount > left + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the ₹${Math.round(left)} still payable`);
+    if (meta.amount > left + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the ${rupees(Math.round(left))} still payable`);
     const guard = await payoutGuard(b._id, meta.vendorId!);
     if (!guard.bankVerified) throw new AppError(409, "CONFLICT", "Verify the vendor's bank account before recording a payout");
-    if (meta.amount > guard.room + 0.5) throw new AppError(409, "CONFLICT", `The client has paid ₹${Math.round(guard.netReceived)} (verified) on this booking and ₹${Math.round(guard.payoutsRecorded)} is already paid out; at most ₹${Math.round(guard.room)} can go to vendors now`);
+    if (meta.amount > guard.room + 0.5) throw new AppError(409, "CONFLICT", `The client has paid ${rupees(Math.round(guard.netReceived))} (verified) on this booking and ${rupees(Math.round(guard.payoutsRecorded))} is already paid out; at most ${rupees(Math.round(guard.room))} can go to vendors now`);
   } else {
     if (b.status !== "cancelled" || !b.cancellation) throw new AppError(409, "CONFLICT", "Refunds are recorded against a cancelled booking");
     const received = sum((await Payment.find({ bookingId: b._id, direction: "client_receipt", status: "verified" }).lean()).map((p) => p.amount));
-    const owed = Math.min(b.cancellation.refundable, received) - (await pending({}));
-    if (meta.amount > owed + 0.5) throw new AppError(409, "CONFLICT", `Refund exceeds what the cancellation rule allows (₹${Math.max(0, Math.round(owed))} left: ${b.cancellation.rule}; only verified receipts can be refunded)`);
+    const owed = refundDue(b.cancellation, received) - (await pending({}));
+    if (meta.amount > owed + 0.5) throw new AppError(409, "CONFLICT", `At most ${rupees(Math.max(0, Math.round(owed)))} can be refunded: the client's verified payments (${rupees(Math.round(received))}) less the cancellation fee (${rupees(Math.round(b.cancellation.fee))}) and refunds already recorded`);
     ruleApplied = `${b.cancellation.rule} (fee ${b.cancellation.feePct}%)`;
   }
 
@@ -259,16 +256,20 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
   const servicesCost = sum((b.services ?? []).map((l) => l.cost));
   const inputGst = sum(payables.map((p) => p.gst));
   const outputGst = inv?.gst ?? 0;
-  const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus, payoutBlockers: [] as string[] }));
+  const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus, payoutBlockers: [] as string[], payoutNow: 0 }));
   for (const v of vendors) {
-    v.payoutBlockers = v.balance > 0 && (v.status === "due" || v.status === "partially_paid") ? (await payoutGuard(bookingId, v.vendorId)).blockers : [];
+    if (v.balance <= 0 || (v.status !== "due" && v.status !== "partially_paid")) continue;
+    const guard = await payoutGuard(bookingId, v.vendorId);
+    const left = round2(v.balance - guard.waiting);
+    v.payoutBlockers = guard.blockers.length || left > 0 ? guard.blockers : [`A payout of ${rupees(guard.waiting)} waits for verification`];
+    v.payoutNow = v.payoutBlockers.length ? 0 : Math.min(left, guard.room);
   }
   const verifiedBanks = new Set((await VendorBank.find({ vendorId: { $in: vendors.map((v) => v.vendorId) }, verifiedAt: { $ne: null } }).select("vendorId").lean()).map((x) => x.vendorId));
   const checks = [
     { name: "Invoice total equals booking total", ok: !inv || inv.total === b.total, detail: inv ? `invoice ${inv.total} vs booking ${b.total}` : "No invoice yet" },
     { name: "Subtotal + fee + GST equals total", ok: b.subtotal + b.serviceFee + b.gst === b.total, detail: `${b.subtotal} + ${b.serviceFee} + ${b.gst} = ${b.total}` },
     { name: "Client not over-collected", ok: received - refunded <= Math.max(billed, inv?.total ?? 0) + 1, detail: `net received ${received - refunded} vs billable ${billed}` },
-    { name: "Refunds within the cancellation rule", ok: refunded <= (b.cancellation?.refundable ?? 0) + 1, detail: `refunded ${refunded} vs refundable ${b.cancellation?.refundable ?? 0}` },
+    { name: "Refunds within the cancellation rule", ok: refunded <= (b.cancellation ? refundDue(b.cancellation, received) : 0) + 1, detail: `refunded ${refunded} of ${b.cancellation ? refundDue(b.cancellation, received) : 0}` },
     { name: "No vendor overpaid", ok: vendors.every((v) => v.paid <= v.payable + 1), detail: vendors.map((v) => `${v.vendorId}: ${v.paid}/${v.payable}`).join(", ") || "No payables" },
     { name: "Vendor payouts covered by client receipts", ok: sum(vendors.map((v) => v.paid)) <= received - refunded + 1, detail: `paid out ${sum(vendors.map((v) => v.paid))} vs net received ${received - refunded}` },
     {
@@ -305,7 +306,19 @@ export function reconciliationCsv(r: Reconciliation) {
   return rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }
 
+/** Who issued it. Without approved company details the document says that it is only a test and names no bank account. */
+function supplierRows(s: CompanyDetails | null | undefined): [string, string][] {
+  if (!s) return [["Supplier", "Company details not entered: this is a test, not a tax document"]];
+  const a = s.address;
+  return [
+    ["Supplier", s.legalName],
+    ["Supplier GSTIN", s.gstin],
+    ["Supplier Address", [a.line1, a.line2, a.city, stateName(a.stateCode), a.pin].filter(Boolean).join(", ")],
+  ];
+}
+
 export async function renderInvoicePdf(inv: any): Promise<Buffer> {
+  const supplier = inv.supplier as CompanyDetails | null | undefined;
   const gstinRow: [string, string | number][] = inv.billTo?.gstin ? [["GSTIN", inv.billTo.gstin]] : [];
   const addressRow: [string, string | number][] = inv.billTo?.address
     ? [["Billing Address", [inv.billTo.address.line1, inv.billTo.address.city, inv.billTo.address.state, inv.billTo.address.pin].filter(Boolean).join(", ")]]
@@ -322,12 +335,11 @@ export async function renderInvoicePdf(inv: any): Promise<Buffer> {
       kind: "kv",
       rows: [
         ["Invoice Number", inv._id],
-        ["Invoice Date", fromDay(new Date(inv.issuedAt).getTime())],
+        ["Invoice Date", dayIST(inv.issuedAt)],
         ["Due Date", fromDay(new Date(inv.dueDate).getTime())],
         ["Booking Reference", inv.bookingId],
-        ["Place of Supply", inv.placeOfSupply || "Maharashtra (27)"],
-        ["Supplier", "OOHRENA Advertising Platform Private Limited"],
-        ["Supplier GSTIN", "27AAFCO0000A1Z5"],
+        ...(inv.placeOfSupply ? ([["Place of Supply", inv.placeOfSupply]] as [string, string][]) : []),
+        ...supplierRows(supplier),
       ],
     },
     { kind: "heading", text: "Recipient Details (Bill To)" },
@@ -359,11 +371,13 @@ export async function renderInvoicePdf(inv: any): Promise<Buffer> {
     },
     {
       kind: "text",
-      text: "Payment Terms: Please pay the advance amount by the due date via NEFT/RTGS to OOHRENA Platform Private Limited, HDFC Bank, A/C: 50200012345678, IFSC: HDFC0000123. Quote invoice number as payment reference.",
+      text: supplier
+        ? `Payment Terms: Please pay the advance amount by the due date via NEFT / RTGS / IMPS to ${supplier.bank.accountName}, ${supplier.bank.bankName}, A/C: ${supplier.bank.accountNo}, IFSC: ${supplier.bank.ifsc}. Quote invoice number as payment reference.`
+        : "TEST DOCUMENT. Do not pay anything on it: the company's GSTIN and bank account are not entered yet.",
     },
   ];
 
-  return renderPdf(`TAX INVOICE — ${inv._id}`, `Status: ${inv.status.toUpperCase()} · Booking ${inv.bookingId}`, blocks);
+  return renderPdf(`${supplier ? "TAX INVOICE" : "TEST INVOICE"} — ${inv._id}`, `Status: ${inv.status.toUpperCase()} · Booking ${inv.bookingId}`, blocks);
 }
 
 export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
@@ -372,11 +386,10 @@ export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
       kind: "kv",
       rows: [
         ["Credit Note Number", cn._id],
-        ["Date of Issue", fromDay(new Date(cn.issuedAt).getTime())],
+        ["Date of Issue", dayIST(cn.issuedAt)],
         ["Against Tax Invoice", cn.invoiceId],
         ["Booking Reference", cn.bookingId],
-        ["Supplier", "OOHRENA Advertising Platform Private Limited"],
-        ["Supplier GSTIN", "27AAFCO0000A1Z5"],
+        ...supplierRows(cn.supplier),
       ],
     },
     { kind: "heading", text: "Credit Note Particulars" },
@@ -386,15 +399,15 @@ export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
         ["Original Invoiced Amount", pdfMoney(cn.originalAmount)],
         ["Cancellation Fee", pdfMoney(cn.cancellationFee)],
         ["GST Adjustment", pdfMoney(cn.gstAdjusted)],
-        ["Refundable Amount", pdfMoney(cn.refundAmount)],
+        ["Amount Credited", pdfMoney(cn.refundAmount)],
         ["Reason for Cancellation", cn.reason],
       ],
     },
     {
       kind: "text",
-      text: "Note: This credit note is issued in accordance with GST statutory requirements for booking cancellation and service fee adjustment. Refund processing is initiated within 3-5 business days to the original payment source.",
+      text: "Note: This credit note is issued in accordance with GST statutory requirements for booking cancellation and service fee adjustment.",
     },
   ];
 
-  return renderPdf(`CREDIT NOTE — ${cn._id}`, `Linked to Invoice ${cn.invoiceId}`, blocks);
+  return renderPdf(`${cn.supplier ? "CREDIT NOTE" : "TEST CREDIT NOTE"} — ${cn._id}`, `Linked to Invoice ${cn.invoiceId}`, blocks);
 }

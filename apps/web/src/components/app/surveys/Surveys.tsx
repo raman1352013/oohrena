@@ -26,6 +26,7 @@ import { ask } from "@/components/app/ask";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { AreaField, FormDialog, SelectField, problemsOf } from "@/components/app/fields";
 import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
+import { CascadingCityPicker, LocalityField } from "@/components/app/LocationFields";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useSession } from "@/lib/auth";
 import { fmtDate, fmtDay } from "@/lib/format";
@@ -197,6 +198,7 @@ type SiteForm = {
   category: string;
   title: string;
   city: string;
+  stateCode: string;
   locality: string;
   landmark: string;
   address: string;
@@ -212,6 +214,7 @@ const emptySite: SiteForm = {
   category: "hoarding",
   title: "",
   city: "",
+  stateCode: "",
   locality: "",
   landmark: "",
   address: "",
@@ -228,6 +231,7 @@ const toSite = (f: SiteForm) =>
     category: f.category,
     title: f.title,
     city: f.city,
+    ...(f.stateCode ? { stateCode: f.stateCode } : {}),
     locality: f.locality,
     ...(f.landmark.trim() ? { landmark: f.landmark } : {}),
     address: f.address,
@@ -417,17 +421,19 @@ function NewSurveyDialog({
               onChange={(e) => set("title", e.target.value)}
               error={field("title")}
             />
-            <Field
-              id="srv-city"
-              label="City"
+            <CascadingCityPicker
+              idPrefix="srv"
               required
-              value={site.city}
-              onChange={(e) => set("city", e.target.value)}
-              error={field("city")}
+              city={site.city}
+              state={site.stateCode}
+              pin={site.pin}
+              onChange={(at) => setSite((s) => ({ ...s, ...at }))}
+              cityError={field("city")}
             />
-            <Field
+            <LocalityField
               id="srv-locality"
               label="Locality"
+              city={site.city}
               required
               value={site.locality}
               onChange={(e) => set("locality", e.target.value)}

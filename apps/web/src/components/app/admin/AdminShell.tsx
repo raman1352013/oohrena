@@ -102,7 +102,7 @@ export function AdminShell({ tab, children }: { tab: AdminTab; children: ReactNo
         ...to("crm", "Sales leads", Handshake),
         ...to("surveys", "Site surveys", Camera),
         ...to("training", "Training", GraduationCap),
-        ...to("support", "Support", LifeBuoy, support?.pastSla || undefined),
+        ...to("support", "Support", LifeBuoy, support?.open || undefined),
       ],
     },
     {

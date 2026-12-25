@@ -46,6 +46,7 @@ const EMPTY = {
   legalName: "",
   gstin: "",
   city: "",
+  stateCode: "",
 };
 
 function firstErrors(fe: Record<string, string[] | undefined>) {
@@ -128,13 +129,14 @@ function RegisterPage() {
         ...common,
         legalName: f.legalName,
         city: f.city,
+        ...(f.stateCode ? { stateCode: f.stateCode } : {}),
         categories,
       });
       if (!p.success) return setErrors(firstErrors((p.error as ZodError).flatten().fieldErrors));
       setErrors({});
       regVendor.mutate(p.data, {
         onSuccess: (r) => {
-          toast.success(`Registered as ${r.vendorId}. Your KYC is pending admin review.`);
+          toast.success(`Registered as ${r.vendorId}`);
           void nav({ to: ROLE_HOME[r.user.role], replace: true });
         },
         onError: onApiError,
@@ -187,6 +189,7 @@ function RegisterPage() {
       <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
           id="fullName"
+          required
           label="Your full name"
           autoComplete="name"
           value={f.fullName}
@@ -205,6 +208,7 @@ function RegisterPage() {
         ) : (
           <Field
             id="legalName"
+            required
             label="Registered business name"
             autoComplete="organization"
             value={f.legalName}
@@ -214,6 +218,7 @@ function RegisterPage() {
         )}
         <Field
           id="email"
+          required
           label="Work email"
           type="email"
           autoComplete="email"
@@ -223,6 +228,7 @@ function RegisterPage() {
         />
         <Field
           id="mobile"
+          required
           label="Mobile"
           type="tel"
           autoComplete="tel"
@@ -235,7 +241,8 @@ function RegisterPage() {
           <div className="sm:col-span-2 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CascadingCityPicker
               city={f.city}
-              onCityChange={(city) => setF({ ...f, city })}
+              state={f.stateCode}
+              onChange={(at) => setF((x) => ({ ...x, ...at }))}
               required
               cityError={errors["city"]}
               idPrefix="reg"
@@ -256,6 +263,7 @@ function RegisterPage() {
 
         <Field
           id="password"
+          required
           label="Password"
           type="password"
           autoComplete="new-password"

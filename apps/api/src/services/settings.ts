@@ -5,9 +5,11 @@ import {
   SETTING_SCHEMAS,
   atLeastMinimum,
   isSensitiveSetting,
+  type CompanyDetails,
   type SystemSettingItem,
   type SystemSettingKey,
 } from "@oohrena/shared";
+import { chosenCity } from "../lib/city-resolver.js";
 import { badRequest, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { SystemSetting, SystemSettingHistory } from "../models/settings.js";
@@ -63,7 +65,7 @@ export async function initSettings(systemUserId = "SYSTEM") {
 
 export function formatSettingItem(doc: {
   key: string;
-  value: unknown;
+  value?: unknown;
   version: number;
   effectiveFrom: Date;
   changedBy: string;
@@ -74,7 +76,7 @@ export function formatSettingItem(doc: {
 }): SystemSettingItem {
   return {
     key: doc.key,
-    value: atLeastMinimum(doc.key, doc.value),
+    value: atLeastMinimum(doc.key, doc.value ?? null),
     version: doc.version,
     effectiveFrom: doc.effectiveFrom.toISOString(),
     changedBy: doc.changedBy,
@@ -139,6 +141,10 @@ export async function proposeOrUpdateSetting(
       throw badRequest(`Invalid value for ${key}`, { fieldErrors: { value: issues } });
     }
     value = parsed.data;
+  }
+  if (key === "company.details") {
+    const c = value as CompanyDetails;
+    value = { ...c, address: { ...c.address, city: (await chosenCity(c.address.city, { stateCode: c.address.stateCode })).city } };
   }
 
   let setting = await SystemSetting.findById(key).session(session ?? null);

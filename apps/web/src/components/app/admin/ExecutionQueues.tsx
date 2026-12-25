@@ -75,10 +75,11 @@ export function ProofQueue() {
               <ProofTile p={p} />
               <div className="flex-1 min-w-60 space-y-1">
                 <div className="font-semibold">
-                  {PROOF_TYPE_LABEL[p.type]} · <span className="font-mono">{p.inventoryId}</span>
+                  {PROOF_TYPE_LABEL[p.type]} · {p.title ?? p.inventoryId}
                 </div>
                 <div className="font-mono text-[12px] text-mute">
-                  {p.workOrderId} · {p.bookingId} · {p.campaignId} · vendor {p.vendorId}
+                  {p.inventoryId} · {p.workOrderId} · {p.bookingId} · {p.campaignId} · vendor{" "}
+                  {p.vendorId}
                 </div>
                 <div>
                   Server upload time: <b>{fmtDate(p.uploadedAt)}</b>
@@ -134,8 +135,10 @@ export function ProofQueue() {
         ) : (
           overdue.data.map((s) => (
             <div key={s.scheduleId} className="px-5 py-2.5 flex flex-wrap gap-3 text-[13px]">
-              <span className="font-mono text-[12px]">{s.workOrderId}</span>
-              <span className="font-mono text-[12px] text-mute">{s.inventoryId}</span>
+              <span className="font-medium">{s.title ?? s.inventoryId}</span>
+              <span className="font-mono text-[12px] text-mute">
+                {s.inventoryId} · {s.workOrderId}
+              </span>
               <span>{PROOF_TYPE_LABEL[s.type]}</span>
               <span className="text-destructive">due {fmtDay(s.dueDate)}</span>
               <Pill>
@@ -200,10 +203,10 @@ function InstallationQueue() {
         q.data.map((set) => (
           <div key={set.submissionId} className="p-5 space-y-3 text-[13px]">
             <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-[12px]">{set.submissionId}</span>
-              <span className="font-mono text-[12px]">{set.inventoryId}</span>
+              <span className="font-semibold">{set.title ?? set.inventoryId}</span>
               <span className="font-mono text-[12px] text-mute">
-                {set.workOrderId} · {set.bookingId} · vendor {set.vendorId}
+                {set.submissionId} · {set.inventoryId} · {set.workOrderId} · {set.bookingId} ·
+                vendor {set.vendorId}
               </span>
               {set.flagged && <Pill tone="danger">Flagged</Pill>}
               {waitDays(set.uploadedAt) >= 2 && (
@@ -361,11 +364,13 @@ function IssueRow({ i }: { i: IssueView }) {
           <input
             className={cell}
             type="date"
+            aria-label="Due date"
             value={f.dueDate}
             onChange={(e) => setF({ ...f, dueDate: e.target.value })}
           />
           <select
             className={selectCls.replace("h-11", "h-9")}
+            aria-label="Status"
             value={f.status}
             onChange={(e) => setF({ ...f, status: e.target.value as IssueStatus })}
           >

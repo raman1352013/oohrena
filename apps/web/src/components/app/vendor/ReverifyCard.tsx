@@ -15,6 +15,7 @@ const needsAction = (i: ReverifyItem) =>
 
 function dueText(i: ReverifyItem) {
   if (i.daysLeft === null) return "";
+  if (i.daysLeft < 0) return "Overdue";
   if (i.daysLeft === 0) return "Due today";
   if (i.daysLeft === 1) return "Due tomorrow";
   return `Due in ${i.daysLeft} days`;

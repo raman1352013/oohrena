@@ -68,7 +68,14 @@ const period = (a: Pick<AgreementItem, "effectiveFrom" | "expiresOn">) =>
 
 /* ---------- Admin → Agreements ---------- */
 export function AgreementsAdmin() {
-  const [section, setSection] = useState<"agreements" | "text">("agreements");
+  const texts = useAgreementTemplates();
+  if (texts.isPending) return <Loading />;
+  const waiting = texts.data?.some((t) => t.status === "draft");
+  return <AgreementSections start={waiting ? "text" : "agreements"} />;
+}
+
+function AgreementSections({ start }: { start: "agreements" | "text" }) {
+  const [section, setSection] = useState(start);
   return (
     <div className="space-y-5">
       <Tabs

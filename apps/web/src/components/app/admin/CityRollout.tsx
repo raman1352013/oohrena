@@ -228,7 +228,6 @@ function AddCity({ rows }: { rows: CityRolloutItem[] }) {
             districtId="city-district"
             cityId="city-name"
             required
-            allowCustom={false}
           />
           <Field
             id="city-reason"
@@ -573,7 +572,6 @@ function LinkDialog({ r, onClose }: { r: UnlinkedCityRecord; onClose: () => void
             districtId="ln-district"
             cityId="ln-city"
             required
-            allowCustom={false}
           />
           <Field
             id="ln-reason"

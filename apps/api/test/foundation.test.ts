@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
+import { todayIST } from "@oohrena/shared";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Consent, Vendor } from "../src/models/foundation.js";
 import { nextId } from "../src/lib/ids.js";
@@ -172,7 +173,12 @@ describe("Unique IDs", () => {
   it("never repeats under concurrent allocation", async () => {
     const ids = await Promise.all(Array.from({ length: 50 }, () => nextId("LD")));
     expect(new Set(ids).size).toBe(50);
-    expect(ids[0]).toMatch(new RegExp(`^LD-${new Date().getFullYear()}-\\d{6}$`));
+    expect(ids[0]).toMatch(new RegExp(`^LD-${todayIST().slice(0, 4)}-\\d{6}$`));
+  });
+
+  it("carries the Indian year from midnight on 1 January", async () => {
+    expect(await nextId("LD", undefined, new Date("2026-12-31T18:29:00Z"))).toMatch(/^LD-2026-/);
+    expect(await nextId("LD", undefined, new Date("2026-12-31T18:30:00Z"))).toMatch(/^LD-2027-/);
   });
 });
 

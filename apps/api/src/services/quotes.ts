@@ -1,8 +1,8 @@
 import type { Request } from "express";
 import type { z } from "zod";
 import {
-  DEFAULT_QUOTE_VALIDITY_DAYS, QUOTE_SERVICE_TYPE_LABEL, computeQuoteTotals, defaultBillableUnits, fromDay, quoteCreateInput, quoteItemInput,
-  serviceLineAmount, toDay, todayIST,
+  DEFAULT_QUOTE_VALIDITY_DAYS, QUOTE_SERVICE_TYPE_LABEL, computeQuoteTotals, dayIST, defaultBillableUnits, fromDay, quoteCreateInput, quoteItemInput,
+  rupees, serviceLineAmount, toDay, todayIST,
   type PricingUnit, type QuoteServiceInput,
 } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
@@ -147,8 +147,8 @@ async function priceItems(leadId: string, items: ItemIn[], serviceFeePct: number
     if (!approved) { problems.push(`${it.inventoryId}: no approved media rate is in use today`); return null; }
     const rate = approved.clientRate;
     const vendorCost = Math.round(approved.negotiated * it.qty * billableUnits);
-    if (it.rate !== undefined && it.rate !== rate) problems.push(`${it.inventoryId}: the approved client rate is ₹${rate}; a different rate needs a new version in Media Rates`);
-    if (it.vendorCost !== undefined && it.vendorCost !== vendorCost) problems.push(`${it.inventoryId}: the vendor cost at the approved rate is ₹${vendorCost}`);
+    if (it.rate !== undefined && it.rate !== rate) problems.push(`${it.inventoryId}: the approved client rate is ${rupees(rate)}; a different rate needs a new version in Media Rates`);
+    if (it.vendorCost !== undefined && it.vendorCost !== vendorCost) problems.push(`${it.inventoryId}: the vendor cost at the approved rate is ${rupees(vendorCost)}`);
     return {
       inventoryId: l._id, vendorId: l.vendorId, title: l.title, category: l.category, city: l.city, pricingUnit: unit,
       from: new Date(toDay(it.from)), to: new Date(toDay(it.to)), qty: it.qty, rate, mediaRateVersion: approved.version, billableUnits,
@@ -287,7 +287,7 @@ export async function clientDecision(req: Request, id: string, decision: "approv
   const admins = await User.find({ role: "admin" }).select("_id email mobile").lean();
   await notify("quote.decision", admins.map((a) => ({ userId: a._id, email: a.email, mobile: a.mobile })), {
     quoteId: id,
-    decision,
+    decision: status,
     comment: comment ?? "",
   });
   return after;
@@ -360,6 +360,6 @@ export async function renderQuotePdf(q: QuoteDoc, client?: { companyName?: strin
     },
   ];
 
-  return renderPdf(`Quotation ${q._id}`, `Version ${q.version} · Created on ${fromDay(q.createdAt.getTime())}`, blocks);
+  return renderPdf(`Quotation ${q._id}`, `Version ${q.version} · Created on ${dayIST(q.createdAt)}`, blocks);
 }
 

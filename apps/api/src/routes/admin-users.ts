@@ -7,6 +7,7 @@ import {
   isCentralRole,
   isStaffRole,
   mayResetPasswordOf,
+  ROLE_LABELS,
   ROLES,
   roleAssignInput,
   staffActionApproveInput,
@@ -85,7 +86,7 @@ export function adminUserRoutes(cfg: Config) {
     const input = req.body as CreateStaffUserInput;
     const cityIds = await checkNewStaff(req, input);
     const out = await withTransaction((session) => createStaffAccount(req, cfg, input, cityIds, session));
-    const invite = await sendInvite(cfg, "user.invited", out.user, out.inviteToken, { role: input.role, fullName: input.fullName });
+    const invite = await sendInvite(cfg, "user.invited", out.user, out.inviteToken, { role: ROLE_LABELS[input.role], fullName: input.fullName });
     res.status(201).json({ data: { user: out.user, ...invite } });
   });
 

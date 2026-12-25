@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import type { NotificationChannel } from "@oohrena/shared";
-import { Notification } from "../src/models/notification.js";
-import { ConsoleNotificationProvider, notify, retryFailedNotifications, setNotificationProvider, type NotificationProvider } from "../src/services/notifications.js";
+import { User } from "../src/models/foundation.js";
+import { Notification, NotificationTemplate } from "../src/models/notification.js";
+import { ConsoleNotificationProvider, ensureDefaultTemplates, notify, renderTemplate, retryFailedNotifications, setNotificationProvider, syncDefaultTemplates, type NotificationProvider } from "../src/services/notifications.js";
 import { bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 /** A provider that fails the next `failures` sends, then delivers. */
@@ -30,6 +31,35 @@ afterAll(async () => {
 
 const send = (event: "booking.created" | "user.password_reset" = "booking.created") =>
   notify(event, [{ userId: "USR-RETRY", email: "someone@example.com" }], { bookingId: "BK-2026-009999", start: "2027-01-01", end: "2027-01-31", link: "https://x/reset?t=secret" });
+
+describe("What a message says and who gets it", () => {
+  it("days, amounts and codes are written out; an empty note disappears with its label", () => {
+    expect(renderTemplate("Total: ₹{{total}}. Valid until {{validUntil}}.", { total: 164428, validUntil: "2026-12-30" })).toBe("Total: ₹1,64,428. Valid until 30 Dec 2026.");
+    expect(renderTemplate("Decision: {{decision}}. Note: {{comment}}.", { decision: "revision_requested", comment: "" })).toBe("Decision: revision requested.");
+    expect(renderTemplate("Decision: {{decision}}. Note: {{comment}}.", { decision: "rejected", comment: "Too costly." })).toBe("Decision: rejected. Note: Too costly.");
+    expect(renderTemplate("Link: {{link}}\n{{gone}}", { link: "https://x.test/reset-password?token=ab_cd" })).toBe("Link: https://x.test/reset-password?token=ab_cd");
+  });
+
+  it("nobody with a suspended account gets one", async () => {
+    const [on, off] = [await createStaff(app, cfg, "ops"), await createStaff(app, cfg, "ops")];
+    await User.updateOne({ _id: off.userId }, { $set: { status: "suspended" } });
+    const rows = await notify("booking.created", [on, off].map((u) => ({ userId: u.userId, email: `${u.userId}@example.test` })), { bookingId: "BK-2026-009998", start: "2027-01-01", end: "2027-01-31" });
+    expect(rows.map((r) => r.userId)).toEqual([on.userId]);
+  });
+
+  it("a new wording reaches the templates nobody edited, never an Admin's own text", async () => {
+    await ensureDefaultTemplates();
+    const [mine, theirs] = ["TPL-QUOTE-RELEASED-EMAIL", "TPL-BOOKING-CREATED-EMAIL"];
+    const current = (await NotificationTemplate.findById(mine).lean())!.body;
+    await NotificationTemplate.updateOne({ _id: mine }, { $set: { body: "Wording of last month" } });
+    await NotificationTemplate.updateOne({ _id: theirs }, { $set: { body: "Our own wording", approvedBy: "USR-ADMIN" } });
+    await syncDefaultTemplates(); // the next server start
+    expect((await NotificationTemplate.findById(mine).lean())!.body).toBe(current);
+    expect((await NotificationTemplate.findById(theirs).lean())!.body).toBe("Our own wording");
+    await NotificationTemplate.updateOne({ _id: theirs }, { $set: { approvedBy: "SYSTEM" } });
+    await syncDefaultTemplates();
+  });
+});
 
 describe("G-15 Failed notifications are retried and every attempt is logged", () => {
   it("a failed email is sent again on schedule (5 / 30 / 120 min) and the message is cleared once sent", async () => {

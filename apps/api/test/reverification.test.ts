@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
+import { dayText } from "@oohrena/shared";
 import { AuditLog } from "../src/models/audit-log.js";
 import { AssetReverify } from "../src/models/asset-reverify.js";
 import { Booking } from "../src/models/booking.js";
@@ -99,7 +100,7 @@ describe("V1.17 re-verification", () => {
     await runReverification(new Date(Date.now() + 92 * DAY)); // once only
     const inv = (await Inventory.findById(x.inv).lean())!;
     expect(inv.status).toBe("expired");
-    expect(inv.statusReason).toBe(`Re-verification was due on ${istDay(90)}`);
+    expect(inv.statusReason).toBe(`Re-verification was due on ${dayText(istDay(90))}`);
     expect(await InventoryHistory.countDocuments({ inventoryId: x.inv, field: "status", new: "expired" })).toBe(1);
     expect(await AuditLog.countDocuments({ action: "reverify.expired", entityId: x.inv })).toBe(1);
     expect((await Booking.findById(x.bookingId).lean())!.status).toBe(bookingBefore);

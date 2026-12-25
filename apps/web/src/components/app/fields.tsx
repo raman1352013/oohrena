@@ -248,6 +248,7 @@ export function FormDialog({
   title,
   action,
   busy,
+  disabled,
   error,
   wide,
   danger,
@@ -258,6 +259,8 @@ export function FormDialog({
   title: string;
   action: string;
   busy: boolean;
+  /** Nothing to submit yet. */
+  disabled?: boolean | undefined;
   error?: string | undefined;
   wide?: boolean | undefined;
   danger?: boolean | undefined;
@@ -287,7 +290,12 @@ export function FormDialog({
             <Btn type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Btn>
-            <Btn type="submit" variant={danger ? "danger" : "primary"} loading={busy}>
+            <Btn
+              type="submit"
+              variant={danger ? "danger" : "primary"}
+              loading={busy}
+              disabled={disabled}
+            >
               {action}
             </Btn>
           </div>

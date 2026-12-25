@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import os from "node:os";
+import { toDay, todayIST } from "@oohrena/shared";
 import { JobLock, JobRun } from "../models/job-runner.js";
 import { Quote, WorkOrder } from "../models/booking.js";
 import { audit } from "../lib/audit.js";
@@ -8,6 +9,7 @@ import { runAllClearSla } from "./all-clear.js";
 import { runBackup } from "./backup.js";
 import { runCityLink } from "./city-link.js";
 import { runCampaignStages } from "./campaign-stages.js";
+import { checkOverdueProofsAndNotify } from "./execution.js";
 import { runMediaRateSync } from "./media-rates.js";
 import { retryFailedNotifications } from "./notifications.js";
 import { expireHolds } from "./availability.js";
@@ -161,17 +163,16 @@ export function registerDefaultJobs() {
     },
   });
 
-  // 2. quote_expiry: hourly, marks released quotes past validUntil as expired
+  // 2. quote_expiry: hourly, marks released quotes as expired from the day after validUntil
   registerJob({
     name: "quote_expiry",
     intervalMs: 60 * 60 * 1000,
     lockTtlMs: 10 * 60 * 1000,
     handler: async () => {
-      const now = new Date();
-      const due = await Quote.find({ status: "released", validUntil: { $lte: now } }).select("_id quoteNo").lean();
+      const due = await Quote.find({ status: "released", validUntil: { $lt: new Date(toDay(todayIST())) } }).select("_id quoteNo").lean();
       if (!due.length) return { processedCount: 0 };
       const ids = due.map((d) => d._id);
-      await Quote.updateMany({ _id: { $in: ids } }, { $set: { status: "expired" } });
+      await Quote.updateMany({ _id: { $in: ids }, status: "released" }, { $set: { status: "expired" } });
       for (const q of due) {
         await audit(null, {
           action: "quote.expire",
@@ -215,6 +216,14 @@ export function registerDefaultJobs() {
       }).select("_id status").lean();
       return { processedCount: overdueWOs.length };
     },
+  });
+
+  // 5-2. proof_overdue: daily, vendors and staff get one list each of the proof of display that is late (A.8)
+  registerJob({
+    name: "proof_overdue",
+    intervalMs: 24 * 60 * 60 * 1000,
+    lockTtlMs: 30 * 60 * 1000,
+    handler: async () => ({ processedCount: (await checkOverdueProofsAndNotify()).overdueSlotsFound }),
   });
 
   // 5a. start_without_install: daily, one exception per booking whose start passed with nothing installed (F13)

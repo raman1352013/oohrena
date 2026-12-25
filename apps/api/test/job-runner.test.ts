@@ -8,7 +8,9 @@ import {
   registerJob,
   stopJobRunner,
 } from "../src/services/job-runner.js";
+import { Quote } from "../src/models/booking.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { dayPlus } from "./fixtures.js";
 
 describe("V0.5: Background job runner with distributed locking & audit history", () => {
   beforeAll(async () => {
@@ -29,6 +31,7 @@ describe("V0.5: Background job runner with distributed locking & audit history",
     expect(names).toContain("reverify_reminder");
     expect(names).toContain("permit_expiry_check");
     expect(names).toContain("sla_monitor");
+    expect(names).toContain("proof_overdue");
     expect(names).toContain("reconciliation");
     expect(names).toContain("score_compute");
     expect(names).toContain("leakage_scan");
@@ -48,6 +51,16 @@ describe("V0.5: Background job runner with distributed locking & audit history",
     // Lock must be released
     const lock = await JobLock.findById("hold_release").lean();
     expect(lock?.lockedBy).toBeNull();
+  });
+
+  it("quote_expiry: a quote stays open through its last valid day and expires the day after", async () => {
+    const quote = (n: number, day: string) => ({
+      _id: `QT-2026-90000${n}-V1`, quoteNo: `QT-2026-90000${n}`, version: 1, leadId: "LD-2026-900001", status: "released", validUntil: new Date(`${day}T00:00:00Z`), items: [], createdBy: "USR-FIXTURE",
+    });
+    await Quote.collection.insertMany([quote(1, dayPlus(-1)), quote(2, dayPlus(0))] as never);
+    expect(await executeJob("quote_expiry", "test-instance-1")).toMatchObject({ status: "completed", processedCount: 1 });
+    const status = async (n: number) => (await Quote.findById(`QT-2026-90000${n}-V1`).select("status").lean())!.status;
+    expect([await status(1), await status(2)]).toEqual(["expired", "released"]);
   });
 
   it("distributed lock prevents concurrent execution across instances", async () => {

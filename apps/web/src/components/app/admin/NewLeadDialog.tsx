@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { adminLeadCreateInput } from "@oohrena/shared";
+import { adminLeadCreateInput, todayIST } from "@oohrena/shared";
 import { api, ApiError } from "@/lib/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,7 +11,7 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { CascadingCityPicker } from "@/components/app/LocationFields";
 import { selectCls } from "@/lib/format";
 
-const plus = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const plus = (n: number) => todayIST(Date.now() + n * 86_400_000);
 
 /** Admin logs an inquiry that arrived by phone, WhatsApp, partner or agency — it gets a Lead ID like any web inquiry. */
 export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -28,6 +28,7 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
     mobile: "",
     email: "",
     city: "",
+    stateCode: "",
     inventoryIds: "",
     from: plus(14),
     to: plus(43),
@@ -56,7 +57,7 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
         .split(/[\s,]+/)
         .map((s) => s.trim().toUpperCase())
         .filter(Boolean),
-      ...(f.city ? { city: f.city } : {}),
+      ...(f.city ? { city: f.city, stateCode: f.stateCode || undefined } : {}),
       from: f.from,
       to: f.to,
       ...(f.budget ? { budget: f.budget } : {}),
@@ -134,8 +135,9 @@ export function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () =>
           <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <CascadingCityPicker
               city={f.city}
-              defaultState=""
-              onCityChange={(city) => setF((p) => ({ ...p, city }))}
+              state={f.stateCode}
+              onChange={(at) => setF((p) => ({ ...p, ...at }))}
+              cityError={errors["city"]}
               idPrefix="lead"
             />
           </div>

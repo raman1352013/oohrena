@@ -381,7 +381,10 @@ function InstallationRow({
   const photos = (id: "before" | "after", label: string, n: number, set: (f: File[]) => void) => (
     <div className="space-y-1.5">
       <label htmlFor={`${s.scheduleId}-${id}`} className="text-[13px] text-ink block">
-        {label}
+        {label}{" "}
+        <span aria-hidden className="text-destructive">
+          *
+        </span>
       </label>
       <input
         id={`${s.scheduleId}-${id}`}
@@ -432,6 +435,7 @@ function InstallationRow({
             <Field
               id={`${s.scheduleId}-name`}
               label="Installer name"
+              required
               value={f.installerName}
               error={err.fields.installerName?.[0]}
               onChange={(e) => setF({ ...f, installerName: e.target.value })}
@@ -509,6 +513,7 @@ export function IssueForm({
       <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-2">
         <select
           className={selectCls}
+          aria-label="Category"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
         >

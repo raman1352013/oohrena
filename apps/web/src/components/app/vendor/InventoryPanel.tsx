@@ -9,9 +9,9 @@ import {
   Table2,
   Upload,
 } from "lucide-react";
-import { CATEGORY_DEFS, IMPORT_COLUMNS, PRICING_UNIT_LABEL } from "@oohrena/shared";
-import { ApiError } from "@/lib/api";
-import { inr } from "@/lib/format";
+import { CATEGORY_DEFS, IMPORT_COLUMNS, PRICING_UNIT_LABEL, todayIST } from "@oohrena/shared";
+import { ApiError, fieldLabel } from "@/lib/api";
+import { count, fmtDate, inr, valueText } from "@/lib/format";
 import { useMyWorkOrders } from "@/lib/deals-api";
 import { useVendorRequests } from "@/lib/marketplace-api";
 import {
@@ -24,7 +24,6 @@ import {
 import { Btn, Empty, KCard, Loading, Photo, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ListingPill } from "@/components/app/status";
-import { fmtDate } from "@/lib/format";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListingEditor } from "./ListingEditor";
 import { OwnerAvailabilityDialog } from "@/components/app/OwnerAvailabilityDialog";
@@ -358,12 +357,6 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
 
 function HistoryDialog({ id, onClose }: { id: string | undefined; onClose: () => void }) {
   const h = useListingHistory(id, "vendor");
-  const show = (v: unknown) =>
-    v === null || v === undefined || v === ""
-      ? "—"
-      : typeof v === "object"
-        ? JSON.stringify(v)
-        : String(v);
   return (
     <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
@@ -391,21 +384,21 @@ function HistoryDialog({ id, onClose }: { id: string | undefined; onClose: () =>
             {
               id: "field",
               header: "Field",
-              accessorKey: "field",
+              accessorFn: (r) => fieldLabel(r.field),
               sortable: true,
               filterable: true,
-              className: "font-mono text-[12px]",
+              className: "text-[12px]",
             },
             {
               id: "old",
               header: "Old",
-              accessorFn: (r) => show(r.old),
+              accessorFn: (r) => valueText(r.old),
               className: "text-mute break-all text-[12px]",
             },
             {
               id: "new",
               header: "New",
-              accessorFn: (r) => show(r.new),
+              accessorFn: (r) => valueText(r.new),
               className: "break-all text-[12px]",
             },
             {
@@ -439,6 +432,7 @@ function templateCsv() {
       title: "Phoolbagh Chowk Unipole",
       category: "unipole",
       city: "Gwalior",
+      state: "Madhya Pradesh",
       locality: "Phoolbagh",
       landmark: "Opp. Phoolbagh Gate",
       address: "Phoolbagh Rd, Lashkar",
@@ -456,6 +450,7 @@ function templateCsv() {
       title: "City E-rickshaw fleet",
       category: "erickshaw_auto",
       city: "Gwalior",
+      state: "Madhya Pradesh",
       locality: "City-wide",
       address: "Depot, Thatipur",
       pin: "474011",
@@ -497,7 +492,7 @@ export function CsvImportCard() {
           setRows(undefined);
           if (r.dryRun) setMsg(`All ${r.validRows} rows look good. Import them as drafts?`);
           else {
-            toast.success(`Imported ${r.created.length} listings as drafts`);
+            toast.success(`Imported ${count(r.created.length, "listing")} as drafts`);
             setMsg(undefined);
             setText(undefined);
             setName(undefined);
@@ -627,8 +622,7 @@ function InventoryGanttTimeline({
   const wos = useMyWorkOrders();
   const reqs = useVendorRequests();
 
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
+  const start = new Date(`${todayIST()}T00:00:00Z`);
   const mondayDelta = (start.getUTCDay() + 6) % 7;
   start.setUTCDate(start.getUTCDate() - mondayDelta + shiftWeeks * 7);
 

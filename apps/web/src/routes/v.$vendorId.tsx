@@ -67,7 +67,11 @@ function PublicVendorPage() {
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
   const since = v.memberSince
-    ? new Date(v.memberSince).toLocaleDateString("en-IN", { month: "short", year: "numeric" })
+    ? new Date(v.memberSince).toLocaleDateString("en-IN", {
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Kolkata",
+      })
     : null;
 
   const share = async () => {

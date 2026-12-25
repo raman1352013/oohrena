@@ -18,8 +18,8 @@ services:
         value: staging
       - key: MONGOMS_DISABLE_POSTINSTALL # test-only MongoDB binary; skip the 370 MB download during build
         value: "1"
-      - key: TRUST_PROXY # browser → Vercel edge → Render proxy → API
-        value: "2"
+      - key: TRUST_PROXY # browser → Vercel → Render's edge → Render's inner proxy → API; `npm run smoke` checks it ("API sees the visitor's own address")
+        value: "3"
       - key: MONGODB_URI
         sync: false
       - key: CORS_ORIGINS

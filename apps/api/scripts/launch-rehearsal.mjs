@@ -61,7 +61,8 @@ const smtp = net.createServer((s) => {
       const chunk = buf.slice(0, end);
       buf = buf.slice(end + (inData ? 5 : 2));
       if (inData) {
-        mailbox.push({ ...msg, raw: chunk });
+        // SMTP doubles a dot at the start of a line; whoever receives the message takes it away again.
+        mailbox.push({ ...msg, raw: chunk.replace(/^\.\./gm, ".") });
         if (STAY) fs.appendFileSync(mailFile, `${textOf(mailbox.at(-1))}\n\n${"-".repeat(60)}\n`);
         msg = { to: [], raw: "" };
         inData = false;

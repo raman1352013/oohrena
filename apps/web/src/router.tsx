@@ -1,6 +1,11 @@
 import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
+import { ApiError } from "./lib/api";
 import { routeTree } from "./routeTree.gen";
+
+/** Asks again after a broken connection or a server fault. "Not found" or "not allowed" is an answer and shows at once. */
+const askAgain = (failures: number, e: Error) =>
+  failures < 3 && !(e instanceof ApiError && e.status >= 400 && e.status < 500);
 
 /**
  * After any saved change, everything read before it is old: other screens read it again when they open, and the screen in
@@ -9,6 +14,7 @@ import { routeTree } from "./routeTree.gen";
 export const makeQueryClient = () => {
   let refresh: ReturnType<typeof setTimeout>;
   const client: QueryClient = new QueryClient({
+    defaultOptions: { queries: { retry: askAgain } },
     mutationCache: new MutationCache({
       onSuccess: () => {
         const savedAt = Date.now();

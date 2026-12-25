@@ -154,8 +154,9 @@ function Backups() {
                 k={
                   <span className="flex flex-wrap items-center gap-2">
                     <Pill tone={ok ? "neutral" : "danger"}>{e.type}</Pill>
-                    {bytes > 0 && size(bytes)}
-                    {str(e.detail, "error") ?? str(e.detail, "where")}
+                    {[bytes > 0 && size(bytes), str(e.detail, "error") ?? str(e.detail, "where")]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 }
                 v={fmtDate(e.at)}

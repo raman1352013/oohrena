@@ -6,6 +6,7 @@ import {
   ASSET_REVIEW,
   KYC_DOC_LABEL,
   RATE_CARD_REVIEW,
+  REQUIRED_KYC_DOCS,
   REVIEW_CHECKS,
   reviewHasRejection,
   vendorReviewInput,
@@ -52,6 +53,7 @@ function VendorReviewPage() {
 }
 
 function Workspace({ v }: { v: AdminVendorDetail }) {
+  const missing = REQUIRED_KYC_DOCS.filter((t) => !v.documents.some((d) => d.type === t)).length;
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-6 space-y-5">
       <Link
@@ -64,7 +66,7 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[22px] font-semibold">{v.legalName}</h1>
         <span className="font-mono text-[12px] text-mute">{v.vendorId}</span>
-        <KycPill status={v.kycStatus} />
+        <KycPill status={v.kycStatus} missing={missing} />
         {v.onboarding?.submittedAt && (
           <span className="text-[12px] text-mute">
             Submitted {fmtDate(v.onboarding.submittedAt)}

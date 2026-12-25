@@ -45,7 +45,10 @@ export function KycPanel({ me }: { me: VendorMe }) {
   }
 
   return (
-    <KCard title="KYC" right={<KycPill status={me.kycStatus} />}>
+    <KCard
+      title="KYC"
+      right={<KycPill status={me.kycStatus} missing={me.missingDocuments.length} />}
+    >
       <div className="space-y-4">
         {me.kycStatus === "pending" && (
           <p className="text-mute">

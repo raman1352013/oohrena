@@ -183,6 +183,7 @@ type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
 
 const K = {
   vendorMe: ["vendor", "me"] as const,
+  onboarding: ["vendor", "onboarding"] as const,
   myInventory: ["vendor", "inventory"] as const,
   history: (id: string) => ["inventory", id, "history"] as const,
   adminVendors: ["admin", "vendors"] as const,
@@ -203,7 +204,10 @@ export function useUploadKycDoc() {
       form.append("file", file);
       return api<KycDoc>("/vendors/me/documents", { form });
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: K.vendorMe }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: K.vendorMe });
+      void qc.invalidateQueries({ queryKey: K.onboarding });
+    },
   });
 }
 
@@ -217,7 +221,10 @@ export function useSaveBank() {
       ifsc: string;
       bankName?: string | undefined;
     }) => api<MaskedBank>("/vendors/me/bank", { method: "PUT", body: b }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: K.vendorMe }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: K.vendorMe });
+      void qc.invalidateQueries({ queryKey: K.onboarding });
+    },
   });
 }
 

@@ -1,4 +1,4 @@
-import { useState, useId, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Check, CheckCircle2, AlertCircle, ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import {
@@ -227,6 +227,7 @@ export function OnboardingWizard({ onSubmitted }: OnboardingWizardProps) {
           {activeStep === "declaration" && (
             <DeclarationStepForm
               city={me.city}
+              designation={state.data.business?.designation ?? ""}
               missingPrereqs={missingPrereqs}
               onBack={goBack}
               onSubmitted={onSubmitted}
@@ -238,20 +239,30 @@ export function OnboardingWizard({ onSubmitted }: OnboardingWizardProps) {
   );
 }
 
-/** The server's answer to a step: its message, and each problem on its own field. */
+/** The server's answer to a step: each problem on its own field, and in words when the form has no such field. */
 function useStepErrors() {
   const [message, setMessage] = useState<string>();
   const [fields, setFields] = useState<Record<string, string[]>>({});
+  const onForm = useRef(new Set<string>());
   return {
     message,
-    of: (field: string) => fields[field]?.[0],
+    of: (field: string) => {
+      onForm.current.add(field);
+      return fields[field]?.[0];
+    },
     clear: () => {
       setMessage(undefined);
       setFields({});
     },
     show: (err: Error) => {
-      setMessage(err.message);
-      setFields(err instanceof ApiError ? err.fieldErrors : {});
+      const wrong = err instanceof ApiError ? err.fieldErrors : {};
+      const names = Object.keys(wrong);
+      setFields(wrong);
+      setMessage(
+        names.length && names.every((n) => onForm.current.has(n))
+          ? "Check the highlighted fields"
+          : err.message,
+      );
     },
   };
 }
@@ -952,10 +963,11 @@ function ExecutionStepForm({
         </div>
 
         <div className="border-t border-line pt-3">
-          <Label className="text-[13px] text-ink mb-1 block">
+          <Label htmlFor="execEquipment" className="text-[13px] text-ink mb-1 block">
             Plant & Machinery / Equipment Notes
           </Label>
           <textarea
+            id="execEquipment"
             rows={2}
             className="w-full rounded-md border border-input bg-card p-2 text-sm text-ink placeholder:text-mute focus:outline-none focus:ring-1 focus:ring-ring"
             value={equipment}
@@ -1132,11 +1144,13 @@ function SlaStepForm({
 /* ========================================================================= */
 function DeclarationStepForm({
   city,
+  designation: jobTitle,
   missingPrereqs,
   onBack,
   onSubmitted,
 }: {
   city: string;
+  designation: string;
   missingPrereqs: WizardStep[];
   onBack: () => void;
   onSubmitted?: ((result: OnboardingSubmitResult) => void) | undefined;
@@ -1145,27 +1159,30 @@ function DeclarationStepForm({
   // A legal declaration must be ticked by the signatory, so nothing starts accepted.
   const [accepted, setAccepted] = useState<Record<string, boolean>>({});
   const [signatoryName, setSignatoryName] = useState("");
-  const [designation, setDesignation] = useState("Authorized Signatory");
+  const [designation, setDesignation] = useState(jobTitle);
   const [place, setPlace] = useState(city);
   const [error, setError] = useState<string>();
+  const [tried, setTried] = useState(false);
 
   const allAccepted = DECLARATION_ITEMS.every((item) => accepted[item.key]);
   const hasPrereqsMissing = missingPrereqs.length > 0;
-  const canSubmit =
-    allAccepted && !hasPrereqsMissing && signatoryName.trim().length > 0 && place.trim().length > 0;
+  const empty = (v: string) => (tried && !v.trim() ? "This field is required" : undefined);
 
   function toggleAccept(key: string) {
-    setAccepted({ ...accepted, [key]: !accepted[key] });
+    setAccepted((a) => ({ ...a, [key]: !a[key] }));
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(undefined);
+    setTried(true);
     if (hasPrereqsMissing) {
-      return setError(`Complete prerequisite steps first: ${missingPrereqs.join(", ")}`);
+      return setError(
+        `Complete first: ${missingPrereqs.map((s) => WIZARD_STEP_LABEL[s]).join(", ")}`,
+      );
     }
-    if (!allAccepted) {
-      return setError("All 9 declaration affirmations must be accepted.");
+    if (!allAccepted || !signatoryName.trim() || !designation.trim() || !place.trim()) {
+      return setError("Check the highlighted fields");
     }
 
     const payload: OnboardingDeclarationInput = {
@@ -1222,9 +1239,9 @@ function DeclarationStepForm({
                   key={item.key}
                   className={cn(
                     "flex items-start gap-3 p-3 rounded-lg border cursor-pointer select-none text-[13px] transition leading-relaxed",
-                    checked
-                      ? "bg-card border-line text-ink"
-                      : "bg-destructive/5 border-destructive/30 text-destructive",
+                    tried && !checked
+                      ? "bg-destructive/5 border-destructive/30 text-destructive"
+                      : "bg-card border-line text-ink",
                   )}
                 >
                   <Checkbox
@@ -1244,6 +1261,7 @@ function DeclarationStepForm({
             id="signatoryName"
             label="Signatory Full Name"
             value={signatoryName}
+            error={empty(signatoryName)}
             onChange={(e) => setSignatoryName(e.target.value)}
             required
           />
@@ -1251,6 +1269,7 @@ function DeclarationStepForm({
             id="signatoryDesignation"
             label="Designation"
             value={designation}
+            error={empty(designation)}
             onChange={(e) => setDesignation(e.target.value)}
             required
           />
@@ -1267,6 +1286,7 @@ function DeclarationStepForm({
               placeholder="Select city"
               ariaLabel="Place of Signing"
             />
+            {empty(place) && <p className="text-[12px] text-destructive">{empty(place)}</p>}
           </div>
         </div>
 
@@ -1274,12 +1294,7 @@ function DeclarationStepForm({
           <Btn type="button" variant="secondary" onClick={onBack}>
             <ArrowLeft size={15} /> Back
           </Btn>
-          <Btn
-            type="submit"
-            variant="primary"
-            disabled={!canSubmit || submitMutation.isPending}
-            className="px-6"
-          >
+          <Btn type="submit" variant="primary" disabled={submitMutation.isPending} className="px-6">
             <ShieldCheck size={16} />
             {submitMutation.isPending ? "Submitting..." : "Submit Onboarding Application"}
           </Btn>

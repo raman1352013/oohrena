@@ -73,3 +73,14 @@ export const companyDetailsInput = z
   .strict()
   .refine((v) => stateOfGstin(v.gstin) === v.address.stateCode, { path: ["gstin"], message: "This GSTIN is registered in another state than the address" });
 export type CompanyDetails = z.infer<typeof companyDetailsInput>;
+
+/** The details as a person reads them, line by line. */
+export const companyRows = (d: CompanyDetails): [label: string, value: string][] => [
+  ["Registered name", d.legalName],
+  ["GSTIN", d.gstin],
+  ["Address", [d.address.line1, d.address.line2, d.address.city, stateName(d.address.stateCode), d.address.pin].filter(Boolean).join(", ")],
+  ["Clients pay to", d.bank.accountName],
+  ["Account number", d.bank.accountNo],
+  ["IFSC", d.bank.ifsc],
+  ["Bank", d.bank.bankName],
+];

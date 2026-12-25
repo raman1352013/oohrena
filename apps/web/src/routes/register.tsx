@@ -189,6 +189,7 @@ function RegisterPage() {
       <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
           id="fullName"
+          required
           label="Your full name"
           autoComplete="name"
           value={f.fullName}
@@ -207,6 +208,7 @@ function RegisterPage() {
         ) : (
           <Field
             id="legalName"
+            required
             label="Registered business name"
             autoComplete="organization"
             value={f.legalName}
@@ -216,6 +218,7 @@ function RegisterPage() {
         )}
         <Field
           id="email"
+          required
           label="Work email"
           type="email"
           autoComplete="email"
@@ -225,6 +228,7 @@ function RegisterPage() {
         />
         <Field
           id="mobile"
+          required
           label="Mobile"
           type="tel"
           autoComplete="tel"
@@ -259,6 +263,7 @@ function RegisterPage() {
 
         <Field
           id="password"
+          required
           label="Password"
           type="password"
           autoComplete="new-password"

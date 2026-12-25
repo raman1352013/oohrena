@@ -120,7 +120,7 @@ export async function saveOnboardingStep(
       if (!fieldErrors[key]) fieldErrors[key] = [];
       fieldErrors[key].push(issue.message);
     }
-    throw badRequest("Validation failed for onboarding step", { fieldErrors });
+    throw badRequest("Please check the highlighted fields", { fieldErrors });
   }
 
   const data = await withMasterPlaces(step, parseResult.data);

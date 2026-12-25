@@ -1,6 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { isSensitiveSetting, type CompanyDetails, type SystemSettingItem } from "@oohrena/shared";
+import {
+  isSensitiveSetting,
+  settingChange,
+  settingName,
+  type CompanyDetails,
+  type SystemSettingItem,
+} from "@oohrena/shared";
 import { Btn, Empty, KCard, Loading, Pill, Stats } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { fmtDate } from "@/lib/format";
@@ -196,19 +202,18 @@ export function SettingsPanel() {
 
   async function handleApprove(item: SystemSettingItem) {
     const res = await ask({
-      title: `Approve change for ${item.key}?`,
+      title: `Approve ${settingName(item.key)}`,
       action: "Approve",
       label: "Approval note",
       body: (
         <div className="space-y-1 text-[12px] text-mute mb-2">
-          <div>
-            Proposed value:{" "}
-            {item.key === "company.details" ? (
-              <CompanyRows d={item.pendingValue as CompanyDetails} />
-            ) : (
-              <code className="text-ink font-semibold">{formatVal(item.pendingValue)}</code>
-            )}
-          </div>
+          {item.key === "company.details" ? (
+            <CompanyRows d={item.pendingValue as CompanyDetails} />
+          ) : (
+            <div className="text-ink font-semibold">
+              {settingChange(item.key, item.value, item.pendingValue)}
+            </div>
+          )}
           <div>
             Requested by:{" "}
             <span className="font-semibold">
@@ -235,14 +240,14 @@ export function SettingsPanel() {
 
   async function handleReject(item: SystemSettingItem) {
     const res = await ask({
-      title: `Refuse the change to ${item.key}`,
+      title: `Refuse ${settingName(item.key)}`,
       action: "Refuse",
       danger: true,
       body:
         item.key === "company.details" ? (
           <CompanyRows d={item.pendingValue as CompanyDetails} />
         ) : (
-          `${formatVal(item.value)} stays. Asked for: ${formatVal(item.pendingValue)}`
+          settingChange(item.key, item.value, item.pendingValue)
         ),
     });
     if (!res) return;
@@ -290,7 +295,8 @@ export function SettingsPanel() {
         right={
           <input
             type="search"
-            placeholder="Filter settings…"
+            aria-label="Filter settings"
+            placeholder="Filter"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="h-8 px-2.5 text-[12px] bg-card border border-line rounded-lg text-ink w-48"
@@ -383,10 +389,14 @@ export function SettingsPanel() {
                       )}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="text-[12px] text-ink font-medium block mb-1">
+                          <label
+                            htmlFor="setting-value"
+                            className="text-[12px] text-ink font-medium block mb-1"
+                          >
                             New value
                           </label>
                           <input
+                            id="setting-value"
                             required
                             value={editValue}
                             onChange={(e) => setEditValue(e.target.value)}
@@ -394,12 +404,15 @@ export function SettingsPanel() {
                           />
                         </div>
                         <div>
-                          <label className="text-[12px] text-ink font-medium block mb-1">
-                            Reason for change
+                          <label
+                            htmlFor="setting-reason"
+                            className="text-[12px] text-ink font-medium block mb-1"
+                          >
+                            Reason
                           </label>
                           <input
+                            id="setting-reason"
                             required
-                            placeholder="Reason for updating threshold"
                             value={editReason}
                             onChange={(e) => setEditReason(e.target.value)}
                             className="w-full h-9 px-3 bg-card border border-line rounded-lg text-ink text-[12px]"

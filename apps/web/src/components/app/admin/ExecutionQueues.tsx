@@ -361,11 +361,13 @@ function IssueRow({ i }: { i: IssueView }) {
           <input
             className={cell}
             type="date"
+            aria-label="Due date"
             value={f.dueDate}
             onChange={(e) => setF({ ...f, dueDate: e.target.value })}
           />
           <select
             className={selectCls.replace("h-11", "h-9")}
+            aria-label="Status"
             value={f.status}
             onChange={(e) => setF({ ...f, status: e.target.value as IssueStatus })}
           >

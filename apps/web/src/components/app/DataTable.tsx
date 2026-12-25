@@ -389,6 +389,7 @@ export function DataTable<T>({
                   setPage(1);
                 }}
                 placeholder={searchPlaceholder}
+                aria-label="Search"
                 className="h-9 w-full rounded-lg border border-line bg-card pl-9 pr-8 text-[13px] text-ink transition-colors placeholder:text-mute focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy"
               />
               {search && (

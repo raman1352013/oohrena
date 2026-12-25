@@ -112,7 +112,6 @@ function VendorHub() {
             </Pill>
           </div>
           <div className="flex items-center gap-2">
-            {v.kycStatus === "pending" && <Pill tone="saffron">Under review</Pill>}
             {v.kycStatus === "approved" && (
               <Link
                 to="/v/$vendorId"
@@ -122,7 +121,7 @@ function VendorHub() {
                 View public profile
               </Link>
             )}
-            <KycPill status={v.kycStatus} />
+            <KycPill status={v.kycStatus} missing={v.missingDocuments.length} />
           </div>
         </div>
 

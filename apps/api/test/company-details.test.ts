@@ -85,12 +85,26 @@ describe("the company's real details on tax invoices", () => {
     expect(pdf).not.toMatch(MADE_UP);
   });
 
+  it("an invoice made after midnight in India carries that day, not yesterday's UTC day", async () => {
+    const { invoiceId } = (await invoice(app, (await booking()).bookingId)).body.data;
+    await Invoice.updateOne({ _id: invoiceId }, { $set: { issuedAt: new Date("2026-12-31T19:00:00Z") } }); // 1 Jan 2027, 00:30
+    const pdf = await words(`/api/v1/finance/invoices/${invoiceId}?format=pdf`);
+    expect(pdf).toContain("Invoice Date 2027-01-01");
+    expect(pdf).toMatch(/Generated \d{4}-\d{2}-\d{2} \d{2}:\d{2} IST/);
+  });
+
   it("one Admin enters them, another approves; wrong ones are refused", async () => {
     const put = (value: unknown, token = admin.token) => request(app).put(KEY).set(bearer(token)).send({ value, reason: "GST certificate and cancelled cheque" });
     expect((await put(details, fin.token)).status).toBe(403);
     for (const bad of [{ ...details, gstin: gstinFor("23") }, { ...details, gstin: "27AAFCO0000A1Z5" }, { ...details, bank: { ...details.bank, accountNo: "12" } }, { ...details, address: { ...details.address, city: "Oraii" } }, { legalName: "x" }, null]) expect((await put(bad)).status, JSON.stringify(bad)).toBe(400);
 
     expect((await put(details)).body.data).toMatchObject({ status: "pending_approval", value: null });
+    // The second Admin reads them in words, not as JSON.
+    const queue = (await request(app).get("/api/v1/management/approvals?mine=true").set(bearer(admin2.token))).body.data.items as { id: string; title: string; detail: string }[];
+    const waiting = queue.find((i) => i.id === "company.details")!;
+    expect(waiting.title).toBe("Company details");
+    for (const part of [`GSTIN: ${details.gstin}`, "Address: 1 Station Road, Orai, Uttar Pradesh, 285001", "GST certificate and cancelled cheque"]) expect(waiting.detail).toContain(part);
+    expect(waiting.detail).not.toMatch(/[{}]|undefined/);
     expect((await invoice(live, (await booking()).bookingId)).status).toBe(409); // not approved yet
     expect((await request(app).post(`${KEY}/approve`).set(bearer(admin.token)).send({})).status).toBe(400);
     expect((await request(app).post(`${KEY}/approve`).set(bearer(admin2.token)).send({})).status).toBe(200);

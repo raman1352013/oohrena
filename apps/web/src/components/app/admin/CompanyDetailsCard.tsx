@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import {
   companyDetailsInput,
-  stateName,
+  companyRows,
   type CompanyDetails,
   type StateCode,
   type SystemSettingItem,
@@ -15,19 +15,11 @@ import { useUpdateSetting } from "@/lib/settings-api";
 
 /** What a tax invoice prints about OOHRENA; also what a second Admin reads before approving a change. */
 export function CompanyRows({ d }: { d: CompanyDetails }) {
-  const a = d.address;
   return (
     <div className="divide-y divide-line">
-      <Row k="Registered name" v={d.legalName} />
-      <Row k="GSTIN" v={<span className="font-mono">{d.gstin}</span>} />
-      <Row
-        k="Address"
-        v={[a.line1, a.line2, a.city, stateName(a.stateCode), a.pin].filter(Boolean).join(", ")}
-      />
-      <Row k="Clients pay to" v={d.bank.accountName} />
-      <Row k="Account number" v={<span className="font-mono">{d.bank.accountNo}</span>} />
-      <Row k="IFSC" v={<span className="font-mono">{d.bank.ifsc}</span>} />
-      <Row k="Bank" v={d.bank.bankName} />
+      {companyRows(d).map(([k, v]) => (
+        <Row key={k} k={k} v={v} />
+      ))}
     </div>
   );
 }

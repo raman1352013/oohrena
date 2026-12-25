@@ -1,7 +1,8 @@
 import type { KycStatus, ListingStatus } from "@oohrena/shared";
 import { Pill } from "@/components/app/kit";
 
-export function KycPill({ status }: { status: KycStatus }) {
+export function KycPill({ status, missing = 0 }: { status: KycStatus; missing?: number }) {
+  if (status === "pending" && missing > 0) return <Pill tone="neutral">KYC documents missing</Pill>;
   const m = {
     pending: ["hold", "KYC under review"],
     approved: ["verified", "KYC approved"],

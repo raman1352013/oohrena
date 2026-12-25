@@ -509,6 +509,7 @@ export function IssueForm({
       <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-2">
         <select
           className={selectCls}
+          aria-label="Category"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
         >

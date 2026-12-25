@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { cancellationStageFeesInput, type CancellationStageFees } from "./cancellation";
-import { companyDetailsInput, type CompanyDetails } from "./company";
+import { CANCELLATION_STAGE_LABEL, CANCELLATION_STAGES, cancellationStageFeesInput, type CancellationStageFees } from "./cancellation";
+import { companyDetailsInput, companyRows, type CompanyDetails } from "./company";
 
 /**
  * Blueprint defaults for all platform thresholds and weights.
@@ -155,6 +155,30 @@ export const SETTING_SCHEMAS: Partial<Record<SystemSettingKey, z.ZodType>> = {
   "cancellation.stage_fee_pct": cancellationStageFeesInput,
   "company.details": companyDetailsInput,
 };
+
+const SETTING_NAMES: Partial<Record<string, string>> = { "company.details": "Company details", "cancellation.stage_fee_pct": "Cancellation stages" };
+export const settingName = (key: string) => SETTING_NAMES[key] ?? key;
+
+function settingRows(key: string, value: unknown): [string, string][] {
+  if (value === null || value === undefined) return [["", "Not entered"]];
+  if (key === "company.details") return companyRows(value as CompanyDetails);
+  if (key === "cancellation.stage_fee_pct") {
+    const fees = value as Partial<CancellationStageFees>;
+    return CANCELLATION_STAGES.map((s) => [CANCELLATION_STAGE_LABEL[s], typeof fees[s] === "number" ? `${fees[s]}%` : "pending CA"]);
+  }
+  if (typeof value === "boolean") return [["", value ? "On" : "Off"]];
+  if (Array.isArray(value)) return [["", value.join(", ") || "None"]];
+  if (typeof value === "object") return Object.entries(value).map(([k, v]) => [k.replaceAll("_", " "), String(v)]);
+  return [["", String(value)]];
+}
+/** What a change does, in words, for the person who approves it: only the lines that differ. */
+export function settingChange(key: string, from: unknown, to: unknown): string {
+  const was = new Map(settingRows(key, from));
+  return settingRows(key, to)
+    .filter(([k, v]) => was.get(k) !== v)
+    .map(([k, v]) => `${k && `${k}: `}${was.has(k) ? `${was.get(k)} → ` : ""}${v}`)
+    .join(" · ");
+}
 
 /** Every referral.* key changes what people earn, so all of them need a second admin. */
 export const isSensitiveSetting = (key: string): boolean =>

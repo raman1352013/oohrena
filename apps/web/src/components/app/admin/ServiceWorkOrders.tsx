@@ -6,6 +6,7 @@ import {
   WO_STATUS_LABEL,
   SWO_TYPE_LABEL,
   SWO_TYPES,
+  todayIST,
   type SwoItem,
   type SwoStatus,
   type SwoType,
@@ -127,7 +128,7 @@ function IssueForm({ onDone }: { onDone: () => void }) {
   const booking = open.find((b) => b.bookingId === bookingId);
 
   // A8: wrong pieces or a past due date are shown at once and keep Issue disabled (they were dropped silently).
-  const today = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const today = todayIST();
   const qtyError =
     type === "printing" &&
     quantity !== "" &&
@@ -495,6 +496,7 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
                   type="file"
                   multiple
                   accept="image/*"
+                  aria-label="Photos"
                   onChange={(e) => setQcFiles([...(e.target.files ?? [])])}
                   className="text-[13px]"
                 />

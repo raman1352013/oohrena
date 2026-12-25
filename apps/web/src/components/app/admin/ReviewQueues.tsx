@@ -279,7 +279,7 @@ export function VendorKycQueue() {
         { label: "Rejected", value: "rejected" },
         { label: "Suspended", value: "suspended" },
       ],
-      cell: (v) => <KycPill status={v.kycStatus} />,
+      cell: (v) => <KycPill status={v.kycStatus} missing={v.missingDocuments.length} />,
     },
     {
       id: "actions",
@@ -420,7 +420,7 @@ export function VendorKycQueue() {
                     {v.vendorId} · {tidyName(v.city ?? "")}
                   </div>
                 </div>
-                <KycPill status={v.kycStatus} />
+                <KycPill status={v.kycStatus} missing={v.missingDocuments.length} />
               </div>
               <div className="text-[12px] text-mute">
                 {v.contactName ?? "—"} · {v.documentCount} docs · {v.listingCount} sites

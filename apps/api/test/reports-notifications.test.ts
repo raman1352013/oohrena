@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { approvedVendor, bookedWorkOrder, PDF, png } from "./fixtures.js";
 import { approveInstallation, installationProof } from "./fixtures.js";
+import { gstWithin } from "@oohrena/shared";
 import { bearer, createStaff, mobileFor, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { Booking } from "../src/models/booking.js";
 import { ReportExport } from "../src/models/report-export.js";
@@ -213,6 +214,34 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     expect(await on("2030-02-01")).toMatchObject({ bookingValue: b.total, byMonth: [{ month: "2030-02" }] });
     expect((await on("2030-01-31")).bookingValue).toBe(0);
     await madeAt((b as unknown as { createdAt: Date }).createdAt);
+  });
+
+  it("closing a campaign takes nothing out of the figures; a cancelled one counts its fee and nothing else", async () => {
+    const get = async (url: string) => (await request(app).get(`/api/v1/reports/${url}`).set(bearer(financeToken))).body.data;
+    const b = (await Booking.findOne().lean())! as unknown as { _id: string; status: string; createdAt: Date; total: number; serviceFee: number; gst: number };
+    const set = (v: Record<string, unknown>) => Booking.collection.updateOne({ _id: b._id as never }, { $set: v });
+    const march = () => get("revenue?from=2030-03-01&to=2030-03-31");
+    try {
+      await set({ createdAt: new Date("2030-03-10T06:00:00Z"), status: "completed" });
+      const [money, funnel] = [await march(), await get("funnel")];
+      expect(money).toMatchObject({ bookingValue: b.total, serviceFee: b.serviceFee, gstOutput: b.gst, cancellationFee: 0 });
+      expect(funnel.completedLeads).toBeGreaterThan(0);
+      await set({ status: "closed" });
+      expect({ ...(await march()), generatedAt: 0 }).toEqual({ ...money, generatedAt: 0 });
+      expect({ ...(await get("funnel")), generatedAt: 0 }).toEqual({ ...funnel, generatedAt: 0 });
+
+      const fee = Math.round(b.total / 10);
+      const gst = gstWithin(fee);
+      await set({ status: "cancelled", cancellation: { fee, feePct: 10, refundable: b.total - fee, rule: "10%" } });
+      const earned = { bookingValue: fee, commission: 0, serviceFee: 0, cancellationFee: fee - gst };
+      expect(await march()).toMatchObject({ ...earned, gstOutput: gst, byMonth: [{ month: "2030-03", ...earned, gst }] });
+      const csv = (await request(app).get("/api/v1/reports/revenue?from=2030-03-01&to=2030-03-31&format=csv").set(bearer(financeToken))).text;
+      expect(csv).toContain(`"Cancellation Fees","${fee - gst}"`);
+      expect(csv).toContain(`"2030-03","${fee}","0","0","${fee - gst}","${gst}"`);
+      expect((await request(app).get("/api/v1/reports/revenue?format=pdf").set(bearer(financeToken))).status).toBe(200);
+    } finally {
+      await set({ createdAt: b.createdAt, status: b.status, cancellation: null });
+    }
   });
 
   it("A.6: exceptions report surfaces operational bottlenecks", async () => {

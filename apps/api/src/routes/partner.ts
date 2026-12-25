@@ -1,6 +1,6 @@
 import { Router, type Request } from "express";
 import { z } from "zod";
-import { fromDay, partnerLeadInput, todayIST, type PartnerLeadInput } from "@oohrena/shared";
+import { fromDay, isBookingDone, partnerLeadInput, todayIST, type PartnerLeadInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { chosenCity } from "../lib/city-resolver.js";
@@ -148,12 +148,12 @@ export function partnerRoutes(cfg: Config) {
     let pendingCommission = 0;
 
     const breakdown = bookings.map((b) => {
-      const bVal = b.subtotal ?? b.total ?? 0;
+      const bVal = b.status === "cancelled" ? 0 : (b.subtotal ?? b.total ?? 0);
       totalBookingValue += bVal;
       const commission = Math.round((bVal * commissionPct) / 100);
 
-      // Earned when booking is completed/live; pending when confirmed/booked
-      const isEarned = ["completed", "live"].includes(b.status);
+      // Earned once the campaign runs; pending while it is only confirmed; nothing when cancelled.
+      const isEarned = b.status === "live" || isBookingDone(b.status);
       if (isEarned) {
         earnedCommission += commission;
       } else if (b.status === "confirmed") {
@@ -178,7 +178,7 @@ export function partnerRoutes(cfg: Config) {
         partnerId,
         commissionRatePct: commissionPct,
         totalLeads: leads.length,
-        convertedBookings: bookings.length,
+        convertedBookings: bookings.filter((b) => b.status !== "cancelled").length,
         totalBookingValue,
         earnedCommission,
         pendingCommission,

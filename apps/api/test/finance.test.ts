@@ -3,11 +3,12 @@ import request from "supertest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { rupees } from "@oohrena/shared";
+import { gstWithin, rupees } from "@oohrena/shared";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Booking } from "../src/models/booking.js";
-import { Invoice } from "../src/models/finance.js";
-import { Session } from "../src/models/foundation.js";
+import { Invoice, Payment } from "../src/models/finance.js";
+import { Session, Vendor } from "../src/models/foundation.js";
+import { ServiceWorkOrder } from "../src/models/service-work-order.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { PDF, approvedVendor, bookedWorkOrder, dayPlus, png } from "./fixtures.js";
 import { approveInstallation, installationProof } from "./fixtures.js";
@@ -217,6 +218,44 @@ describe("Refunds follow the cancellation rule", () => {
     const rec = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
     expect(rec.client).toMatchObject({ billed: fee, received: paid, refunded: owed, balanceDue: 0 }); // OOHRENA keeps exactly the fee
     expect(rec.checks.every((c2: { ok: boolean }) => c2.ok)).toBe(true);
+  });
+
+  it("a cancelled booking earns its fee less the work already done, not the campaign's commission", async () => {
+    const owner = await approvedVendor(app, admin.token);
+    await Vendor.updateOne({ _id: owner.vendorId }, { $set: { gstin: "23ABCDE1234F1Z5" } });
+    const x = await bookedWorkOrder(app, admin.token, owner, { from: dayPlus(40), to: dayPlus(69) });
+    const line = (category: string, cost: number) => ({
+      lineId: category, category, itemId: "SVC-1", itemName: category, unit: "per_site", spec: "-", rateCardId: "RC-1", rateVersion: 1, applicationId: "OPA-1", partnerVendorId: "VEN-PRINTER",
+      inventoryId: x.inv, qty: 1, unitPrice: cost, procurement: cost, gstPct: 18, amount: cost, cost,
+    });
+    await Booking.updateOne({ _id: x.bookingId }, { $set: { services: [line("printing", 4000), line("execution", 1500)] } });
+    const order = (type: "design" | "printing" | "installation", status: "completed" | "in_progress") =>
+      ServiceWorkOrder.create({ _id: `SWO-TEST-${type}`, type, status, bookingId: x.bookingId, inventoryIds: [x.inv], vendorId: "VEN-PRINTER", partnerApplicationId: "OPA-1", createdBy: admin.userId });
+    await Promise.all([order("design", "completed"), order("printing", "in_progress"), order("installation", "in_progress")]);
+
+    const c = await request(app).post(`/api/v1/bookings/${x.bookingId}/cancel`).set(bearer(x.client.token)).send({ reason: "Campaign dropped" });
+    const { fee } = c.body.data.cancellation as { fee: number };
+    const gst = gstWithin(fee);
+    const url = `/api/v1/finance/reconciliation/${x.bookingId}`;
+    const rec = async () => (await request(app).get(url).set(bearer(fin1.token))).body.data;
+    // The artwork was ready but no priced work was finished, and the unpaid media owner's payable is cancelled.
+    expect(await rec()).toMatchObject({
+      client: { billed: fee, billedGst: gst },
+      platform: { commission: 0, serviceFee: 0, cancellationFee: fee - gst, workCost: 0, outputGst: gst, inputGst: 0, netGst: gst, grossMargin: fee - gst },
+    });
+
+    // The printer had finished, and the media owner was already paid something: both are costs of this booking.
+    await ServiceWorkOrder.updateOne({ _id: "SWO-TEST-printing" }, { $set: { status: "completed" } });
+    await Payment.create({ _id: "PAY-TEST-1", direction: "vendor_payout", bookingId: x.bookingId, vendorId: owner.vendorId, amount: 1000, mode: "neft", reference: "UTR-T1", paidOn: new Date(), proofFileId: "F1", status: "verified", recordedBy: "a", recordedByRole: "finance" });
+    const r = await rec();
+    const owed = (await Booking.findById(x.bookingId).lean())!.items[0]!.vendorCost;
+    const inputGst = r.vendors[0].payableGst as number;
+    expect(inputGst).toBeGreaterThan(0);
+    expect(r.platform).toMatchObject({ workCost: owed + 4000, inputGst, netGst: gst - inputGst, grossMargin: fee - gst - owed - 4000 });
+    const csv = (await request(app).get(`${url}?format=csv`).set(bearer(fin1.token))).text;
+    expect(csv).toContain(`Cancellation fee (before GST),${fee - gst}`);
+    expect(csv).not.toContain("Commission");
+    expect((await request(app).get(`${url}?format=pdf`).set(bearer(fin1.token))).status).toBe(200);
   });
 
   it("F10: the pending list and the overview count match; a verified refund clears it", async () => {

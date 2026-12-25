@@ -32,6 +32,9 @@ export function payableFor(vendorCost: number, vendorHasGstin: boolean) {
   return { base: Math.round(vendorCost), gst, total: Math.round(vendorCost) + gst };
 }
 
+/** The GST inside an amount that already includes it, such as a cancellation fee (a share of the booking total with GST). */
+export const gstWithin = (amount: number) => Math.round((amount * GST_PCT) / (100 + GST_PCT));
+
 /** A booking the daily check found wrong and has not yet found right again. */
 export type ReconciliationIssueRow = { bookingId: string; since: string; checks: { name: string; detail: string }[] };
 
@@ -40,11 +43,23 @@ export type Reconciliation = {
   client: { billed: number; billedGst: number; received: number; refunded: number; balanceDue: number; advanceDue: number; advanceReceived: boolean };
   /** payoutBlockers: why Finance can't pay this vendor yet (unverified bank, client hasn't paid enough); empty = `payoutNow` can be paid. */
   vendors: { vendorId: string; payable: number; payableGst: number; paid: number; balance: number; status: PayableStatus; payoutBlockers: string[]; payoutNow: number }[];
-  platform: { commission: number; serviceFee: number; outputGst: number; inputGst: number; netGst: number; grossMargin: number };
+  /**
+   * A cancelled booking earns its cancellation fee (here without GST) instead of commission and service fee. `workCost` is
+   * what vendors and partners still cost it; a running booking has that cost inside its commission.
+   */
+  platform: { commission: number; serviceFee: number; cancellationFee: number; workCost: number; outputGst: number; inputGst: number; netGst: number; grossMargin: number };
   cancellation: { feePct: number; fee: number; refundable: number; rule: string } | null;
   checks: { name: string; ok: boolean; detail: string }[];
   generatedAt: string;
 };
+
+/** The platform's side row by row, the same on screen, in the CSV and in the PDF. */
+export const platformRows = ({ status, platform: p }: Pick<Reconciliation, "status" | "platform">): [string, number][] => [
+  ...((status === "cancelled"
+    ? [["Cancellation fee (before GST)", p.cancellationFee], ["Cost of work done", p.workCost]]
+    : [["Commission", p.commission], ["Service fee", p.serviceFee]]) as [string, number][]),
+  ["Output GST", p.outputGst], ["Input GST", p.inputGst], ["Net GST", p.netGst], ["Gross margin", p.grossMargin],
+];
 
 /* ---------- Inputs (multipart for anything carrying a proof file) ---------- */
 const money = z.coerce.number({ error: "Enter an amount" }).positive("Amount must be more than 0").max(1e10);

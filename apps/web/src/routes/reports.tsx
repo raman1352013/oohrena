@@ -402,8 +402,10 @@ function RevenueReportTab() {
               { label: "Booking value", value: inr(d.bookingValue) },
               { label: "Service fee", value: inr(d.serviceFee) },
               { label: "Commission", value: inr(d.commission) },
+              { label: "Cancellation fees", value: inr(d.cancellationFee) },
               { label: "Received (verified)", value: inr(d.received) },
               { label: "Refunded", value: inr(d.refunds) },
+              { label: "Output GST", value: inr(d.gstOutput) },
               { label: "Net GST", value: inr(d.netGst) },
             ]}
           />
@@ -437,10 +439,10 @@ function RevenueReportTab() {
                   {
                     id: "margin",
                     header: "Margin",
-                    accessorFn: (m) => m.commission + m.serviceFee,
+                    accessorFn: (m) => m.commission + m.serviceFee + m.cancellationFee,
                     sortable: true,
                     className: "text-verified font-medium tabular-nums",
-                    cell: (m) => inr(m.commission + m.serviceFee),
+                    cell: (m) => inr(m.commission + m.serviceFee + m.cancellationFee),
                   },
                   {
                     id: "gst",

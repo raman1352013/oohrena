@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
-import { dayIST, fromDay, gpsLabel, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
+import { dayIST, fromDay, gpsLabel, isBookingDone, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { notFound } from "../lib/errors.js";
@@ -16,6 +16,7 @@ import { Inventory } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { ReportExport } from "../models/report-export.js";
 import { overdueSlots, proofView } from "./execution.js";
+import { bookingIncome } from "./finance.js";
 import { EVERY_CITY, allOf, byBooking, byListing, recordScope, vendorScope, type CityScope } from "./city-scope.js";
 
 /** CSV line escaping helper */
@@ -393,12 +394,12 @@ export async function buildFunnelReport(from?: string, to?: string, source?: str
 
   const [quotes, bookings] = await Promise.all([
     Quote.find({ leadId: { $in: leadIds } }).select("leadId status").lean(),
-    Booking.find({ leadId: { $in: leadIds }, status: { $in: ["confirmed", "live", "completed"] } }).select("leadId status").lean(),
+    Booking.find({ leadId: { $in: leadIds }, status: { $nin: ["draft", "cancelled"] } }).select("leadId status").lean(),
   ]);
 
   const quotedLeadIds = new Set(quotes.map((q) => q.leadId));
   const wonLeadIds = new Set(bookings.map((b) => b.leadId));
-  const completedLeadIds = new Set(bookings.filter((b) => b.status === "completed").map((b) => b.leadId));
+  const completedLeadIds = new Set(bookings.filter((b) => isBookingDone(b.status)).map((b) => b.leadId));
 
   const total = leads.length;
   const quoted = quotedLeadIds.size;
@@ -489,9 +490,7 @@ export async function funnelReportPdf(data: Awaited<ReturnType<typeof buildFunne
 /* ========================================================================== */
 
 export async function buildRevenueReport(from?: string, to?: string, scope: CityScope = EVERY_CITY) {
-  const filter: Record<string, unknown> = {
-    status: { $in: ["confirmed", "live", "completed", "cancelled"] },
-  };
+  const filter: Record<string, unknown> = { status: { $ne: "draft" } };
   if (from || to) filter.createdAt = madeOn(from, to);
 
   const on = await byBooking(scope);
@@ -499,43 +498,41 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
     Booking.find(allOf(filter, recordScope(scope))).lean(),
     Payment.find(allOf({ direction: "client_receipt", status: "verified" }, on)).lean(),
     Payment.find(allOf({ direction: "refund", status: "verified" }, on)).lean(),
-    VendorPayable.find(on).lean(),
+    VendorPayable.find(allOf({ status: { $ne: "cancelled" } }, on)).lean(),
   ]);
 
   let bookingValue = 0;
   let serviceFee = 0;
   let commission = 0;
+  let cancellationFee = 0;
   let gstOutput = 0;
 
-  const byMonthMap = new Map<string, { month: string; bookingValue: number; commission: number; serviceFee: number; gst: number }>();
+  const byMonthMap = new Map<string, { month: string; bookingValue: number; commission: number; serviceFee: number; cancellationFee: number; gst: number }>();
   const byCityMap = new Map<string, { city: string; bookingValue: number; count: number }>();
   const byCategoryMap = new Map<string, { category: string; bookingValue: number; count: number }>();
 
   for (const b of bookings) {
-    const bTotal = b.total ?? 0;
-    const bServiceFee = b.serviceFee ?? 0;
-    const bGst = b.gst ?? 0;
-    const bSubtotal = b.subtotal ?? 0;
-    bookingValue += bTotal;
-    serviceFee += bServiceFee;
-    gstOutput += bGst;
-    const vendorCost = b.items.reduce((sum, it) => sum + (it.vendorCost || 0), 0)
-      + ((b as { services?: { cost: number }[] }).services ?? []).reduce((sum, l) => sum + (l.cost || 0), 0);
-    const comm = Math.max(0, bSubtotal - vendorCost);
+    const income = bookingIncome({ ...b, subtotal: b.subtotal ?? 0, serviceFee: b.serviceFee ?? 0, gst: b.gst ?? 0, total: b.total ?? 0 });
+    const comm = Math.max(0, income.commission);
+    bookingValue += income.value;
+    serviceFee += income.serviceFee;
     commission += comm;
+    cancellationFee += income.cancellationFee;
+    gstOutput += income.gst;
 
     const month = dayIST(b.createdAt).slice(0, 7);
-    const m = byMonthMap.get(month) ?? { month, bookingValue: 0, commission: 0, serviceFee: 0, gst: 0 };
-    m.bookingValue += bTotal;
+    const m = byMonthMap.get(month) ?? { month, bookingValue: 0, commission: 0, serviceFee: 0, cancellationFee: 0, gst: 0 };
+    m.bookingValue += income.value;
     m.commission += comm;
-    m.serviceFee += bServiceFee;
-    m.gst += bGst;
+    m.serviceFee += income.serviceFee;
+    m.cancellationFee += income.cancellationFee;
+    m.gst += income.gst;
     byMonthMap.set(month, m);
 
     // Live test 17 Dec (A24): city / category share the booking total (with fee and GST) in proportion to each
     // line, so they add up to the month total instead of showing the bare line totals.
     const linesSum = b.items.reduce((s, it) => s + (it.lineTotal || 0), 0);
-    const share = (it: { lineTotal: number }) => (linesSum > 0 ? Math.round(((it.lineTotal || 0) / linesSum) * bTotal) : 0);
+    const share = (it: { lineTotal: number }) => (linesSum > 0 ? Math.round(((it.lineTotal || 0) / linesSum) * income.value) : 0);
     for (const it of b.items) {
       const city = it.city || "Unknown";
       const c = byCityMap.get(city) ?? { city, bookingValue: 0, count: 0 };
@@ -559,6 +556,7 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
     bookingValue,
     serviceFee,
     commission,
+    cancellationFee,
     gstOutput,
     gstInput,
     netGst: gstOutput - gstInput,
@@ -577,6 +575,7 @@ export function revenueReportCsv(data: Awaited<ReturnType<typeof buildRevenueRep
   lines.push(toCsvRow(["Total Booking Value", data.bookingValue]));
   lines.push(toCsvRow(["Service Fee", data.serviceFee]));
   lines.push(toCsvRow(["Commission", data.commission]));
+  lines.push(toCsvRow(["Cancellation Fees", data.cancellationFee]));
   lines.push(toCsvRow(["GST Output", data.gstOutput]));
   lines.push(toCsvRow(["GST Input", data.gstInput]));
   lines.push(toCsvRow(["Net GST", data.netGst]));
@@ -585,9 +584,9 @@ export function revenueReportCsv(data: Awaited<ReturnType<typeof buildRevenueRep
   lines.push("");
 
   lines.push(toCsvRow(["MONTHLY BREAKDOWN"]));
-  lines.push(toCsvRow(["Month", "Booking Value", "Commission", "Service Fee", "GST"]));
+  lines.push(toCsvRow(["Month", "Booking Value", "Commission", "Service Fee", "Cancellation Fees", "GST"]));
   for (const m of data.byMonth) {
-    lines.push(toCsvRow([m.month, m.bookingValue, m.commission, m.serviceFee, m.gst]));
+    lines.push(toCsvRow([m.month, m.bookingValue, m.commission, m.serviceFee, m.cancellationFee, m.gst]));
   }
   lines.push("");
 
@@ -608,6 +607,7 @@ export async function revenueReportPdf(data: Awaited<ReturnType<typeof buildReve
         ["Total Booking Value", pdfMoney(data.bookingValue)],
         ["Platform Service Fee", pdfMoney(data.serviceFee)],
         ["Media Commission", pdfMoney(data.commission)],
+        ["Cancellation Fees", pdfMoney(data.cancellationFee)],
         ["Output GST (Billed)", pdfMoney(data.gstOutput)],
         ["Input GST (Payables)", pdfMoney(data.gstInput)],
         ["Net GST Payable", pdfMoney(data.netGst)],
@@ -618,8 +618,8 @@ export async function revenueReportPdf(data: Awaited<ReturnType<typeof buildReve
     { kind: "heading", text: "Monthly Revenue" },
     {
       kind: "table",
-      head: ["Month", "Booking Value", "Commission", "Service Fee", "GST"],
-      rows: data.byMonth.map((m) => [m.month, pdfMoney(m.bookingValue), pdfMoney(m.commission), pdfMoney(m.serviceFee), pdfMoney(m.gst)]),
+      head: ["Month", "Booking Value", "Commission", "Service Fee", "Cancellation Fees", "GST"],
+      rows: data.byMonth.map((m) => [m.month, pdfMoney(m.bookingValue), pdfMoney(m.commission), pdfMoney(m.serviceFee), pdfMoney(m.cancellationFee), pdfMoney(m.gst)]),
     },
     { kind: "heading", text: "Top Cities by Value" },
     {

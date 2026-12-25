@@ -4,6 +4,7 @@ import { generateSync } from "otplib";
 import { decryptString } from "../src/lib/crypto.js";
 import { Session, User } from "../src/models/foundation.js";
 import { AuditLog } from "../src/models/audit-log.js";
+import { Booking } from "../src/models/booking.js";
 import { bearer, createStaff, GOOD_PW, mobileFor, registerClient, startTestDb, stopTestDb, testApp, uniq } from "./helpers.js";
 
 describe("Module 10 — Security, Roles, 2FA & Privacy (Section B)", () => {
@@ -322,6 +323,17 @@ describe("Module 10 — Security, Roles, 2FA & Privacy (Section B)", () => {
     expect(earnRes.status).toBe(200);
     expect(earnRes.body.data.totalLeads).toBe(1);
     expect(earnRes.body.data.commissionRatePct).toBe(cfg.PARTNER_COMMISSION_PCT);
+
+    // 5. Closing a campaign takes nothing from the partner; a cancelled one earns nothing.
+    const earnings = async (status: string) => {
+      await Booking.collection.updateOne({ _id: "BK-2099-000001" as never }, { $set: { leadId: leadRes.body.data.leadId, status, subtotal: 100_000 } }, { upsert: true });
+      return (await request(app).get("/api/v1/partner/earnings").set(bearer(gpToken))).body.data;
+    };
+    const share = Math.round((100_000 * cfg.PARTNER_COMMISSION_PCT) / 100);
+    expect(share).toBeGreaterThan(0);
+    for (const s of ["live", "completed", "closed"]) expect(await earnings(s), s).toMatchObject({ convertedBookings: 1, earnedCommission: share, pendingCommission: 0 });
+    expect(await earnings("confirmed")).toMatchObject({ convertedBookings: 1, earnedCommission: 0, pendingCommission: share });
+    expect(await earnings("cancelled")).toMatchObject({ convertedBookings: 0, totalBookingValue: 0, earnedCommission: 0, pendingCommission: 0, breakdown: [{ status: "cancelled", commissionAmount: 0, earned: false }] });
   });
 
   it("B.8: System overview and deployments/backup logging", async () => {

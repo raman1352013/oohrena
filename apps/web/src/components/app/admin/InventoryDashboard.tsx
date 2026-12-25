@@ -421,7 +421,7 @@ function Tile({
         <Icon size={20} />
       </div>
       <div className="min-w-0">
-        <div className="text-[12px] text-mute truncate">{label}</div>
+        <div className="text-[12px] text-mute leading-snug">{label}</div>
         <div className="text-2xl font-semibold tabular-nums leading-tight">{value}</div>
       </div>
     </div>

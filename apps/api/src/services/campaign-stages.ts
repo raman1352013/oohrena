@@ -88,7 +88,7 @@ async function factsOf(recs: Pick<Rec, "_id" | "leadId" | "printing">[]) {
     WorkOrder.find({ bookingId: { $in: bookingIds } }).sort({ issuedAt: 1 }).select("bookingId status issuedAt issuedBy").lean(),
     ServiceWorkOrder.find({ bookingId: { $in: bookingIds }, type: "printing", issueId: null, status: { $nin: ["cancelled", "rejected"] } }).select("bookingId status delivery history updatedAt").lean(),
     Campaign.find({ bookingId: { $in: bookingIds } }).select("bookingId status finalVerification closure").lean(),
-    ProofSchedule.find({ bookingId: { $in: bookingIds }, type: "before", status: { $ne: "cancelled" } }).select("bookingId status").lean(),
+    ProofSchedule.find({ bookingId: { $in: bookingIds }, type: "before" }).select("bookingId status").lean(),
     Proof.find({ bookingId: { $in: bookingIds }, type: "before", status: "verified", decidedAt: { $ne: null } }).select("bookingId decidedAt verifiedBy submissionId").lean(),
   ]);
   const by = { wos: groupBy(wos, (w) => w.bookingId), swos: groupBy(swos, (w) => w.bookingId), slots: groupBy(slots, (s) => s.bookingId), proofs: groupBy(proofs, (p) => p.bookingId) };

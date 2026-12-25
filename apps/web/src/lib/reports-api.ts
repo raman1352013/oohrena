@@ -97,6 +97,8 @@ export type RevenueReportView = {
   bookingValue: number;
   serviceFee: number;
   commission: number;
+  /** Fees of cancelled bookings, without GST. */
+  cancellationFee: number;
   gstOutput: number;
   gstInput: number;
   netGst: number;
@@ -107,6 +109,7 @@ export type RevenueReportView = {
     bookingValue: number;
     commission: number;
     serviceFee: number;
+    cancellationFee: number;
     gst: number;
   }>;
   byCity: Array<{

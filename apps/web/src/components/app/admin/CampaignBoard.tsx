@@ -13,6 +13,7 @@ const STATUS_TONE = {
   scheduled: "hold",
   live: "verified",
   completed: "neutral",
+  closed: "neutral",
   cancelled: "danger",
 } as const;
 
@@ -87,6 +88,7 @@ function CampaignBoard() {
         { label: "Scheduled", value: "scheduled" },
         { label: "Live", value: "live" },
         { label: "Completed", value: "completed" },
+        { label: "Closed", value: "closed" },
         { label: "Cancelled", value: "cancelled" },
       ],
       cell: (c) => <Pill tone={STATUS_TONE[c.status]}>{c.status}</Pill>,

@@ -64,6 +64,8 @@ export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
 /** Draft → Confirmed → Live → Completed → Closed; Draft/Confirmed → Cancelled. */
 export const BOOKING_STATUSES = ["draft", "confirmed", "live", "completed", "closed", "cancelled"] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+/** The campaign has run. Closing it afterwards takes nothing back from what it sold and earned. */
+export const isBookingDone = (status: string) => status === "completed" || status === "closed";
 export const BOOKING_TRANSITIONS: Record<BookingStatus, readonly BookingStatus[]> = {
   draft: ["confirmed", "cancelled"], confirmed: ["live", "cancelled"], live: ["completed"], completed: ["closed"], closed: [], cancelled: [],
 };

@@ -27,6 +27,14 @@ import { DataTable } from "@/components/app/DataTable";
 const PARTNER_TABS = ["refer", "referrals", "commission", "wallet"] as const;
 type PartnerTab = (typeof PARTNER_TABS)[number];
 
+const COMMISSION = {
+  earned: { label: "Earned", tone: "verified" },
+  pending: { label: "Pending", tone: "hold" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
+} as const;
+const commissionState = (b: { status: string; earned: boolean }): keyof typeof COMMISSION =>
+  b.status === "cancelled" ? "cancelled" : b.earned ? "earned" : "pending";
+
 export const Route = createFileRoute("/partner")({
   validateSearch: (s: Record<string, unknown>): { tab?: PartnerTab | undefined } =>
     PARTNER_TABS.includes(s["tab"] as PartnerTab) ? { tab: s["tab"] as PartnerTab } : {},
@@ -323,7 +331,9 @@ function Partner() {
                         <span className="text-[12px] font-mono text-mute">
                           {l.booking.bookingId}
                         </span>
-                        <Pill tone="verified">{l.booking.status}</Pill>
+                        <Pill tone={l.booking.status === "cancelled" ? "danger" : "verified"}>
+                          {l.booking.status}
+                        </Pill>
                       </div>
                     ) : (
                       <span className="text-[12px] text-mute">
@@ -379,18 +389,17 @@ function Partner() {
                 {
                   id: "earned",
                   header: "Status",
-                  accessorFn: (b) => (b.earned ? "earned" : "pending"),
+                  accessorFn: commissionState,
                   sortable: true,
                   filterable: true,
-                  filterOptions: [
-                    { label: "Earned", value: "earned" },
-                    { label: "Pending", value: "pending" },
-                  ],
-                  cell: (b) => (
-                    <Pill tone={b.earned ? "verified" : "hold"}>
-                      {b.earned ? "Earned" : "Pending"}
-                    </Pill>
-                  ),
+                  filterOptions: Object.entries(COMMISSION).map(([value, { label }]) => ({
+                    label,
+                    value,
+                  })),
+                  cell: (b) => {
+                    const { label, tone } = COMMISSION[commissionState(b)];
+                    return <Pill tone={tone}>{label}</Pill>;
+                  },
                 },
               ]}
             />

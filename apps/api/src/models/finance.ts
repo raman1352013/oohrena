@@ -108,7 +108,14 @@ const creditNoteSchema = new Schema(
     originalAmount: { type: Number, required: true },
     cancellationFee: { type: Number, required: true },
     refundAmount: { type: Number, required: true },
+    /** The GST inside the cancellation fee, which OOHRENA keeps charging. */
     gstAdjusted: { type: Number, required: true },
+    /** What is given back, split like the invoice; null on notes from before 25 Dec 2026. */
+    taxableAmount: { type: Number, default: null },
+    cgst: { type: Number, default: null },
+    sgst: { type: Number, default: null },
+    igst: { type: Number, default: null },
+    totalCredit: { type: Number, default: null },
     reason: { type: String, required: true },
     ruleApplied: { type: String, default: null },
     issuedAt: { type: Date, required: true, default: () => new Date() },

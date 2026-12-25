@@ -205,6 +205,7 @@ const COLS: Record<number, string> = {
   3: "sm:grid-cols-3",
   4: "sm:grid-cols-4",
   5: "sm:grid-cols-5",
+  8: "sm:grid-cols-4",
 };
 
 /** One strip of numbers with their names. If a number needs a caption, rename it. */

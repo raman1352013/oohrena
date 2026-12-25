@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
-import { gstinChecks } from "@oohrena/shared";
+import { dayIST, gstinChecks, gstWithin } from "@oohrena/shared";
 import { CreditNote, Invoice } from "../src/models/finance.js";
 import { Client } from "../src/models/foundation.js";
 import { bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
@@ -133,8 +133,19 @@ describe("the company's real details on tax invoices", () => {
     expect((await request(app).post(`/api/v1/bookings/${far.bookingId}/cancel`).set(bearer(admin.token)).send({ reason: "Campaign dropped" })).status).toBe(200);
     const note = (await CreditNote.findOne({ bookingId: far.bookingId }).lean())!;
     expect(note.supplier).toMatchObject({ gstin: details.gstin, legalName: details.legalName });
-    const cn = await words(`/api/v1/finance/credit-notes/${note._id}?format=pdf`);
-    expect(cn).toContain(details.gstin);
+    const credited = other.body.data.gst - gstWithin(note.cancellationFee);
+    expect(note).toMatchObject({ cgst: 0, sgst: 0, igst: credited });
+    const rs = (n: number) => `Rs. ${n.toLocaleString("en-IN")}`;
+    const url = `/api/v1/finance/credit-notes/${note._id}?format=pdf`;
+    const cn = await words(url);
+    // Who it is for, the invoice it corrects, and the tax it takes back.
+    for (const part of [
+      details.gstin, gstinFor("23"), `Against Tax Invoice ${note.invoiceId} (${dayIST(other.body.data.issuedAt)})`, `Cancellation Fee ${rs(note.cancellationFee)}`, `GST in Cancellation Fee ${rs(gstWithin(note.cancellationFee))}`,
+      `Taxable Value Credited ${rs(note.refundAmount - credited)}`, `IGST (18%) ${rs(credited)}`, `Amount Credited ${rs(note.refundAmount)}`,
+    ]) expect(cn).toContain(part);
+    // Notes from before 25 Dec 2026 have no tax lines of their own.
+    await CreditNote.collection.updateOne({ _id: note._id as never }, { $unset: { taxableAmount: "", cgst: "", sgst: "", igst: "", totalCredit: "" } });
+    expect(await words(url)).not.toMatch(/Taxable Value|IGST/);
     expect(cn).not.toMatch(MADE_UP);
   });
 });

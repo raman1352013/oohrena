@@ -2,7 +2,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approvedVendor, bookedWorkOrder, dayPlus } from "./fixtures.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
-import { dayText } from "@oohrena/shared";
+import { dayText, gstWithin } from "@oohrena/shared";
 import { ProofSchedule } from "../src/models/execution.js";
 import { User } from "../src/models/foundation.js";
 import { ConsoleNotificationProvider, setNotificationProvider } from "../src/services/notifications.js";
@@ -106,6 +106,12 @@ describe("Section C: Deals, Quotes, Invoices, Credit Notes & Photo Similarity", 
     expect(cn).toBeDefined();
     expect(cn._id.startsWith("CRN-")).toBe(true);
     expect(cn.invoiceId).toBe(invoiceId);
+    // It gives back the invoice's GST less the GST inside the fee that is kept.
+    const { gst, total } = invRes.body.data as { gst: number; total: number };
+    const credited = gst - gstWithin(cn.cancellationFee);
+    expect(credited).toBeGreaterThan(0);
+    expect(cn).toMatchObject({ gstAdjusted: gstWithin(cn.cancellationFee), refundAmount: total - cn.cancellationFee, totalCredit: total - cn.cancellationFee, taxableAmount: cn.refundAmount - credited, igst: 0 });
+    expect([cn.cgst, cn.cgst + cn.sgst]).toEqual([Math.round(credited / 2), credited]);
 
     // 6. Download Credit Note PDF
     const cnPdf = await request(app)

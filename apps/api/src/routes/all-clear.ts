@@ -1,5 +1,4 @@
 import { Router } from "express";
-import multer from "multer";
 import {
   MAX_PROOF_BYTES, allClearDeadlineInput, allClearDecisionInput, allClearListQuery, allClearSubmitInput,
   type AllClearDeadlineInput, type AllClearDecisionInput,
@@ -7,12 +6,13 @@ import {
 import type { Config } from "../config.js";
 import { badRequest } from "../lib/errors.js";
 import { requirePermission } from "../middleware/auth.js";
+import { fileUpload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { withIdempotency } from "../lib/idempotency.js";
 import { changeAllClearDeadline, decideAllClear, getAllClear, listAllClears, submitAllClear } from "../services/all-clear.js";
 
 /** Up to 10 fresh site photos per All Clear report. */
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 10, fields: 20 } });
+const upload = fileUpload({ fileSize: MAX_PROOF_BYTES, files: 10, fields: 20 });
 
 /**
  * P-9 Layer 2 All Clear. Vendors see only tasks they are responsible for (others: 404);

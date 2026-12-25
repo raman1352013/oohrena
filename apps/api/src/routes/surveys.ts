@@ -1,15 +1,15 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
-  MAX_SURVEY_PHOTOS, SURVEY_STATUSES, surveyCancelInput, surveyCreateInput, surveyDecisionInput, surveyGpsInput, surveyPhotoKindInput, surveyUpdateInput,
+  MAX_PHOTO_BYTES, MAX_SURVEY_PHOTOS, SURVEY_STATUSES, surveyCancelInput, surveyCreateInput, surveyDecisionInput, surveyGpsInput, surveyPhotoKindInput, surveyUpdateInput,
   type SurveyCreateInput, type SurveyDecisionInput, type SurveyGpsInput, type SurveyUpdateInput,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { badRequest, notFound } from "../lib/errors.js";
-import { readUpload } from "../lib/storage.js";
+import { sendFile } from "../lib/send-file.js";
 import { requirePermission } from "../middleware/auth.js";
 import { allowCityRoutes } from "../middleware/city-guard.js";
-import { upload } from "../middleware/upload.js";
+import { fileUpload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { StoredFile } from "../models/files.js";
 import { SiteSurvey, type SiteSurveyDoc } from "../models/survey.js";
@@ -17,6 +17,8 @@ import { allOf, cityScopeOf } from "../services/city-scope.js";
 import {
   addSurveyPhotos, cancelSurvey, createSurvey, decideSurvey, loadSurvey, removeSurveyPhoto, saveSurveyGps, submitSurvey, surveyDetail, surveyScope, surveyVendors, surveyViews, updateSurvey,
 } from "../services/survey.js";
+
+const photos = fileUpload({ fileSize: MAX_PHOTO_BYTES, files: MAX_SURVEY_PHOTOS, fields: 20 });
 
 allowCityRoutes(["GET /surveys", "POST /surveys", "GET /surveys/vendors"]);
 
@@ -65,7 +67,7 @@ export function surveyRoutes(cfg: Config) {
     res.json({ data: await detail(req, String(req.params.id)) });
   });
 
-  r.post("/:id/photos", requirePermission("surveys.work"), upload.array("photos", MAX_SURVEY_PHOTOS), async (req, res) => {
+  r.post("/:id/photos", requirePermission("surveys.work"), photos.array("photos", MAX_SURVEY_PHOTOS), async (req, res) => {
     const kind = surveyPhotoKindInput.safeParse({ kind: req.body?.kind ? String(req.body.kind) : null });
     if (!kind.success) throw badRequest("Pick day, night, near or far", { fieldErrors: { kind: ["Pick day, night, near or far"] } });
     const capturedAt = req.body?.capturedAt ? new Date(String(req.body.capturedAt)) : null;
@@ -86,10 +88,7 @@ export function surveyRoutes(cfg: Config) {
     if (!s.photos.some((p) => p.fileId === fileId)) throw notFound("Photo not found");
     const f = await StoredFile.findById(fileId).lean();
     if (!f) throw notFound("Photo not found");
-    res.setHeader("Content-Type", f.mime);
-    res.setHeader("Cache-Control", "private, max-age=300");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.send(await readUpload(cfg, f));
+    await sendFile(cfg, req, res, f, { cache: "private, max-age=300" });
   });
 
   r.post("/:id/submit", requirePermission("surveys.work"), async (req, res) => {

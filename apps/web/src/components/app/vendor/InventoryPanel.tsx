@@ -139,6 +139,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                       <Photo
                         src={l.photos[0]?.url}
                         alt={l.title}
+                        width={320}
                         className="size-14 rounded-lg shrink-0"
                       />
                       <div className="min-w-0">
@@ -307,6 +308,7 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
                     <Photo
                       src={l.photos[0]?.url}
                       alt={l.title}
+                      width={320}
                       className="size-14 rounded-lg shrink-0"
                     />
                     <div className="min-w-0 flex-1">
@@ -753,6 +755,7 @@ function InventoryGanttTimeline({
                     <Photo
                       src={l.photos[0]?.url}
                       alt={l.title}
+                      width={320}
                       className="w-12 h-9 rounded-md shrink-0"
                     />
                     <div className="min-w-0">

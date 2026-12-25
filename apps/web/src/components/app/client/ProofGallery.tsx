@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, Expand, X } from "lucide-react";
 import { PROOF_TYPE_LABEL, type ProofType } from "@oohrena/shared";
 import { useBookingProofs, type ProofView } from "@/lib/execution-api";
-import { assetUrl } from "@/lib/api";
+import { assetUrl, photoSrc } from "@/lib/api";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Btn, Empty, Pill, Tabs } from "@/components/app/kit";
 import { ProofTile } from "@/components/app/ProofMedia";
@@ -148,7 +148,7 @@ export function ProofGallery({
             <X size={18} />
           </button>
           <img
-            src={assetUrl(lightbox.url)}
+            src={photoSrc(lightbox.url, 1280)}
             alt={`${PROOF_TYPE_LABEL[lightbox.type]} proof`}
             onClick={(e) => e.stopPropagation()}
             className="max-h-[88vh] max-w-[92vw] rounded-lg object-contain"

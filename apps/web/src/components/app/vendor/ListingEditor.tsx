@@ -20,7 +20,7 @@ import {
   type PhotoKind,
   type PricingUnit,
 } from "@oohrena/shared";
-import { ApiError, assetUrl } from "@/lib/api";
+import { ApiError, photoSrc } from "@/lib/api";
 import {
   useCreateListing,
   useRemovePhoto,
@@ -822,7 +822,7 @@ export function ListingEditor({
                 {current.photos.map((p) => (
                   <div key={p.fileId} className="relative">
                     <img
-                      src={assetUrl(p.url)}
+                      src={photoSrc(p.url, 320)}
                       alt={p.kind ? `Site, ${PHOTO_KIND_LABEL[p.kind]}` : "Site"}
                       className="h-24 w-36 object-cover rounded-md border border-line"
                     />

@@ -450,6 +450,7 @@ function Evidence({ c }: { c: VerifyCaseView }) {
               <Photo
                 src={ph.url}
                 alt={ph.kind ? `Site, ${PHOTO_KIND_LABEL[ph.kind]}` : "Site"}
+                width={320}
                 className="h-20 w-28 rounded-md border border-line"
               />
               <div className="text-[11px] text-mute mt-0.5">

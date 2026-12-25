@@ -363,6 +363,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
                   <Photo
                     src={photoBySite.get(w.items[0]?.inventoryId ?? "")}
                     alt={w.items[0]?.title ?? w.workOrderId}
+                    width={320}
                     className="size-11 rounded-lg shrink-0"
                   />
                   <div className="flex-1 min-w-0">

@@ -10,7 +10,7 @@ import type {
   SurveyUpdateInput,
   SurveyVendor,
 } from "@oohrena/shared";
-import { api, assetUrl } from "./api";
+import { api } from "./api";
 
 /** P3B-4 site surveys by field staff. */
 const KEY = ["surveys"] as const;
@@ -29,7 +29,7 @@ export const useSurveyVendors = (q: string, enabled = true) =>
     enabled,
   });
 export const surveyPhotoUrl = (id: string, fileId: string) =>
-  assetUrl(`/api/v1/surveys/${id}/photos/${fileId}`);
+  `/api/v1/surveys/${id}/photos/${fileId}`;
 
 const photoForm = (files: File[], kind: PhotoKind | null) => {
   const form = new FormData();

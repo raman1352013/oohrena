@@ -9,10 +9,11 @@ import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, conflict, notFound } from "../lib/errors.js";
 import { istDay } from "../lib/names.js";
-import { readUpload, saveUpload } from "../lib/storage.js";
+import { sendFile } from "../lib/send-file.js";
+import { saveUpload } from "../lib/storage.js";
 import { requirePermission } from "../middleware/auth.js";
 import { allowCityRoutes } from "../middleware/city-guard.js";
-import { upload } from "../middleware/upload.js";
+import { fileUpload, upload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Appointment, SalesLead, type AppointmentDoc, type SalesLeadDoc } from "../models/crm.js";
 import { StoredFile } from "../models/files.js";
@@ -21,9 +22,11 @@ import { VendorDocument } from "../models/vendor-kyc.js";
 import { allOf, cityScopeOf } from "../services/city-scope.js";
 import {
   addFollowUp, appointmentViews, bookAppointment, cancelAppointment, changeLead, closeLead, createSalesLead, finishFollowUp, giveLead, inquiryFromLead, inviteVendorAgain, loadAppointment, loadSalesLead, moveAppointment, moveStage,
-  recordConsent, recordVisit, registerVendorFromLead, reopenLead, salesDetail, salesReport, salesScope, salesStages, salesViews, updateSalesLead,
+  MAX_VISIT_PHOTO_BYTES, recordConsent, recordVisit, registerVendorFromLead, reopenLead, salesDetail, salesReport, salesScope, salesStages, salesViews, updateSalesLead,
 } from "../services/crm.js";
 import { teamBelow } from "../services/employees.js";
+
+const visitPhotos = fileUpload({ fileSize: MAX_VISIT_PHOTO_BYTES, files: MAX_VISIT_PHOTOS, fields: 20 });
 
 allowCityRoutes(["GET /crm/stages", "GET /crm/leads", "POST /crm/leads", "GET /crm/appointments", "GET /crm/report"]);
 
@@ -158,12 +161,12 @@ export function crmRoutes(cfg: Config) {
     if (!v.success) throw badRequest("Please check the highlighted fields", v.error.flatten());
     return v.data;
   };
-  r.post("/appointments/:id/visit", work, upload.array("photos", MAX_VISIT_PHOTOS), async (req, res) => {
+  r.post("/appointments/:id/visit", work, visitPhotos.array("photos", MAX_VISIT_PHOTOS), async (req, res) => {
     const { a, l } = await loadAppointment(req, id(req), true);
     await recordVisit(req, cfg, l, a, visit(req.body), (req.files as Express.Multer.File[] | undefined) ?? []);
     res.json({ data: { ok: true } });
   });
-  r.post("/leads/:id/visits", work, upload.array("photos", MAX_VISIT_PHOTOS), async (req, res) => {
+  r.post("/leads/:id/visits", work, visitPhotos.array("photos", MAX_VISIT_PHOTOS), async (req, res) => {
     const l = await loadSalesLead(req, id(req), true);
     await recordVisit(req, cfg, l, null, visit(req.body), (req.files as Express.Multer.File[] | undefined) ?? []);
     res.status(201).json({ data: await salesDetail(await loadSalesLead(req, l._id), req.user!) });
@@ -172,10 +175,7 @@ export function crmRoutes(cfg: Config) {
     const { a } = await loadAppointment(req, id(req));
     const f = a.visit?.photos.includes(String(req.params.fileId)) ? await StoredFile.findById(String(req.params.fileId)).lean() : null;
     if (!f) throw notFound("File not found");
-    res.setHeader("Content-Type", f.mime);
-    res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.send(await readUpload(cfg, f));
+    await sendFile(cfg, req, res, f, { cache: "private, no-store" });
   });
 
   r.get("/report", requirePermission("crm.report"), async (req, res) => {

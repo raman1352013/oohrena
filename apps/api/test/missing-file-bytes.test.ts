@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Inventory } from "../src/models/inventory.js";
 import { StoredFile } from "../src/models/files.js";
-import { createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { approvedVendor, liveListing } from "./fixtures.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-missing-"));
@@ -30,15 +30,19 @@ describe("Stored file whose bytes are gone", () => {
 
     const ok = await request(app).get(url);
     expect(ok.status).toBe(200);
-    expect(ok.headers["content-type"]).toMatch(/^image\/png/);
+    expect(ok.headers["content-type"]).toMatch(/^image\/jpeg/); // a copy for public pages
 
     const f = await StoredFile.findById(fileId).lean();
     rmSync(path.resolve(uploadDir, f!.storagePath));
 
-    const gone = await request(app).get(url);
+    // The copy above stays in memory for a while; one that wasn't made yet needs the file.
+    const gone = await request(app).get(`${url}?w=320`);
     expect(gone.status).toBe(404);
     expect(gone.headers["content-type"]).toMatch(/^application\/json/);
     expect(gone.headers["cache-control"]).toBe("no-store");
     expect(gone.body.error.code).toBe("NOT_FOUND");
+    const own = await request(app).get(`/api/v1/files/${fileId}`).set(bearer(vendor.token));
+    expect(own.status).toBe(404);
+    expect(own.headers["content-type"]).toMatch(/^application\/json/);
   });
 });

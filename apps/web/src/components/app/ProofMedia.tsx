@@ -1,6 +1,6 @@
 import { MapPin, MapPinOff } from "lucide-react";
 import { INSTALLATION_PHASE_LABEL, PROOF_FLAG_LABEL, PROOF_TYPE_LABEL } from "@oohrena/shared";
-import { assetUrl } from "@/lib/api";
+import { assetUrl, photoSrc } from "@/lib/api";
 import { fmtDate } from "@/lib/format";
 import type { ProofView } from "@/lib/execution-api";
 import { Pill } from "@/components/app/kit";
@@ -20,7 +20,12 @@ export function ProofTile({ p, showStatus }: { p: ProofView; showStatus?: boolea
         />
       ) : (
         <a href={src} target="_blank" rel="noreferrer">
-          <img src={src} alt={`${label} proof`} className="h-36 w-full object-cover" />
+          <img
+            src={photoSrc(p.url, 640)}
+            alt={`${label} proof`}
+            loading="lazy"
+            className="h-36 w-full object-cover"
+          />
         </a>
       )}
       <figcaption className="p-2 space-y-1">

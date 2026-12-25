@@ -27,7 +27,7 @@ import { hashPassword } from "./session.js";
 import { getSetting } from "./settings.js";
 import { sendInvite } from "./staff.js";
 
-const MAX_VISIT_PHOTO_BYTES = 15 * 1024 * 1024;
+export const MAX_VISIT_PHOTO_BYTES = 15 * 1024 * 1024;
 
 registerCityFinder("SLD", async (id) => {
   const l = await SalesLead.findById(id).select("cityId").lean();

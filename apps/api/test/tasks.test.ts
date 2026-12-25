@@ -1,6 +1,6 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { todayIST } from "@oohrena/shared";
+import { MAX_TASK_FILES, todayIST } from "@oohrena/shared";
 import { cityRowFor } from "../src/lib/city-resolver.js";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Employee } from "../src/models/employee.js";
@@ -209,6 +209,15 @@ describe("Tasks", () => {
     const bad = await request(app).post(`/api/v1/tasks/${taskId}/evidence`).set(bearer(exec.token)).attach("files", Buffer.from("MZ not a photo"), { filename: "a.png", contentType: "image/png" });
     expect(bad.status).toBe(400);
     expect((await request(app).post(`/api/v1/tasks/${taskId}/evidence`).set(bearer(manager.token)).attach("files", png(7), { filename: "a.png", contentType: "image/png" })).status).toBe(403);
+
+    // One upload takes as many files as a task may have.
+    const full = (await make()).taskId;
+    await act(full, exec, "accept");
+    const all = request(app).post(`/api/v1/tasks/${full}/evidence`).set(bearer(exec.token));
+    for (let n = 0; n < MAX_TASK_FILES; n++) all.attach("files", png(100 + n), { filename: `${n}.png`, contentType: "image/png" });
+    const r = await all;
+    expect(r.status, JSON.stringify(r.body)).toBe(ev.status);
+    expect(r.body.data.evidence).toHaveLength(MAX_TASK_FILES);
 
     const d = await make();
     expect((await act(d.taskId, exec, "decline", { note: "On leave this week" })).status).toBe(200);

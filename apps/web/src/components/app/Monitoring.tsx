@@ -16,7 +16,7 @@ import {
   type ProofFlag,
   type SwoItem,
 } from "@oohrena/shared";
-import { ApiError, assetUrl } from "@/lib/api";
+import { ApiError, assetUrl, photoSrc } from "@/lib/api";
 import { fmtDate, selectCls } from "@/lib/format";
 import { getPosition } from "@/lib/execution-api";
 import {
@@ -81,8 +81,9 @@ function Report({ m }: { m: MonitoringView }) {
             className="shrink-0"
           >
             <img
-              src={assetUrl(p.url)}
+              src={photoSrc(p.url, 640)}
               alt="Inspection"
+              loading="lazy"
               className="h-28 w-40 object-cover rounded-lg border border-line"
             />
           </a>

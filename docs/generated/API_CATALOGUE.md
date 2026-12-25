@@ -135,7 +135,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/admin/dashboard` | deals.read | apps/api/src/routes/admin-tower.ts:332 |
+| GET | `/api/v1/admin/dashboard` | deals.read | apps/api/src/routes/admin-tower.ts:329 |
 
 ### admin/departments
 
@@ -202,7 +202,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 |---|---|---|---|
 | GET | `/api/v1/admin/jobs` | jobs.read | apps/api/src/routes/jobs.ts:21 |
 | POST | `/api/v1/admin/jobs/:name/run` | jobs.manage | apps/api/src/routes/jobs.ts:52 |
-| POST | `/api/v1/admin/jobs/check-overdue-proofs` | leads.assign | apps/api/src/routes/admin-tower.ts:376 |
+| POST | `/api/v1/admin/jobs/check-overdue-proofs` | leads.assign | apps/api/src/routes/admin-tower.ts:373 |
 | GET | `/api/v1/admin/jobs/runs` | jobs.read | apps/api/src/routes/jobs.ts:26 |
 
 ### admin/leads
@@ -252,8 +252,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/admin/overrides` | overrides.create | apps/api/src/routes/admin-tower.ts:326 |
-| POST | `/api/v1/admin/overrides` | overrides.create; password again (recent sign-in) | apps/api/src/routes/admin-tower.ts:302 |
+| GET | `/api/v1/admin/overrides` | overrides.create | apps/api/src/routes/admin-tower.ts:323 |
+| POST | `/api/v1/admin/overrides` | overrides.create; password again (recent sign-in) | apps/api/src/routes/admin-tower.ts:299 |
 
 ### admin/permits
 
@@ -439,10 +439,10 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/bookings` | signed in | apps/api/src/routes/deals.ts:109 |
-| GET | `/api/v1/bookings/:id` | signed in | apps/api/src/routes/deals.ts:127 |
-| POST | `/api/v1/bookings/:id/cancel` | signed in | apps/api/src/routes/deals.ts:146 |
-| GET | `/api/v1/bookings/:id/cancellation` | signed in | apps/api/src/routes/deals.ts:137 |
+| GET | `/api/v1/bookings` | signed in | apps/api/src/routes/deals.ts:114 |
+| GET | `/api/v1/bookings/:id` | signed in | apps/api/src/routes/deals.ts:132 |
+| POST | `/api/v1/bookings/:id/cancel` | signed in | apps/api/src/routes/deals.ts:151 |
+| GET | `/api/v1/bookings/:id/cancellation` | signed in | apps/api/src/routes/deals.ts:142 |
 | GET | `/api/v1/bookings/:id/proofs` | signed in | apps/api/src/routes/execution.ts:154 |
 
 ### campaign-stages
@@ -677,9 +677,9 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/quotes` | quotes.decide | apps/api/src/routes/deals.ts:72 |
-| GET | `/api/v1/quotes/:id` | signed in | apps/api/src/routes/deals.ts:77 |
-| POST | `/api/v1/quotes/:id/decision` | quotes.decide | apps/api/src/routes/deals.ts:98 |
+| GET | `/api/v1/quotes` | quotes.decide | apps/api/src/routes/deals.ts:77 |
+| GET | `/api/v1/quotes/:id` | signed in | apps/api/src/routes/deals.ts:82 |
+| POST | `/api/v1/quotes/:id/decision` | quotes.decide | apps/api/src/routes/deals.ts:103 |
 
 ### rate-cards
 
@@ -874,8 +874,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | DELETE | `/api/v1/vendors/me/team/:userId` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:260 |
 | PATCH | `/api/v1/vendors/me/team/:userId` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:242 |
 | POST | `/api/v1/vendors/me/team/invite` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:179 |
-| GET | `/api/v1/vendors/me/work-orders` | workorders.read | apps/api/src/routes/deals.ts:234 |
-| PATCH | `/api/v1/vendors/me/work-orders/:id/assign` | workorders.execute; vendor team: owner, manager | apps/api/src/routes/deals.ts:245 |
+| GET | `/api/v1/vendors/me/work-orders` | workorders.read | apps/api/src/routes/deals.ts:237 |
+| PATCH | `/api/v1/vendors/me/work-orders/:id/assign` | workorders.execute; vendor team: owner, manager | apps/api/src/routes/deals.ts:248 |
 
 ### wallet
 
@@ -889,8 +889,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/work-orders/:id` | signed in | apps/api/src/routes/deals.ts:200 |
-| POST | `/api/v1/work-orders/:id/acknowledge` | availability.respond | apps/api/src/routes/deals.ts:216 |
+| GET | `/api/v1/work-orders/:id` | signed in | apps/api/src/routes/deals.ts:203 |
+| POST | `/api/v1/work-orders/:id/acknowledge` | availability.respond | apps/api/src/routes/deals.ts:219 |
 | GET | `/api/v1/work-orders/:id/execution` | workorders.execute | apps/api/src/routes/execution.ts:42 |
 | POST | `/api/v1/work-orders/:id/proofs` | workorders.execute; vendor team: owner, manager, field | apps/api/src/routes/execution.ts:64 |
 | POST | `/api/v1/work-orders/:id/status` | workorders.execute; vendor team: owner, manager, field | apps/api/src/routes/execution.ts:37 |

@@ -11,7 +11,7 @@ Written 22 Dec 2026 for the next developer. State at that time: `main` = `be6784
 1. `AGENTS.md` — every product, security and code rule. `CLAUDE.md` — how work is done here (one task = one branch, decisions go to the owner, merge `--no-ff` and push `main`).
 2. `docs/HANDOFF_REMAINING_TASKS.md` — dated log of what was built and why (newest at the top).
 3. `docs/REMAINING_WORK.md` — the checklist (P1–P4); tick boxes there.
-4. `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` — **"Decisions needed" table** (D1–D48). Never pick an answer yourself; ask the owner and write the answer + date in the row before coding.
+4. `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` — **"Decisions needed" table** (D1–D50). Never pick an answer yourself; ask the owner and write the answer + date in the row before coding.
 5. `docs/GO_LIVE_RUNBOOK.md` — hosting and launch steps. `docs/CLAUDE_DUET_TEST_PROMPT.md` — the manual, browser-only test of every feature (Claude Duet / QA).
 
 Ground rules that bite: never re-shape VBCC (Vendor, Inventory, KYC, availability, vendor work orders) — new data about a listing goes in its own collection keyed by `inventoryId`; every route has `requirePermission` + an object check (someone else's record → 404); zod on every input; `audit()` on every status change; a new staff route stays closed for city-limited people until it is listed in `middleware/city-guard.ts`; no Phase 2 items (AGENTS rule 13).

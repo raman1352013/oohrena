@@ -173,6 +173,27 @@ const DEFAULT_TEMPLATES: Array<{
       body: "Work order {{workOrderId}} has been issued for booking {{bookingId}}. Instructions: {{instructions}}.",
     },
     {
+      templateId: "TPL-SERVICEORDER-ISSUED-EMAIL",
+      event: "serviceorder.issued",
+      channel: "email",
+      subject: "New partner work order {{serviceOrderId}}: {{work}}",
+      body: "OOHRENA has issued partner work order {{serviceOrderId}} ({{work}}) to you. Sites: {{sites}}. Due: {{dueDate}}. Details: {{instructions}}. Accept or reject it in your workspace under Work Orders.",
+    },
+    {
+      templateId: "TPL-SERVICEORDER-CANCELLED-EMAIL",
+      event: "serviceorder.cancelled",
+      channel: "email",
+      subject: "Partner work order {{serviceOrderId}} is cancelled",
+      body: "Please stop the work on {{serviceOrderId}} ({{work}}): it is cancelled. Reason: {{reason}}.",
+    },
+    {
+      templateId: "TPL-SERVICEORDER-REJECTED-EMAIL",
+      event: "serviceorder.rejected",
+      channel: "email",
+      subject: "{{partner}} rejected work order {{serviceOrderId}}",
+      body: "{{partner}} rejected {{serviceOrderId}} ({{work}}) for booking {{bookingId}}. Reason: {{reason}}. Give the work to another partner under Service Work Orders.",
+    },
+    {
       templateId: "TPL-AGREEMENT-ISSUED-EMAIL",
       event: "agreement.issued",
       channel: "email",
@@ -508,7 +529,7 @@ function inWords(v: unknown): string {
 /** "Note: {{x}}." goes with its label when there is no note; a value that ends its own sentence gets no second full stop. */
 export function renderTemplate(text: string, ctx: Record<string, unknown>): string {
   return text
-    .replace(/ ?\b(?:Reason\/note|Reason|Note|Details): \{\{(\w+)\}\}\.?/g, (part, key: string) => (inWords(ctx[key]) ? part : ""))
+    .replace(/ ?\b(?:Reason\/note|Reason|Note|Details|Due): \{\{(\w+)\}\}\.?/g, (part, key: string) => (inWords(ctx[key]) ? part : ""))
     .replace(/\{\{(\w+)\}\}/g, (_, key: string) => inWords(ctx[key]))
     .replace(/(?<!\.)([.!?])\.(?!\.)/g, "$1")
     .trim();

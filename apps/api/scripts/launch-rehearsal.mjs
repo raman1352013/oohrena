@@ -285,6 +285,8 @@ async function restOfTheDay(admin) {
   if (CAMPAIGN) {
     const bill = (await call("The invoice", await signIn(at("finance")), "GET", "/finance/invoices")).data?.[0];
     check("  carries the company's GSTIN and bank account", bill?.supplier?.gstin === company.gstin && bill?.supplier?.bank?.accountNo === company.bank.accountNo, bill && `${bill.supplier?.gstin}, place of supply ${bill.placeOfSupply}`);
+    const unheard = ["Printing", "Installation", "Monitoring"].filter((work) => !mailbox.some((m) => new RegExp(`^Subject: New partner work order SWO-[\\d-]+: ${work}`, "m").test(textOf(m))));
+    check("Partners get an email for each printing, installation and monitoring order", unheard.length === 0, unheard.join(", "));
   }
   if (CAMPAIGN) {
     const as = {};

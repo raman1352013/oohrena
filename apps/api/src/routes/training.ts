@@ -10,10 +10,11 @@ import { audit } from "../lib/audit.js";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { cityNames, userNames } from "../lib/names.js";
-import { readUpload, saveUpload } from "../lib/storage.js";
+import { sendFile } from "../lib/send-file.js";
+import { saveUpload } from "../lib/storage.js";
 import { cityIdsFor, requirePermission } from "../middleware/auth.js";
 import { allowCityRoutes, registerCityFinder } from "../middleware/city-guard.js";
-import { upload } from "../middleware/upload.js";
+import { fileUpload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { StoredFile } from "../models/files.js";
 import { User, Vendor } from "../models/foundation.js";
@@ -21,6 +22,9 @@ import { TrainingRecord, TrainingTopic, type TrainingRecordDoc } from "../models
 import { allOf, cityScopeOf, coversCities, type CityScope } from "../services/city-scope.js";
 import { activeStaff } from "../services/employees.js";
 import { surveyVendors } from "../services/survey.js";
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const evidence = fileUpload({ fileSize: MAX_FILE_BYTES, files: MAX_TRAINING_FILES, fields: 20 });
 
 allowCityRoutes(["GET /training/topics", "GET /training/records", "POST /training/records", "GET /training/vendors", "GET /training/people"]);
 
@@ -180,7 +184,7 @@ export function trainingRoutes(cfg: Config) {
   });
 
   /** Attendance sheet or photo of the session. */
-  r.post("/records/:id/files", requirePermission("training.record"), upload.array("files", MAX_TRAINING_FILES), async (req, res) => {
+  r.post("/records/:id/files", requirePermission("training.record"), evidence.array("files", MAX_TRAINING_FILES), async (req, res) => {
     const t = await load(req, String(req.params.id));
     if (!mayUpdate(t, req.user!)) throw forbidden("Only the trainer or a manager can add files");
     if (t.status !== "scheduled" && t.status !== "completed") throw new AppError(409, "INVALID_TRANSITION", "A missed or cancelled training takes no files");
@@ -189,7 +193,7 @@ export function trainingRoutes(cfg: Config) {
     if (t.files.length + files.length > MAX_TRAINING_FILES) throw badRequest(`Up to ${MAX_TRAINING_FILES} files`, { fieldErrors: { files: [`Up to ${MAX_TRAINING_FILES} files`] } });
     const rows = [];
     for (const f of files) {
-      const s = await saveUpload(cfg, f.buffer, { kind: "training_evidence", allowed: TRAINING_FILE_MIME, maxBytes: 10 * 1024 * 1024, encryptAtRest: true, ownerUserId: req.user!.userId, ...(t.vendorId ? { vendorId: t.vendorId } : {}), originalName: f.originalname });
+      const s = await saveUpload(cfg, f.buffer, { kind: "training_evidence", allowed: TRAINING_FILE_MIME, maxBytes: MAX_FILE_BYTES, encryptAtRest: true, ownerUserId: req.user!.userId, ...(t.vendorId ? { vendorId: t.vendorId } : {}), originalName: f.originalname });
       rows.push({ fileId: s._id, name: f.originalname.slice(0, 200), mime: s.mime, by: req.user!.userId, at: new Date() });
     }
     await TrainingRecord.updateOne({ _id: t._id }, { $push: { files: { $each: rows }, history: stepOf(req.user!.userId, `${rows.length} ${rows.length === 1 ? "file" : "files"} added`) } });
@@ -202,10 +206,7 @@ export function trainingRoutes(cfg: Config) {
     const ref = t.files.find((f) => f.fileId === String(req.params.fileId));
     const f = ref ? await StoredFile.findById(ref.fileId).lean() : null;
     if (!f) throw notFound("File not found");
-    res.setHeader("Content-Type", f.mime);
-    res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.send(await readUpload(cfg, f));
+    await sendFile(cfg, req, res, f, { cache: "private, no-store" });
   });
 
   /** Staff to record employee training for, inside the person's cities. */

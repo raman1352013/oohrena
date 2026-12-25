@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Download } from "lucide-react";
 import { dayRange, fmtDate, inr } from "@/lib/format";
-import { assetUrl } from "@/lib/api";
+import { assetUrl, photoSrc } from "@/lib/api";
 import { useCampaignReport } from "@/lib/reports-api";
 import { Btn, Empty, Loading, PinLogo, Pill } from "@/components/app/kit";
 
@@ -119,7 +119,7 @@ function Dossier() {
                 className="border border-line rounded-lg overflow-hidden bg-card"
               >
                 <img
-                  src={assetUrl(p.url)}
+                  src={photoSrc(p.url, 1280)}
                   alt={`${p.type} proof`}
                   className="h-44 w-full object-cover"
                 />

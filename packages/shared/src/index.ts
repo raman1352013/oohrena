@@ -6,6 +6,7 @@ export * from "./schemas/auth";
 export * from "./inventory";
 export * from "./vendor";
 export * from "./vendor-onboarding";
+export * from "./photo";
 export * from "./geo";
 export * from "./city-match";
 export * from "./referral";

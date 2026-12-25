@@ -172,6 +172,10 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] D42 decided 24 Dec 2026: a separate production
 - [x] G-L10 The documented database role listed 44 of the app's 81 collections, and the API could not start with it. It is now made from the models (`npm run -s db:role -w @oohrena/api`), the rehearsal and CI run as that user, and production refuses a role that lacks a collection (`db-role.test.ts`)
 - [x] G-L11 Files and backups in Cloudflare R2: the app sent an encryption header that R2 lists as not implemented, and the SDK a checksum trailer for backups; neither is sent any more (R2 encrypts by itself). The rehearsal keeps all files and the backup in a pretend R2 that refuses both (`bucket-storage.test.ts`, `scripts/fake-r2.mjs`)
+- [x] G-L12 Every page loaded the vendor's photo as the phone made it (3 to 8 MB each, so over 50 MB for 15 sites). Every stored photo now also comes in 320, 640 or 1280 dots width (`?w=`, `lib/send-file.ts`), upright and without the phone's data; public pages get only such copies, the photo itself opens for its vendor and the reviewers (`photos.test.ts`; `npm run smoke` checks it live)
+- [x] G-L13 The "similar photo" flag compared the bytes of the file, not the picture, so it only ever found an identical file (which is refused anyway). It now compares what the photo shows (`lib/phash.ts`): a copy sent over WhatsApp, made smaller or brighter, or cropped a little is flagged on proofs and listings, a different photo isn't (`photos.test.ts`). Photos uploaded before 25 Dec 2026 keep their old number and never match
+- [x] G-L14 A few vendors sending proof sets at the same moment could fill the 512 MB of the smallest server. Uploads handled at once take at most 150 MB together, the next one waits; three photos are worked on at once (`lib/turns.ts`)
+- [x] G-L15 12 survey photos or 20 task files chosen together were refused after the tenth; every upload now takes as many files as its screen lets a person choose (`survey.test.ts`, `tasks.test.ts`)
 - [ ] Owner: open the accounts for production (`docs/PRODUCTION_SETUP.md` §4), D36 official load numbers, the mailbox behind `privacy@oohrena.com`; hosting per `docs/PRODUCTION_SETUP.md` §4
 
 ---
@@ -249,7 +253,7 @@ Doc §Module 9. Reuse `apps/api/src/lib/pdf.ts` (`renderPdf`) and the CSV patter
 - [x] **C.4 Credit note** on cancellation after invoicing (links invoice, cancellation fee, refund; since 25 Dec 2026 also the client, the taxable value and the CGST + SGST or IGST given back). The CA still has to confirm it (D50).
 - [x] **C.5 Weekly/periodic proof reminders** feed A.8 notifications; overdue proof already listed in admin "Proof verification" tab.
 - [x] **C.6 Remove the demo store**: delete `apps/web/src/lib/store.ts`, `gst.ts` (+ test), `images.ts`, `assets/*.jpg`, the admin "Export/Reset demo data" menu in `AppHeader.tsx`, and the yellow demo banner in `__root.tsx` once A.9, B.7, C.2 and A.2 replace the last users. Search for `@/lib/store` — it must return nothing.
-- [x] **C.7 Duplicate listing photo similarity** — today duplicates are flagged by location (30 m, same category) and identical photo hash. Add perceptual-hash similarity if the owner wants it (doc mentions "photo similarity checks").
+- [x] **C.7 Duplicate listing photo similarity** — duplicates are flagged by location (30 m, same category) and by photos that show the same picture (G-L13).
 
 ## D. Hardening
 

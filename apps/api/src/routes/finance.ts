@@ -1,5 +1,4 @@
 import { Router } from "express";
-import multer from "multer";
 import { z } from "zod";
 import {
   MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, platformRows, refundDue, refundMetaInput, timeIST, toDay, todayIST, vendorPayoutMetaInput,
@@ -13,7 +12,7 @@ import { AppError, badRequest, notFound } from "../lib/errors.js";
 import { renderPdf, pdfMoney } from "../lib/pdf.js";
 import { readUpload } from "../lib/storage.js";
 import { requireAuth, requirePermission, requireRecentAuth } from "../middleware/auth.js";
-import { currentVendor } from "../middleware/upload.js";
+import { currentVendor, fileUpload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Booking } from "../models/booking.js";
 import { StoredFile } from "../models/files.js";
@@ -29,7 +28,7 @@ import { assertBodyInCities } from "../middleware/city-guard.js";
 /** A payment due today is not late yet. */
 const startOfToday = () => new Date(toDay(todayIST()));
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_DOC_BYTES, files: 1, fields: 20 } });
+const upload = fileUpload({ fileSize: MAX_DOC_BYTES, files: 1, fields: 20 });
 type InvDoc = Awaited<ReturnType<typeof createInvoice>>;
 const invoiceView = (i: InvDoc) => ({
   invoiceId: i._id, bookingId: i.bookingId, clientId: i.clientId ?? null, billTo: i.billTo, lines: i.lines, subtotal: i.subtotal, serviceFee: i.serviceFee,

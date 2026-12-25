@@ -6,18 +6,20 @@ import {
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
-import { readUpload } from "../lib/storage.js";
+import { sendFile } from "../lib/send-file.js";
 import { requirePermission } from "../middleware/auth.js";
 import { allowCityRoutes, assertBodyInCities } from "../middleware/city-guard.js";
-import { upload } from "../middleware/upload.js";
+import { fileUpload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { StoredFile } from "../models/files.js";
 import { SupportTicket, type SupportTicketDoc } from "../models/support.js";
 import { allOf, cityScopeOf } from "../services/city-scope.js";
 import {
-  actOnTicket, addMessage, assignTicket, assignees, createTicket, departmentsOf, loadTicket, slaReport, staffViewOf, ticketDetail, ticketFile, ticketScope, ticketViews,
+  actOnTicket, addMessage, assignTicket, assignees, createTicket, departmentsOf, loadTicket, MAX_TICKET_FILE_BYTES, slaReport, staffViewOf, ticketDetail, ticketFile, ticketScope, ticketViews,
 } from "../services/support.js";
 import { getSetting } from "../services/settings.js";
+
+const attachments = fileUpload({ fileSize: MAX_TICKET_FILE_BYTES, files: MAX_TICKET_FILES, fields: 20 });
 
 allowCityRoutes(["GET /support/tickets", "POST /support/tickets", "GET /support/assignees", "GET /support/sla"]);
 
@@ -108,7 +110,7 @@ export function supportRoutes(cfg: Config) {
     res.json({ data: await detail(req, t._id) });
   });
 
-  r.post("/tickets/:id/messages", upload.array("files", MAX_TICKET_FILES), async (req, res) => {
+  r.post("/tickets/:id/messages", attachments.array("files", MAX_TICKET_FILES), async (req, res) => {
     await assertBodyInCities(req);
     const body = ticketMessageInput.safeParse({ text: req.body?.text, ...(req.body?.internal !== undefined ? { internal: String(req.body.internal) } : {}) });
     if (!body.success) throw badRequest("Write something first", body.error.flatten());
@@ -123,11 +125,7 @@ export function supportRoutes(cfg: Config) {
     const stored = await StoredFile.findById(f.fileId).lean();
     if (!stored) throw notFound("File not found");
     await audit(req, { action: "support.ticket.file.view", entity: "support_ticket", entityId: t._id, after: { fileId: f.fileId } });
-    res.setHeader("Content-Type", stored.mime);
-    res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Disposition", `inline; filename="${stored._id}.${stored.mime.split("/")[1]}"`);
-    res.send(await readUpload(cfg, stored));
+    await sendFile(cfg, req, res, stored, { cache: "private, no-store", name: true });
   });
 
   return r;

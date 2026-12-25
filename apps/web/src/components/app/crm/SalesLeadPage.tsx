@@ -15,7 +15,7 @@ import { ask } from "@/components/app/ask";
 import { Btn, Empty, KCard, Loading, Notice, Pill, Row } from "@/components/app/kit";
 import { NewTaskDialog } from "@/components/app/work/TaskBoard";
 import { canOpen } from "@/lib/admin-access";
-import { assetUrl } from "@/lib/api";
+import { assetUrl, photoSrc } from "@/lib/api";
 import { useCan, useSession } from "@/lib/auth";
 import {
   useAppointmentActions,
@@ -508,11 +508,11 @@ function Appointment({
           {v.photos.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {v.photos.map((p, i) => {
-                const url = assetUrl(`/api/v1/crm/appointments/${a.appointmentId}/photos/${p}`);
+                const url = `/api/v1/crm/appointments/${a.appointmentId}/photos/${p}`;
                 return (
-                  <a key={p} href={url} target="_blank" rel="noreferrer">
+                  <a key={p} href={assetUrl(url)} target="_blank" rel="noreferrer">
                     <img
-                      src={url}
+                      src={photoSrc(url, 320)}
                       alt={`Visit photo ${i + 1}`}
                       loading="lazy"
                       className="h-24 w-32 rounded-lg object-cover bg-muted"

@@ -167,6 +167,15 @@ const brokenListings = [...new Set(broken.map((p) => p.id))];
 if (!photos.length) warn("Listing photos", "no photos at all");
 else if (broken.length) (PRODUCTION ? fail : warn)("Listing photos open", `${broken.length} of ${photos.length} broken, on ${brokenListings.length} listings: ${brokenListings.join(", ")} — Admin → System → Missing files; the vendor uploads again`);
 else pass("Listing photos open", `${photos.length} photos`);
+const sample = checked.find((p) => p.status === 200);
+if (sample) {
+  // A page asks for a small copy; the photo itself is 3 to 8 MB from a phone. The width stands in the JPEG's own header.
+  const width = (b) => { for (let i = 2; i < b.length - 8 && b[i] === 0xff; i += 2 + b.readUInt16BE(i + 2)) if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) return b.readUInt16BE(i + 7); return 0; };
+  const r = await get(`${sample.url}?w=320`);
+  const copy = Buffer.from(r.res?.ok ? await r.res.arrayBuffer() : []);
+  if (width(copy) > 0 && width(copy) <= 320) pass("Pages get small photos", `${Math.round(copy.length / 1024)} KB`);
+  else fail("Pages get small photos", `asked for 320 dots, got ${width(copy) || r.error || `HTTP ${r.res?.status}`}: the API's log says "The image library doesn't load" when sharp isn't installed for this server`);
+}
 if (noPhoto.length) warn("Listings without a photo", noPhoto.map((i) => i.inventoryId).join(", "));
 
 // 5. City list: one spelling per city.

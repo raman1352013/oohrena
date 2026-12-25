@@ -199,7 +199,12 @@ function SitesTable() {
       sortable: true,
       cell: (l) => (
         <div className="flex items-center gap-3">
-          <Photo src={l.photos[0]?.url} alt={l.title} className="w-12 h-9 rounded-md shrink-0" />
+          <Photo
+            src={l.photos[0]?.url}
+            alt={l.title}
+            width={320}
+            className="w-12 h-9 rounded-md shrink-0"
+          />
           <div className="min-w-0">
             <div className="font-mono text-[11px] text-mute">{l.inventoryId}</div>
             <div className="truncate max-w-[220px]">{l.title}</div>

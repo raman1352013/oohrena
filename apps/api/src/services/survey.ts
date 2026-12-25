@@ -187,7 +187,7 @@ export async function addSurveyPhotos(req: Request, cfg: Config, s: SiteSurveyDo
   for (const f of files) {
     // Stored like listing photos of this vendor, so they can become the site's photos unchanged.
     const saved = await saveUpload(cfg, f.buffer, { kind: "inventory_photo", allowed: PHOTO_MIME, maxBytes: MAX_PHOTO_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, vendorId: s.vendorId, originalName: f.originalname });
-    rows.push({ fileId: saved._id, sha256: saved.sha256, pHash: computePerceptualHash(f.buffer), kind, capturedAt, at: saved.uploadedAt });
+    rows.push({ fileId: saved._id, sha256: saved.sha256, pHash: await computePerceptualHash(f.buffer), kind, capturedAt, at: saved.uploadedAt });
   }
   const done = await SiteSurvey.updateOne({ _id: s._id, status: s.status }, { $push: { photos: { $each: rows }, history: step(req.user!.userId, `${rows.length} ${rows.length === 1 ? "photo" : "photos"} added`) } });
   if (!done.modifiedCount) throw lost();

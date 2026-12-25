@@ -280,7 +280,7 @@ export function vendorInventoryRoutes(cfg: Config) {
     const added = [];
     for (const f of files) {
       const s = await saveUpload(cfg, f.buffer, { kind: "inventory_photo", allowed: PHOTO_MIME, maxBytes: MAX_PHOTO_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, vendorId: v._id, originalName: f.originalname });
-      const pHash = computePerceptualHash(f.buffer);
+      const pHash = await computePerceptualHash(f.buffer);
       added.push({ fileId: s._id, sha256: s.sha256, pHash, uploadedBy: req.user!.userId, uploadedAt: s.uploadedAt, capturedAt: capturedAt && !isNaN(capturedAt.getTime()) ? capturedAt : null, kind });
     }
     const updated = await Inventory.findOneAndUpdate({ _id: i._id }, { $push: { photos: { $each: added } } }, { returnDocument: "after" }).lean<InventoryDoc>();

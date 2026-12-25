@@ -28,6 +28,7 @@ import { AreaField, FormDialog, SelectField, problemsOf } from "@/components/app
 import { Btn, Empty, KCard, Loading, Pill } from "@/components/app/kit";
 import { CascadingCityPicker, LocalityField } from "@/components/app/LocationFields";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { assetUrl, photoSrc } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { fmtDate, fmtDay } from "@/lib/format";
 import { captureLocation } from "@/lib/location";
@@ -695,9 +696,14 @@ function SurveyBody({ s }: { s: SurveyDetail }) {
         <ul className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {s.photos.map((ph) => (
             <li key={ph.fileId} className="relative">
-              <a href={surveyPhotoUrl(s.surveyId, ph.fileId)} target="_blank" rel="noreferrer">
+              <a
+                href={assetUrl(surveyPhotoUrl(s.surveyId, ph.fileId))}
+                target="_blank"
+                rel="noreferrer"
+              >
                 <img
-                  src={surveyPhotoUrl(s.surveyId, ph.fileId)}
+                  src={photoSrc(surveyPhotoUrl(s.surveyId, ph.fileId), 320)}
+                  loading="lazy"
                   alt={ph.kind ? PHOTO_KIND_LABEL[ph.kind] : "Site photo"}
                   className="aspect-square w-full rounded-lg object-cover border border-line"
                 />

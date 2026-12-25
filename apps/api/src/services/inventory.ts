@@ -105,7 +105,7 @@ export async function detectDuplicates(item: InventoryDoc) {
   }
   const pHashes = (item.photos ?? []).map((p: any) => p.pHash).filter(Boolean);
   if (pHashes.length) {
-    const candidates = await Inventory.find({ _id: { $ne: item._id }, "photos.pHash": { $exists: true, $ne: null } }).select("_id photos").limit(50).lean();
+    const candidates = await Inventory.find({ _id: { $ne: item._id }, "photos.pHash": { $exists: true, $ne: null } }).sort({ updatedAt: -1 }).limit(2000).select("_id photos.pHash").lean();
     for (const other of candidates) {
       const otherHashes = (other.photos ?? []).map((p: any) => p.pHash).filter(Boolean);
       const isVisuallySimilar = pHashes.some((h1: string) => otherHashes.some((h2: string) => arePhotosSimilar(h1, h2)));

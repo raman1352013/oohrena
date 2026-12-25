@@ -85,7 +85,7 @@ Email ke baare mein: ZeptoMail apne naye account ka review ~2 working days batat
 
 ## 5. Render env vars (production) — sirf naam, values kabhi chat / GitHub mein nahi
 
-`NODE_ENV=production` · `MONGODB_URI` · `DATA_ENCRYPTION_KEY` · `CORS_ORIGINS` · `PUBLIC_WEB_URL` · `SMTP_URL` · `EMAIL_FROM` · `S3_BUCKET` · `S3_REGION=auto` · `S3_ENDPOINT` · `S3_ACCESS_KEY_ID` · `S3_SECRET_ACCESS_KEY` · `BACKUP_S3_BUCKET` · `TRUST_PROXY=3` (Vercel, Render ka edge, Render ka andar wala proxy; smoke test confirm karta hai) · `BCRYPT_COST=12` · `REQUIRE_2FA_PRIVILEGED` (pehle `false`, sab enrol hone ke baad `true`). Jinki value secret nahi hai woh `render.production.yaml` khud bharta hai; baaki Render ek baar poochta hai. `SEED_PASSWORD` production mein **kabhi nahi**.
+`NODE_ENV=production` · `MONGODB_URI` · `DATA_ENCRYPTION_KEY` · `CORS_ORIGINS` · `PUBLIC_WEB_URL` · `SMTP_URL` · `EMAIL_FROM` · `S3_BUCKET` · `S3_REGION=auto` · `S3_ENDPOINT` · `S3_ACCESS_KEY_ID` · `S3_SECRET_ACCESS_KEY` · `BACKUP_S3_BUCKET` · `TRUST_PROXY=3` (Vercel, Render ka edge, Render ka andar wala proxy; smoke test confirm karta hai) · `BCRYPT_COST=12` · `MALLOC_ARENA_MAX=2` · `REQUIRE_2FA_PRIVILEGED` (pehle `false`, sab enrol hone ke baad `true`). Jinki value secret nahi hai woh `render.production.yaml` khud bharta hai; baaki Render ek baar poochta hai. `SEED_PASSWORD` production mein **kabhi nahi**.
 
 `NODE_ENV=production` tabhi chalega jab `SMTP_URL` aur `BCRYPT_COST ≥ 12` set hon — warna API start hi nahi hogi (jaan-boojh kar).
 

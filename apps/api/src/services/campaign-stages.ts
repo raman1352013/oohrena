@@ -72,17 +72,23 @@ async function openMissing(limit = 500) {
   return leads.length;
 }
 
+/** The booking of each inquiry: the one that stands, else the cancelled one. */
+async function bookingsOf(leadIds: string[]) {
+  const bookings = await Booking.find({ leadId: { $in: leadIds } }).sort({ createdAt: 1 }).select("leadId quoteId status services start end").lean();
+  const m = new Map<string, (typeof bookings)[number]>();
+  for (const b of bookings) if (b.status !== "cancelled" || !m.has(b.leadId)) m.set(b.leadId, b);
+  return m;
+}
+
 /** What the records say about these campaigns, read in one go for all of them. */
 async function factsOf(recs: Pick<Rec, "_id" | "leadId" | "printing">[]) {
   const leadIds = recs.map((r) => r.leadId);
-  const [leads, assigned, quotes, bookings] = await Promise.all([
+  const [leads, assigned, quotes, bookingOf] = await Promise.all([
     Lead.find({ _id: { $in: leadIds } }).select("status createdAt createdBy").lean(),
     LeadAssignment.find({ leadId: { $in: leadIds } }).sort({ assignedAt: 1 }).lean(),
     Quote.find({ leadId: { $in: leadIds } }).sort({ createdAt: 1 }).select("leadId status createdAt createdBy decidedAt decidedBy").lean(),
-    Booking.find({ leadId: { $in: leadIds } }).sort({ createdAt: 1 }).select("leadId quoteId status services").lean(),
+    bookingsOf(leadIds),
   ]);
-  const bookingOf = new Map<string, (typeof bookings)[number]>();
-  for (const b of bookings) if (b.status !== "cancelled" || !bookingOf.has(b.leadId)) bookingOf.set(b.leadId, b);
   const bookingIds = [...bookingOf.values()].map((b) => b._id);
   const [wos, swos, campaigns, slots, proofs] = await Promise.all([
     WorkOrder.find({ bookingId: { $in: bookingIds } }).sort({ issuedAt: 1 }).select("bookingId status issuedAt issuedBy").lean(),
@@ -186,19 +192,22 @@ export async function runCampaignStages() {
 async function rows(recs: Rec[]): Promise<CampaignStageRow[]> {
   const leads = new Map((await Lead.find({ _id: { $in: recs.map((r) => r.leadId) } }).lean()).map((l) => [l._id, l]));
   const all = [...leads.values()];
-  const [clients, sites] = await Promise.all([
+  const [clients, sites, bookingOf] = await Promise.all([
     Client.find({ _id: { $in: all.map((l) => l.clientId).filter((x): x is string => !!x) } }).select("companyName").lean(),
     Inventory.find({ _id: { $in: all.flatMap((l) => l.inventoryIds) } }).select("city").lean(),
+    bookingsOf([...leads.keys()]),
   ]);
   const company = new Map(clients.map((c) => [c._id, c.companyName]));
   const city = new Map(sites.map((i) => [i._id, i.city]));
   return recs.filter((r) => leads.has(r.leadId)).map((r) => {
     const l = leads.get(r.leadId)!;
     const stage = r.stage as CampaignStage;
+    // Once booked, the booking's days count: they may differ from those asked for, and move later.
+    const b = bookingOf.get(r.leadId);
     return {
       campaignId: r._id, leadId: r.leadId, client: (l.clientId && company.get(l.clientId)) || l.contact?.company || l.contact?.name || null,
       city: l.city ?? ([...new Set(l.inventoryIds.map((i) => city.get(i)).filter(Boolean))].join(", ") || null),
-      from: fromDay(l.from.getTime()), to: fromDay(l.to.getTime()), stage, nextStage: r.outcome === "open" ? nextCampaignStage(stage) : null,
+      from: fromDay((b?.start ?? l.from).getTime()), to: fromDay((b?.end ?? l.to).getTime()), stage, nextStage: r.outcome === "open" ? nextCampaignStage(stage) : null,
       since: r.history[r.history.length - 1]!.at.toISOString(), outcome: r.outcome as CampaignOutcome,
     };
   });

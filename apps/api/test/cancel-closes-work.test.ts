@@ -201,6 +201,10 @@ describe("Moving a booking to other dates", () => {
     });
     const c = (await Campaign.findOne({ bookingId: x.bookingId }).lean())!;
     expect([c.start, c.end].map((d) => fromDay(d.getTime()))).toEqual([dayPlus(150), dayPlus(179)]);
+    // The board by stage and the client's tracker show the booking's days, not those once asked for.
+    for (const who of [A(), bearer(x.client.token)]) {
+      expect((await request(app).get(`/api/v1/campaign-stages/${c._id}`).set(who)).body.data).toMatchObject({ from: dayPlus(150), to: dayPlus(179) });
+    }
     expect(await slots()).toEqual(before.map((d) => fromDay(toDay(d) - 10 * DAY)));
     const w = (await WorkOrder.findById(x.woId).lean())!;
     expect(w.status).toBe("installed");

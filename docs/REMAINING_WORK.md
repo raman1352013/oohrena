@@ -185,7 +185,7 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] C1 Cancelling a booking left work behind: partner orders, orders already installed, proof dates, All Clear tasks and the campaign stayed open, and All Clear reminders went on — `cancel-closes-work.test.ts`
 - [x] C2 Approving an installation proof after the cancellation opened a new All Clear task
 - [x] C3 Partners weren't told to stop; staff weren't told which work had begun (names only — nobody is paid by itself, D50)
-- [x] C4 Rescheduling left the campaign, installed work orders, proof dates and partners' due dates on the old days
+- [x] C4 Rescheduling left the campaign, installed work orders, proof dates and partners' due dates on the old days; Campaigns → By stage and the client's tracker kept the days of the inquiry
 - [x] C5 A cancelled booking showed the full campaign's commission, service fee and GST in the reconciliation and Reports → Revenue; now its fee (before GST), the GST inside it and the cost of work done — `finance.test.ts`, `reports-notifications.test.ts`
 - [x] C6 Credit note: "GST Adjustment" was the GST of the fee, not the GST given back — `company-details.test.ts`, `deals-finance-hardening.test.ts`
 - [x] C7 Closing a campaign took it out of Reports → Revenue, the funnel and the Growth Partner's commission, and moved the client's tracker one step back — `reports-notifications.test.ts`, `security-auth.test.ts`

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Config } from "../config.js";
-import { readUpload } from "../lib/storage.js";
+import { sendFile } from "../lib/send-file.js";
 import { StoredFile } from "../models/files.js";
 import { VendorProfile } from "../models/vendor-profile.js";
 import { profileView } from "./vendors.js";
@@ -21,10 +21,7 @@ export function publicRoutes(cfg: Config) {
     const p = await VendorProfile.findById(vendorId).select("logoFileId").lean();
     const f = p?.logoFileId ? await StoredFile.findById(p.logoFileId).lean() : null;
     if (!f || f.kind !== "vendor_logo") throw notFound("Logo not found");
-    res.setHeader("Content-Type", f.mime);
-    res.setHeader("Cache-Control", "public, max-age=300");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.send(await readUpload(cfg, f));
+    await sendFile(cfg, req, res, f, { cache: "public, max-age=300" });
   });
 
   /** GET /public/vendors/:vendorId — approved vendor profile + verified, non-DEMO listings only. */

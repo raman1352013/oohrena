@@ -15,7 +15,7 @@ import { Btn, Empty, KCard, Loading, Pill, Row, Tabs } from "@/components/app/ki
 import { ask } from "@/components/app/ask";
 import { ArtworkVersions } from "@/components/app/ArtworkVersions";
 import { Field, FormError } from "@/components/app/AuthShell";
-import { assetUrl } from "@/lib/api";
+import { assetUrl, photoSrc } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useAdminBookings, useBookingWorkOrders } from "@/lib/deals-api";
 import { fmtDate, selectCls } from "@/lib/format";
@@ -462,8 +462,9 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
               {w.qc.photos.map((u) => (
                 <a key={u} href={assetUrl(u)} target="_blank" rel="noreferrer">
                   <img
-                    src={assetUrl(u)}
+                    src={photoSrc(u, 320)}
                     alt="QC"
+                    loading="lazy"
                     className="h-20 w-20 rounded-md object-cover border border-line"
                   />
                 </a>

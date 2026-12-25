@@ -113,7 +113,7 @@ export async function submitInstallationProof(
   const stored: { file: Upload; phase: InstallationPhase; fileId: string; mime: string; sha256: string; pHash: string | null; flags: Flag[] }[] = [];
   for (const [i, x] of all.entries()) {
     const s = await saveUpload(cfg, x.file.buffer, { kind: "proof", allowed: PROOF_MIME, maxBytes: MAX_PROOF_BYTES, encryptAtRest: false, ownerUserId: req.user!.userId, vendorId: w.vendorId, originalName: x.file.originalname });
-    const pHash = s.mime.startsWith("image/") ? computePerceptualHash(x.file.buffer) : null;
+    const pHash = s.mime.startsWith("image/") ? await computePerceptualHash(x.file.buffer) : null;
     const near = await nearDuplicate(pHash, meta.inventoryId);
     stored.push({ ...x, fileId: String(s._id), mime: s.mime, sha256: hashes[i]!, pHash, flags: [...gps.flags, ...(near ? [near] : [])] });
   }

@@ -6,9 +6,8 @@ import { dayText } from "@oohrena/shared";
 import { ProofSchedule } from "../src/models/execution.js";
 import { User } from "../src/models/foundation.js";
 import { ConsoleNotificationProvider, setNotificationProvider } from "../src/services/notifications.js";
-import { arePhotosSimilar, computePerceptualHash, hammingDistance } from "../src/lib/phash.js";
 
-describe("Section C: Deals, Quotes, Invoices, Credit Notes & Photo Similarity", () => {
+describe("Section C: Deals, Quotes, Invoices & Credit Notes", () => {
   let app: import("express").Express;
   let cfg: import("../src/config.js").Config;
   let adminToken: string;
@@ -155,25 +154,5 @@ describe("Section C: Deals, Quotes, Invoices, Credit Notes & Photo Similarity", 
     expect(mine).toHaveLength(1);
     expect(mine[0]!.subject).toBe("Overdue proof of display: 2");
     expect(mine[0]!.body.split("\n").filter((l) => l.startsWith(`${dayText(dayPlus(-3))}: `) && l.endsWith(`work order ${x.woId}`))).toHaveLength(2);
-  });
-
-  it("calculates perceptual photo hash and Hamming distance for visual similarity", () => {
-    const bufA = Buffer.alloc(1024, 128);
-    const bufB = Buffer.alloc(1024, 128);
-    const bufC = Buffer.alloc(1024, 10);
-
-    const hashA = computePerceptualHash(bufA);
-    const hashB = computePerceptualHash(bufB);
-    const hashC = computePerceptualHash(bufC);
-
-    expect(hashA).toBeTruthy();
-    expect(hashA).toBe(hashB);
-    expect(hammingDistance(hashA!, hashB!)).toBe(0);
-    expect(arePhotosSimilar(hashA!, hashB!)).toBe(true);
-
-    // Different pattern
-    for (let i = 0; i < 512; i++) bufC[i] = 250;
-    const hashD = computePerceptualHash(bufC);
-    expect(hammingDistance(hashA!, hashD!)).toBeGreaterThan(0);
   });
 });

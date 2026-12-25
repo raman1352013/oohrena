@@ -3,7 +3,7 @@ import { can } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { notFound } from "../lib/errors.js";
-import { readUpload } from "../lib/storage.js";
+import { sendFile } from "../lib/send-file.js";
 import { requireAuth } from "../middleware/auth.js";
 import { StoredFile } from "../models/files.js";
 import { verifyFileSignature } from "../lib/signed-url.js";
@@ -22,10 +22,7 @@ export function fileRoutes(cfg: Config) {
     if (!exp || !sig || !verifyFileSignature(cfg, id, exp, sig)) throw notFound("Link expired or invalid");
     const f = await StoredFile.findById(id).lean();
     if (!f || (f.kind !== "proof" && f.kind !== "creative")) throw notFound("File not found");
-    res.setHeader("Content-Type", f.mime);
-    res.setHeader("Cache-Control", "private, max-age=300");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.send(await readUpload(cfg, f));
+    await sendFile(cfg, req, res, f, { cache: "private, max-age=300" });
   });
 
   r.get("/:id", requireAuth, async (req, res) => {
@@ -47,11 +44,7 @@ export function fileRoutes(cfg: Config) {
     if (f.kind === "kyc_document") await audit(req, { action: "vendor.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
     if (f.kind === "ownership_document") await audit(req, { action: "asset_ownership.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
     if (f.kind === "permit_document") await audit(req, { action: "permit.document.view", entity: "file", entityId: f._id, after: { vendorId: f.vendorId } });
-    res.setHeader("Content-Type", f.mime);
-    res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Disposition", `inline; filename="${f._id}.${f.mime.split("/")[1]}"`);
-    res.send(await readUpload(cfg, f));
+    await sendFile(cfg, req, res, f, { cache: "private, no-store", name: true });
   });
   return r;
 }

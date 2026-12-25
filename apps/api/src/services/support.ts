@@ -28,7 +28,7 @@ import { activeStaff, managerMap } from "./employees.js";
 import { notify, recipientsForUsers, type Recipient } from "./notifications.js";
 import { getSetting } from "./settings.js";
 
-const MAX_TICKET_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_TICKET_FILE_BYTES = 10 * 1024 * 1024;
 const present = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => !!x);
 const isStaffUser = (u: SessionUser) => u.role !== "vendor" && u.role !== "client" && u.role !== "growth_partner";
 

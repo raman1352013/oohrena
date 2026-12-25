@@ -1,5 +1,4 @@
 import { Router } from "express";
-import multer from "multer";
 import { z } from "zod";
 import { can, CREATIVE_MIME, ISSUE_STATUSES, installationDecisionInput, installationProofInput, layer1StatusOf, MAX_CREATIVE_BYTES, MAX_PROOF_BYTES, PROOF_STATUSES, fromDay, issueCreateInput, issueUpdateInput, proofDecisionInput, proofMetaInput, workOrderStatusInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -7,6 +6,7 @@ import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
 import { saveUpload } from "../lib/storage.js";
 import { requireAuth, requirePermission, requireVendorRole } from "../middleware/auth.js";
+import { fileUpload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Booking, WorkOrder } from "../models/booking.js";
 import { Campaign, ExecutionUpdate, Issue, Proof, ProofSchedule } from "../models/execution.js";
@@ -17,10 +17,10 @@ import { withIdempotency } from "../lib/idempotency.js";
 import { changeWorkOrderStatus, decideProof, loadWorkOrderFor, overdueSlots, proofView, raiseIssue, updateIssue, uploadProof } from "../services/execution.js";
 import { allOf, byBooking, cityScopeOf, recordScope } from "../services/city-scope.js";
 
-const creativeUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 } });
-const proofUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 1, fields: 20 } });
+const creativeUpload = fileUpload({ fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 });
+const proofUpload = fileUpload({ fileSize: MAX_PROOF_BYTES, files: 1, fields: 20 });
 /** Layer 1 set: up to 10 before + 10 after photos in one request. */
-const installationUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 20, fields: 20 } });
+const installationUpload = fileUpload({ fileSize: MAX_PROOF_BYTES, files: 20, fields: 20 });
 
 export const slotView = (s: { _id: unknown; type: string; dueDate: Date; inventoryId: string; status: string; latestProofId?: string | null; receivedProofId?: string | null; latestSubmissionId?: string | null; approvedSubmissionId?: string | null; workOrderId: string }) => ({
   scheduleId: String(s._id), workOrderId: s.workOrderId, inventoryId: s.inventoryId, type: s.type, dueDate: fromDay(s.dueDate.getTime()), status: s.status,

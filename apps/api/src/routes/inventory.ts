@@ -6,7 +6,7 @@ import { badRequest, notFound } from "../lib/errors.js";
 import { blocksFor, computeDays, summarise } from "../services/availability.js";
 import { searchInventory } from "../services/search.js";
 import { cityVisibilityFilter, withCityFilter } from "../services/cities.js";
-import { readUpload } from "../lib/storage.js";
+import { sendFile } from "../lib/send-file.js";
 import { parseQuery } from "../middleware/validate.js";
 import { StoredFile } from "../models/files.js";
 import { Inventory, type InventoryDoc } from "../models/inventory.js";
@@ -122,10 +122,7 @@ export function inventoryRoutes(cfg: Config) {
     if (!i) throw notFound("Photo not found");
     const f = await StoredFile.findById(String(req.params.fileId)).lean();
     if (!f || f.kind !== "inventory_photo") throw notFound("Photo not found");
-    res.setHeader("Content-Type", f.mime);
-    res.setHeader("Cache-Control", "public, max-age=300");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.send(await readUpload(cfg, f));
+    await sendFile(cfg, req, res, f, { cache: "public, max-age=300" });
   });
 
   return r;

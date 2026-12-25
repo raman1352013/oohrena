@@ -675,6 +675,7 @@ function ListingDialog({
                 key={p}
                 src={p}
                 alt={item.title}
+                width={1280}
                 className={cn(
                   "h-60 sm:h-72 snap-start",
                   item.photos.length === 1 ? "w-full" : "min-w-[85%] sm:min-w-[60%]",

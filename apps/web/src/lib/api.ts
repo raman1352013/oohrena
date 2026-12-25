@@ -1,4 +1,4 @@
-import type { ApiError as ApiErrorBody, ErrorCode } from "@oohrena/shared";
+import type { ApiError as ApiErrorBody, ErrorCode, PhotoWidth } from "@oohrena/shared";
 import { withCityFilter } from "./city-filter";
 
 /**
@@ -65,6 +65,9 @@ export function withFieldProblems(message: string, details: unknown) {
 /** Turns an API-relative URL from a response (e.g. /api/v1/files/…) into one the browser can load. */
 export const assetUrl = (u: string) =>
   u.startsWith("/api/v1") ? `${BASE}${u.slice("/api/v1".length)}` : u;
+/** The API's photo in the width a page shows it in; a phone photo itself is 3–8 MB. Links open the photo itself (`assetUrl`). */
+export const photoSrc = (u: string, w: PhotoWidth) =>
+  u.startsWith("/api/v1") ? `${assetUrl(u)}${u.includes("?") ? "&" : "?"}w=${w}` : u;
 
 type ApiInit = {
   method?: string;

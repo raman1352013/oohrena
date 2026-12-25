@@ -684,7 +684,12 @@ export function ListingReviewQueue({
       sortable: true,
       cell: (l) => (
         <div className="flex gap-3 min-w-60">
-          <Photo src={l.photos[0]?.url} alt={l.title} className="size-14 rounded-lg shrink-0" />
+          <Photo
+            src={l.photos[0]?.url}
+            alt={l.title}
+            width={320}
+            className="size-14 rounded-lg shrink-0"
+          />
           <div className="min-w-0 space-y-0.5">
             <div className="font-semibold text-ink">
               {l.title}{" "}

@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState, type ReactNode } from "react";
 import { ImageOff, Inbox, LoaderCircle, MapPin, type LucideIcon } from "lucide-react";
 import type { Permission } from "@oohrena/shared";
-import { assetUrl } from "@/lib/api";
+import type { PhotoWidth } from "@oohrena/shared";
+import { photoSrc } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useCan } from "@/lib/auth";
 import { usePilotCityNames } from "@/lib/cities-api";
@@ -377,10 +378,13 @@ export function Photo({
   src,
   alt,
   className,
+  width = 640,
 }: {
   src: string | undefined;
   alt: string;
   className?: string | undefined;
+  /** 320 for a thumbnail in a list, 1280 where the photo fills the screen. */
+  width?: PhotoWidth;
 }) {
   const [failed, setFailed] = useState<string>();
   if (!src || failed === src)
@@ -395,7 +399,7 @@ export function Photo({
     );
   return (
     <img
-      src={assetUrl(src)}
+      src={photoSrc(src, width)}
       alt={alt}
       loading="lazy"
       onError={() => setFailed(src)}

@@ -24,7 +24,7 @@ import {
 import { Btn, Empty, KCard, Loading, Notice, Row } from "@/components/app/kit";
 import { Field } from "@/components/app/AuthShell";
 import { canOpen, type AdminTab } from "@/lib/admin-access";
-import { assetUrl } from "@/lib/api";
+import { assetUrl, photoSrc } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { istIso, istLocal, mapLink, type Fix } from "@/lib/location";
@@ -236,13 +236,13 @@ function RelatedLink({ t }: { t: TaskDetail }) {
 }
 
 function Evidence({ taskId, e }: { taskId: string; e: TaskDetail["evidence"][number] }) {
-  const url = assetUrl(`/api/v1/tasks/${taskId}/files/${e.fileId}`);
+  const url = `/api/v1/tasks/${taskId}/files/${e.fileId}`;
   return (
     <li className="rounded-lg border border-line overflow-hidden">
-      <a href={url} target="_blank" rel="noreferrer" className="block">
+      <a href={assetUrl(url)} target="_blank" rel="noreferrer" className="block">
         {e.mime.startsWith("image/") ? (
           <img
-            src={url}
+            src={photoSrc(url, 640)}
             alt={e.name}
             loading="lazy"
             className="h-40 w-full object-cover bg-muted"

@@ -17,7 +17,7 @@ import {
   type AllClearStatus,
   type ProofFlag,
 } from "@oohrena/shared";
-import { ApiError, assetUrl } from "@/lib/api";
+import { ApiError, assetUrl, photoSrc } from "@/lib/api";
 import { fmtDate, fmtDay } from "@/lib/format";
 import { getPosition } from "@/lib/execution-api";
 import { useAllClearActions, useAllClears, type AllClearView } from "@/lib/all-clear-api";
@@ -260,8 +260,9 @@ function AllClearRow({ t, audience }: { t: AllClearView; audience: Audience }) {
                   className="shrink-0"
                 >
                   <img
-                    src={assetUrl(p.url)}
+                    src={photoSrc(p.url, 640)}
                     alt="All Clear site"
+                    loading="lazy"
                     className="h-32 w-48 object-cover rounded-lg border border-line"
                   />
                 </a>

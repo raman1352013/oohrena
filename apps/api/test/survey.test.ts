@@ -1,6 +1,6 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ApprovalQueue, MyDay, SurveyDetail, SurveyItem } from "@oohrena/shared";
+import { MAX_SURVEY_PHOTOS, type ApprovalQueue, type MyDay, type SurveyDetail, type SurveyItem } from "@oohrena/shared";
 import { cityRowFor } from "../src/lib/city-resolver.js";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Inventory } from "../src/models/inventory.js";
@@ -153,5 +153,16 @@ describe("site surveys", () => {
     expect(((await get("/surveys?status=accepted", verifier.token)).body.data as SurveyItem[]).length).toBe(2);
     const day = (await get("/my-day", field.token)).body.data as MyDay;
     expect(day.surveys).toEqual({ draft: 0, returned: 0, submitted: 1 });
+  });
+
+  it("all the photos a survey may have fit in one upload; one more doesn't", async () => {
+    const id = (await post("/surveys", field.token, { vendorId: vendor.vendorId, site: site({ title: "Ring Road Hoarding", lat: 26.26, lng: 78.23 }) })).body.data.surveyId as string;
+    const all = request(app).post(`/api/v1/surveys/${id}/photos`).set(bearer(field.token)).field("kind", "day");
+    for (let n = 0; n < MAX_SURVEY_PHOTOS; n++) all.attach("photos", png(2000 + n), { filename: `${n}.png`, contentType: "image/png" });
+    const r = await all;
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect((r.body.data as SurveyDetail).photos).toHaveLength(MAX_SURVEY_PHOTOS);
+    expect((await photo(id, field.token, 2100)).status).toBeGreaterThanOrEqual(400);
+    expect((await post(`/surveys/${id}/cancel`, field.token, { reason: "Only a test of the photos" })).status).toBe(200);
   });
 });

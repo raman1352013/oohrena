@@ -28,7 +28,7 @@ import { activeStaff, managerMap, teamBelow } from "./employees.js";
 import { notify } from "./notifications.js";
 import { getSetting } from "./settings.js";
 
-const MAX_TASK_FILE_BYTES = 15 * 1024 * 1024;
+export const MAX_TASK_FILE_BYTES = 15 * 1024 * 1024;
 
 /** A task without a city belongs to the people on it; anybody else limited to cities gets 404. */
 registerCityFinder("TSK", async (id, user) => {

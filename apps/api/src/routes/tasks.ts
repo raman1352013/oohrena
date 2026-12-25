@@ -9,10 +9,10 @@ import { audit } from "../lib/audit.js";
 import { AppError, badRequest, conflict, forbidden, notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
 import { cityNames } from "../lib/names.js";
-import { readUpload } from "../lib/storage.js";
+import { sendFile } from "../lib/send-file.js";
 import { cityIdsFor, requirePermission } from "../middleware/auth.js";
 import { allowCityRoutes } from "../middleware/city-guard.js";
-import { upload } from "../middleware/upload.js";
+import { fileUpload } from "../middleware/upload.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Employee } from "../models/employee.js";
 import { StoredFile } from "../models/files.js";
@@ -20,7 +20,9 @@ import { User } from "../models/foundation.js";
 import { DailyReport, Task, type TaskDoc } from "../models/task.js";
 import { allOf, cityScopeOf } from "../services/city-scope.js";
 import { teamBelow } from "../services/employees.js";
-import { actOnTask, addActivity, addEvidence, assignTask, canSeeTask, changeDue, createTask, dailyFigures, escalate, loadTask, partsIn, taskDetail, taskScope, taskViews } from "../services/tasks.js";
+import { actOnTask, addActivity, addEvidence, assignTask, canSeeTask, changeDue, createTask, dailyFigures, escalate, loadTask, MAX_TASK_FILE_BYTES, partsIn, taskDetail, taskScope, taskViews } from "../services/tasks.js";
+
+const evidence = fileUpload({ fileSize: MAX_TASK_FILE_BYTES, files: MAX_TASK_FILES, fields: 20 });
 
 allowCityRoutes(["GET /tasks", "POST /tasks", "GET /daily-reports", "GET /daily-reports/mine", "PUT /daily-reports/mine"]);
 
@@ -108,7 +110,7 @@ export function taskRoutes(cfg: Config) {
     res.json({ data: await detail(req, t._id) });
   });
 
-  r.post("/:id/evidence", upload.array("files", MAX_TASK_FILES), async (req, res) => {
+  r.post("/:id/evidence", evidence.array("files", MAX_TASK_FILES), async (req, res) => {
     const gps = gpsField.safeParse({ lat: req.body?.lat || undefined, lng: req.body?.lng || undefined, accuracyM: req.body?.accuracyM || undefined });
     if (!gps.success) throw badRequest("Location is incomplete", gps.error.flatten());
     const note = z.string().trim().max(500).safeParse(req.body?.note ?? "");
@@ -124,11 +126,7 @@ export function taskRoutes(cfg: Config) {
     const e = t.evidence.find((x) => x.fileId === String(req.params.fileId));
     const f = e ? await StoredFile.findById(e.fileId).lean() : null;
     if (!f) throw notFound("File not found");
-    res.setHeader("Content-Type", f.mime);
-    res.setHeader("Cache-Control", "private, no-store");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("Content-Disposition", `inline; filename="${f._id}.${f.mime.split("/")[1]}"`);
-    res.send(await readUpload(cfg, f));
+    await sendFile(cfg, req, res, f, { cache: "private, no-store", name: true });
   });
   return r;
 }

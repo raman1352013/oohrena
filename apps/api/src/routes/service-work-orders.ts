@@ -1,5 +1,4 @@
 import { Router, type Request } from "express";
-import multer from "multer";
 import { z } from "zod";
 import {
   CREATIVE_MIME,
@@ -33,7 +32,7 @@ import { nextId } from "../lib/ids.js";
 import { signFileUrl } from "../lib/signed-url.js";
 import { saveUpload } from "../lib/storage.js";
 import { requirePermission, requireVendorRole } from "../middleware/auth.js";
-import { currentVendor } from "../middleware/upload.js";
+import { currentVendor, fileUpload } from "../middleware/upload.js";
 import { validateBody } from "../middleware/validate.js";
 import { Booking } from "../models/booking.js";
 import { Vendor } from "../models/foundation.js";
@@ -48,8 +47,8 @@ import { assertBodyInCities } from "../middleware/city-guard.js";
 type Doc = any;
 
 const iso = (d: Date | null | undefined) => (d ? new Date(d).toISOString() : null);
-const creativeUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 } });
-const qcUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 10, fields: 5 } });
+const creativeUpload = fileUpload({ fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 });
+const qcUpload = fileUpload({ fileSize: MAX_PROOF_BYTES, files: 10, fields: 5 });
 
 function shape(cfg: Config, d: Doc, vendorName?: string): SwoItem {
   return {
@@ -354,7 +353,7 @@ export async function issueServiceWorkOrder(req: Request, input: SwoCreateInput,
   return doc.toObject();
 }
 
-const inspectionUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PROOF_BYTES, files: 10, fields: 30 } });
+const inspectionUpload = fileUpload({ fileSize: MAX_PROOF_BYTES, files: 10, fields: 30 });
 
 /** Partner side, mounted inside routes/vendors.ts at /vendors/me/service-work-orders. Another vendor's ID → 404. */
 export function vendorServiceWorkOrderRoutes(cfg: Config) {

@@ -45,7 +45,7 @@ Render asks for every `sync: false` value:
 | `S3_ENDPOINT` | R2: `https://<account-id>.r2.cloudflarestorage.com`; leave empty for AWS | no |
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | bucket-scoped key | yes |
 
-Already set by `render.yaml`: `NODE_VERSION=22`, `NODE_ENV=staging`, `TRUST_PROXY=3`,
+Already set by `render.yaml`: `NODE_VERSION=22`, `NODE_ENV=staging`, `TRUST_PROXY=3`, `MALLOC_ARENA_MAX=2`,
 `MONGOMS_DISABLE_POSTINSTALL=1`, `REQUIRE_2FA_PRIVILEGED=false`. `render.production.yaml` sets `NODE_ENV=production` and `BCRYPT_COST=12` and also asks for `BACKUP_S3_BUCKET`.
 With `NODE_ENV=production` the API refuses to start without a database name in `MONGODB_URI`, without `CORS_ORIGINS`, or on a database that has working seeded test accounts.
 Optional: `REDIS_URL` (only when running 2+ instances), `LOG_LEVEL`, `RATE_LIMIT_PER_MINUTE`,

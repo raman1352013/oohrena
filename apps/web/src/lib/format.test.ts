@@ -21,5 +21,12 @@ describe("addressLine", () => {
 describe("fmtDay", () => {
   it("shows a calendar day as words, never as 2027-01-02", () => {
     expect(fmtDay("2027-01-02")).toMatch(/^02 Jan 2027$/);
+    expect(fmtDay("2027-01-02T00:00:00.000Z")).toBe("02 Jan 2027");
+  });
+
+  it("shows the Indian day of a moment: an upload at 01:14 at night is today's, not yesterday's", () => {
+    expect(fmtDay("2026-12-24T19:44:05.000Z")).toBe("25 Dec 2026");
+    expect(fmtDay("2026-12-24T18:29:59.000Z")).toBe("24 Dec 2026");
+    expect(fmtDay(null)).toBe("—");
   });
 });

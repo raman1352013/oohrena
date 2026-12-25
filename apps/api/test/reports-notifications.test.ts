@@ -3,6 +3,7 @@ import request from "supertest";
 import { approvedVendor, bookedWorkOrder, PDF, png } from "./fixtures.js";
 import { approveInstallation, installationProof } from "./fixtures.js";
 import { bearer, createStaff, mobileFor, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { Booking } from "../src/models/booking.js";
 import { ReportExport } from "../src/models/report-export.js";
 import { Notification } from "../src/models/notification.js";
 
@@ -202,6 +203,16 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     const csvRes = await request(app).get("/api/v1/reports/revenue?format=csv").set(F);
     expect(csvRes.status).toBe(200);
     expect(csvRes.text).toContain("REVENUE REPORT");
+  });
+
+  it("a booking made at 00:30 in India counts on that day and in that month", async () => {
+    const b = (await Booking.findOne().lean())!;
+    const madeAt = (at: unknown) => Booking.collection.updateOne({ _id: b._id as never }, { $set: { createdAt: at } });
+    const on = async (day: string) => (await request(app).get(`/api/v1/reports/revenue?from=${day}&to=${day}`).set(bearer(financeToken))).body.data;
+    await madeAt(new Date("2030-01-31T19:00:00Z")); // 1 February 2030, 00:30 in India
+    expect(await on("2030-02-01")).toMatchObject({ bookingValue: b.total, byMonth: [{ month: "2030-02" }] });
+    expect((await on("2030-01-31")).bookingValue).toBe(0);
+    await madeAt((b as unknown as { createdAt: Date }).createdAt);
   });
 
   it("A.6: exceptions report surfaces operational bottlenecks", async () => {

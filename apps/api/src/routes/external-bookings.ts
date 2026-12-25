@@ -1,6 +1,6 @@
 import { Router } from "express";
 import {
-  EXTERNAL_BOOKING_STAGE_LABEL, externalBookingCancelInput, externalBookingCreateInput, externalBookingListQuery, externalBookingUpdateInput,
+  EXTERNAL_BOOKING_STAGE_LABEL, dayIST, externalBookingCancelInput, externalBookingCreateInput, externalBookingListQuery, externalBookingUpdateInput,
   type ExternalBookingCreateInput, type ExternalBookingUpdateInput,
 } from "@oohrena/shared";
 import { requireVendorRole } from "../middleware/auth.js";
@@ -29,7 +29,7 @@ export function vendorExternalBookingRoutes() {
     for (const i of items) {
       lines.push(toCsvRow([
         i.externalBookingId, i.inventoryId, i.listingTitle, i.city, i.clientName, i.campaignName, i.from, i.to, i.qty, i.amount,
-        EXTERNAL_BOOKING_STAGE_LABEL[i.stage], i.cancelReason, i.notes, i.createdAt.slice(0, 10),
+        EXTERNAL_BOOKING_STAGE_LABEL[i.stage], i.cancelReason, i.notes, dayIST(i.createdAt),
       ]));
     }
     res.setHeader("Content-Disposition", `attachment; filename="external-bookings.csv"`);

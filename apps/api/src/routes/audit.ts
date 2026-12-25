@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { timeIST } from "@oohrena/shared";
 import { verifyAuditChain } from "../lib/audit.js";
 import { forbidden } from "../lib/errors.js";
 import { renderPdf } from "../lib/pdf.js";
@@ -79,12 +80,12 @@ export function auditRoutes() {
       return res.type("text/csv").send(lines.join("\n"));
     }
 
-    const pdf = await renderPdf("Audit Trail Export", `Generated ${new Date().toISOString()} · Filtered records`, [
+    const pdf = await renderPdf("Audit Trail Export", `Generated ${timeIST(Date.now())} · Filtered records`, [
       { kind: "heading", text: "Audit Events" },
       {
         kind: "table",
         head: ["Timestamp", "User", "Role", "Action", "Entity", "Entity ID"],
-        rows: items.slice(0, 50).map((i) => [i.at.toISOString().slice(0, 16), i.userId ?? "system", i.role ?? "—", i.action, i.entity, i.entityId ?? "—"]),
+        rows: items.slice(0, 50).map((i) => [timeIST(i.at), i.userId ?? "system", i.role ?? "—", i.action, i.entity, i.entityId ?? "—"]),
       },
     ]);
     return res.type("application/pdf").send(pdf);

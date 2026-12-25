@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { gstin, mobile, pan } from "./schemas/auth.js";
-import { isoDate } from "./availability.js";
+import { isoDate, todayIST } from "./availability.js";
 import { pinCode, stateCode } from "./geo.js";
 import { SELECTABLE_VENDOR_CATEGORIES } from "./vendor.js";
 
@@ -56,7 +56,7 @@ export const onboardingBusinessInput = z
       .number({ error: "Enter a year" })
       .int()
       .min(1900, "Enter a year after 1900")
-      .refine((y) => y <= new Date().getUTCFullYear(), "Year can't be in the future"),
+      .refine((y) => y <= Number(todayIST().slice(0, 4)), "Year can't be in the future"),
     pan,
     gstin: gstin.optional(),
     udyam: z.string().trim().toUpperCase().regex(UDYAM_RE, "Enter a valid Udyam number").optional(),

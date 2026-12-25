@@ -2,6 +2,7 @@ import type { Request } from "express";
 import {
   agreementOn,
   agreementState,
+  dayIST,
   mediaRateOn,
   todayIST,
   type AgreementAcceptInput,
@@ -183,7 +184,7 @@ export async function endAgreement(req: Request, id: string, reason: string) {
 export async function agreementPdf(a: AgreementItem) {
   const plain = (s: string) => s.replace(/\u20B9/g, "Rs. ");
   return renderPdf(`Agreement ${a.agreementId}`, `${a.templateName}, version ${a.templateVersion}`, [
-    { kind: "kv", rows: [["Vendor", `${a.vendorName} (${a.vendorId})`], ["From", a.effectiveFrom], ["Until", a.expiresOn], ["Accepted by", a.acceptedName ? `${a.acceptedName}, ${a.acceptedAt!.slice(0, 10)}` : "Not accepted yet"], ...(a.endedAt ? [["Ended", `${a.endedAt.slice(0, 10)}: ${a.endReason ?? ""}`] as [string, string]] : [])] },
+    { kind: "kv", rows: [["Vendor", `${a.vendorName} (${a.vendorId})`], ["From", a.effectiveFrom], ["Until", a.expiresOn], ["Accepted by", a.acceptedName ? `${a.acceptedName}, ${dayIST(a.acceptedAt!)}` : "Not accepted yet"], ...(a.endedAt ? [["Ended", `${dayIST(a.endedAt)}: ${a.endReason ?? ""}`] as [string, string]] : [])] },
     ...plain(a.body ?? "").split(/\n{2,}/).map((text) => ({ kind: "text" as const, text })),
     ...(a.rates?.length
       ? [

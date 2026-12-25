@@ -562,7 +562,7 @@ export function OwnershipDocs({ docs }: { docs: AssetOwnershipItem["documents"] 
               rel="noreferrer"
               className="underline"
             >
-              {`Document ${i + 1} · ${fmtDay(d.uploadedAt.slice(0, 10))}`}
+              {`Document ${i + 1} · ${fmtDay(d.uploadedAt)}`}
             </a>
           ))}
         </span>

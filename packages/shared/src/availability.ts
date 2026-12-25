@@ -45,6 +45,10 @@ export const fromDay = (t: number) => new Date(t).toISOString().slice(0, 10);
 export const daysInclusive = (from: string, to: string) => Math.round((toDay(to) - toDay(from)) / dayMs) + 1;
 /** Today's calendar date in India (Asia/Kolkata, UTC+5:30). */
 export const todayIST = (now = Date.now()) => fromDay(now + 5.5 * 3600_000);
+/** The Indian day of a moment (an upload, an invoice). A stored calendar day (UTC midnight) keeps its day. */
+export const dayIST = (at: Date | string | number) => todayIST(new Date(at).getTime());
+/** The moment itself, as documents print it: "2026-12-25 01:14 IST". */
+export const timeIST = (at: Date | string | number) => `${new Date(new Date(at).getTime() + 5.5 * 3600_000).toISOString().slice(0, 16).replace("T", " ")} IST`;
 
 const range = z.object({ from: isoDate, to: isoDate }).refine((r) => toDay(r.to) >= toDay(r.from), { path: ["to"], message: "End date must be on or after the start date" })
   .refine((r) => daysInclusive(r.from, r.to) <= 366, { path: ["to"], message: "Choose a range of one year or less" });

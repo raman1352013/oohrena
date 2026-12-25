@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuoteDetail } from "@/lib/deals-api";
 import { assetUrl } from "@/lib/api";
-import { fmtDate, inr } from "@/lib/format";
+import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
 import { Btn, Empty, Loading, PinLogo } from "@/components/app/kit";
 
 export const Route = createFileRoute("/print/quote/$quoteId")({
@@ -55,7 +55,7 @@ function PrintQuote() {
           <div className="text-mute">Lead Ref: {q.leadId}</div>
           {q.createdAt && <div className="text-mute">Created: {fmtDate(q.createdAt)}</div>}
           <div className="text-mute">
-            Valid Until: <span className="font-medium text-ink">{q.validUntil}</span>
+            Valid Until: <span className="font-medium text-ink">{fmtDay(q.validUntil)}</span>
           </div>
         </div>
       </div>
@@ -85,9 +85,7 @@ function PrintQuote() {
               <tr key={it.inventoryId || idx} className="border-b border-line/50">
                 <td className="py-2.5 font-medium">{it.title}</td>
                 <td className="py-2.5 text-mute">{it.city}</td>
-                <td className="py-2.5 text-mute text-[12px]">
-                  {it.from} to {it.to}
-                </td>
+                <td className="py-2.5 text-mute text-[12px]">{dayRange(it.from, it.to)}</td>
                 <td className="py-2.5 text-right font-mono">{inr(it.media)}</td>
                 <td className="py-2.5 text-right font-mono">
                   {inr(it.production + it.installation)}
@@ -139,8 +137,8 @@ function PrintQuote() {
       <div className="mt-8 p-4 bg-muted/40 rounded-lg text-[12px] text-mute space-y-1">
         <p className="font-semibold text-ink">Terms & Conditions:</p>
         <p>
-          • Inventory holds are active until {q.validUntil}. Approve quote prior to expiry to
-          guarantee booking.
+          • Inventory holds are active until {fmtDay(q.validUntil)}. Approve quote prior to expiry
+          to guarantee booking.
         </p>
         <p>
           • Standard payment terms: 50% advance upon invoice issuance; remaining 50% due within 7

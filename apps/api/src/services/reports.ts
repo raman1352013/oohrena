@@ -1,10 +1,11 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
-import { fromDay, gpsLabel, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
+import { dayIST, fromDay, gpsLabel, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { notFound } from "../lib/errors.js";
 import { nextId } from "../lib/ids.js";
+import { istDay } from "../lib/names.js";
 import { renderPdf, pdfMoney, type PdfBlock } from "../lib/pdf.js";
 import { AvailabilityBlock, AvailabilityRequest } from "../models/availability.js";
 import { Booking, Quote, WorkOrder } from "../models/booking.js";
@@ -223,7 +224,7 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
       kind: "table",
       head: ["Proof ID", "Type", "Media ID", "Uploaded Time", "GPS Verification"],
       rows: data.proofs.length
-        ? data.proofs.map((p) => [p.proofId, p.type, p.inventoryId, p.uploadedAt.toISOString().slice(0, 16), p.gpsLabel])
+        ? data.proofs.map((p) => [p.proofId, p.type, p.inventoryId, timeIST(p.uploadedAt), p.gpsLabel])
         : [["No verified proof records yet", "", "", "", ""]],
     },
     ...(data.issues.length
@@ -238,7 +239,7 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
       : []),
   ];
 
-  return renderPdf(`Campaign Dossier — ${data.campaignId}`, `Booking ${data.bookingId} · Generated ${data.generatedAt}`, blocks);
+  return renderPdf(`Campaign Dossier — ${data.campaignId}`, `Booking ${data.bookingId} · Generated ${timeIST(data.generatedAt)}`, blocks);
 }
 
 /* ========================================================================== */
@@ -372,22 +373,20 @@ export async function vendorPerformancePdf(rows: Awaited<ReturnType<typeof build
       ]),
     },
   ];
-  return renderPdf("Vendor Performance Report", `Generated ${new Date().toISOString()}`, blocks);
+  return renderPdf("Vendor Performance Report", `Generated ${timeIST(Date.now())}`, blocks);
 }
 
 /* ========================================================================== */
 /* A.4 Funnel Report                                                          */
 /* ========================================================================== */
 
+/** Made on these Indian days, both included. */
+const madeOn = (from?: string, to?: string) => ({ ...(from ? { $gte: istDay(from).$gte } : {}), ...(to ? { $lt: istDay(to).$lt } : {}) });
+
 export async function buildFunnelReport(from?: string, to?: string, source?: string, scope: CityScope = EVERY_CITY) {
   const filter: Record<string, unknown> = {};
   if (source) filter.source = source;
-  if (from || to) {
-    filter.createdAt = {
-      ...(from ? { $gte: new Date(toDay(from)) } : {}),
-      ...(to ? { $lte: new Date(toDay(to) + 86_400_000) } : {}),
-    };
-  }
+  if (from || to) filter.createdAt = madeOn(from, to);
 
   const leads = await Lead.find(allOf(filter, recordScope(scope))).lean();
   const leadIds = leads.map((l) => l._id);
@@ -482,7 +481,7 @@ export async function funnelReportPdf(data: Awaited<ReturnType<typeof buildFunne
       rows: data.bySource.map((s) => [s.source, s.leads, s.quoted, s.won, s.completed, `${s.conversionPct}%`]),
     },
   ];
-  return renderPdf("Inquiry Funnel Report", `Generated ${data.generatedAt}`, blocks);
+  return renderPdf("Inquiry Funnel Report", `Generated ${timeIST(data.generatedAt)}`, blocks);
 }
 
 /* ========================================================================== */
@@ -493,12 +492,7 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
   const filter: Record<string, unknown> = {
     status: { $in: ["confirmed", "live", "completed", "cancelled"] },
   };
-  if (from || to) {
-    filter.createdAt = {
-      ...(from ? { $gte: new Date(toDay(from)) } : {}),
-      ...(to ? { $lte: new Date(toDay(to) + 86_400_000) } : {}),
-    };
-  }
+  if (from || to) filter.createdAt = madeOn(from, to);
 
   const on = await byBooking(scope);
   const [bookings, verifiedReceipts, verifiedRefunds, payables] = await Promise.all([
@@ -530,7 +524,7 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
     const comm = Math.max(0, bSubtotal - vendorCost);
     commission += comm;
 
-    const month = b.createdAt.toISOString().slice(0, 7);
+    const month = dayIST(b.createdAt).slice(0, 7);
     const m = byMonthMap.get(month) ?? { month, bookingValue: 0, commission: 0, serviceFee: 0, gst: 0 };
     m.bookingValue += bTotal;
     m.commission += comm;
@@ -634,7 +628,7 @@ export async function revenueReportPdf(data: Awaited<ReturnType<typeof buildReve
       rows: data.byCity.slice(0, 10).map((c) => [c.city, c.count, pdfMoney(c.bookingValue)]),
     },
   ];
-  return renderPdf("Platform Revenue Report", `Generated ${data.generatedAt}`, blocks);
+  return renderPdf("Platform Revenue Report", `Generated ${timeIST(data.generatedAt)}`, blocks);
 }
 
 /* ========================================================================== */
@@ -756,5 +750,5 @@ export async function exceptionsReportPdf(data: Awaited<ReturnType<typeof buildE
         : [["No overdue invoices", "", "", ""]],
     },
   ];
-  return renderPdf("Platform Exceptions Report", `Generated ${data.generatedAt}`, blocks);
+  return renderPdf("Platform Exceptions Report", `Generated ${timeIST(data.generatedAt)}`, blocks);
 }

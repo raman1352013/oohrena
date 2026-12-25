@@ -31,14 +31,13 @@ import { useMyWorkOrders } from "@/lib/deals-api";
 import { useVendorRequests } from "@/lib/marketplace-api";
 import { useVendorOverdue } from "@/lib/execution-api";
 import { Empty, KCard, Loading, Photo, Pill, PilotBanner } from "@/components/app/kit";
+import { dayRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { todayIST } from "@oohrena/shared";
 
 const OPEN_WO = ["scheduled", "installed", "inspection_due", "issue_raised"];
 const today = () => todayIST();
 const day = (s: string) => s.slice(0, 10);
-const fmt = (s: string) =>
-  new Date(s).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 
 /** Vendor overview: every number is counted from the vendor's own sites, work orders and holds. */
 export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
@@ -369,7 +368,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
                   <div className="flex-1 min-w-0">
                     <div className="font-medium truncate">{w.items[0]?.title ?? w.workOrderId}</div>
                     <div className="text-[12px] text-mute">
-                      {fmt(from)} – {fmt(to)} · {w.items.length} site
+                      {dayRange(from, to)} · {w.items.length} site
                       {w.items.length === 1 ? "" : "s"}
                     </div>
                     <div className="text-[11px] text-mute font-mono">{w.workOrderId}</div>

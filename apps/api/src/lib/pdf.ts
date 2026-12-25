@@ -1,4 +1,5 @@
 import PDFDocument from "pdfkit";
+import { timeIST } from "@oohrena/shared";
 
 export type PdfBlock =
   | { kind: "heading"; text: string }
@@ -63,7 +64,7 @@ export function renderPdf(title: string, subtitle: string, blocks: PdfBlock[]): 
     const range = doc.bufferedPageRange();
     for (let i = 0; i < range.count; i++) {
       doc.switchToPage(i);
-      doc.fillColor("#94A3B8").fontSize(7).font("Helvetica").text(`Generated ${new Date().toISOString()} · page ${i + 1} of ${range.count} · system-generated from OOHRENA records`, 48, doc.page.height - 36, { width, align: "center" });
+      doc.fillColor("#94A3B8").fontSize(7).font("Helvetica").text(`Generated ${timeIST(Date.now())} · page ${i + 1} of ${range.count} · system-generated from OOHRENA records`, 48, doc.page.height - 36, { width, align: "center" });
     }
     doc.end();
   });

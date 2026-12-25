@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import type { z } from "zod";
 import {
-  DEFAULT_QUOTE_VALIDITY_DAYS, QUOTE_SERVICE_TYPE_LABEL, computeQuoteTotals, defaultBillableUnits, fromDay, quoteCreateInput, quoteItemInput,
+  DEFAULT_QUOTE_VALIDITY_DAYS, QUOTE_SERVICE_TYPE_LABEL, computeQuoteTotals, dayIST, defaultBillableUnits, fromDay, quoteCreateInput, quoteItemInput,
   serviceLineAmount, toDay, todayIST,
   type PricingUnit, type QuoteServiceInput,
 } from "@oohrena/shared";
@@ -360,6 +360,6 @@ export async function renderQuotePdf(q: QuoteDoc, client?: { companyName?: strin
     },
   ];
 
-  return renderPdf(`Quotation ${q._id}`, `Version ${q.version} · Created on ${fromDay(q.createdAt.getTime())}`, blocks);
+  return renderPdf(`Quotation ${q._id}`, `Version ${q.version} · Created on ${dayIST(q.createdAt)}`, blocks);
 }
 

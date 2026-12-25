@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
 import {
-  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, fromDay, payableFor, placeOfSupplyLabel, splitGst, stateName, toDay, todayIST,
+  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, dayIST, fromDay, payableFor, placeOfSupplyLabel, splitGst, stateName, toDay, todayIST,
   type CompanyDetails, type PaymentDirection, type PayableStatus, type Reconciliation,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -330,7 +330,7 @@ export async function renderInvoicePdf(inv: any): Promise<Buffer> {
       kind: "kv",
       rows: [
         ["Invoice Number", inv._id],
-        ["Invoice Date", fromDay(new Date(inv.issuedAt).getTime())],
+        ["Invoice Date", dayIST(inv.issuedAt)],
         ["Due Date", fromDay(new Date(inv.dueDate).getTime())],
         ["Booking Reference", inv.bookingId],
         ...(inv.placeOfSupply ? ([["Place of Supply", inv.placeOfSupply]] as [string, string][]) : []),
@@ -381,7 +381,7 @@ export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
       kind: "kv",
       rows: [
         ["Credit Note Number", cn._id],
-        ["Date of Issue", fromDay(new Date(cn.issuedAt).getTime())],
+        ["Date of Issue", dayIST(cn.issuedAt)],
         ["Against Tax Invoice", cn.invoiceId],
         ["Booking Reference", cn.bookingId],
         ...supplierRows(cn.supplier),

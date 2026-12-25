@@ -48,14 +48,14 @@ export const fmtDate = (d: string | null | undefined) =>
       })
     : "—";
 
-/** A calendar day (YYYY-MM-DD, no time) as "31 Dec 2027". */
+/** A calendar day (YYYY-MM-DD) or the Indian day of a moment, as "31 Dec 2027". */
 export const fmtDay = (d: string | null | undefined) =>
   d
-    ? new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", {
+    ? new Date(d).toLocaleDateString("en-IN", {
         day: "2-digit",
         month: "short",
         year: "numeric",
-        timeZone: "UTC",
+        timeZone: "Asia/Kolkata",
       })
     : "—";
 

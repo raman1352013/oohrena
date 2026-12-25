@@ -171,6 +171,11 @@ function settingRows(key: string, value: unknown): [string, string][] {
   if (typeof value === "object") return Object.entries(value).map(([k, v]) => [k.replaceAll("_", " "), String(v)]);
   return [["", String(value)]];
 }
+/** The value of a setting in words. */
+export const settingText = (key: string, value: unknown): string =>
+  settingRows(key, value)
+    .map(([k, v]) => (k ? `${k}: ${v}` : v))
+    .join(" · ");
 /** What a change does, in words, for the person who approves it: only the lines that differ. */
 export function settingChange(key: string, from: unknown, to: unknown): string {
   const was = new Map(settingRows(key, from));

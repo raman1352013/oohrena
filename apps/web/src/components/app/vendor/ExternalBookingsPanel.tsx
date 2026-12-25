@@ -18,7 +18,7 @@ import {
   useExternalBookings,
   useUpdateExternalBooking,
 } from "@/lib/external-bookings-api";
-import { dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
+import { count, dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
 import { Btn, Empty, KCard, Loading, Notice, Pill, Stats, btnClass } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { ask } from "@/components/app/ask";
@@ -162,7 +162,8 @@ export function ExternalBookingsPanel({ canWrite }: { canWrite: boolean }) {
                 <div className="text-[13px] tabular-nums">
                   <div>{dayRange(b.from, b.to)}</div>
                   <div className="text-[12px] text-mute">
-                    {daysInclusive(b.from, b.to)} days{b.qty > 1 ? ` · ${b.qty} units` : ""}
+                    {count(daysInclusive(b.from, b.to), "day")}
+                    {b.qty > 1 ? ` · ${b.qty} units` : ""}
                   </div>
                 </div>
                 <div className="text-[13px] font-semibold tabular-nums w-24 text-right">

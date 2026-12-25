@@ -4,6 +4,7 @@ import {
   isSensitiveSetting,
   settingChange,
   settingName,
+  settingText,
   type CompanyDetails,
   type SystemSettingItem,
 } from "@oohrena/shared";
@@ -25,6 +26,7 @@ import { CompanyDetailsCard, CompanyRows } from "@/components/app/admin/CompanyD
 /** Settings with a card of their own above the list. */
 const OWN_CARD = ["company.details", "cancellation.stage_fee_pct"];
 
+/** The stored form, for the edit box. */
 function formatVal(v: unknown): string {
   if (v === null || v === undefined) return "—";
   if (typeof v === "object") return JSON.stringify(v);
@@ -68,7 +70,7 @@ function SettingsDrift() {
     const r = await ask({
       title: `Use code default for ${key}`,
       action: "Propose",
-      body: formatVal(value),
+      body: settingText(key, value),
     });
     if (r)
       update.mutate(
@@ -90,7 +92,7 @@ function SettingsDrift() {
             <span className="flex flex-wrap items-center gap-2">
               <Pill tone="danger">Not used</Pill>
               <span className="font-mono text-[12px]">{s.key}</span>
-              <span className="text-mute font-mono text-[12px]">{formatVal(s.value)}</span>
+              <span className="text-mute text-[12px]">{settingText(s.key, s.value)}</span>
             </span>
           }
           v={
@@ -112,8 +114,10 @@ function SettingsDrift() {
           k={
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[12px]">{s.key}</span>
-              <span className="font-mono text-[12px]">{formatVal(s.value)}</span>
-              <span className="text-mute text-[12px]">code: {formatVal(s.codeDefault)}</span>
+              <span className="text-[12px]">{settingText(s.key, s.value)}</span>
+              <span className="text-mute text-[12px]">
+                code: {settingText(s.key, s.codeDefault)}
+              </span>
               {s.pendingValue !== null && <Pill tone="hold">Pending</Pill>}
             </span>
           }
@@ -159,7 +163,7 @@ export function SettingsPanel() {
     (s) =>
       !OWN_CARD.includes(s.key) &&
       (s.key.toLowerCase().includes(filter.toLowerCase()) ||
-        formatVal(s.value).toLowerCase().includes(filter.toLowerCase())),
+        settingText(s.key, s.value).toLowerCase().includes(filter.toLowerCase())),
   );
 
   function startEdit(item: SystemSettingItem) {
@@ -326,16 +330,16 @@ export function SettingsPanel() {
                       <div className="text-[12px] text-mute flex flex-wrap items-center gap-x-4 gap-y-1">
                         <div className="min-w-0">
                           Value:{" "}
-                          <code className="text-ink font-semibold bg-muted px-1.5 py-0.5 rounded break-all">
-                            {formatVal(s.value)}
-                          </code>
+                          <span className="text-ink font-semibold bg-muted px-1.5 py-0.5 rounded break-words">
+                            {settingText(s.key, s.value)}
+                          </span>
                         </div>
                         {isPending && (
                           <div className="min-w-0">
                             Proposed:{" "}
-                            <code className="text-saffron-deep font-semibold bg-saffron/10 px-1.5 py-0.5 rounded break-all">
-                              {formatVal(s.pendingValue)}
-                            </code>
+                            <span className="text-saffron-deep font-semibold bg-saffron/10 px-1.5 py-0.5 rounded break-words">
+                              {settingText(s.key, s.pendingValue)}
+                            </span>
                           </div>
                         )}
                         <div>v{s.version}</div>

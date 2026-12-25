@@ -3,6 +3,7 @@ import request from "supertest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { rupees } from "@oohrena/shared";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Booking } from "../src/models/booking.js";
 import { Invoice } from "../src/models/finance.js";
@@ -119,13 +120,18 @@ describe("Vendor payable, commission and reconciliation", () => {
     const advance = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: x.vendorCost - 1 });
     await verify(advance.body.data.paymentId, fin2.token);
     expect((await payout()).status).toBe(409); // one rupee short
+    rec0 = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
+    expect(rec0.vendors[0]).toMatchObject({ payoutBlockers: [], balance: x.vendorCost, payoutNow: x.vendorCost - 1 }); // the form suggests what the client's money covers
     const full = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: x.total - (x.vendorCost - 1) });
     await verify(full.body.data.paymentId, fin2.token);
     rec0 = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
-    expect(rec0.vendors[0].payoutBlockers).toEqual([]);
+    expect(rec0.vendors[0]).toMatchObject({ payoutBlockers: [], payoutNow: x.vendorCost });
 
     const out = await payout();
     expect(out.status, JSON.stringify(out.body)).toBe(201);
+    // Recorded, not verified yet: Finance sees why there is nothing more to pay.
+    rec0 = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
+    expect(rec0.vendors[0]).toMatchObject({ payoutBlockers: [`A payout of ${rupees(x.vendorCost)} waits for verification`], payoutNow: 0 });
     await verify(out.body.data.paymentId, fin2.token);
 
     const rec = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
@@ -204,7 +210,7 @@ describe("Refunds follow the cancellation rule", () => {
 
     const over = await pay("refunds", fin1.token, { bookingId: x.bookingId, amount: paid, reason: "Cancellation refund" });
     expect(over.status).toBe(409);
-    expect(over.body.error.message).toContain(`At most ₹${owed}`);
+    expect(over.body.error.message).toContain(`At most ${rupees(owed)} can be refunded`);
     const ok = await pay("refunds", fin1.token, { bookingId: x.bookingId, amount: owed, reason: "Cancellation refund" });
     expect(ok.status, JSON.stringify(ok.body)).toBe(201);
     await verify(ok.body.data.paymentId, fin2.token);

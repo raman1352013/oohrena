@@ -1,3 +1,21 @@
+import { fieldLabel } from "@/lib/api";
+
+/** "1 site", "2 sites". */
+export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** A stored value in words: {"widthFt": 20, "lit": true} → "Width ft: 20 · Lit: Yes". */
+export function valueText(v: unknown): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (Array.isArray(v)) return v.map(valueText).join(", ") || "—";
+  if (typeof v === "object")
+    return (
+      Object.entries(v)
+        .map(([k, x]) => `${fieldLabel(k)}: ${valueText(x)}`)
+        .join(" · ") || "—"
+    );
+  return String(v);
+}
+
 export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 /** Unit rates keep paise (₹13.5 per sq ft); totals use `inr`. */
 export const inrRate = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });

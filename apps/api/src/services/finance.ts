@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
 import {
-  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, dayIST, fromDay, payableFor, placeOfSupplyLabel, refundDue, splitGst, stateName, toDay, todayIST,
+  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, dayIST, fromDay, payableFor, placeOfSupplyLabel, refundDue, rupees, splitGst, stateName, toDay, todayIST,
   type CompanyDetails, type PaymentDirection, type PayableStatus, type Reconciliation,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -120,18 +120,19 @@ async function assertReferenceFree(direction: string, reference: string, exceptI
 export async function payoutGuard(bookingId: string, vendorId: string) {
   const [bank, rows] = await Promise.all([
     VendorBank.findOne({ vendorId }).select("verifiedAt").lean(),
-    Payment.find({ bookingId, status: { $in: ["unverified", "verified"] } }).select("direction status amount").lean(),
+    Payment.find({ bookingId, status: { $in: ["unverified", "verified"] } }).select("direction status amount vendorId").lean(),
   ]);
   const total = (f: (p: (typeof rows)[number]) => boolean) => sum(rows.filter(f).map((p) => p.amount));
   const netReceived = total((p) => p.direction === "client_receipt" && p.status === "verified") - total((p) => p.direction === "refund" && p.status === "verified");
   const payoutsRecorded = total((p) => p.direction === "vendor_payout");
   const room = Math.max(0, round2(netReceived - payoutsRecorded));
+  const waiting = total((p) => p.direction === "vendor_payout" && p.status === "unverified" && p.vendorId === vendorId);
   const bankVerified = !!bank?.verifiedAt;
   const blockers = [
     ...(bank ? (bankVerified ? [] : ["Vendor's bank account is not verified"]) : ["Vendor has no bank account on file"]),
-    ...(room > 0 ? [] : ["Client payments received don't cover a payout yet"]),
+    ...(room > 0 ? [] : [waiting > 0 ? `A payout of ${rupees(waiting)} waits for verification` : "Client payments received don't cover a payout yet"]),
   ];
-  return { bankVerified, netReceived, payoutsRecorded, room, blockers };
+  return { bankVerified, netReceived, payoutsRecorded, room, waiting, blockers };
 }
 
 type Meta = { bookingId: string; amount: number; mode: string; reference: string; paidOn: string; note?: string | undefined; vendorId?: string | undefined; reason?: string | undefined };
@@ -150,22 +151,22 @@ export async function recordPayment(cfg: Config, req: Request, direction: Paymen
     if (!inv) throw new AppError(409, "CONFLICT", "Raise the invoice before recording client payments");
     invoiceId = inv._id;
     const outstanding = inv.total - (await pending({}));
-    if (meta.amount > outstanding + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the outstanding ₹${Math.round(outstanding)} (including entries waiting for verification)`);
+    if (meta.amount > outstanding + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the outstanding ${rupees(Math.round(outstanding))} (including entries waiting for verification)`);
   } else if (direction === "vendor_payout") {
     await syncPayables(b._id);
     const pay = await VendorPayable.findOne({ bookingId: b._id, vendorId: meta.vendorId }).lean();
     if (!pay) throw notFound("No payable for this vendor on this booking");
     if (pay.status === "pending" || pay.status === "cancelled") throw new AppError(409, "CONFLICT", pay.status === "pending" ? "The payable isn't due yet — it becomes due once proof of display is verified" : "This payable was cancelled");
     const left = pay.amount - (await pending({ vendorId: meta.vendorId }));
-    if (meta.amount > left + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the ₹${Math.round(left)} still payable`);
+    if (meta.amount > left + 0.5) throw new AppError(409, "CONFLICT", `Amount is more than the ${rupees(Math.round(left))} still payable`);
     const guard = await payoutGuard(b._id, meta.vendorId!);
     if (!guard.bankVerified) throw new AppError(409, "CONFLICT", "Verify the vendor's bank account before recording a payout");
-    if (meta.amount > guard.room + 0.5) throw new AppError(409, "CONFLICT", `The client has paid ₹${Math.round(guard.netReceived)} (verified) on this booking and ₹${Math.round(guard.payoutsRecorded)} is already paid out; at most ₹${Math.round(guard.room)} can go to vendors now`);
+    if (meta.amount > guard.room + 0.5) throw new AppError(409, "CONFLICT", `The client has paid ${rupees(Math.round(guard.netReceived))} (verified) on this booking and ${rupees(Math.round(guard.payoutsRecorded))} is already paid out; at most ${rupees(Math.round(guard.room))} can go to vendors now`);
   } else {
     if (b.status !== "cancelled" || !b.cancellation) throw new AppError(409, "CONFLICT", "Refunds are recorded against a cancelled booking");
     const received = sum((await Payment.find({ bookingId: b._id, direction: "client_receipt", status: "verified" }).lean()).map((p) => p.amount));
     const owed = refundDue(b.cancellation, received) - (await pending({}));
-    if (meta.amount > owed + 0.5) throw new AppError(409, "CONFLICT", `At most ₹${Math.max(0, Math.round(owed))} can be refunded: the client's verified payments (₹${Math.round(received)}) less the cancellation fee (₹${Math.round(b.cancellation.fee)}) and refunds already recorded`);
+    if (meta.amount > owed + 0.5) throw new AppError(409, "CONFLICT", `At most ${rupees(Math.max(0, Math.round(owed)))} can be refunded: the client's verified payments (${rupees(Math.round(received))}) less the cancellation fee (${rupees(Math.round(b.cancellation.fee))}) and refunds already recorded`);
     ruleApplied = `${b.cancellation.rule} (fee ${b.cancellation.feePct}%)`;
   }
 
@@ -255,9 +256,13 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
   const servicesCost = sum((b.services ?? []).map((l) => l.cost));
   const inputGst = sum(payables.map((p) => p.gst));
   const outputGst = inv?.gst ?? 0;
-  const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus, payoutBlockers: [] as string[] }));
+  const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus, payoutBlockers: [] as string[], payoutNow: 0 }));
   for (const v of vendors) {
-    v.payoutBlockers = v.balance > 0 && (v.status === "due" || v.status === "partially_paid") ? (await payoutGuard(bookingId, v.vendorId)).blockers : [];
+    if (v.balance <= 0 || (v.status !== "due" && v.status !== "partially_paid")) continue;
+    const guard = await payoutGuard(bookingId, v.vendorId);
+    const left = round2(v.balance - guard.waiting);
+    v.payoutBlockers = guard.blockers.length || left > 0 ? guard.blockers : [`A payout of ${rupees(guard.waiting)} waits for verification`];
+    v.payoutNow = v.payoutBlockers.length ? 0 : Math.min(left, guard.room);
   }
   const verifiedBanks = new Set((await VendorBank.find({ vendorId: { $in: vendors.map((v) => v.vendorId) }, verifiedAt: { $ne: null } }).select("vendorId").lean()).map((x) => x.vendorId));
   const checks = [

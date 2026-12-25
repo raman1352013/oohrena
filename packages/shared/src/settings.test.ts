@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CompanyDetails } from "./company";
-import { settingChange, settingName } from "./settings";
+import { settingChange, settingName, settingText } from "./settings";
 
 const company: CompanyDetails = {
   legalName: "Example Outdoor Media Pvt Ltd",
@@ -32,6 +32,14 @@ describe("what a setting change says to the person who approves it", () => {
     expect(settingChange("verification.checklist_required", false, true)).toBe("Off → On");
     expect(settingChange("reverify.reminders", [30, 14, 7, 1], [30, 7])).toBe("30, 14, 7, 1 → 30, 7");
     expect(settingChange("quote.validity_days", null, 10)).toBe("Not entered → 10");
+  });
+
+  it("a value reads in words, never as JSON", () => {
+    expect(settingText("company.details", company)).toContain("Registered name: Example Outdoor Media Pvt Ltd · ");
+    expect(settingText("company.details", company)).not.toMatch(/[{}"]/);
+    expect(settingText("verification.checklist_required", true)).toBe("On");
+    expect(settingText("reverify.reminders", [30, 7])).toBe("30, 7");
+    expect(settingText("company.details", null)).toBe("Not entered");
   });
 
   it("a known setting has a name; any other keeps its key", () => {

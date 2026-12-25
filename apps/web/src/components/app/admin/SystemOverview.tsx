@@ -7,6 +7,7 @@ import {
   useSystemOverview,
   type SystemOverviewData,
 } from "@/lib/admin-users-api";
+import { fieldLabel } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useBackupActions, useBackups } from "@/lib/management-api";
 import { fmtDate } from "@/lib/format";
@@ -15,9 +16,6 @@ import { SettingsPanel } from "./SettingsPanel";
 
 const str = (d: Record<string, unknown>, k: string) =>
   typeof d[k] === "string" ? d[k] : undefined;
-/** "booking.created" → "Booking created". */
-const eventText = (event: string) =>
-  event.replace(/[._]/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /** Uploads whose bytes are gone; the vendor or installer has to upload them again. */
 function MissingFiles() {
@@ -220,7 +218,7 @@ function EmailDelivery({ email }: { email: SystemOverviewData["email"] }) {
         k="Last sent"
         v={
           email.lastSent
-            ? `${fmtDate(email.lastSent.at)} · ${eventText(email.lastSent.event)}`
+            ? `${fmtDate(email.lastSent.at)} · ${fieldLabel(email.lastSent.event)}`
             : "—"
         }
       />
@@ -229,7 +227,7 @@ function EmailDelivery({ email }: { email: SystemOverviewData["email"] }) {
         v={
           email.lastFailed ? (
             <span className="text-destructive">
-              {fmtDate(email.lastFailed.at)} · {eventText(email.lastFailed.event)}
+              {fmtDate(email.lastFailed.at)} · {fieldLabel(email.lastFailed.event)}
               {email.lastFailed.error ? ` · ${email.lastFailed.error}` : ""}
             </span>
           ) : (

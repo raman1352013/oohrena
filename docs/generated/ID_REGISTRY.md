@@ -1,6 +1,6 @@
 # ID registry
 
-Generated 2026-12-24 by `apps/api/scripts/gen-docs.ts` from `packages/shared/src/ids.ts` (formats) and the `nextId()` calls in `apps/api/src`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-25 by `apps/api/scripts/gen-docs.ts` from `packages/shared/src/ids.ts` (formats) and the `nextId()` calls in `apps/api/src`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
 Every business record gets a human-readable ID from the server (`nextId(PREFIX)` → an atomic counter per prefix and year). IDs are never typed by a user, never edited and never reused; gaps can appear when a transaction is rolled back. Listings use `INV-<category code>-000001` (e.g. `INV-HRD-000001`) from their own counter; quote versions add `-V<n>`. One sequence serves every city, so IDs stay unique across cities (UAT-ID-03).
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressLine, fmtDay } from "./format";
+import { addressLine, count, fmtDay, valueText } from "./format";
 
 describe("addressLine", () => {
   it("doesn't repeat a locality or city the address already names", () => {
@@ -28,5 +28,18 @@ describe("fmtDay", () => {
     expect(fmtDay("2026-12-24T19:44:05.000Z")).toBe("25 Dec 2026");
     expect(fmtDay("2026-12-24T18:29:59.000Z")).toBe("24 Dec 2026");
     expect(fmtDay(null)).toBe("—");
+  });
+});
+
+describe("count and valueText", () => {
+  it("says 1 day, 2 days, 0 days", () => {
+    expect([0, 1, 2].map((n) => count(n, "day"))).toEqual(["0 days", "1 day", "2 days"]);
+  });
+
+  it("shows a stored value in words, never as JSON", () => {
+    expect(valueText({ widthFt: 20, lit: true })).toBe("Width ft: 20 · Lit: Yes");
+    expect(valueText(["day", "night"])).toBe("day, night");
+    expect([null, "", [], {}].map(valueText)).toEqual(["—", "—", "—", "—"]);
+    expect(valueText(0)).toBe("0");
   });
 });

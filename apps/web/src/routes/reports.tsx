@@ -9,7 +9,7 @@ import {
 import { VendorShell } from "@/components/app/vendor/VendorShell";
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { dayRange, fmtDay, inr } from "@/lib/format";
+import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
 import { REPORT_TABS, reportTabsFor, type ReportTab } from "@/lib/admin-access";
 import { ROLE_HOME, isAdminSide, useCurrentUser } from "@/lib/auth";
 import { CityFilter } from "@/components/app/admin/CityFilter";
@@ -751,8 +751,8 @@ function AuditSearchTab() {
       header: "Timestamp",
       accessorKey: "at",
       sortable: true,
-      className: "font-mono text-[12px] text-mute whitespace-nowrap",
-      cell: (i) => i.at.slice(0, 19).replace("T", " "),
+      className: "text-[12px] text-mute whitespace-nowrap",
+      cell: (i) => fmtDate(i.at),
     },
     {
       id: "action",

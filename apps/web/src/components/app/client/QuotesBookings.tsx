@@ -341,41 +341,47 @@ const CAMPAIGN_STEPS = ["Inquiry", "Quotation", "Booking", "Execution", "Report"
 
 export function CampaignStepper({ step }: { step: number }) {
   return (
-    <ol className="flex items-center w-full gap-1" aria-label="Campaign progress">
-      {CAMPAIGN_STEPS.map((label, i) => {
-        const done = i < step;
-        const active = i === step;
-        return (
-          <li key={label} className="flex items-center flex-1 min-w-0 last:flex-none">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span
-                className={cn(
-                  "size-5 rounded-full grid place-items-center text-[10px] font-bold border shrink-0",
-                  done
-                    ? "bg-verified border-verified text-white"
-                    : active
-                      ? "bg-saffron border-saffron text-white"
-                      : "bg-card border-line text-mute",
-                )}
-              >
-                {done ? "✓" : i + 1}
-              </span>
-              <span
-                className={cn(
-                  "text-[11px] truncate hidden sm:inline",
-                  i <= step ? "text-ink font-medium" : "text-mute",
-                )}
-              >
-                {label}
-              </span>
-            </div>
-            {i < CAMPAIGN_STEPS.length - 1 && (
-              <div className={cn("flex-1 h-0.5 mx-1.5", done ? "bg-verified" : "bg-line")} />
-            )}
-          </li>
-        );
-      })}
-    </ol>
+    // The names of the steps need about 450 px; in less room only the current one is named.
+    <div className="@container">
+      <ol className="flex items-center gap-1" aria-label="Campaign progress">
+        {CAMPAIGN_STEPS.map((label, i) => {
+          const done = i < step;
+          const active = i === step;
+          return (
+            <li key={label} title={label} className="flex items-center flex-1 last:flex-none">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "size-5 rounded-full grid place-items-center text-[10px] font-bold border shrink-0",
+                    done
+                      ? "bg-verified border-verified text-white"
+                      : active
+                        ? "bg-saffron border-saffron text-white"
+                        : "bg-card border-line text-mute",
+                  )}
+                >
+                  {done ? "✓" : i + 1}
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px] whitespace-nowrap",
+                    i <= step ? "text-ink font-medium" : "text-mute",
+                    !active && "hidden @md:inline",
+                  )}
+                >
+                  {label}
+                </span>
+              </div>
+              {i < CAMPAIGN_STEPS.length - 1 && (
+                <div
+                  className={cn("flex-1 min-w-2 h-0.5 mx-1", done ? "bg-verified" : "bg-line")}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -443,7 +449,7 @@ export function MyBookings() {
       header: "",
       className: "text-right whitespace-nowrap",
       cell: (x) => (
-        <div className="inline-flex gap-2 justify-end">
+        <div className="inline-flex max-w-44 flex-wrap justify-end gap-1.5">
           {x.status !== "cancelled" && (
             <Btn
               variant="secondary"

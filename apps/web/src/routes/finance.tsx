@@ -577,7 +577,8 @@ function Bookings() {
         <div>
           <div>{inr(b.total)}</div>
           <div className="text-[11px] font-normal text-mute">
-            Rec: {inr(b.client.received)} · Due: {inr(b.client.balanceDue)}
+            Rec: {inr(b.client.received)} · {b.client.balanceDue < 0 ? "Refund" : "Due"}:{" "}
+            {inr(Math.abs(b.client.balanceDue))}
           </div>
         </div>
       ),
@@ -635,7 +636,7 @@ function Bookings() {
                         kind: "vendor-payments",
                         booking: b,
                         vendorId: v.vendorId,
-                        suggested: v.balance,
+                        suggested: v.payoutNow,
                       })
                     }
                   >
@@ -918,7 +919,10 @@ function ReconciliationDialog({
                 <Row k="GST on invoice" v={inr(r.data.client.billedGst)} />
                 <Row k="Received (verified)" v={inr(r.data.client.received)} />
                 <Row k="Refunded (verified)" v={inr(r.data.client.refunded)} />
-                <Row k="Balance due" v={inr(r.data.client.balanceDue)} />
+                <Row
+                  k={r.data.client.balanceDue < 0 ? "Refund due" : "Balance due"}
+                  v={inr(Math.abs(r.data.client.balanceDue))}
+                />
               </div>
               <div>
                 <div className="font-semibold mb-1">Platform</div>
@@ -1225,7 +1229,7 @@ function Payables() {
                       kind: "vendor-payments",
                       booking,
                       vendorId: p.vendorId,
-                      suggested: position.balance,
+                      suggested: position.payoutNow,
                     })
                   }
                 >

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { z } from "zod";
-import { can, BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, fromDay, quoteDecisionInput, todayIST, type BookingStatus } from "@oohrena/shared";
+import { can, BOOKING_TRANSITIONS, assignWorkOrderFieldInput, bookingCancelInput, campaignProgressStep, fromDay, quoteDecisionInput, rupees, todayIST, type BookingStatus } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, badRequest, forbidden, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -35,8 +35,7 @@ const itemView = (i: Item, audience: "admin" | "client" | "vendor" | "field") =>
 
 /** Tells everyone a cancelled booking concerns. A vendor reads neither the client's reason nor the money. */
 async function tellCancelled(b: BookingDoc, reason: string, money: { fee: number; received: number; refund: number }) {
-  const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
-  const sums = `Cancellation fee: ${inr(money.fee)}. Paid so far: ${inr(money.received)}. Refund: ${inr(money.refund)}.`;
+  const sums = `Cancellation fee: ${rupees(money.fee)}. Paid so far: ${rupees(money.received)}. Refund: ${rupees(money.refund)}.`;
   const dates = { bookingId: b._id, start: fromDay(b.start.getTime()), end: fromDay(b.end.getTime()) };
   const staff = await staffRecipients(money.refund > 0 ? ["admin", "ops", "finance"] : ["admin", "ops"], b.cityIds ?? []);
   await notify("booking.cancelled", await recipientsForOrgs([b.clientId]), { ...dates, note: sums });

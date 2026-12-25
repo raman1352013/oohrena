@@ -17,8 +17,8 @@ import {
   type VendorReview,
   type VendorReviewInput,
 } from "@oohrena/shared";
-import { assetUrl } from "@/lib/api";
-import { fmtDate, fmtDay } from "@/lib/format";
+import { assetUrl, fieldLabel } from "@/lib/api";
+import { addressLine, fmtDate, fmtDay } from "@/lib/format";
 import {
   useAdminVendor,
   useKycDecision,
@@ -165,13 +165,7 @@ const ANSWER_LABEL: Record<string, Record<string, string>> = {
   stateCode: STATE_LABEL,
   statesServed: STATE_LABEL,
 };
-const humanize = (k: string) =>
-  KEY_LABEL[k] ??
-  k
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/_/g, " ")
-    .toLowerCase()
-    .replace(/^./, (c) => c.toUpperCase());
+const humanize = (k: string) => KEY_LABEL[k] ?? fieldLabel(k);
 
 function show(key: string, v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
@@ -181,7 +175,7 @@ function show(key: string, v: unknown): string {
     const parts = Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== "");
     if (key === "accepted") return `${parts.filter(([, x]) => x).length} of ${parts.length}`;
     // An address or a contact person, on one line.
-    return parts.map(([k, x]) => show(k, x)).join(", ");
+    return addressLine(...parts.map(([k, x]) => show(k, x)));
   }
   const text = String(v);
   if (ANSWER_LABEL[key]?.[text]) return ANSWER_LABEL[key][text];

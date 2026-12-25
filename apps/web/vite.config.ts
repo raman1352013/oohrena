@@ -13,7 +13,9 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
  * Deployed API origin (e.g. https://oohrena-api.onrender.com), read at BUILD time.
  * When set, the web host forwards /api/* to it, so the browser talks to one origin and the
  * HttpOnly session cookie is first-party (vercel.app and onrender.com are different sites;
- * a SameSite=Lax cookie would not be sent cross-site). On Vercel this becomes a CDN rewrite.
+ * a SameSite=Lax cookie would not be sent cross-site). On Vercel this is the first rule in the route list, so calls go from
+ * Vercel's edge straight to the API. Nitro's own rule for it stands below the "/**" headers, where Vercel never reaches it:
+ * every call ran through a function in the USA, slower and with a limit of 4.5 MB per upload (`npm run check:vercel`).
  */
 const apiOrigin = process.env["API_PROXY_ORIGIN"]?.trim().replace(/\/$/, "");
 // Both mistakes used to build fine and deploy a site on which nobody can sign in.
@@ -33,7 +35,13 @@ export default defineConfig({
     server: { entry: "server" },
   },
   nitro: {
-    // @ts-expect-error routeRules is passed through to nitro; the wrapper's type omits it.
+    // @ts-expect-error vercel and routeRules are passed through to nitro; the wrapper's type omits them.
+    vercel: {
+      config: {
+        version: 3,
+        routes: apiOrigin ? [{ src: "/api/(.*)", dest: `${apiOrigin}/api/$1` }] : [],
+      },
+    },
     routeRules: {
       ...(apiOrigin ? { "/api/**": { proxy: `${apiOrigin}/api/**` } } : {}),
       "/**": {

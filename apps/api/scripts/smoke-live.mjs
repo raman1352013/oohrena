@@ -8,6 +8,7 @@
 //   --production  test / demo listings on the marketplace fail the run (G1); without it they are a warning (D40)
 // Exit code 1 when any check fails; warnings don't fail the run.
 import { execSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 
 const args = process.argv.slice(2);
@@ -86,6 +87,18 @@ const w = viaWeb.body?.data;
 if (w?.status !== "ok") fail("Website reaches the API (/api)", `${viaWeb.error ?? `HTTP ${viaWeb.res?.status}`} — set API_PROXY_ORIGIN=${API_ORIGIN} in Vercel and redeploy`);
 else if (h?.startedAt && w.startedAt !== h.startedAt) fail("Website reaches the API (/api)", `it reaches ANOTHER API (started ${w.startedAt}, commit ${w.commit}), not ${API_ORIGIN} — check API_PROXY_ORIGIN in Vercel`);
 else pass("Website reaches the API (/api)", `the same server as ${API_ORIGIN}, ${viaWeb.ms} ms`);
+
+// Phone photos are 3 to 8 MB. When the web host runs /api through a function it refuses more than 4.5 MB and the API never sees
+// the photo. Without a session the API answers 401 and keeps nothing.
+if (w?.status === "ok") {
+  const form = new FormData();
+  form.append("photos", new Blob([randomBytes(6 * 1024 * 1024)], { type: "image/jpeg" }), "photo.jpg");
+  const up = await get(`${WEB}/api/v1/vendors/me/inventory/INV-HRD-000001/photos`, { method: "POST", body: form, signal: AbortSignal.timeout(150_000) });
+  const label = "A 6 MB photo gets through the website";
+  if (up.res?.status === 401) pass(label, `${Math.round(up.ms / 1000)} s on this connection`);
+  else if (up.res?.status === 413) fail(label, "the web host refuses it (413): /api must be the first rule of the Vercel build — npm run check:vercel -w @oohrena/web");
+  else warn(label, up.error ?? `HTTP ${up.res?.status}, expected 401 from the API`);
+}
 
 // Rate limits (10 sign-ins a minute) count per visitor address. If the API sees a proxy instead, all visitors share one limit.
 if (w && !("ip" in w)) warn("API sees the visitor's own address", "this API is older than 24 Dec 2026 — can't be checked");

@@ -32,6 +32,9 @@ export function payableFor(vendorCost: number, vendorHasGstin: boolean) {
   return { base: Math.round(vendorCost), gst, total: Math.round(vendorCost) + gst };
 }
 
+/** A booking the daily check found wrong and has not yet found right again. */
+export type ReconciliationIssueRow = { bookingId: string; since: string; checks: { name: string; detail: string }[] };
+
 export type Reconciliation = {
   bookingId: string; status: string; currency: "INR";
   client: { billed: number; billedGst: number; received: number; refunded: number; balanceDue: number; advanceDue: number; advanceReceived: boolean };

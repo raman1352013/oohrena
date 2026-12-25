@@ -10,6 +10,7 @@ import { runBackup } from "./backup.js";
 import { runCityLink } from "./city-link.js";
 import { runCampaignStages } from "./campaign-stages.js";
 import { checkOverdueProofsAndNotify } from "./execution.js";
+import { runReconciliation } from "./daily-reconciliation.js";
 import { runMediaRateSync } from "./media-rates.js";
 import { retryFailedNotifications } from "./notifications.js";
 import { expireHolds } from "./availability.js";
@@ -306,14 +307,12 @@ export function registerDefaultJobs() {
     handler: () => runBackup(),
   });
 
-  // 6. reconciliation: daily, verifies balances across payments and invoices
+  // 6. reconciliation: daily, checks the money of every booking and tells Finance which ones don't add up
   registerJob({
     name: "reconciliation",
     intervalMs: 24 * 60 * 60 * 1000,
     lockTtlMs: 30 * 60 * 1000,
-    handler: async () => {
-      return { processedCount: 0 };
-    },
+    handler: () => runReconciliation(),
   });
 
   // 7. score_compute: daily, calculates rolling vendor performance metrics

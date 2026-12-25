@@ -285,6 +285,13 @@ const DEFAULT_TEMPLATES: Array<{
       body: "Vendor {{legalName}} ({{vendorId}}) has submitted their onboarding wizard for review.",
     },
     {
+      templateId: "TPL-RECONCILIATION-MISMATCH-EMAIL",
+      event: "reconciliation.mismatch",
+      channel: "email",
+      subject: "Bookings that don't add up: {{count}}",
+      body: "The daily check found money that doesn't add up on:\n\n{{list}}\n\nOpen Finance, Bookings, Reconciliation to see each one.",
+    },
+    {
       templateId: "TPL-PROOF-OVERDUE-EMAIL",
       event: "proof.overdue",
       channel: "email",

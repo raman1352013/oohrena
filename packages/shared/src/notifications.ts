@@ -18,6 +18,7 @@ export const NOTIFICATION_EVENTS = [
   "proof.rejected",
   "proof.verified",
   "payment.verified",
+  "reconciliation.mismatch",
   "issue.raised",
   "issue.resolved",
   "vendor.kyc.decision",

@@ -2,7 +2,7 @@
 
 Generated 2026-12-25 by `apps/api/scripts/gen-docs.ts` from `apps/api/src/app.ts` and `apps/api/src/routes/*.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
-431 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
+432 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
 
 **Guard** is what the server checks before the handler: a permission from [RBAC_MATRIX.md](RBAC_MATRIX.md), a vendor-team role, or "password again" for sensitive actions. Inside the handler every route also checks the record itself. "public" routes need no sign-in (25: sign-up / sign-in, public marketplace, public vendor profile, health, signed file links).
 
@@ -56,7 +56,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | [crm](#crm) | 25 |
 | [daily-reports](#daily-reports) | 3 |
 | [files](#files) | 2 |
-| [finance](#finance) | 22 |
+| [finance](#finance) | 23 |
 | [geo](#geo) | 2 |
 | [holds](#holds) | 3 |
 | [inventory](#inventory) | 9 |
@@ -476,8 +476,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 |---|---|---|---|
 | GET | `/api/v1/clients/me` | client.profile | apps/api/src/routes/clients.ts:23 |
 | PUT | `/api/v1/clients/me` | client.profile | apps/api/src/routes/clients.ts:29 |
-| GET | `/api/v1/clients/me/credit-notes` | payments.read.own | apps/api/src/routes/finance.ts:351 |
-| GET | `/api/v1/clients/me/payments` | payments.read.own | apps/api/src/routes/finance.ts:346 |
+| GET | `/api/v1/clients/me/credit-notes` | payments.read.own | apps/api/src/routes/finance.ts:357 |
+| GET | `/api/v1/clients/me/payments` | payments.read.own | apps/api/src/routes/finance.ts:352 |
 
 ### consents
 
@@ -543,28 +543,29 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/finance/bookings` | finance.manage | apps/api/src/routes/finance.ts:92 |
-| GET | `/api/v1/finance/bookings/:id/status` | finance.status.read | apps/api/src/routes/finance.ts:334 |
-| GET | `/api/v1/finance/credit-notes` | finance.manage | apps/api/src/routes/finance.ts:137 |
-| GET | `/api/v1/finance/credit-notes/:id` | signed in | apps/api/src/routes/finance.ts:142 |
-| GET | `/api/v1/finance/invoices` | finance.manage | apps/api/src/routes/finance.ts:116 |
-| POST | `/api/v1/finance/invoices` | finance.record | apps/api/src/routes/finance.ts:112 |
-| GET | `/api/v1/finance/invoices/:id` | signed in | apps/api/src/routes/finance.ts:120 |
-| GET | `/api/v1/finance/overview` | finance.manage | apps/api/src/routes/finance.ts:73 |
-| GET | `/api/v1/finance/payables` | finance.manage | apps/api/src/routes/finance.ts:219 |
-| GET | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:170 |
-| POST | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:166 |
-| PATCH | `/api/v1/finance/payments/:id` | finance.record | apps/api/src/routes/finance.ts:187 |
-| GET | `/api/v1/finance/payments/:id/history` | finance.manage | apps/api/src/routes/finance.ts:196 |
-| GET | `/api/v1/finance/payments/:id/proof` | finance.manage | apps/api/src/routes/finance.ts:207 |
-| POST | `/api/v1/finance/payments/:id/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:191 |
-| GET | `/api/v1/finance/reconciliation/:bookingId` | finance.manage | apps/api/src/routes/finance.ts:311 |
-| POST | `/api/v1/finance/refunds` | finance.record | apps/api/src/routes/finance.ts:168 |
-| GET | `/api/v1/finance/refunds/pending` | finance.manage | apps/api/src/routes/finance.ts:294 |
-| GET | `/api/v1/finance/vendor-banks` | finance.manage | apps/api/src/routes/finance.ts:264 |
-| POST | `/api/v1/finance/vendor-payments` | finance.record | apps/api/src/routes/finance.ts:167 |
-| GET | `/api/v1/finance/vendors/:id/bank` | vendor.bank.read; password again (recent sign-in) | apps/api/src/routes/finance.ts:234 |
-| POST | `/api/v1/finance/vendors/:id/bank/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:298 |
+| GET | `/api/v1/finance/bookings` | finance.manage | apps/api/src/routes/finance.ts:93 |
+| GET | `/api/v1/finance/bookings/:id/status` | finance.status.read | apps/api/src/routes/finance.ts:340 |
+| GET | `/api/v1/finance/credit-notes` | finance.manage | apps/api/src/routes/finance.ts:138 |
+| GET | `/api/v1/finance/credit-notes/:id` | signed in | apps/api/src/routes/finance.ts:143 |
+| GET | `/api/v1/finance/invoices` | finance.manage | apps/api/src/routes/finance.ts:117 |
+| POST | `/api/v1/finance/invoices` | finance.record | apps/api/src/routes/finance.ts:113 |
+| GET | `/api/v1/finance/invoices/:id` | signed in | apps/api/src/routes/finance.ts:121 |
+| GET | `/api/v1/finance/overview` | finance.manage | apps/api/src/routes/finance.ts:74 |
+| GET | `/api/v1/finance/payables` | finance.manage | apps/api/src/routes/finance.ts:220 |
+| GET | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:171 |
+| POST | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:167 |
+| PATCH | `/api/v1/finance/payments/:id` | finance.record | apps/api/src/routes/finance.ts:188 |
+| GET | `/api/v1/finance/payments/:id/history` | finance.manage | apps/api/src/routes/finance.ts:197 |
+| GET | `/api/v1/finance/payments/:id/proof` | finance.manage | apps/api/src/routes/finance.ts:208 |
+| POST | `/api/v1/finance/payments/:id/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:192 |
+| GET | `/api/v1/finance/reconciliation` | finance.manage | apps/api/src/routes/finance.ts:312 |
+| GET | `/api/v1/finance/reconciliation/:bookingId` | finance.manage | apps/api/src/routes/finance.ts:317 |
+| POST | `/api/v1/finance/refunds` | finance.record | apps/api/src/routes/finance.ts:169 |
+| GET | `/api/v1/finance/refunds/pending` | finance.manage | apps/api/src/routes/finance.ts:295 |
+| GET | `/api/v1/finance/vendor-banks` | finance.manage | apps/api/src/routes/finance.ts:265 |
+| POST | `/api/v1/finance/vendor-payments` | finance.record | apps/api/src/routes/finance.ts:168 |
+| GET | `/api/v1/finance/vendors/:id/bank` | vendor.bank.read; password again (recent sign-in) | apps/api/src/routes/finance.ts:235 |
+| POST | `/api/v1/finance/vendors/:id/bank/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:299 |
 
 ### geo
 

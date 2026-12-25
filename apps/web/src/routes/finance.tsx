@@ -28,7 +28,7 @@ import {
 } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { useSession } from "@/lib/auth";
-import { dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
+import { count, dayRange, fmtDate, fmtDay, inr, selectCls } from "@/lib/format";
 import {
   fetchVendorBank,
   useFinanceActions,
@@ -40,6 +40,7 @@ import {
   usePaymentHistory,
   usePayments,
   useReconciliation,
+  useReconciliationIssues,
   type FinanceBooking,
   type PayableRow,
 } from "@/lib/finance-api";
@@ -518,6 +519,7 @@ type Rec = {
 
 function Bookings() {
   const list = useFinanceBookings();
+  const daily = useReconciliationIssues();
   const act = useFinanceActions();
   const [rec, setRec] = useState<Rec>();
   const [view, setView] = useState<string>();
@@ -716,7 +718,48 @@ function Bookings() {
     },
   ];
   return (
-    <KCard title="Financial Reconciliation" bodyClass="p-4">
+    <KCard
+      title="Financial Reconciliation"
+      right={
+        daily.data && (
+          <span className="text-[12px] text-mute">
+            {daily.data.checkedAt
+              ? `Daily check: ${fmtDate(daily.data.checkedAt)}${daily.data.complete ? "" : ", not finished"}`
+              : "Daily check: not run yet"}
+          </span>
+        )
+      }
+      bodyClass="p-4 space-y-4"
+    >
+      {!!daily.data?.issues.length && (
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+          <div className="text-[13px] font-semibold text-destructive">
+            {count(daily.data.issues.length, "booking")} with money that doesn't add up
+          </div>
+          <ul className="divide-y divide-destructive/15">
+            {daily.data.issues.map((i) => (
+              <li key={i.bookingId} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
+                <div className="min-w-0 flex-1 basis-60 text-[12px] [overflow-wrap:anywhere]">
+                  <span className="font-mono font-semibold">{i.bookingId}</span>{" "}
+                  <span className="text-mute">since {fmtDay(i.since)}</span>
+                  {i.checks.map((c) => (
+                    <div key={c.name}>
+                      {c.name}: <span className="text-mute">{c.detail}</span>
+                    </div>
+                  ))}
+                </div>
+                <Btn
+                  variant="secondary"
+                  className="h-8 px-2.5 text-[12px]"
+                  onClick={() => setView(i.bookingId)}
+                >
+                  Open
+                </Btn>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <DataTable
         data={rows}
         columns={columns}

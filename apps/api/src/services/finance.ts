@@ -264,7 +264,11 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
     v.payoutBlockers = guard.blockers.length || left > 0 ? guard.blockers : [`A payout of ${rupees(guard.waiting)} waits for verification`];
     v.payoutNow = v.payoutBlockers.length ? 0 : Math.min(left, guard.room);
   }
-  const verifiedBanks = new Set((await VendorBank.find({ vendorId: { $in: vendors.map((v) => v.vendorId) }, verifiedAt: { $ne: null } }).select("vendorId").lean()).map((x) => x.vendorId));
+  const banks = await VendorBank.find({ vendorId: { $in: vendors.map((v) => v.vendorId) } }).select("vendorId verifiedAt updatedAt").lean<{ vendorId: string; verifiedAt?: Date | null; updatedAt?: Date }[]>();
+  const verifiedBanks = new Set(banks.filter((x) => x.verifiedAt).map((x) => x.vendorId));
+  // A vendor who changes bank after being paid waits for Finance again; the payout already made was still right.
+  const lastPayout = (vendorId: string) => Math.max(0, ...payments.filter((p) => p.direction === "vendor_payout" && p.vendorId === vendorId).map((p) => p.decidedAt?.getTime() ?? 0));
+  const changedSince = new Set(banks.filter((x) => !x.verifiedAt && x.updatedAt && lastPayout(x.vendorId) > 0 && x.updatedAt.getTime() > lastPayout(x.vendorId)).map((x) => x.vendorId));
   const checks = [
     { name: "Invoice total equals booking total", ok: !inv || inv.total === b.total, detail: inv ? `invoice ${inv.total} vs booking ${b.total}` : "No invoice yet" },
     { name: "Subtotal + fee + GST equals total", ok: b.subtotal + b.serviceFee + b.gst === b.total, detail: `${b.subtotal} + ${b.serviceFee} + ${b.gst} = ${b.total}` },
@@ -273,9 +277,9 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
     { name: "No vendor overpaid", ok: vendors.every((v) => v.paid <= v.payable + 1), detail: vendors.map((v) => `${v.vendorId}: ${v.paid}/${v.payable}`).join(", ") || "No payables" },
     { name: "Vendor payouts covered by client receipts", ok: sum(vendors.map((v) => v.paid)) <= received - refunded + 1, detail: `paid out ${sum(vendors.map((v) => v.paid))} vs net received ${received - refunded}` },
     {
-      name: "Vendor bank verified before payout", ok: vendors.every((v) => v.paid <= 0 || verifiedBanks.has(v.vendorId)),
+      name: "Vendor bank verified before payout", ok: vendors.every((v) => v.paid <= 0 || verifiedBanks.has(v.vendorId) || changedSince.has(v.vendorId)),
       // Live test 17 Dec (F3): "ok" with "not verified" beside it read as a contradiction; say no payout was made yet.
-      detail: vendors.map((v) => `${v.vendorId}: ${verifiedBanks.has(v.vendorId) ? "verified" : v.paid > 0 ? "NOT verified" : "not verified (no payout yet)"}`).join(", ") || "No payables",
+      detail: vendors.map((v) => `${v.vendorId}: ${verifiedBanks.has(v.vendorId) ? "verified" : changedSince.has(v.vendorId) ? "changed after the last payout, waits for Finance" : v.paid > 0 ? "NOT verified" : "not verified (no payout yet)"}`).join(", ") || "No payables",
     },
     { name: "Vendor payables match vendor cost", ok: sum(payables.map((p) => p.base)) === Math.round(vendorCost), detail: `${sum(payables.map((p) => p.base))} vs ${Math.round(vendorCost)}` },
   ];

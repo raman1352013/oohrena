@@ -5,6 +5,7 @@ import type {
   PaymentDirection,
   PaymentStatus,
   Reconciliation,
+  ReconciliationIssueRow,
 } from "@oohrena/shared";
 import { api } from "./api";
 
@@ -142,6 +143,17 @@ export const usePendingRefunds = () =>
   useQuery({
     queryKey: [...K, "refunds-pending"],
     queryFn: () => api<PendingRefund[]>("/finance/refunds/pending"),
+  });
+export const useReconciliationIssues = () =>
+  useQuery({
+    queryKey: [...K, "reconciliation-issues"],
+    queryFn: () =>
+      api<{
+        checkedAt: string | null;
+        /** false = some bookings could not be checked in the last run; null = it has not run yet. */
+        complete: boolean | null;
+        issues: ReconciliationIssueRow[];
+      }>("/finance/reconciliation"),
   });
 export const useReconciliation = (bookingId: string | undefined) =>
   useQuery({

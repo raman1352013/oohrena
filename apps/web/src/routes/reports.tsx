@@ -22,6 +22,7 @@ import {
   useFunnelReport,
   useRevenueReport,
   useVendorPerformance,
+  type RevenueReportView,
 } from "@/lib/reports-api";
 import { assetUrl } from "@/lib/api";
 import { Btn, Empty, KCard, Loading, Pill, Stats, Tabs } from "@/components/app/kit";
@@ -381,6 +382,10 @@ function FunnelReportTab() {
 }
 
 /* ---------- 2. Revenue Tab ---------- */
+/** The month's gross margin, counted like the reconciliation of each booking. */
+const margin = (m: RevenueReportView["byMonth"][number]) =>
+  m.commission + m.serviceFee + m.cancellationFee - m.cancelledCost;
+
 function RevenueReportTab() {
   const rev = useRevenueReport();
   const d = rev.data;
@@ -403,9 +408,9 @@ function RevenueReportTab() {
               { label: "Service fee", value: inr(d.serviceFee) },
               { label: "Commission", value: inr(d.commission) },
               { label: "Cancellation fees", value: inr(d.cancellationFee) },
+              { label: "Cost of cancelled campaigns", value: inr(d.cancelledCost) },
               { label: "Received (verified)", value: inr(d.received) },
               { label: "Refunded", value: inr(d.refunds) },
-              { label: "Output GST", value: inr(d.gstOutput) },
               { label: "Net GST", value: inr(d.netGst) },
             ]}
           />
@@ -439,10 +444,14 @@ function RevenueReportTab() {
                   {
                     id: "margin",
                     header: "Margin",
-                    accessorFn: (m) => m.commission + m.serviceFee + m.cancellationFee,
+                    accessorFn: margin,
                     sortable: true,
-                    className: "text-verified font-medium tabular-nums",
-                    cell: (m) => inr(m.commission + m.serviceFee + m.cancellationFee),
+                    className: "font-medium tabular-nums",
+                    cell: (m) => (
+                      <span className={margin(m) < 0 ? "text-destructive" : "text-verified"}>
+                        {inr(margin(m))}
+                      </span>
+                    ),
                   },
                   {
                     id: "gst",

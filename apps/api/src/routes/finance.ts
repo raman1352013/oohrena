@@ -2,7 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import {
-  MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, platformRows, refundDue, refundMetaInput, toDay, todayIST, vendorPayoutMetaInput,
+  MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, platformRows, refundDue, refundMetaInput, timeIST, toDay, todayIST, vendorPayoutMetaInput,
   type BankVerifyInput, type CompanyDetails, type PaymentDirection,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -322,7 +322,7 @@ export function financeRoutes(cfg: Config) {
     const name = `reconciliation-${rec.bookingId}.${format}`;
     res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
     if (format === "csv") return res.type("text/csv").send(reconciliationCsv(rec));
-    const pdf = await renderPdf(`Booking reconciliation — ${rec.bookingId}`, `Status ${rec.status} · generated ${rec.generatedAt}`, [
+    const pdf = await renderPdf(`Booking reconciliation — ${rec.bookingId}`, `Status ${rec.status} · Generated ${timeIST(rec.generatedAt)}`, [
       { kind: "heading", text: "Client" },
       { kind: "kv", rows: [["Billed", pdfMoney(rec.client.billed)], ["GST", pdfMoney(rec.client.billedGst)], ["Received (verified)", pdfMoney(rec.client.received)], ["Refunded (verified)", pdfMoney(rec.client.refunded)], ["Balance due", pdfMoney(rec.client.balanceDue)]] },
       { kind: "heading", text: "Vendor payables" },

@@ -234,10 +234,11 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
       const gst = gstWithin(fee);
       await set({ status: "cancelled", cancellation: { fee, feePct: 10, refundable: b.total - fee, rule: "10%" } });
       const earned = { bookingValue: fee, commission: 0, serviceFee: 0, cancellationFee: fee - gst };
-      expect(await march()).toMatchObject({ ...earned, gstOutput: gst, byMonth: [{ month: "2030-03", ...earned, gst }] });
+      const report = await march();
+      expect(report).toMatchObject({ ...earned, gstOutput: gst, byMonth: [{ month: "2030-03", ...earned, gst }] });
       const csv = (await request(app).get("/api/v1/reports/revenue?from=2030-03-01&to=2030-03-31&format=csv").set(bearer(financeToken))).text;
       expect(csv).toContain(`"Cancellation Fees","${fee - gst}"`);
-      expect(csv).toContain(`"2030-03","${fee}","0","0","${fee - gst}","${gst}"`);
+      expect(csv).toContain(`"2030-03","${fee}","0","0","${fee - gst}","${report.cancelledCost}","${gst}"`);
       expect((await request(app).get("/api/v1/reports/revenue?format=pdf").set(bearer(financeToken))).status).toBe(200);
     } finally {
       await set({ createdAt: b.createdAt, status: b.status, cancellation: null });

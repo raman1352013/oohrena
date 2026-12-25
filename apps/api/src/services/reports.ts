@@ -16,7 +16,7 @@ import { Inventory } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { ReportExport } from "../models/report-export.js";
 import { overdueSlots, proofView } from "./execution.js";
-import { bookingIncome } from "./finance.js";
+import { bookingIncome, cancelledWorkCosts } from "./finance.js";
 import { EVERY_CITY, allOf, byBooking, byListing, recordScope, vendorScope, type CityScope } from "./city-scope.js";
 
 /** CSV line escaping helper */
@@ -505,9 +505,11 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
   let serviceFee = 0;
   let commission = 0;
   let cancellationFee = 0;
+  let cancelledCost = 0;
   let gstOutput = 0;
+  const workCosts = await cancelledWorkCosts(bookings);
 
-  const byMonthMap = new Map<string, { month: string; bookingValue: number; commission: number; serviceFee: number; cancellationFee: number; gst: number }>();
+  const byMonthMap = new Map<string, { month: string; bookingValue: number; commission: number; serviceFee: number; cancellationFee: number; cancelledCost: number; gst: number }>();
   const byCityMap = new Map<string, { city: string; bookingValue: number; count: number }>();
   const byCategoryMap = new Map<string, { category: string; bookingValue: number; count: number }>();
 
@@ -518,14 +520,17 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
     serviceFee += income.serviceFee;
     commission += comm;
     cancellationFee += income.cancellationFee;
+    const workCost = workCosts.get(b._id) ?? 0;
+    cancelledCost += workCost;
     gstOutput += income.gst;
 
     const month = dayIST(b.createdAt).slice(0, 7);
-    const m = byMonthMap.get(month) ?? { month, bookingValue: 0, commission: 0, serviceFee: 0, cancellationFee: 0, gst: 0 };
+    const m = byMonthMap.get(month) ?? { month, bookingValue: 0, commission: 0, serviceFee: 0, cancellationFee: 0, cancelledCost: 0, gst: 0 };
     m.bookingValue += income.value;
     m.commission += comm;
     m.serviceFee += income.serviceFee;
     m.cancellationFee += income.cancellationFee;
+    m.cancelledCost += workCost;
     m.gst += income.gst;
     byMonthMap.set(month, m);
 
@@ -557,6 +562,7 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
     serviceFee,
     commission,
     cancellationFee,
+    cancelledCost,
     gstOutput,
     gstInput,
     netGst: gstOutput - gstInput,
@@ -576,6 +582,7 @@ export function revenueReportCsv(data: Awaited<ReturnType<typeof buildRevenueRep
   lines.push(toCsvRow(["Service Fee", data.serviceFee]));
   lines.push(toCsvRow(["Commission", data.commission]));
   lines.push(toCsvRow(["Cancellation Fees", data.cancellationFee]));
+  lines.push(toCsvRow(["Cost of Cancelled Campaigns", data.cancelledCost]));
   lines.push(toCsvRow(["GST Output", data.gstOutput]));
   lines.push(toCsvRow(["GST Input", data.gstInput]));
   lines.push(toCsvRow(["Net GST", data.netGst]));
@@ -584,9 +591,9 @@ export function revenueReportCsv(data: Awaited<ReturnType<typeof buildRevenueRep
   lines.push("");
 
   lines.push(toCsvRow(["MONTHLY BREAKDOWN"]));
-  lines.push(toCsvRow(["Month", "Booking Value", "Commission", "Service Fee", "Cancellation Fees", "GST"]));
+  lines.push(toCsvRow(["Month", "Booking Value", "Commission", "Service Fee", "Cancellation Fees", "Cost of Cancelled Campaigns", "GST"]));
   for (const m of data.byMonth) {
-    lines.push(toCsvRow([m.month, m.bookingValue, m.commission, m.serviceFee, m.cancellationFee, m.gst]));
+    lines.push(toCsvRow([m.month, m.bookingValue, m.commission, m.serviceFee, m.cancellationFee, m.cancelledCost, m.gst]));
   }
   lines.push("");
 
@@ -608,6 +615,7 @@ export async function revenueReportPdf(data: Awaited<ReturnType<typeof buildReve
         ["Platform Service Fee", pdfMoney(data.serviceFee)],
         ["Media Commission", pdfMoney(data.commission)],
         ["Cancellation Fees", pdfMoney(data.cancellationFee)],
+        ["Cost of Cancelled Campaigns", pdfMoney(data.cancelledCost)],
         ["Output GST (Billed)", pdfMoney(data.gstOutput)],
         ["Input GST (Payables)", pdfMoney(data.gstInput)],
         ["Net GST Payable", pdfMoney(data.netGst)],
@@ -618,8 +626,8 @@ export async function revenueReportPdf(data: Awaited<ReturnType<typeof buildReve
     { kind: "heading", text: "Monthly Revenue" },
     {
       kind: "table",
-      head: ["Month", "Booking Value", "Commission", "Service Fee", "Cancellation Fees", "GST"],
-      rows: data.byMonth.map((m) => [m.month, pdfMoney(m.bookingValue), pdfMoney(m.commission), pdfMoney(m.serviceFee), pdfMoney(m.cancellationFee), pdfMoney(m.gst)]),
+      head: ["Month", "Booking Value", "Commission", "Service Fee", "Cancellation Fees", "Cancelled Cost", "GST"],
+      rows: data.byMonth.map((m) => [m.month, pdfMoney(m.bookingValue), pdfMoney(m.commission), pdfMoney(m.serviceFee), pdfMoney(m.cancellationFee), pdfMoney(m.cancelledCost), pdfMoney(m.gst)]),
     },
     { kind: "heading", text: "Top Cities by Value" },
     {

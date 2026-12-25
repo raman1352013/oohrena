@@ -3,12 +3,11 @@ import request from "supertest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { inflateSync } from "node:zlib";
 import { dayIST, gstinChecks, gstWithin } from "@oohrena/shared";
 import { CreditNote, Invoice } from "../src/models/finance.js";
 import { Client } from "../src/models/foundation.js";
 import { bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
-import { approvedVendor, bookedWorkOrder, dayPlus } from "./fixtures.js";
+import { approvedVendor, bookedWorkOrder, dayPlus, pdfLines } from "./fixtures.js";
 
 /** Until 24 Dec 2026 every invoice carried a made-up GSTIN and asked clients to pay into a made-up bank account. */
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-company-"));
@@ -48,23 +47,14 @@ async function booking(clientState?: string) {
   if (clientState) await Client.updateOne({ userId: x.client.user.userId }, { $set: { gstin: gstinFor(clientState) } });
   return x;
 }
-/** The words on a PDF: each line is a list of hex pieces inside a compressed stream. */
+/** The words on a PDF. */
 async function words(url: string, token = fin.token) {
   const r = await request(app).get(url).set(bearer(token)).buffer(true).parse((res, done) => {
     const parts: Buffer[] = [];
     res.on("data", (d: Buffer) => parts.push(d)).on("end", () => done(null, Buffer.concat(parts)));
   });
   expect(r.status).toBe(200);
-  const raw = (r.body as Buffer).toString("latin1");
-  const streams = [...raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map((m) => {
-    try {
-      return inflateSync(Buffer.from(m[1]!, "latin1")).toString("latin1");
-    } catch {
-      return "";
-    }
-  });
-  const lines = [...streams.join("\n").matchAll(/\[([^\]]*)\]\s*TJ/g)].map((m) => [...m[1]!.matchAll(/<([0-9a-f]*)>/g)].map((x) => Buffer.from(x[1]!, "hex").toString("latin1")).join(""));
-  return lines.join(" ").replace(/\s+/g, " ");
+  return pdfLines(r.body as Buffer).map((l) => l.text).join(" ").replace(/\s+/g, " ");
 }
 const MADE_UP = /27AAFCO0000A1Z5|50200012345678|HDFC0000123|Advertising Platform Private/;
 

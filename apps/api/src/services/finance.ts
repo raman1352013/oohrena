@@ -2,7 +2,7 @@ import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
 import {
   DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, SWO_CATEGORY, dayIST, fromDay, gstParts, gstWithin, isBookingDone, payableFor, placeOfSupplyLabel, platformRows, refundDue,
-  rupees, splitGst, stateName, toDay, todayIST,
+  rupees, splitGst, stateName, timeIST, toDay, todayIST,
   type CompanyDetails, type PaymentDirection, type PayableStatus, type Reconciliation,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -262,11 +262,22 @@ export function bookingIncome(b: PricedBooking) {
   return { value: b.total, gst: b.gst, commission: b.subtotal - cost, serviceFee: b.serviceFee, cancellationFee: 0 };
 }
 
-/** The service lines whose partner had finished the work. Artwork is not a priced line, so a finished design order counts for none. */
-async function finishedServicesCost(b: BookingDoc) {
-  const done = await ServiceWorkOrder.find({ bookingId: b._id, status: "completed", type: { $ne: "design" } }).select("type vendorId inventoryIds").lean();
-  const finished = (l: ServiceLine) => done.some((w) => SWO_CATEGORY[w.type] === l.category && w.vendorId === l.partnerVendorId && (!l.inventoryId || w.inventoryIds.includes(l.inventoryId)));
-  return sum((b.services ?? []).filter(finished).map((l) => l.cost));
+/**
+ * What cancelled bookings still cost OOHRENA, by booking: the media owners' payables that stay, and the service lines whose
+ * partner had finished the work. Artwork is not a priced line, so a finished design order counts for none.
+ */
+export async function cancelledWorkCosts(bookings: Pick<BookingDoc, "_id" | "status" | "services">[]) {
+  const cancelled = bookings.filter((b) => b.status === "cancelled");
+  const on = { bookingId: { $in: cancelled.map((b) => b._id) } };
+  const [owed, done] = cancelled.length
+    ? await Promise.all([
+        VendorPayable.find({ ...on, status: { $ne: "cancelled" } }).select("bookingId base").lean(),
+        ServiceWorkOrder.find({ ...on, status: "completed", type: { $ne: "design" } }).select("bookingId type vendorId inventoryIds").lean(),
+      ])
+    : [[], []];
+  const finished = (l: ServiceLine, bookingId: string) => done.some((w) => w.bookingId === bookingId && SWO_CATEGORY[w.type] === l.category && w.vendorId === l.partnerVendorId && (!l.inventoryId || w.inventoryIds.includes(l.inventoryId)));
+  const cost = (b: (typeof cancelled)[number]) => sum(owed.filter((p) => p.bookingId === b._id).map((p) => p.base)) + sum((b.services ?? []).filter((l) => finished(l, b._id)).map((l) => l.cost));
+  return new Map(cancelled.map((b) => [b._id, cost(b)]));
 }
 
 export async function reconcile(bookingId: string): Promise<Reconciliation> {
@@ -281,7 +292,7 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
   const billed = cancelled ? income.value : (inv?.total ?? 0);
   const vendorCost = sum(b.items.map((i) => i.vendorCost));
   const owed = payables.filter((p) => p.status !== "cancelled");
-  const workCost = cancelled ? sum(owed.map((p) => p.base)) + (await finishedServicesCost(b)) : 0;
+  const workCost = (await cancelledWorkCosts([b])).get(b._id) ?? 0;
   const inputGst = sum(owed.map((p) => p.gst));
   const outputGst = cancelled ? income.gst : (inv?.gst ?? 0);
   const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus, payoutBlockers: [] as string[], payoutNow: 0 }));
@@ -327,7 +338,7 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
 
 export function reconciliationCsv(r: Reconciliation) {
   const rows: (string | number)[][] = [
-    ["Booking", r.bookingId], ["Status", r.status], ["Generated", r.generatedAt], [],
+    ["Booking", r.bookingId], ["Status", r.status], ["Generated", timeIST(r.generatedAt)], [],
     ["Client billed", r.client.billed], ["Client GST (output)", r.client.billedGst], ["Client received (verified)", r.client.received], ["Refunded (verified)", r.client.refunded], ["Client balance due", r.client.balanceDue], ["Advance due", r.client.advanceDue], [],
     ["Vendor", "Payable", "Payable GST", "Paid", "Balance", "Status"], ...r.vendors.map((v) => [v.vendorId, v.payable, v.payableGst, v.paid, v.balance, v.status]), [],
     ...platformRows(r), [],

@@ -256,6 +256,12 @@ describe("Refunds follow the cancellation rule", () => {
     expect(csv).toContain(`Cancellation fee (before GST),${fee - gst}`);
     expect(csv).not.toContain("Commission");
     expect((await request(app).get(`${url}?format=pdf`).set(bearer(fin1.token))).status).toBe(200);
+
+    // The revenue report counts the same fee and the same cost: here for the only booking of April 2031.
+    await Booking.collection.updateOne({ _id: x.bookingId as never }, { $set: { createdAt: new Date("2031-04-10T06:00:00Z") } });
+    const month = { bookingValue: fee, commission: 0, serviceFee: 0, cancellationFee: fee - gst, cancelledCost: owed + 4000 };
+    const report = (await request(app).get("/api/v1/reports/revenue?from=2031-04-01&to=2031-04-30").set(bearer(fin1.token))).body.data;
+    expect(report).toMatchObject({ ...month, byMonth: [{ month: "2031-04", ...month, gst }] });
   });
 
   it("F10: the pending list and the overview count match; a verified refund clears it", async () => {

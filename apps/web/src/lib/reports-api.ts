@@ -99,6 +99,8 @@ export type RevenueReportView = {
   commission: number;
   /** Fees of cancelled bookings, without GST. */
   cancellationFee: number;
+  /** Work on cancelled campaigns that OOHRENA still pays for. */
+  cancelledCost: number;
   gstOutput: number;
   gstInput: number;
   netGst: number;
@@ -110,6 +112,7 @@ export type RevenueReportView = {
     commission: number;
     serviceFee: number;
     cancellationFee: number;
+    cancelledCost: number;
     gst: number;
   }>;
   byCity: Array<{

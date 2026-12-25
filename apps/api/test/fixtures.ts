@@ -1,5 +1,6 @@
 import request from "supertest";
 import { expect } from "vitest";
+import { inflateSync } from "node:zlib";
 import type { Express } from "express";
 import { todayIST } from "@oohrena/shared";
 import { bearer, panFor, vendorPayload } from "./helpers.js";
@@ -9,6 +10,17 @@ import { Inventory } from "../src/models/inventory.js";
 import { MediaRate } from "../src/models/media-rate.js";
 
 export const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+
+/** What stands where on a PDF made by lib/pdf.ts: one compressed stream a page; x from the left edge, y from the bottom. */
+export function pdfLines(file: Buffer) {
+  // By the length each stream states: its last byte may itself be a line break.
+  const streams = [...file.toString("latin1").matchAll(/\/Length (\d+)[^>]*>>\s*stream\n/g)].map((m) => {
+    const from = m.index + m[0].length;
+    return inflateSync(file.subarray(from, from + Number(m[1]))).toString("latin1");
+  });
+  const text = (tj: string) => [...tj.matchAll(/<([0-9a-f]*)>/g)].map((h) => Buffer.from(h[1]!, "hex").toString("latin1")).join("");
+  return streams.flatMap((s, i) => [...s.matchAll(/1 0 0 1 (\S+) (\S+) Tm([\s\S]*?)ET/g)].map((m) => ({ page: i + 1, x: Number(m[1]), y: Number(m[2]), text: text(m[3]!) })));
+}
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 export const png = (n: number) => Buffer.concat([PNG, Buffer.from(`#${n}`)]);
 

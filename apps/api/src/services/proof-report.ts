@@ -156,16 +156,18 @@ export async function acceptProofReport(req: Request, id: string, input: ProofRe
   return view({ ...r, acceptance }, true);
 }
 
+const dots = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
+
 function renderReport(s: ProofReportSnapshot, acceptance: { decision: string; by: string; at: Date; remarks?: string | null } | null, sha256: string) {
   const incomplete = s.completeness === "INCOMPLETE";
   const blocks: PdfBlock[] = [
     ...(incomplete ? [{ kind: "heading" as const, text: "INCOMPLETE — not the final report" }, { kind: "text" as const, text: s.blockers.join("\n") || "Admin final verification is pending." }] : []),
     { kind: "heading", text: "Cover" },
-    { kind: "kv", rows: [["Report", `${s.reportId} · version ${s.version}`], ["Campaign", s.campaignId], ["Booking", s.bookingId], ["Client", s.client ?? "—"], ["Period", `${s.start} → ${s.end}`], ["Generated", timeIST(s.generatedAt)]] },
+    { kind: "kv", rows: [["Report", `${s.reportId} · version ${s.version}`], ["Campaign", s.campaignId], ["Booking", s.bookingId], ["Client", s.client ?? "—"], ["Period", `${s.start} to ${s.end}`], ["Generated", timeIST(s.generatedAt)]] },
     { kind: "heading", text: "Campaign summary" },
     { kind: "kv", rows: [["Sites", s.sites.length], ["Budget", pdfMoney(s.budget)]] },
     { kind: "heading", text: "Site-wise proof index" },
-    { kind: "table", head: ["Asset", "Location", "Dates", "L1", "L2", "L3"], rows: s.sites.map((x) => [x.inventoryId, `${x.title}, ${x.city}`.slice(0, 34), `${x.from} → ${x.to}`, x.layer1.status, x.layer2.status, x.layer3.status]) },
+    { kind: "table", head: ["Asset", "Location", "Dates", "L1", "L2", "L3"], rows: s.sites.map((x) => [x.inventoryId, `${x.title}, ${x.city}`, `${x.from} to ${x.to}`, x.layer1.status, x.layer2.status, x.layer3.status]) },
     ...s.sites.flatMap((x): PdfBlock[] => [
       { kind: "heading", text: `${x.inventoryId} — ${x.title}` },
       {
@@ -173,11 +175,11 @@ function renderReport(s: ProofReportSnapshot, acceptance: { decision: string; by
         rows: [
           ["Creative", x.creative ? `v${x.creative.version} approved ${x.creative.approvedAt ? dayIST(x.creative.approvedAt) : ""}` : "—"],
           ["Printing QC / dispatch", x.printing.length ? x.printing.map((p) => `${p.qc}${p.acceptedQty != null ? ` (${p.acceptedQty} accepted, ${p.rejectedQty ?? 0} rejected)` : ""}${p.dispatchedAt ? `, dispatched ${dayIST(p.dispatchedAt)}${p.dispatchedQty != null ? ` (${p.dispatchedQty})` : ""}` : ""}${p.deliveredAt ? `, delivered ${dayIST(p.deliveredAt)} to ${p.receivedBy}${p.damage ? ` — damage: ${p.damage}` : ""}` : ""}`).join("; ") : "—"],
-          ["Layer 1 installation", x.layer1.submissionId ? `${x.layer1.submissionId} · ${x.layer1.installer ?? ""} · ${x.layer1.uploadedAt ? timeIST(x.layer1.uploadedAt) : ""}` : x.layer1.status],
+          ["Layer 1 installation", x.layer1.submissionId ? dots(x.layer1.submissionId, x.layer1.installer, x.layer1.uploadedAt && timeIST(x.layer1.uploadedAt)) : x.layer1.status],
           ["Photos (before / after)", `${x.layer1.beforePhotos} / ${x.layer1.afterPhotos}`],
           ["Location", x.layer1.gps ?? "—"],
-          ["Layer 2 All Clear", x.layer2.allClearId ? `${x.layer2.allClearId} · ${x.layer2.status}${x.layer2.late ? " (late)" : ""} · ${x.layer2.declarant ?? ""}` : x.layer2.status],
-          ["Layer 3 monitoring", x.layer3.inspectionId ? `${x.layer3.inspectionId} · ${x.layer3.status} · ${x.layer3.outcome ?? ""}` : x.layer3.status],
+          ["Layer 2 All Clear", x.layer2.allClearId ? dots(x.layer2.allClearId, `${x.layer2.status}${x.layer2.late ? " (late)" : ""}`, x.layer2.declarant) : x.layer2.status],
+          ["Layer 3 monitoring", x.layer3.inspectionId ? dots(x.layer3.inspectionId, x.layer3.status, x.layer3.outcome) : x.layer3.status],
         ],
       },
     ]),

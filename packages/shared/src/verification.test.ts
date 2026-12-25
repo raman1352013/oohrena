@@ -9,6 +9,7 @@ describe("campaignProgressStep (client tracker)", () => {
   it("final verification or a completed booking moves it to Report", () => {
     expect(campaignProgressStep({ bookingStatus: "confirmed", finalVerified: true, reportComplete: false })).toBe(4);
     expect(campaignProgressStep({ bookingStatus: "completed", finalVerified: false, reportComplete: false })).toBe(4);
+    expect(campaignProgressStep({ bookingStatus: "closed", finalVerified: false, reportComplete: false })).toBe(4); // closing takes nothing back
   });
   it("all done only with final verification and a COMPLETE report", () => {
     expect(campaignProgressStep({ bookingStatus: "confirmed", finalVerified: true, reportComplete: true })).toBe(5);

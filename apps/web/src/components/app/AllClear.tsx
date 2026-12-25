@@ -29,7 +29,13 @@ import { Textarea } from "@/components/ui/textarea";
 type Audience = "vendor" | "staff";
 
 const tone = (s: AllClearStatus) =>
-  s === "verified" ? "verified" : s === "submitted" ? "hold" : s === "due" ? "neutral" : "danger";
+  s === "verified"
+    ? "verified"
+    : s === "submitted"
+      ? "hold"
+      : s === "due" || s === "cancelled"
+        ? "neutral"
+        : "danger";
 
 const OPEN: AllClearStatus[] = ["due", "overdue", "escalated", "rejected"];
 
@@ -37,7 +43,7 @@ const OPEN: AllClearStatus[] = ["due", "overdue", "escalated", "rejected"];
 export function VendorAllClear() {
   const q = useAllClears();
   const open = q.data?.filter((t) => OPEN.includes(t.status)) ?? [];
-  const rest = q.data?.filter((t) => !OPEN.includes(t.status)) ?? [];
+  const sent = q.data?.filter((t) => !OPEN.includes(t.status) && t.submissions > 0) ?? [];
   return (
     <>
       <KCard
@@ -55,9 +61,9 @@ export function VendorAllClear() {
           open.map((t) => <AllClearRow key={t.allClearId} t={t} audience="vendor" />)
         )}
       </KCard>
-      {rest.length > 0 && (
+      {sent.length > 0 && (
         <KCard title="Sent" bodyClass="divide-y divide-line">
-          {rest.map((t) => (
+          {sent.map((t) => (
             <AllClearRow key={t.allClearId} t={t} audience="vendor" />
           ))}
         </KCard>

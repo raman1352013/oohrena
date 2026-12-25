@@ -57,7 +57,7 @@ Checked on 20 Dec 2026 against the Global-Ready MVP Mandate v1.0, MVP Scope Clar
 **Wait for the owner**
 
 - [ ] **Advance before booking** — D15 (owner 24 Dec 2026: after launch)
-- [x] **Cancellation stages** — D16 decided and built 24 Dec 2026 (six stages, % pending CA, days-based fee until then) — `cancellation-stages.test.ts`; open: the CA's numbers, D48 (cancel a Live campaign)
+- [x] **Cancellation stages** — D16 decided and built 24 Dec 2026 (six stages, % pending CA, days-based fee until then) — `cancellation-stages.test.ts`; open: the CA's numbers, D48 (cancel a Live campaign), D49 (fee above what was paid), D50 (GST on the fee, pay for work already done)
 - [x] **Monitoring switched on by itself** — C-04 decided 24 Dec 2026: stays manual (Admin with a reason), nothing to build
 - [ ] **Production finance switch** — D17
 - [ ] **D33–D36** — area-level access, changing permissions on screen, a limited Admin, load thresholds
@@ -180,6 +180,22 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 
 ---
 
+### Cancelled, moved and closed campaigns, 25 Dec 2026 (branch `fix/cancel-closes-work`)
+
+- [x] C1 Cancelling a booking left work behind: partner orders, orders already installed, proof dates, All Clear tasks and the campaign stayed open, and All Clear reminders went on — `cancel-closes-work.test.ts`
+- [x] C2 Approving an installation proof after the cancellation opened a new All Clear task
+- [x] C3 Partners weren't told to stop; staff weren't told which work had begun (names only — nobody is paid by itself, D50)
+- [x] C4 Rescheduling left the campaign, installed work orders, proof dates and partners' due dates on the old days; Campaigns → By stage and the client's tracker kept the days of the inquiry
+- [x] C5 A cancelled booking showed the full campaign's commission, service fee and GST in the reconciliation and Reports → Revenue; now its fee (before GST), the GST inside it and the cost of work done — `finance.test.ts`, `reports-notifications.test.ts`
+- [x] C6 Credit note: "GST Adjustment" was the GST of the fee, not the GST given back — `company-details.test.ts`, `deals-finance-hardening.test.ts`
+- [x] C7 Closing a campaign took it out of Reports → Revenue, the funnel and the Growth Partner's commission, and moved the client's tracker one step back — `reports-notifications.test.ts`, `security-auth.test.ts`
+- [x] C8 Reports → Revenue counted a cancelled booking's fee but not the cost of the work done for it; the margin now agrees with the booking's reconciliation, and "Cost of cancelled campaigns" has its own tile and column — `finance.test.ts`
+- [x] C9 The client's campaign report of a cancelled booking asked for the unpaid part of the full invoice; it now shows the cancellation fee and the refund due — `reports-notifications.test.ts`
+- [x] C10 Every PDF: text after a list of amounts began in the middle of the page and ran off it, a row was split over two pages, and each page's footer added an empty page — `pdf-layout.test.ts`
+- [x] C11 PDFs: "→" was printed as "!’" and one Hindi letter spoiled the rest of its line. Our own texts say "to", "₹" is "Rs.", other scripts are a "?" (printing Hindi names needs an embedded font: not built) — `pdf-layout.test.ts`
+- [x] C12 The campaign report called photos of the finished display "before"; it uses the names of the other screens. A partner order's due date is shown as a day, without "05:30"
+- [x] C13 `partner-network.test.ts` failed when the clock's milliseconds happened to contain the price it looks for
+
 ## 0. Acceptance tests (MVP doc §4) — where each stands
 
 | Test | Covered by | Status |
@@ -240,7 +256,7 @@ Doc §Module 9. Reuse `apps/api/src/lib/pdf.ts` (`renderPdf`) and the CSV patter
 - [x] **C.1 Client profile screen** (API exists: `GET/PUT /api/v1/clients/me` — company, GSTIN, billing address, contacts). Billing address feeds the tax invoice.
 - [x] **C.2 Printable quote** — replace demo `print.quote.$quoteId.tsx` with `GET /api/v1/quotes/:id?format=pdf` (client own / admin) using `renderPdf`.
 - [x] **C.3 Tax invoice PDF** — `GET /api/v1/finance/invoices/:id?format=pdf` (Finance; client for own). Include GSTINs, HSN/SAC for advertising services (owner/accountant confirms codes), CGST/SGST vs IGST by place of supply (currently always CGST+SGST — confirm with the accountant and implement IGST for inter-state).
-- [x] **C.4 Credit note** on cancellation after invoicing (links invoice, cancellation fee, refund).
+- [x] **C.4 Credit note** on cancellation after invoicing (links invoice, cancellation fee, refund; since 25 Dec 2026 also the client, the taxable value and the CGST + SGST or IGST given back). The CA still has to confirm it (D50).
 - [x] **C.5 Weekly/periodic proof reminders** feed A.8 notifications; overdue proof already listed in admin "Proof verification" tab.
 - [x] **C.6 Remove the demo store**: delete `apps/web/src/lib/store.ts`, `gst.ts` (+ test), `images.ts`, `assets/*.jpg`, the admin "Export/Reset demo data" menu in `AppHeader.tsx`, and the yellow demo banner in `__root.tsx` once A.9, B.7, C.2 and A.2 replace the last users. Search for `@/lib/store` — it must return nothing.
 - [x] **C.7 Duplicate listing photo similarity** — duplicates are flagged by location (30 m, same category) and by photos that show the same picture (G-L13).

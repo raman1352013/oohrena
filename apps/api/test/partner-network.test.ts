@@ -163,7 +163,8 @@ describe("Partner network Phase A", () => {
       expect(own.status).toBe(200);
       expect(own.body.data.versions[0].procurement).toBe(9);
       expect(own.body.data.versions[0]).not.toHaveProperty("clientSelling");
-      expect(JSON.stringify(own.body)).not.toContain("13.5");
+      const noTimes = (key: string, v: unknown) => (/(^at|At)$/.test(key) ? undefined : v); // 13:42:13.516 is no price
+      expect(JSON.stringify(own.body, noTimes)).not.toContain("13.5");
       const list = await request(app).get("/api/v1/rate-cards").set(bearer(vA.token));
       expect(JSON.stringify(list.body)).not.toContain("clientSelling");
       expect((await request(app).get("/api/v1/rate-cards").set(bearer(client))).status).toBe(403);

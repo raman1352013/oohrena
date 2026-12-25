@@ -328,7 +328,7 @@ export type CampaignBoardRow = {
   client: string | null;
   start: string;
   end: string;
-  status: "scheduled" | "live" | "completed" | "cancelled";
+  status: "scheduled" | "live" | "completed" | "closed" | "cancelled";
   workOrders: { workOrderId: string; vendor: string; status: WorkOrderStatus }[];
   proofs: { verified: number; toReview: number; overdue: number };
   openIssues: number;

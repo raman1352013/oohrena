@@ -11,7 +11,7 @@ export const Route = createFileRoute("/print/dossier/$campaignId")({
       { title: `Campaign Audit Dossier ${params.campaignId} — OOHRENA` },
       {
         name: "description",
-        content: "Certified campaign audit dossier with verified GPS proofs.",
+        content: "Campaign audit dossier with photos, dates and work orders.",
       },
       { property: "og:title", content: `Campaign Audit Dossier ${params.campaignId}` },
       { property: "og:description", content: "Certified proof of display with full record chain." },
@@ -37,8 +37,8 @@ function Dossier() {
 
   return (
     <div className="max-w-3xl mx-auto bg-card my-6 p-10 border border-line rounded-xl print:border-0 print:my-0 text-[13px] space-y-6">
-      <div className="no-print flex justify-between items-center gap-2 pb-4 border-b border-line">
-        <div className="flex gap-2">
+      <div className="no-print flex flex-wrap justify-between items-center gap-2 pb-4 border-b border-line">
+        <div className="flex flex-wrap gap-2">
           <a
             href={assetUrl(`/api/v1/reports/client-campaign/${d.campaignId}?format=pdf`)}
             target="_blank"
@@ -83,8 +83,12 @@ function Dossier() {
       {/* Spend overview */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-muted p-4 rounded-lg">
         <div>
-          <div className="text-[11px] text-mute">Invoice Total</div>
-          <div className="font-bold text-base">{inr(d.spend.invoiced)}</div>
+          <div className="text-[11px] text-mute">
+            {d.spend.cancellationFee === null ? "Invoice Total" : "Cancellation Fee"}
+          </div>
+          <div className="font-bold text-base">
+            {inr(d.spend.cancellationFee ?? d.spend.invoiced)}
+          </div>
         </div>
         <div>
           <div className="text-[11px] text-mute">Verified Received</div>
@@ -95,8 +99,12 @@ function Dossier() {
           <div className="font-bold text-base">{inr(d.spend.refunded)}</div>
         </div>
         <div>
-          <div className="text-[11px] text-mute">Balance Due</div>
-          <div className="font-bold text-base text-destructive">{inr(d.spend.balance)}</div>
+          <div className="text-[11px] text-mute">
+            {d.spend.refundDue === null ? "Balance Due" : "Refund Due"}
+          </div>
+          <div className="font-bold text-base text-destructive">
+            {inr(d.spend.refundDue ?? d.spend.balance)}
+          </div>
         </div>
       </div>
 
@@ -112,12 +120,12 @@ function Dossier() {
               >
                 <img
                   src={photoSrc(p.url, 1280)}
-                  alt={`${p.type} proof`}
+                  alt={`${p.label} proof`}
                   className="h-44 w-full object-cover"
                 />
                 <div className="p-3 space-y-1">
                   <div className="flex justify-between font-semibold">
-                    <span>{p.type.toUpperCase()} PROOF</span>
+                    <span>{p.label}</span>
                     <span className="font-mono text-[11px] text-mute">{p.inventoryId}</span>
                   </div>
                   <div className="text-mute text-[12px]">Uploaded: {fmtDate(p.uploadedAt)}</div>

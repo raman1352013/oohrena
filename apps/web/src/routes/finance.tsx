@@ -21,6 +21,7 @@ import {
 import {
   MAX_DOC_BYTES,
   PAYMENT_MODES,
+  platformRows,
   refundDue,
   todayIST,
   type PaymentDirection,
@@ -554,6 +555,7 @@ function Bookings() {
         { label: "Confirmed", value: "confirmed" },
         { label: "Live", value: "live" },
         { label: "Completed", value: "completed" },
+        { label: "Closed", value: "closed" },
         { label: "Cancelled", value: "cancelled" },
       ],
       cell: (b) => (
@@ -959,7 +961,7 @@ function ReconciliationDialog({
               <div>
                 <div className="font-semibold mb-1">Client</div>
                 <Row k="Billed" v={inr(r.data.client.billed)} />
-                <Row k="GST on invoice" v={inr(r.data.client.billedGst)} />
+                <Row k="GST" v={inr(r.data.client.billedGst)} />
                 <Row k="Received (verified)" v={inr(r.data.client.received)} />
                 <Row k="Refunded (verified)" v={inr(r.data.client.refunded)} />
                 <Row
@@ -969,11 +971,9 @@ function ReconciliationDialog({
               </div>
               <div>
                 <div className="font-semibold mb-1">Platform</div>
-                <Row k="Commission" v={inr(r.data.platform.commission)} />
-                <Row k="Service fee" v={inr(r.data.platform.serviceFee)} />
-                <Row k="Output GST" v={inr(r.data.platform.outputGst)} />
-                <Row k="Input GST" v={inr(r.data.platform.inputGst)} />
-                <Row k="Gross margin" v={inr(r.data.platform.grossMargin)} />
+                {platformRows(r.data).map(([k, v]) => (
+                  <Row key={k} k={k} v={inr(v)} />
+                ))}
               </div>
             </div>
             <div>

@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import {
-  layer1StatusOf,
+  SWO_OPEN_STATUSES, layer1StatusOf,
   type AllClearStatus, type CampaignVerification, type CorrectiveInput, type FinalVerificationInput, type FinalVerificationStatus,
   type IssueTriageInput, type Layer1State, type MonitoringStatus, type SiteVerification,
 } from "@oohrena/shared";
@@ -15,7 +15,6 @@ import { MonitoringInspection } from "../models/monitoring.js";
 import { ServiceWorkOrder } from "../models/service-work-order.js";
 import { issueServiceWorkOrder } from "../routes/service-work-orders.js";
 
-const OPEN_SWO = ["issued", "accepted", "in_progress"] as const;
 /** Rank so a site with several monitoring reports shows the best one. */
 const L3_RANK: Record<MonitoringStatus, number> = { verified: 3, submitted: 2, rejected: 1 };
 
@@ -172,6 +171,6 @@ export async function issueCorrective(req: Request, issueId: string, input: Corr
 export async function assertCorrectiveDone(issue: { _id: string; correctiveWorkOrderIds?: string[] | null }) {
   const ids = issue.correctiveWorkOrderIds ?? [];
   if (!ids.length) return;
-  const open = await ServiceWorkOrder.find({ _id: { $in: ids }, status: { $in: [...OPEN_SWO] as never } }, { _id: 1 }).lean<{ _id: string }[]>();
+  const open = await ServiceWorkOrder.find({ _id: { $in: ids }, status: { $in: SWO_OPEN_STATUSES } }, { _id: 1 }).lean<{ _id: string }[]>();
   if (open.length) throw new AppError(409, "INVALID_TRANSITION", "Corrective work is still open", { open: open.map((o) => o._id) });
 }

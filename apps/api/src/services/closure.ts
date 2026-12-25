@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { CAMPAIGN_STAGE_LABEL, CLOSURE_CHECK_LABEL, rupees, type CampaignCloseInput, type CampaignClosureView, type ClosureCheck } from "@oohrena/shared";
+import { CAMPAIGN_STAGE_LABEL, CLOSURE_CHECK_LABEL, SWO_OPEN_STATUSES, rupees, type CampaignCloseInput, type CampaignClosureView, type ClosureCheck } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AppError, notFound } from "../lib/errors.js";
 import { withTransaction } from "../lib/tx.js";
@@ -14,7 +14,6 @@ import { getSetting } from "./settings.js";
 import { campaignVerification } from "./verification.js";
 
 const DAY = 86_400_000;
-const OPEN_SWO = ["issued", "accepted", "in_progress"] as const;
 const list = (ids: string[]) => (ids.length > 3 ? `${ids.slice(0, 3).join(", ")} +${ids.length - 3} more` : ids.join(", "));
 
 /**
@@ -29,7 +28,7 @@ export async function campaignClosure(campaignId: string, now = new Date()): Pro
   const fv = c.finalVerification?.status ?? "pending";
   const [wos, openSwos, issues, ver] = await Promise.all([
     WorkOrder.find({ bookingId: c.bookingId }).select("_id status").lean(),
-    ServiceWorkOrder.find({ bookingId: c.bookingId, status: { $in: [...OPEN_SWO] as never } }).select("_id status").lean(),
+    ServiceWorkOrder.find({ bookingId: c.bookingId, status: { $in: SWO_OPEN_STATUSES } }).select("_id status").lean(),
     Issue.find({ campaignId }).select("_id status mandatory").lean(),
     campaignVerification(campaignId, "staff"),
   ]);

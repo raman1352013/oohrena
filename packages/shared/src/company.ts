@@ -39,6 +39,12 @@ export function gstinChecks(g: string): boolean {
   return g[14] === chars[(36 - (sum % 36)) % 36];
 }
 
+/** GST by kind: CGST + SGST inside one state, IGST between two. */
+export function gstParts(gst: number, isInterState: boolean) {
+  const cgst = isInterState ? 0 : Math.round(gst / 2);
+  return { cgst, sgst: isInterState ? 0 : gst - cgst, igst: isInterState ? gst : 0 };
+}
+
 /**
  * GST on an invoice: CGST + SGST inside the supplier's state, IGST to another one. The place of supply is the client's state:
  * from the GSTIN, else the billing address, else (not known) the supplier's own.
@@ -46,8 +52,7 @@ export function gstinChecks(g: string): boolean {
 export function splitGst(gst: number, supplier: StateCode | null, client: { gstin?: string | null | undefined; state?: string | null | undefined }) {
   const place = stateOfGstin(client.gstin) ?? stateCodeOf(client.state) ?? supplier;
   const isInterState = !!supplier && !!place && place !== supplier;
-  const cgst = isInterState ? 0 : Math.round(gst / 2);
-  return { place, isInterState, cgst, sgst: isInterState ? 0 : gst - cgst, igst: isInterState ? gst : 0 };
+  return { place, isInterState, ...gstParts(gst, isInterState) };
 }
 
 const text = (max: number, message: string) => z.string({ error: message }).trim().min(2, message).max(max);

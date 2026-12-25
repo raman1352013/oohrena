@@ -1,7 +1,8 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
 import {
-  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, dayIST, fromDay, payableFor, placeOfSupplyLabel, refundDue, rupees, splitGst, stateName, toDay, todayIST,
+  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, SWO_CATEGORY, dayIST, fromDay, gstParts, gstWithin, isBookingDone, payableFor, placeOfSupplyLabel, platformRows, refundDue,
+  rupees, splitGst, stateName, timeIST, toDay, todayIST,
   type CompanyDetails, type PaymentDirection, type PayableStatus, type Reconciliation,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -15,11 +16,13 @@ import { Booking } from "../models/booking.js";
 import { Proof } from "../models/execution.js";
 import { Invoice, Payment, PaymentHistory, VendorPayable } from "../models/finance.js";
 import { Client, User, Vendor } from "../models/foundation.js";
+import { ServiceWorkOrder } from "../models/service-work-order.js";
 import { VendorBank } from "../models/vendor-kyc.js";
 import { notify } from "./notifications.js";
 import { getSetting } from "./settings.js";
 
-type BookingDoc = { _id: string; clientId?: string | null; status: string; items: { inventoryId: string; title: string; vendorId: string; lineTotal: number; vendorCost: number; from: Date; to: Date }[]; services?: { cost: number }[]; subtotal: number; serviceFee: number; gst: number; total: number; end: Date; cancellation?: { fee: number; feePct: number; refundable: number; rule: string } | null };
+type ServiceLine = { category: string; partnerVendorId: string; inventoryId?: string | null; cost: number };
+type BookingDoc = { _id: string; clientId?: string | null; status: string; items: { inventoryId: string; title: string; vendorId: string; lineTotal: number; vendorCost: number; from: Date; to: Date }[]; services?: ServiceLine[]; subtotal: number; serviceFee: number; gst: number; total: number; end: Date; cancellation?: { fee: number; feePct: number; refundable: number; rule: string } | null };
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -83,7 +86,7 @@ export async function syncPayables(bookingId: string) {
   for (const vendorId of vendorIds) {
     const p = payableFor(sum(b.items.filter((i) => i.vendorId === vendorId).map((i) => i.vendorCost)), !!vendors.find((v) => v._id === vendorId)?.gstin);
     const paid = sum((await Payment.find({ bookingId, vendorId, direction: "vendor_payout", status: "verified" }).lean()).map((x) => x.amount));
-    const evidenced = b.status === "completed" || !!(await Proof.exists({ bookingId, vendorId, status: "verified" }));
+    const evidenced = isBookingDone(b.status) || !!(await Proof.exists({ bookingId, vendorId, status: "verified" }));
     let status: PayableStatus = paid >= p.total ? "paid" : paid > 0 ? "partially_paid" : evidenced ? "due" : "pending";
     if (b.status === "cancelled" && paid === 0) status = "cancelled";
     await VendorPayable.updateOne(
@@ -243,6 +246,40 @@ export function paymentView(p: { _id: string; direction: string; bookingId: stri
 }
 
 /* ---------- Reconciliation ---------- */
+export type PricedBooking = Pick<BookingDoc, "status" | "subtotal" | "serviceFee" | "gst" | "total"> & { items: { vendorCost: number }[]; services?: { cost: number }[] | null; cancellation?: { fee?: number | null } | null };
+/**
+ * What a booking is worth to OOHRENA. After a cancellation the client owes the cancellation fee and nothing else; it is a
+ * share of the total with GST (D16), so its GST is inside it, and there is no commission or service fee.
+ */
+export function bookingIncome(b: PricedBooking) {
+  if (b.status === "cancelled") {
+    const value = Math.min(b.cancellation?.fee ?? 0, b.total);
+    const gst = gstWithin(value);
+    return { value, gst, commission: 0, serviceFee: 0, cancellationFee: value - gst };
+  }
+  // P-5 partner service lines cost OOHRENA their procurement price.
+  const cost = Math.round(sum(b.items.map((i) => i.vendorCost))) + sum((b.services ?? []).map((l) => l.cost));
+  return { value: b.total, gst: b.gst, commission: b.subtotal - cost, serviceFee: b.serviceFee, cancellationFee: 0 };
+}
+
+/**
+ * What cancelled bookings still cost OOHRENA, by booking: the media owners' payables that stay, and the service lines whose
+ * partner had finished the work. Artwork is not a priced line, so a finished design order counts for none.
+ */
+export async function cancelledWorkCosts(bookings: Pick<BookingDoc, "_id" | "status" | "services">[]) {
+  const cancelled = bookings.filter((b) => b.status === "cancelled");
+  const on = { bookingId: { $in: cancelled.map((b) => b._id) } };
+  const [owed, done] = cancelled.length
+    ? await Promise.all([
+        VendorPayable.find({ ...on, status: { $ne: "cancelled" } }).select("bookingId base").lean(),
+        ServiceWorkOrder.find({ ...on, status: "completed", type: { $ne: "design" } }).select("bookingId type vendorId inventoryIds").lean(),
+      ])
+    : [[], []];
+  const finished = (l: ServiceLine, bookingId: string) => done.some((w) => w.bookingId === bookingId && SWO_CATEGORY[w.type] === l.category && w.vendorId === l.partnerVendorId && (!l.inventoryId || w.inventoryIds.includes(l.inventoryId)));
+  const cost = (b: (typeof cancelled)[number]) => sum(owed.filter((p) => p.bookingId === b._id).map((p) => p.base)) + sum((b.services ?? []).filter((l) => finished(l, b._id)).map((l) => l.cost));
+  return new Map(cancelled.map((b) => [b._id, cost(b)]));
+}
+
 export async function reconcile(bookingId: string): Promise<Reconciliation> {
   const b = await loadBooking(bookingId);
   await syncPayables(bookingId);
@@ -250,12 +287,14 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
   const by = (d: string) => sum(payments.filter((p) => p.direction === d).map((p) => p.amount));
   const received = by("client_receipt");
   const refunded = by("refund");
-  const billed = b.status === "cancelled" && b.cancellation ? Math.min(b.cancellation.fee, inv?.total ?? b.total) : (inv?.total ?? 0);
+  const cancelled = b.status === "cancelled";
+  const income = bookingIncome(b);
+  const billed = cancelled ? income.value : (inv?.total ?? 0);
   const vendorCost = sum(b.items.map((i) => i.vendorCost));
-  // P-5 partner service lines cost OOHRENA their procurement price (paid to the partner in P-6).
-  const servicesCost = sum((b.services ?? []).map((l) => l.cost));
-  const inputGst = sum(payables.map((p) => p.gst));
-  const outputGst = inv?.gst ?? 0;
+  const owed = payables.filter((p) => p.status !== "cancelled");
+  const workCost = (await cancelledWorkCosts([b])).get(b._id) ?? 0;
+  const inputGst = sum(owed.map((p) => p.gst));
+  const outputGst = cancelled ? income.gst : (inv?.gst ?? 0);
   const vendors = payables.map((p) => ({ vendorId: p.vendorId, payable: p.amount, payableGst: p.gst, paid: p.paid, balance: p.amount - p.paid, status: p.status as PayableStatus, payoutBlockers: [] as string[], payoutNow: 0 }));
   for (const v of vendors) {
     if (v.balance <= 0 || (v.status !== "due" && v.status !== "partially_paid")) continue;
@@ -288,7 +327,10 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
     bookingId, status: b.status, currency: "INR",
     client: { billed, billedGst: outputGst, received, refunded, balanceDue: billed - (received - refunded), advanceDue, advanceReceived: received >= advanceDue && advanceDue > 0 },
     vendors,
-    platform: { commission: b.subtotal - Math.round(vendorCost) - servicesCost, serviceFee: b.serviceFee, outputGst, inputGst, netGst: outputGst - inputGst, grossMargin: b.subtotal - Math.round(vendorCost) - servicesCost + b.serviceFee },
+    platform: {
+      commission: income.commission, serviceFee: income.serviceFee, cancellationFee: income.cancellationFee, workCost, outputGst, inputGst, netGst: outputGst - inputGst,
+      grossMargin: income.commission + income.serviceFee + income.cancellationFee - workCost,
+    },
     cancellation: b.cancellation ? { feePct: b.cancellation.feePct, fee: b.cancellation.fee, refundable: b.cancellation.refundable, rule: b.cancellation.rule } : null,
     checks, generatedAt: new Date().toISOString(),
   };
@@ -296,10 +338,10 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
 
 export function reconciliationCsv(r: Reconciliation) {
   const rows: (string | number)[][] = [
-    ["Booking", r.bookingId], ["Status", r.status], ["Generated", r.generatedAt], [],
+    ["Booking", r.bookingId], ["Status", r.status], ["Generated", timeIST(r.generatedAt)], [],
     ["Client billed", r.client.billed], ["Client GST (output)", r.client.billedGst], ["Client received (verified)", r.client.received], ["Refunded (verified)", r.client.refunded], ["Client balance due", r.client.balanceDue], ["Advance due", r.client.advanceDue], [],
     ["Vendor", "Payable", "Payable GST", "Paid", "Balance", "Status"], ...r.vendors.map((v) => [v.vendorId, v.payable, v.payableGst, v.paid, v.balance, v.status]), [],
-    ["Commission", r.platform.commission], ["Service fee", r.platform.serviceFee], ["Output GST", r.platform.outputGst], ["Input GST", r.platform.inputGst], ["Net GST", r.platform.netGst], ["Gross margin", r.platform.grossMargin], [],
+    ...platformRows(r), [],
     ["Check", "OK", "Detail"], ...r.checks.map((c) => [c.name, c.ok ? "yes" : "NO", c.detail]),
   ];
   const cell = (v: string | number) => {
@@ -321,18 +363,17 @@ function supplierRows(s: CompanyDetails | null | undefined): [string, string][] 
   ];
 }
 
+/** Who it is for, on an invoice and on its credit note. */
+const recipientRows = (to: any): [string, string][] => [
+  ["Company Name", to?.companyName || "Client"],
+  ...(to?.gstin ? ([["GSTIN", to.gstin]] as [string, string][]) : []),
+  ...(to?.address ? ([["Billing Address", [to.address.line1, to.address.city, to.address.state, to.address.pin].filter(Boolean).join(", ")]] as [string, string][]) : []),
+];
+const taxRows = (isInterState: boolean, t: { cgst: number; sgst: number; igst: number }): [string, string][] =>
+  isInterState ? [["IGST (18%)", pdfMoney(t.igst)]] : [["CGST (9%)", pdfMoney(t.cgst)], ["SGST (9%)", pdfMoney(t.sgst)]];
+
 export async function renderInvoicePdf(inv: any): Promise<Buffer> {
   const supplier = inv.supplier as CompanyDetails | null | undefined;
-  const gstinRow: [string, string | number][] = inv.billTo?.gstin ? [["GSTIN", inv.billTo.gstin]] : [];
-  const addressRow: [string, string | number][] = inv.billTo?.address
-    ? [["Billing Address", [inv.billTo.address.line1, inv.billTo.address.city, inv.billTo.address.state, inv.billTo.address.pin].filter(Boolean).join(", ")]]
-    : [];
-  const taxRows: [string, string | number][] = inv.isInterState
-    ? [["IGST (18%)", pdfMoney(inv.igst || inv.gst)]]
-    : [
-        ["CGST (9%)", pdfMoney(inv.cgst)],
-        ["SGST (9%)", pdfMoney(inv.sgst)],
-      ];
 
   const blocks: PdfBlock[] = [
     {
@@ -349,11 +390,7 @@ export async function renderInvoicePdf(inv: any): Promise<Buffer> {
     { kind: "heading", text: "Recipient Details (Bill To)" },
     {
       kind: "kv",
-      rows: [
-        ["Company Name", inv.billTo?.companyName || "Client"],
-        ...gstinRow,
-        ...addressRow,
-      ],
+      rows: recipientRows(inv.billTo),
     },
     { kind: "heading", text: "Particulars & Services" },
     {
@@ -368,7 +405,7 @@ export async function renderInvoicePdf(inv: any): Promise<Buffer> {
       rows: [
         ["Subtotal", pdfMoney(inv.subtotal)],
         ["Platform / Service Fee", pdfMoney(inv.serviceFee)],
-        ...taxRows,
+        ...taxRows(!!inv.isInterState, { cgst: inv.cgst, sgst: inv.sgst, igst: inv.igst || inv.gst }),
         ["Total Invoice Value (INR)", pdfMoney(inv.total)],
         ["Advance Required", `${inv.advancePct}% (${pdfMoney(inv.advanceAmount)})`],
       ],
@@ -384,25 +421,36 @@ export async function renderInvoicePdf(inv: any): Promise<Buffer> {
   return renderPdf(`${supplier ? "TAX INVOICE" : "TEST INVOICE"} — ${inv._id}`, `Status: ${inv.status.toUpperCase()} · Booking ${inv.bookingId}`, blocks);
 }
 
+/** What a credit note gives back: the invoice less the cancellation fee, and the invoice's GST less the GST inside that fee. */
+export function creditNoteAmounts(inv: { gst: number; isInterState?: boolean | null }, c: { fee: number; refundable: number }) {
+  const gstAdjusted = gstWithin(c.fee);
+  const gst = Math.max(0, Math.min(c.refundable, inv.gst - gstAdjusted));
+  return { cancellationFee: c.fee, refundAmount: c.refundable, gstAdjusted, taxableAmount: c.refundable - gst, ...gstParts(gst, !!inv.isInterState), totalCredit: c.refundable };
+}
+
 export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
+  const inv = await Invoice.findById(cn.invoiceId).select("billTo issuedAt isInterState").lean();
   const blocks: PdfBlock[] = [
     {
       kind: "kv",
       rows: [
         ["Credit Note Number", cn._id],
         ["Date of Issue", dayIST(cn.issuedAt)],
-        ["Against Tax Invoice", cn.invoiceId],
+        ["Against Tax Invoice", inv ? `${cn.invoiceId} (${dayIST(inv.issuedAt)})` : cn.invoiceId],
         ["Booking Reference", cn.bookingId],
         ...supplierRows(cn.supplier),
       ],
     },
+    { kind: "heading", text: "Recipient Details" },
+    { kind: "kv", rows: recipientRows(inv?.billTo) },
     { kind: "heading", text: "Credit Note Particulars" },
     {
       kind: "kv",
       rows: [
         ["Original Invoiced Amount", pdfMoney(cn.originalAmount)],
         ["Cancellation Fee", pdfMoney(cn.cancellationFee)],
-        ["GST Adjustment", pdfMoney(cn.gstAdjusted)],
+        ["GST in Cancellation Fee", pdfMoney(cn.gstAdjusted)],
+        ...(cn.taxableAmount == null ? [] : ([["Taxable Value Credited", pdfMoney(cn.taxableAmount)], ...taxRows(!!inv?.isInterState, cn)] as [string, string][])),
         ["Amount Credited", pdfMoney(cn.refundAmount)],
         ["Reason for Cancellation", cn.reason],
       ],

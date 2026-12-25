@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
-import { dayIST, fromDay, gpsLabel, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
+import { dayIST, fromDay, gpsLabel, INSTALLATION_PHASE_LABEL, isBookingDone, PROOF_TYPE_LABEL, refundDue, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { notFound } from "../lib/errors.js";
@@ -16,6 +16,7 @@ import { Inventory } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { ReportExport } from "../models/report-export.js";
 import { overdueSlots, proofView } from "./execution.js";
+import { bookingIncome, cancelledWorkCosts } from "./finance.js";
 import { EVERY_CITY, allOf, byBooking, byListing, recordScope, vendorScope, type CityScope } from "./city-scope.js";
 
 /** CSV line escaping helper */
@@ -92,7 +93,9 @@ export async function buildClientCampaignReport(cfg: Config, req: Request, campa
     .filter((p) => p.direction === "refund")
     .reduce((sum, p) => sum + p.amount, 0);
   const invoiced = invoice?.total ?? booking.total ?? 0;
-  const balance = invoiced - receipts + refunds;
+  // After a cancellation the fee is kept from what was paid and the rest goes back; nothing more is asked for (D49).
+  const cancellation = booking.status === "cancelled" ? { fee: booking.cancellation?.fee ?? 0, refundable: booking.cancellation?.refundable ?? 0 } : null;
+  const balance = cancellation ? 0 : invoiced - receipts + refunds;
 
   const proofRows = proofs.map((p) => {
     const view = proofView(cfg, p as never, req.user!.role === "client" ? "client" : "admin");
@@ -101,6 +104,7 @@ export async function buildClientCampaignReport(cfg: Config, req: Request, campa
       workOrderId: p.workOrderId,
       inventoryId: p.inventoryId,
       type: p.type,
+      label: p.phase ? INSTALLATION_PHASE_LABEL[p.phase] : PROOF_TYPE_LABEL[p.type],
       uploadedAt: p.uploadedAt,
       gpsLabel: view.gpsLabel,
       url: view.url,
@@ -148,6 +152,8 @@ export async function buildClientCampaignReport(cfg: Config, req: Request, campa
       received: receipts,
       refunded: refunds,
       balance,
+      cancellationFee: cancellation?.fee ?? null,
+      refundDue: cancellation ? Math.max(0, refundDue(cancellation, receipts) - refunds) : null,
     },
     generatedAt: new Date().toISOString(),
   };
@@ -163,9 +169,10 @@ export function clientCampaignCsv(data: Awaited<ReturnType<typeof buildClientCam
 
   lines.push(toCsvRow(["FINANCIAL SUMMARY"]));
   lines.push(toCsvRow(["Invoice Total", data.spend.invoiced]));
+  if (data.spend.cancellationFee !== null) lines.push(toCsvRow(["Cancellation Fee", data.spend.cancellationFee]));
   lines.push(toCsvRow(["Verified Received", data.spend.received]));
   lines.push(toCsvRow(["Verified Refunded", data.spend.refunded]));
-  lines.push(toCsvRow(["Balance Due", data.spend.balance]));
+  lines.push(toCsvRow(data.spend.refundDue === null ? ["Balance Due", data.spend.balance] : ["Refund Due", data.spend.refundDue]));
   lines.push("");
 
   lines.push(toCsvRow(["WORK ORDERS"]));
@@ -176,9 +183,9 @@ export function clientCampaignCsv(data: Awaited<ReturnType<typeof buildClientCam
   lines.push("");
 
   lines.push(toCsvRow(["VERIFIED PROOF OF DISPLAY"]));
-  lines.push(toCsvRow(["Proof ID", "Work Order", "Media ID", "Type", "Uploaded At", "GPS Verification"]));
+  lines.push(toCsvRow(["Proof ID", "Work Order", "Media ID", "Type", "Uploaded At", "Location"]));
   for (const p of data.proofs) {
-    lines.push(toCsvRow([p.proofId, p.workOrderId, p.inventoryId, p.type, p.uploadedAt.toISOString(), p.gpsLabel]));
+    lines.push(toCsvRow([p.proofId, p.workOrderId, p.inventoryId, p.label, p.uploadedAt.toISOString(), p.gpsLabel]));
   }
   lines.push("");
 
@@ -199,7 +206,7 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
       rows: [
         ["Campaign ID", data.campaignId],
         ["Booking ID", data.bookingId],
-        ["Period", `${data.start} → ${data.end}`],
+        ["Period", `${data.start} to ${data.end}`],
         ["Status", data.status.toUpperCase()],
       ],
     },
@@ -208,9 +215,10 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
       kind: "kv",
       rows: [
         ["Invoice Total", pdfMoney(data.spend.invoiced ?? 0)],
+        ...(data.spend.cancellationFee === null ? [] : [["Cancellation Fee", pdfMoney(data.spend.cancellationFee)] as [string, string]]),
         ["Verified Receipts", pdfMoney(data.spend.received)],
         ["Verified Refunds", pdfMoney(data.spend.refunded)],
-        ["Outstanding Balance", pdfMoney(data.spend.balance)],
+        data.spend.refundDue === null ? ["Outstanding Balance", pdfMoney(data.spend.balance)] : ["Refund Due", pdfMoney(data.spend.refundDue)],
       ],
     },
     { kind: "heading", text: "Work Orders" },
@@ -222,9 +230,9 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
     { kind: "heading", text: "Verified Proof of Display" },
     {
       kind: "table",
-      head: ["Proof ID", "Type", "Media ID", "Uploaded Time", "GPS Verification"],
+      head: ["Proof ID", "Type", "Media ID", "Uploaded Time", "Location"],
       rows: data.proofs.length
-        ? data.proofs.map((p) => [p.proofId, p.type, p.inventoryId, timeIST(p.uploadedAt), p.gpsLabel])
+        ? data.proofs.map((p) => [p.proofId, p.label, p.inventoryId, timeIST(p.uploadedAt), p.gpsLabel])
         : [["No verified proof records yet", "", "", "", ""]],
     },
     ...(data.issues.length
@@ -363,7 +371,7 @@ export async function vendorPerformancePdf(rows: Awaited<ReturnType<typeof build
       kind: "table",
       head: ["Vendor", "City", "Hold Resp", "Timeliness", "Rejection", "Issues", "WO Done %"],
       rows: rows.map((r) => [
-        `${r.vendorId}\n${r.legalName.slice(0, 15)}`,
+        `${r.vendorId}\n${r.legalName}`,
         r.city,
         r.holdResponseTimeMin !== null ? `${r.holdResponseTimeMin}m` : "N/A",
         r.proofTimelinessPct === null ? "No data yet" : `${r.proofTimelinessPct}%`,
@@ -371,6 +379,7 @@ export async function vendorPerformancePdf(rows: Awaited<ReturnType<typeof build
         r.issuesCount,
         `${r.woCompletionRatePct}%`,
       ]),
+      widths: [130, 79, 58, 58, 58, 58, 58],
     },
   ];
   return renderPdf("Vendor Performance Report", `Generated ${timeIST(Date.now())}`, blocks);
@@ -393,12 +402,12 @@ export async function buildFunnelReport(from?: string, to?: string, source?: str
 
   const [quotes, bookings] = await Promise.all([
     Quote.find({ leadId: { $in: leadIds } }).select("leadId status").lean(),
-    Booking.find({ leadId: { $in: leadIds }, status: { $in: ["confirmed", "live", "completed"] } }).select("leadId status").lean(),
+    Booking.find({ leadId: { $in: leadIds }, status: { $nin: ["draft", "cancelled"] } }).select("leadId status").lean(),
   ]);
 
   const quotedLeadIds = new Set(quotes.map((q) => q.leadId));
   const wonLeadIds = new Set(bookings.map((b) => b.leadId));
-  const completedLeadIds = new Set(bookings.filter((b) => b.status === "completed").map((b) => b.leadId));
+  const completedLeadIds = new Set(bookings.filter((b) => isBookingDone(b.status)).map((b) => b.leadId));
 
   const total = leads.length;
   const quoted = quotedLeadIds.size;
@@ -469,9 +478,9 @@ export async function funnelReportPdf(data: Awaited<ReturnType<typeof buildFunne
         ["Quoted Leads", data.quotedLeads],
         ["Won Bookings", data.wonLeads],
         ["Completed Campaigns", data.completedLeads],
-        ["Inquiry → Quote Conversion", `${data.conversion.leadToQuotePct}%`],
-        ["Quote → Won Conversion", `${data.conversion.quoteToWonPct}%`],
-        ["Overall Inquiry → Won %", `${data.conversion.overallWonPct}%`],
+        ["Inquiry to Quote Conversion", `${data.conversion.leadToQuotePct}%`],
+        ["Quote to Won Conversion", `${data.conversion.quoteToWonPct}%`],
+        ["Overall Inquiry to Won %", `${data.conversion.overallWonPct}%`],
       ],
     },
     { kind: "heading", text: "Conversion by Source" },
@@ -489,9 +498,7 @@ export async function funnelReportPdf(data: Awaited<ReturnType<typeof buildFunne
 /* ========================================================================== */
 
 export async function buildRevenueReport(from?: string, to?: string, scope: CityScope = EVERY_CITY) {
-  const filter: Record<string, unknown> = {
-    status: { $in: ["confirmed", "live", "completed", "cancelled"] },
-  };
+  const filter: Record<string, unknown> = { status: { $ne: "draft" } };
   if (from || to) filter.createdAt = madeOn(from, to);
 
   const on = await byBooking(scope);
@@ -499,43 +506,46 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
     Booking.find(allOf(filter, recordScope(scope))).lean(),
     Payment.find(allOf({ direction: "client_receipt", status: "verified" }, on)).lean(),
     Payment.find(allOf({ direction: "refund", status: "verified" }, on)).lean(),
-    VendorPayable.find(on).lean(),
+    VendorPayable.find(allOf({ status: { $ne: "cancelled" } }, on)).lean(),
   ]);
 
   let bookingValue = 0;
   let serviceFee = 0;
   let commission = 0;
+  let cancellationFee = 0;
+  let cancelledCost = 0;
   let gstOutput = 0;
+  const workCosts = await cancelledWorkCosts(bookings);
 
-  const byMonthMap = new Map<string, { month: string; bookingValue: number; commission: number; serviceFee: number; gst: number }>();
+  const byMonthMap = new Map<string, { month: string; bookingValue: number; commission: number; serviceFee: number; cancellationFee: number; cancelledCost: number; gst: number }>();
   const byCityMap = new Map<string, { city: string; bookingValue: number; count: number }>();
   const byCategoryMap = new Map<string, { category: string; bookingValue: number; count: number }>();
 
   for (const b of bookings) {
-    const bTotal = b.total ?? 0;
-    const bServiceFee = b.serviceFee ?? 0;
-    const bGst = b.gst ?? 0;
-    const bSubtotal = b.subtotal ?? 0;
-    bookingValue += bTotal;
-    serviceFee += bServiceFee;
-    gstOutput += bGst;
-    const vendorCost = b.items.reduce((sum, it) => sum + (it.vendorCost || 0), 0)
-      + ((b as { services?: { cost: number }[] }).services ?? []).reduce((sum, l) => sum + (l.cost || 0), 0);
-    const comm = Math.max(0, bSubtotal - vendorCost);
+    const income = bookingIncome({ ...b, subtotal: b.subtotal ?? 0, serviceFee: b.serviceFee ?? 0, gst: b.gst ?? 0, total: b.total ?? 0 });
+    const comm = Math.max(0, income.commission);
+    bookingValue += income.value;
+    serviceFee += income.serviceFee;
     commission += comm;
+    cancellationFee += income.cancellationFee;
+    const workCost = workCosts.get(b._id) ?? 0;
+    cancelledCost += workCost;
+    gstOutput += income.gst;
 
     const month = dayIST(b.createdAt).slice(0, 7);
-    const m = byMonthMap.get(month) ?? { month, bookingValue: 0, commission: 0, serviceFee: 0, gst: 0 };
-    m.bookingValue += bTotal;
+    const m = byMonthMap.get(month) ?? { month, bookingValue: 0, commission: 0, serviceFee: 0, cancellationFee: 0, cancelledCost: 0, gst: 0 };
+    m.bookingValue += income.value;
     m.commission += comm;
-    m.serviceFee += bServiceFee;
-    m.gst += bGst;
+    m.serviceFee += income.serviceFee;
+    m.cancellationFee += income.cancellationFee;
+    m.cancelledCost += workCost;
+    m.gst += income.gst;
     byMonthMap.set(month, m);
 
     // Live test 17 Dec (A24): city / category share the booking total (with fee and GST) in proportion to each
     // line, so they add up to the month total instead of showing the bare line totals.
     const linesSum = b.items.reduce((s, it) => s + (it.lineTotal || 0), 0);
-    const share = (it: { lineTotal: number }) => (linesSum > 0 ? Math.round(((it.lineTotal || 0) / linesSum) * bTotal) : 0);
+    const share = (it: { lineTotal: number }) => (linesSum > 0 ? Math.round(((it.lineTotal || 0) / linesSum) * income.value) : 0);
     for (const it of b.items) {
       const city = it.city || "Unknown";
       const c = byCityMap.get(city) ?? { city, bookingValue: 0, count: 0 };
@@ -559,6 +569,8 @@ export async function buildRevenueReport(from?: string, to?: string, scope: City
     bookingValue,
     serviceFee,
     commission,
+    cancellationFee,
+    cancelledCost,
     gstOutput,
     gstInput,
     netGst: gstOutput - gstInput,
@@ -577,6 +589,8 @@ export function revenueReportCsv(data: Awaited<ReturnType<typeof buildRevenueRep
   lines.push(toCsvRow(["Total Booking Value", data.bookingValue]));
   lines.push(toCsvRow(["Service Fee", data.serviceFee]));
   lines.push(toCsvRow(["Commission", data.commission]));
+  lines.push(toCsvRow(["Cancellation Fees", data.cancellationFee]));
+  lines.push(toCsvRow(["Cost of Cancelled Campaigns", data.cancelledCost]));
   lines.push(toCsvRow(["GST Output", data.gstOutput]));
   lines.push(toCsvRow(["GST Input", data.gstInput]));
   lines.push(toCsvRow(["Net GST", data.netGst]));
@@ -585,9 +599,9 @@ export function revenueReportCsv(data: Awaited<ReturnType<typeof buildRevenueRep
   lines.push("");
 
   lines.push(toCsvRow(["MONTHLY BREAKDOWN"]));
-  lines.push(toCsvRow(["Month", "Booking Value", "Commission", "Service Fee", "GST"]));
+  lines.push(toCsvRow(["Month", "Booking Value", "Commission", "Service Fee", "Cancellation Fees", "Cost of Cancelled Campaigns", "GST"]));
   for (const m of data.byMonth) {
-    lines.push(toCsvRow([m.month, m.bookingValue, m.commission, m.serviceFee, m.gst]));
+    lines.push(toCsvRow([m.month, m.bookingValue, m.commission, m.serviceFee, m.cancellationFee, m.cancelledCost, m.gst]));
   }
   lines.push("");
 
@@ -608,6 +622,8 @@ export async function revenueReportPdf(data: Awaited<ReturnType<typeof buildReve
         ["Total Booking Value", pdfMoney(data.bookingValue)],
         ["Platform Service Fee", pdfMoney(data.serviceFee)],
         ["Media Commission", pdfMoney(data.commission)],
+        ["Cancellation Fees", pdfMoney(data.cancellationFee)],
+        ["Cost of Cancelled Campaigns", pdfMoney(data.cancelledCost)],
         ["Output GST (Billed)", pdfMoney(data.gstOutput)],
         ["Input GST (Payables)", pdfMoney(data.gstInput)],
         ["Net GST Payable", pdfMoney(data.netGst)],
@@ -618,8 +634,8 @@ export async function revenueReportPdf(data: Awaited<ReturnType<typeof buildReve
     { kind: "heading", text: "Monthly Revenue" },
     {
       kind: "table",
-      head: ["Month", "Booking Value", "Commission", "Service Fee", "GST"],
-      rows: data.byMonth.map((m) => [m.month, pdfMoney(m.bookingValue), pdfMoney(m.commission), pdfMoney(m.serviceFee), pdfMoney(m.gst)]),
+      head: ["Month", "Booking Value", "Commission", "Service Fee", "Cancellation Fees", "Cancelled Cost", "GST"],
+      rows: data.byMonth.map((m) => [m.month, pdfMoney(m.bookingValue), pdfMoney(m.commission), pdfMoney(m.serviceFee), pdfMoney(m.cancellationFee), pdfMoney(m.cancelledCost), pdfMoney(m.gst)]),
     },
     { kind: "heading", text: "Top Cities by Value" },
     {

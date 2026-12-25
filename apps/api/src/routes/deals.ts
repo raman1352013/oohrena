@@ -15,8 +15,8 @@ import { Client, VendorUser } from "../models/foundation.js";
 import { nextId } from "../lib/ids.js";
 import { releaseBookingBlocks } from "../services/availability.js";
 import { clientDecision, quoteView, renderQuotePdf, serviceLineView, type QuoteDoc } from "../services/quotes.js";
-import { syncPayables } from "../services/finance.js";
-import { cancellationPreview } from "../services/cancellation.js";
+import { creditNoteAmounts, syncPayables } from "../services/finance.js";
+import { cancellationPreview, closeBookingWork } from "../services/cancellation.js";
 import { staffRecipients } from "../services/city-scope.js";
 import { notify, recipientsForOrgs } from "../services/notifications.js";
 
@@ -33,14 +33,19 @@ const itemView = (i: Item, audience: "admin" | "client" | "vendor" | "field") =>
   ...(audience === "admin" ? { vendorId: i.vendorId, vendorCost: i.vendorCost } : {}),
 });
 
-/** Tells everyone a cancelled booking concerns. A vendor reads neither the client's reason nor the money. */
-async function tellCancelled(b: BookingDoc, reason: string, money: { fee: number; received: number; refund: number }) {
+/** Tells everyone a cancelled booking concerns, once each. Vendors and partners read neither the client's reason nor the money. */
+async function tellCancelled(b: BookingDoc, reason: string, money: { fee: number; received: number; refund: number }, work: Awaited<ReturnType<typeof closeBookingWork>>) {
   const sums = `Cancellation fee: ${rupees(money.fee)}. Paid so far: ${rupees(money.received)}. Refund: ${rupees(money.refund)}.`;
   const dates = { bookingId: b._id, start: fromDay(b.start.getTime()), end: fromDay(b.end.getTime()) };
   const staff = await staffRecipients(money.refund > 0 ? ["admin", "ops", "finance"] : ["admin", "ops"], b.cityIds ?? []);
   await notify("booking.cancelled", await recipientsForOrgs([b.clientId]), { ...dates, note: sums });
-  await notify("booking.cancelled", await recipientsForOrgs(b.items.map((i) => i.vendorId)), { ...dates, note: "Its dates are free again and its open work orders are cancelled." });
-  await notify("booking.cancelled", staff, { ...dates, note: `Reason: ${reason}. ${sums}` });
+  const owners = new Set(b.items.map((i) => i.vendorId));
+  for (const org of new Set([...owners, ...work.stopped.map((w) => w.vendorId)])) {
+    const mine = work.stopped.filter((w) => w.vendorId === org).map((w) => `${w.id} (${w.type})`);
+    const note = [...(owners.has(org) ? ["Its dates are free again and its open work orders are cancelled."] : []), ...(mine.length ? [`Please stop the work on ${mine.join(", ")}: cancelled with the booking.`] : [])].join(" ");
+    await notify("booking.cancelled", await recipientsForOrgs([org]), { ...dates, note });
+  }
+  await notify("booking.cancelled", staff, { ...dates, note: `Reason: ${reason}. ${sums}${work.begun.length ? ` Work already begun: ${work.begun.join(", ")}.` : ""}` });
 }
 
 export function bookingView(b: BookingDoc, audience: "admin" | "client") {
@@ -142,7 +147,7 @@ export function dealRoutes() {
     res.json({ data: await cancellationPreview(b) });
   });
 
-  /** Cancellation with the system fee (D16: by stage once the CA has signed every stage %, by days before start until then); dates are released and open work orders cancelled. */
+  /** Cancellation with the system fee (D16: by stage once the CA has signed every stage %, by days before start until then); dates are released and all open work is closed. */
   r.post("/bookings/:id/cancel", requireAuth, validateBody(bookingCancelInput), async (req, res) => {
     const { reason } = req.body as z.infer<typeof bookingCancelInput>;
     const b = await Booking.findById(String(req.params.id)).lean<BookingDoc>();
@@ -150,14 +155,14 @@ export function dealRoutes() {
     if (!b || !(role === "admin" || (role === "client" && b.clientId === req.user!.orgId))) throw notFound("Booking not found");
     if (!BOOKING_TRANSITIONS[b.status as BookingStatus].includes("cancelled")) throw new AppError(409, "INVALID_TRANSITION", `A ${b.status} booking can't be cancelled`);
     const today = todayIST();
-    const { out, money } = await withTransaction(async (session) => {
+    const { out, money, work } = await withTransaction(async (session) => {
       const p = await cancellationPreview(b, session, today);
       const c = { daysBefore: p.daysBefore, feePct: p.feePct, fee: p.fee, refundable: p.refundable, rule: p.rule, stage: p.stage, basis: p.basis };
       const cancellation = { at: new Date(), by: req.user!.userId, reason, ...c };
       await releaseBookingBlocks(req, b._id, `Booking cancelled: ${reason}`, session);
       const after = await Booking.findOneAndUpdate({ _id: b._id, status: b.status as BookingStatus }, { $set: { status: "cancelled", cancellation } }, { returnDocument: "after", session }).lean<BookingDoc>();
       if (!after) throw new AppError(409, "CONFLICT", "Booking changed while cancelling; refresh and try again");
-      await WorkOrder.updateMany({ bookingId: b._id, status: { $in: ["scheduled", "issue_raised"] } }, { $set: { status: "cancelled" } }, { session });
+      const work = await closeBookingWork(req, b._id, reason, session);
       await BookingHistory.create([{ bookingId: b._id, fromStatus: b.status, toStatus: "cancelled", changedBy: req.user!.userId, reason: `${reason} — ${c.rule}` }], { session });
 
       const inv = await Invoice.findOne({ bookingId: b._id }).session(session);
@@ -172,9 +177,7 @@ export function dealRoutes() {
               clientId: b.clientId ?? null,
               supplier: inv.supplier ?? null,
               originalAmount: inv.total,
-              cancellationFee: c.fee,
-              refundAmount: c.refundable,
-              gstAdjusted: Math.round((c.fee * 18) / 118),
+              ...creditNoteAmounts(inv, c),
               reason: `${reason} (${c.rule})`,
               ruleApplied: c.rule,
               issuedAt: new Date(),
@@ -188,10 +191,10 @@ export function dealRoutes() {
       }
 
       await audit(req, { action: "booking.cancel", entity: "booking", entityId: b._id, before: { status: b.status }, after: { status: "cancelled", ...c }, reason }, session);
-      return { out: after, money: { fee: p.fee, received: p.received, refund: p.refund } };
+      return { out: after, money: { fee: p.fee, received: p.received, refund: p.refund }, work };
     });
     await syncPayables(b._id);
-    await tellCancelled(b, reason, money);
+    await tellCancelled(b, reason, money, work);
     res.json({ data: bookingView(out, role === "admin" ? "admin" : "client") });
   });
 

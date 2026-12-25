@@ -40,6 +40,7 @@ const Env = z.object({
   LOGIN_LOCK_MINUTES: z.coerce.number().positive().default(15),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(10),
+  /** Proxies between the visitor and this server: 3 on Vercel + Render (Vercel, Render's edge, its inner proxy). `npm run smoke` checks it. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /** 32-byte key, base64. Encrypts bank account numbers and KYC files at rest. */
   DATA_ENCRYPTION_KEY: z.string().optional(),

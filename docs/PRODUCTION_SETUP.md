@@ -48,7 +48,7 @@ Har step ka "ho gaya" check likha hai. Check fail ho to aage mat badho. Password
 | 5 | **Render:** New → Blueprint → yeh repo → Branch `production`, **Blueprint Path `render.production.yaml`** → values bharo (§5). `CORS_ORIGINS` mein website ka address, `www` wala bhi: `https://oohrena.com,https://www.oohrena.com` (domain na ho to Vercel ka address) | Health URL `"status":"ok"` | tech | 30 min |
 | 6 | **Vercel (Pro):** Add New → Project → yeh repo → Root Directory `apps/web` → env `NITRO_PRESET=vercel`, `API_PROXY_ORIGIN=https://oohrena-api-prod.onrender.com` (aapka asli Render URL). Settings → Environments → Production → Branch Tracking = `production` | Website khule | tech | 20 min |
 | 7 | **Domain:** `oohrena.com` aur `www` → Vercel. Address badla ho to Render mein `CORS_ORIGINS` + `PUBLIC_WEB_URL` theek karke redeploy | Website domain par khule | tech | 30 min + DNS |
-| 8 | **Smoke:** `npm run smoke -- --web https://oohrena.com --api https://oohrena-api-prod.onrender.com/api/v1 --production` | "Website reaches the API" aur "API sees the visitor's own address" PASS. (Listing na hone tak "Marketplace search" FAIL dikhega, woh §5 runbook ke baad theek hoga) | tech | 5 min |
+| 8 | **Smoke:** `npm run smoke -- --web https://oohrena.com --api https://oohrena-api-prod.onrender.com/api/v1 --production` | "Website reaches the API", "A 6 MB photo gets through the website" aur "API sees the visitor's own address" PASS. (Listing na hone tak "Marketplace search" FAIL dikhega, woh §5 runbook ke baad theek hoga) | tech | 5 min |
 | 9 | **Pehla Admin:** Render → service → Shell: `STAFF_PASSWORD='…' node apps/api/dist/scripts/create-staff.js --role admin --email … --name "…" --mobile +91…`. Login karke Admin → System → **Send test email** | Test mail inbox mein aaye | owner + tech | 15 min |
 | 10 | **Baaki staff** Admin → Users se: 1 aur Admin, 2 Finance, Verifier, City Manager | Sabne apna password khud banaya | owner | 20 min |
 | 10a | **Company details:** Admin → System → Company details → GST certificate wala naam, GSTIN, pata, bank account (account number do baar). **Doosra Admin** Approve kare. Client isi account mein paisa bhejega — cancelled cheque se milao | Card par sab dikhe, "Waiting" na ho | owner + Admin 2 | 10 min |
@@ -76,7 +76,8 @@ Iske baad city aur sites: [`GO_LIVE_RUNBOOK.md`](GO_LIVE_RUNBOOK.md) §4–§6.
 | Database user ka role adhoora (nayi collection chhoot gayi) | Render deploy; message mein theek karne ka command |
 | `API_PROXY_ORIGIN` khaali ya galat likha | Vercel build |
 | Production website testing API se judi hai | `npm run smoke` |
-| `TRUST_PROXY` galat (sab visitors ek hi IP gine jaate, puri site par 10 login / minute) | `npm run smoke` |
+| `TRUST_PROXY` galat (sab visitors ek hi IP gine jaate, puri site par 10 login aur 300 request / minute) | `npm run smoke` |
+| Website ka `/api` Vercel ke function se jaata (4.5 MB se badi photo 413, har call America ghoom kar) | GitHub CI aur `npm run smoke` |
 
 **Naya version production par bhejna:** `main` par push sirf testing site badalta hai. Testing par dekh lene ke baad `git push origin main:production` — Render aur Vercel dono saath update hote hain. Us version mein nayi collection ho to pehle Atlas ka role badhao: `npm run -s db:role -w @oohrena/api -- --update` jo command chhape, woh chalao (bhool gaye to naya version start nahi hota, purana chalta rehta hai).
 
@@ -84,7 +85,7 @@ Email ke baare mein: ZeptoMail apne naye account ka review ~2 working days batat
 
 ## 5. Render env vars (production) — sirf naam, values kabhi chat / GitHub mein nahi
 
-`NODE_ENV=production` · `MONGODB_URI` · `DATA_ENCRYPTION_KEY` · `CORS_ORIGINS` · `PUBLIC_WEB_URL` · `SMTP_URL` · `EMAIL_FROM` · `S3_BUCKET` · `S3_REGION=auto` · `S3_ENDPOINT` · `S3_ACCESS_KEY_ID` · `S3_SECRET_ACCESS_KEY` · `BACKUP_S3_BUCKET` · `TRUST_PROXY=2` (smoke test confirm karta hai) · `BCRYPT_COST=12` · `REQUIRE_2FA_PRIVILEGED` (pehle `false`, sab enrol hone ke baad `true`). Jinki value secret nahi hai woh `render.production.yaml` khud bharta hai; baaki Render ek baar poochta hai. `SEED_PASSWORD` production mein **kabhi nahi**.
+`NODE_ENV=production` · `MONGODB_URI` · `DATA_ENCRYPTION_KEY` · `CORS_ORIGINS` · `PUBLIC_WEB_URL` · `SMTP_URL` · `EMAIL_FROM` · `S3_BUCKET` · `S3_REGION=auto` · `S3_ENDPOINT` · `S3_ACCESS_KEY_ID` · `S3_SECRET_ACCESS_KEY` · `BACKUP_S3_BUCKET` · `TRUST_PROXY=3` (Vercel, Render ka edge, Render ka andar wala proxy; smoke test confirm karta hai) · `BCRYPT_COST=12` · `REQUIRE_2FA_PRIVILEGED` (pehle `false`, sab enrol hone ke baad `true`). Jinki value secret nahi hai woh `render.production.yaml` khud bharta hai; baaki Render ek baar poochta hai. `SEED_PASSWORD` production mein **kabhi nahi**.
 
 `NODE_ENV=production` tabhi chalega jab `SMTP_URL` aur `BCRYPT_COST ≥ 12` set hon — warna API start hi nahi hogi (jaan-boojh kar).
 

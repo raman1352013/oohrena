@@ -164,7 +164,7 @@ const r2 = await startFakeR2();
 // Only these variables, so nothing from this computer's own .env or shell helps the API along.
 const env = {
   PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, TEMP: os.tmpdir(), DOTENV_CONFIG_PATH: path.join(out, "none"),
-  NODE_ENV: "production", PORT: String(API_PORT), MONGODB_URI: dbUrl.href, RENDER: "true", TRUST_PROXY: "2", BCRYPT_COST: "12",
+  NODE_ENV: "production", PORT: String(API_PORT), MONGODB_URI: dbUrl.href, RENDER: "true", TRUST_PROXY: "3", BCRYPT_COST: "12",
   DATA_ENCRYPTION_KEY: crypto.randomBytes(32).toString("base64"), CORS_ORIGINS: WEB, PUBLIC_WEB_URL: WEB,
   // Gmail and Workspace sign in with the whole address, so the user name has an @ in it.
   SMTP_URL: `smtp://company%40mail.example:app-password@127.0.0.1:${SMTP_PORT}`, EMAIL_FROM: "OOHRENA <company@mail.example>",

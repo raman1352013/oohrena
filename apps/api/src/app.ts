@@ -1,8 +1,8 @@
-import express from "express";
+import express, { type Request } from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import helmet from "helmet";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import { RedisStore } from "rate-limit-redis";
 import Redis from "ioredis";
 import type { Config } from "./config.js";
@@ -59,6 +59,14 @@ const limitHandler: Parameters<typeof rateLimit>[0] = {
   handler: (_req, res) => res.status(429).json({ error: { code: "RATE_LIMITED", message: "Too many requests. Please slow down." } }),
 };
 
+/**
+ * The address that connected to the API's host. For the website that is the web host, which passes the visitor's own address on
+ * (`req.ip`, see TRUST_PROXY). Someone who calls the API's host directly can write any address in that place, but not this one.
+ */
+const connectedFrom = (proxies: number) => (req: Request) => ipKeyGenerator(req.ips.at(1 - proxies) ?? req.ip ?? "");
+/** One connecting address may use as much as this many visitors: the web host's address carries everybody. */
+const VISITORS_PER_CONNECTION = 20;
+
 export function createApp(cfg: Config) {
   const app = express();
   app.disable("x-powered-by");
@@ -108,9 +116,18 @@ export function createApp(cfg: Config) {
     res.setHeader("Cache-Control", "no-store");
     next();
   });
-  app.use("/api", rateLimit({ store: storeFor("api"), ...limitHandler, windowMs: 60_000, limit: cfg.RATE_LIMIT_PER_MINUTE }));
-  // Stricter limiter for credential endpoints (login/register), per IP.
-  const authLimiter = rateLimit({ store: storeFor("auth"), ...limitHandler, windowMs: 60_000, limit: cfg.AUTH_RATE_LIMIT_PER_MINUTE });
+  /** Per visitor, and 20 times that per connecting address, so that made-up visitor addresses don't lift the limit. */
+  const limits = (name: string, perMinute: number) =>
+    express.Router().use(
+      rateLimit({ store: storeFor(name), ...limitHandler, windowMs: 60_000, limit: perMinute }),
+      rateLimit({
+        store: storeFor(`${name}-connection`), ...limitHandler, windowMs: 60_000, limit: perMinute * VISITORS_PER_CONNECTION,
+        standardHeaders: false, keyGenerator: connectedFrom(cfg.TRUST_PROXY),
+      }),
+    );
+  app.use("/api", limits("api", cfg.RATE_LIMIT_PER_MINUTE));
+  // Stricter for credential endpoints (login / register).
+  const authLimiter = limits("auth", cfg.AUTH_RATE_LIMIT_PER_MINUTE);
 
   const v1 = express.Router();
   v1.use(loadSession());

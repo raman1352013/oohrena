@@ -6,7 +6,7 @@ Banaya: 22 Dec 2026. Steps ki detail: [`GO_LIVE_RUNBOOK.md`](GO_LIVE_RUNBOOK.md)
 
 - Abhi jo Render + Vercel + Atlas chal raha hai woh **testing environment** hai (D40). Asli clients ke liye ek **alag production** banana suggest hai: naya API service, naya database, naye buckets, apna domain. Testing waala waise hi chalta rahega jahan team aur Claude Duet test karte hain. (**D42 — owner ka faisla, 24 Dec 2026: haan, alag production.**)
 - Pilot ke liye mahina kharcha lagbhag **$35–60 (₹3,000–5,500)**. Poore production (achha database backup ke saath) ke liye lagbhag **$105–135 (₹9,500–12,000)** mahina.
-- Code taiyar hai (24 Dec 2026): `render.production.yaml` production ka Render Blueprint hai, aur `npm run rehearse` poora pehla din ek khaali production system par chala kar dekh chuka hai (89 / 89 checks, 122 campaign steps; kam-adhikar wala database user, R2 jaisa bucket aur email ke saath). Ab sirf accounts aur settings baaki hain — neeche §4, **upar se neeche, isi order mein**.
+- Code taiyar hai (24 Dec 2026): `render.production.yaml` production ka Render Blueprint hai, aur `npm run rehearse` poora pehla din ek khaali production system par chala kar dekh chuka hai (25 Dec: Orai mein 184 / 184 checks, 122 campaign steps; kam-adhikar wala database user, R2 jaisa bucket aur email ke saath). Ab sirf accounts aur settings baaki hain — neeche §4, **upar se neeche, isi order mein**.
 
 ## 2. Kya kya lena hai
 

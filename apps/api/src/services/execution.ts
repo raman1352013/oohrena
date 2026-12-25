@@ -2,7 +2,7 @@ import { assertCorrectiveDone } from "./verification.js";
 import type { Request } from "express";
 import type { ClientSession } from "mongoose";
 import {
-  MAX_PROOF_BYTES, PROOF_MIME, PROOF_TYPE_LABEL, WO_FLOW, canRaiseIssueFrom, dayText, fromDay, gpsLabel, proofScheduleFor, toDay, todayIST,
+  MAX_PROOF_BYTES, PROOF_MIME, PROOF_TYPE_LABEL, SWO_OPEN_STATUSES, WO_FLOW, canRaiseIssueFrom, dayText, fromDay, gpsLabel, proofScheduleFor, toDay, todayIST,
   type WorkOrderStatus,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -15,6 +15,7 @@ import { Booking, BookingHistory, WorkOrder } from "../models/booking.js";
 import { Campaign, ExecutionUpdate, Issue, Proof, ProofSchedule } from "../models/execution.js";
 import { User } from "../models/foundation.js";
 import { Inventory } from "../models/inventory.js";
+import { ServiceWorkOrder } from "../models/service-work-order.js";
 import { campaignIdFor } from "./campaign-stages.js";
 import { assertNotOwn } from "./own-work.js";
 import { syncPayables } from "./finance.js";
@@ -48,6 +49,27 @@ export async function startExecution(bookingId: string, woIds: string[], session
     await ProofSchedule.insertMany(rows, { session });
   }
   return c!._id;
+}
+
+/**
+ * The other half of a reschedule: the campaign and all its open work move by the same days as the booking (`b`, already on
+ * its new dates). Approved proof keeps its day; a partner's due date never moves into the past. Returns those partners.
+ */
+export async function moveExecution(req: Request, b: { _id: string; start: Date; end: Date; items: { vendorId: string }[] }, shift: number, session: ClientSession) {
+  await Campaign.updateOne({ bookingId: b._id }, { $set: { start: b.start, end: b.end } }, { session });
+  // Each work order carries only its own vendor's items. One installed before the start date (D46) moves too.
+  for (const w of await WorkOrder.find({ bookingId: b._id, status: { $nin: ["completed", "cancelled"] } }).select("vendorId").session(session).lean()) {
+    await WorkOrder.updateOne({ _id: w._id }, { $set: { items: b.items.filter((i) => i.vendorId === w.vendorId) } } as never, { session });
+  }
+  await ProofSchedule.updateMany({ bookingId: b._id, status: { $nin: ["verified", "cancelled"] } }, [{ $set: { dueDate: { $add: ["$dueDate", shift] } } }], { session, updatePipeline: true });
+  const orders = await ServiceWorkOrder.find({ bookingId: b._id, status: { $in: SWO_OPEN_STATUSES } }).select("vendorId dueDate").session(session).lean();
+  for (const w of orders) {
+    if (!w.dueDate) continue;
+    const dueDate = new Date(Math.max(w.dueDate.getTime() + shift, toDay(todayIST())));
+    await ServiceWorkOrder.updateOne({ _id: w._id }, { $set: { dueDate } }, { session });
+    await audit(req, { action: "service_work_order.rescheduled", entity: "service_work_order", entityId: w._id, before: { dueDate: fromDay(w.dueDate.getTime()) }, after: { dueDate: fromDay(dueDate.getTime()) } }, session);
+  }
+  return orders.map((w) => w.vendorId);
 }
 
 /** Vendor (own) or Admin may act on a work order; anyone else gets 404. */
@@ -179,7 +201,7 @@ export async function decideProof(req: Request, id: string, decision: "verify" |
   const status = decision === "verify" ? "verified" : "rejected";
   await Proof.updateOne({ _id: id, status: "uploaded" }, { $set: { status, verifiedBy: req.user!.userId, decidedAt: new Date(), rejectReason: decision === "reject" ? reason : null } });
   if (p.scheduleId) {
-    await ProofSchedule.updateOne({ _id: p.scheduleId, latestProofId: id }, { $set: decision === "verify" ? { status: "verified", receivedProofId: id } : { status: "rejected" } });
+    await ProofSchedule.updateOne({ _id: p.scheduleId, latestProofId: id, status: { $ne: "cancelled" } }, { $set: decision === "verify" ? { status: "verified", receivedProofId: id } : { status: "rejected" } });
   }
   if (decision === "verify") await syncPayables(p.bookingId); // execution evidenced → vendor payable becomes due
   await audit(req, { action: `proof.${decision}`, entity: "proof", entityId: id, before: { status: "uploaded" }, after: { status, workOrderId: p.workOrderId }, reason: reason ?? null });

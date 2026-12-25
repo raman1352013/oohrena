@@ -9,7 +9,7 @@ import { isoDate } from "./availability";
  * Founder D-07 (13 Dec 2026): due 10 calendar days after installation (configurable); Admin/Ops may extend it,
  * and Admin may override beyond the extension limit — always with a recorded reason.
  */
-export const ALL_CLEAR_STATUSES = ["due", "overdue", "escalated", "submitted", "verified", "rejected"] as const;
+export const ALL_CLEAR_STATUSES = ["due", "overdue", "escalated", "submitted", "verified", "rejected", "cancelled"] as const;
 export type AllClearStatus = (typeof ALL_CLEAR_STATUSES)[number];
 
 export const ALL_CLEAR_STATUS_LABEL: Record<AllClearStatus, string> = {
@@ -19,17 +19,19 @@ export const ALL_CLEAR_STATUS_LABEL: Record<AllClearStatus, string> = {
   submitted: "Under review",
   verified: "Verified",
   rejected: "Correction required",
+  cancelled: "Cancelled",
 };
 
-/** Nothing moves to `verified` except an Admin decision on a submitted report. */
+/** Nothing moves to `verified` except an Admin decision on a submitted report; `cancelled` comes only with the booking. */
 export const ALL_CLEAR_TRANSITIONS: Record<AllClearStatus, readonly AllClearStatus[]> = {
-  due: ["submitted", "overdue"],
+  due: ["submitted", "overdue", "cancelled"],
   // An extended deadline brings an overdue task back to due (D-07).
-  overdue: ["submitted", "escalated", "due"],
-  escalated: ["submitted"],
-  submitted: ["verified", "rejected"],
-  rejected: ["submitted", "overdue"],
+  overdue: ["submitted", "escalated", "due", "cancelled"],
+  escalated: ["submitted", "cancelled"],
+  submitted: ["verified", "rejected", "cancelled"],
+  rejected: ["submitted", "overdue", "cancelled"],
   verified: [],
+  cancelled: [],
 };
 export const canMoveAllClear = (from: AllClearStatus, to: AllClearStatus) => ALL_CLEAR_TRANSITIONS[from].includes(to);
 

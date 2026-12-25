@@ -135,7 +135,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/admin/dashboard` | deals.read | apps/api/src/routes/admin-tower.ts:332 |
+| GET | `/api/v1/admin/dashboard` | deals.read | apps/api/src/routes/admin-tower.ts:329 |
 
 ### admin/departments
 
@@ -202,7 +202,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 |---|---|---|---|
 | GET | `/api/v1/admin/jobs` | jobs.read | apps/api/src/routes/jobs.ts:21 |
 | POST | `/api/v1/admin/jobs/:name/run` | jobs.manage | apps/api/src/routes/jobs.ts:52 |
-| POST | `/api/v1/admin/jobs/check-overdue-proofs` | leads.assign | apps/api/src/routes/admin-tower.ts:376 |
+| POST | `/api/v1/admin/jobs/check-overdue-proofs` | leads.assign | apps/api/src/routes/admin-tower.ts:373 |
 | GET | `/api/v1/admin/jobs/runs` | jobs.read | apps/api/src/routes/jobs.ts:26 |
 
 ### admin/leads
@@ -252,8 +252,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/admin/overrides` | overrides.create | apps/api/src/routes/admin-tower.ts:326 |
-| POST | `/api/v1/admin/overrides` | overrides.create; password again (recent sign-in) | apps/api/src/routes/admin-tower.ts:302 |
+| GET | `/api/v1/admin/overrides` | overrides.create | apps/api/src/routes/admin-tower.ts:323 |
+| POST | `/api/v1/admin/overrides` | overrides.create; password again (recent sign-in) | apps/api/src/routes/admin-tower.ts:299 |
 
 ### admin/permits
 
@@ -284,15 +284,15 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/admin/service-work-orders` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:165 |
-| POST | `/api/v1/admin/service-work-orders` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:189 |
-| GET | `/api/v1/admin/service-work-orders/:id` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:183 |
-| POST | `/api/v1/admin/service-work-orders/:id/cancel` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:194 |
-| POST | `/api/v1/admin/service-work-orders/:id/creative-exception` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:201 |
-| POST | `/api/v1/admin/service-work-orders/:id/delivery` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:272 |
-| POST | `/api/v1/admin/service-work-orders/:id/dispatch` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:252 |
-| POST | `/api/v1/admin/service-work-orders/:id/qc` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:214 |
-| GET | `/api/v1/admin/service-work-orders/partners` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:174 |
+| GET | `/api/v1/admin/service-work-orders` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:164 |
+| POST | `/api/v1/admin/service-work-orders` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:188 |
+| GET | `/api/v1/admin/service-work-orders/:id` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:182 |
+| POST | `/api/v1/admin/service-work-orders/:id/cancel` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:193 |
+| POST | `/api/v1/admin/service-work-orders/:id/creative-exception` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:200 |
+| POST | `/api/v1/admin/service-work-orders/:id/delivery` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:271 |
+| POST | `/api/v1/admin/service-work-orders/:id/dispatch` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:251 |
+| POST | `/api/v1/admin/service-work-orders/:id/qc` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:213 |
+| GET | `/api/v1/admin/service-work-orders/partners` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:173 |
 
 ### admin/settings
 
@@ -439,10 +439,10 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/bookings` | signed in | apps/api/src/routes/deals.ts:109 |
-| GET | `/api/v1/bookings/:id` | signed in | apps/api/src/routes/deals.ts:127 |
-| POST | `/api/v1/bookings/:id/cancel` | signed in | apps/api/src/routes/deals.ts:146 |
-| GET | `/api/v1/bookings/:id/cancellation` | signed in | apps/api/src/routes/deals.ts:137 |
+| GET | `/api/v1/bookings` | signed in | apps/api/src/routes/deals.ts:114 |
+| GET | `/api/v1/bookings/:id` | signed in | apps/api/src/routes/deals.ts:132 |
+| POST | `/api/v1/bookings/:id/cancel` | signed in | apps/api/src/routes/deals.ts:151 |
+| GET | `/api/v1/bookings/:id/cancellation` | signed in | apps/api/src/routes/deals.ts:142 |
 | GET | `/api/v1/bookings/:id/proofs` | signed in | apps/api/src/routes/execution.ts:154 |
 
 ### campaign-stages
@@ -476,8 +476,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 |---|---|---|---|
 | GET | `/api/v1/clients/me` | client.profile | apps/api/src/routes/clients.ts:23 |
 | PUT | `/api/v1/clients/me` | client.profile | apps/api/src/routes/clients.ts:29 |
-| GET | `/api/v1/clients/me/credit-notes` | payments.read.own | apps/api/src/routes/finance.ts:357 |
-| GET | `/api/v1/clients/me/payments` | payments.read.own | apps/api/src/routes/finance.ts:352 |
+| GET | `/api/v1/clients/me/credit-notes` | payments.read.own | apps/api/src/routes/finance.ts:356 |
+| GET | `/api/v1/clients/me/payments` | payments.read.own | apps/api/src/routes/finance.ts:351 |
 
 ### consents
 
@@ -490,82 +490,82 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/creatives` | creatives.read | apps/api/src/routes/service-work-orders.ts:447 |
-| POST | `/api/v1/creatives` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:456 |
-| POST | `/api/v1/creatives/:id/decision` | creatives.decide | apps/api/src/routes/service-work-orders.ts:479 |
+| GET | `/api/v1/creatives` | creatives.read | apps/api/src/routes/service-work-orders.ts:446 |
+| POST | `/api/v1/creatives` | serviceorders.manage | apps/api/src/routes/service-work-orders.ts:455 |
+| POST | `/api/v1/creatives/:id/decision` | creatives.decide | apps/api/src/routes/service-work-orders.ts:478 |
 
 ### crm
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/crm/appointments` | crm.read | apps/api/src/routes/crm.ts:130 |
-| POST | `/api/v1/crm/appointments/:id/cancel` | crm.read | apps/api/src/routes/crm.ts:149 |
-| GET | `/api/v1/crm/appointments/:id/photos/:fileId` | crm.read | apps/api/src/routes/crm.ts:171 |
-| POST | `/api/v1/crm/appointments/:id/reschedule` | crm.read | apps/api/src/routes/crm.ts:144 |
-| POST | `/api/v1/crm/appointments/:id/visit` | crm.read | apps/api/src/routes/crm.ts:161 |
-| GET | `/api/v1/crm/leads` | crm.read | apps/api/src/routes/crm.ts:42 |
-| POST | `/api/v1/crm/leads` | crm.read | apps/api/src/routes/crm.ts:53 |
-| GET | `/api/v1/crm/leads/:id` | crm.read | apps/api/src/routes/crm.ts:58 |
-| PATCH | `/api/v1/crm/leads/:id` | crm.read | apps/api/src/routes/crm.ts:62 |
-| POST | `/api/v1/crm/leads/:id/appointments` | crm.read | apps/api/src/routes/crm.ts:139 |
-| POST | `/api/v1/crm/leads/:id/assign` | crm.read; crm.assign | apps/api/src/routes/crm.ts:71 |
-| POST | `/api/v1/crm/leads/:id/consent` | crm.read | apps/api/src/routes/crm.ts:98 |
-| POST | `/api/v1/crm/leads/:id/follow-ups` | crm.read | apps/api/src/routes/crm.ts:87 |
-| POST | `/api/v1/crm/leads/:id/follow-ups/:followUpId/done` | crm.read | apps/api/src/routes/crm.ts:91 |
-| POST | `/api/v1/crm/leads/:id/inquiry` | crm.read | apps/api/src/routes/crm.ts:124 |
-| POST | `/api/v1/crm/leads/:id/invite` | crm.read | apps/api/src/routes/crm.ts:105 |
-| POST | `/api/v1/crm/leads/:id/kyc-documents` | crm.read | apps/api/src/routes/crm.ts:109 |
-| POST | `/api/v1/crm/leads/:id/lost` | crm.read | apps/api/src/routes/crm.ts:75 |
-| POST | `/api/v1/crm/leads/:id/notes` | crm.read | apps/api/src/routes/crm.ts:81 |
-| POST | `/api/v1/crm/leads/:id/register-vendor` | crm.read | apps/api/src/routes/crm.ts:101 |
-| POST | `/api/v1/crm/leads/:id/reopen` | crm.read | apps/api/src/routes/crm.ts:78 |
-| POST | `/api/v1/crm/leads/:id/stage` | crm.read | apps/api/src/routes/crm.ts:67 |
-| POST | `/api/v1/crm/leads/:id/visits` | crm.read | apps/api/src/routes/crm.ts:166 |
+| GET | `/api/v1/crm/appointments` | crm.read | apps/api/src/routes/crm.ts:133 |
+| POST | `/api/v1/crm/appointments/:id/cancel` | crm.read | apps/api/src/routes/crm.ts:152 |
+| GET | `/api/v1/crm/appointments/:id/photos/:fileId` | crm.read | apps/api/src/routes/crm.ts:174 |
+| POST | `/api/v1/crm/appointments/:id/reschedule` | crm.read | apps/api/src/routes/crm.ts:147 |
+| POST | `/api/v1/crm/appointments/:id/visit` | crm.read | apps/api/src/routes/crm.ts:164 |
+| GET | `/api/v1/crm/leads` | crm.read | apps/api/src/routes/crm.ts:45 |
+| POST | `/api/v1/crm/leads` | crm.read | apps/api/src/routes/crm.ts:56 |
+| GET | `/api/v1/crm/leads/:id` | crm.read | apps/api/src/routes/crm.ts:61 |
+| PATCH | `/api/v1/crm/leads/:id` | crm.read | apps/api/src/routes/crm.ts:65 |
+| POST | `/api/v1/crm/leads/:id/appointments` | crm.read | apps/api/src/routes/crm.ts:142 |
+| POST | `/api/v1/crm/leads/:id/assign` | crm.read; crm.assign | apps/api/src/routes/crm.ts:74 |
+| POST | `/api/v1/crm/leads/:id/consent` | crm.read | apps/api/src/routes/crm.ts:101 |
+| POST | `/api/v1/crm/leads/:id/follow-ups` | crm.read | apps/api/src/routes/crm.ts:90 |
+| POST | `/api/v1/crm/leads/:id/follow-ups/:followUpId/done` | crm.read | apps/api/src/routes/crm.ts:94 |
+| POST | `/api/v1/crm/leads/:id/inquiry` | crm.read | apps/api/src/routes/crm.ts:127 |
+| POST | `/api/v1/crm/leads/:id/invite` | crm.read | apps/api/src/routes/crm.ts:108 |
+| POST | `/api/v1/crm/leads/:id/kyc-documents` | crm.read | apps/api/src/routes/crm.ts:112 |
+| POST | `/api/v1/crm/leads/:id/lost` | crm.read | apps/api/src/routes/crm.ts:78 |
+| POST | `/api/v1/crm/leads/:id/notes` | crm.read | apps/api/src/routes/crm.ts:84 |
+| POST | `/api/v1/crm/leads/:id/register-vendor` | crm.read | apps/api/src/routes/crm.ts:104 |
+| POST | `/api/v1/crm/leads/:id/reopen` | crm.read | apps/api/src/routes/crm.ts:81 |
+| POST | `/api/v1/crm/leads/:id/stage` | crm.read | apps/api/src/routes/crm.ts:70 |
+| POST | `/api/v1/crm/leads/:id/visits` | crm.read | apps/api/src/routes/crm.ts:169 |
 | GET | `/api/v1/crm/report` | crm.read; crm.report | apps/api/src/routes/crm.ts:181 |
-| GET | `/api/v1/crm/stages` | crm.read | apps/api/src/routes/crm.ts:37 |
+| GET | `/api/v1/crm/stages` | crm.read | apps/api/src/routes/crm.ts:40 |
 
 ### daily-reports
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/daily-reports` | tasks.work | apps/api/src/routes/tasks.ts:178 |
-| GET | `/api/v1/daily-reports/mine` | tasks.work | apps/api/src/routes/tasks.ts:146 |
-| PUT | `/api/v1/daily-reports/mine` | tasks.work | apps/api/src/routes/tasks.ts:155 |
+| GET | `/api/v1/daily-reports` | tasks.work | apps/api/src/routes/tasks.ts:176 |
+| GET | `/api/v1/daily-reports/mine` | tasks.work | apps/api/src/routes/tasks.ts:144 |
+| PUT | `/api/v1/daily-reports/mine` | tasks.work | apps/api/src/routes/tasks.ts:153 |
 
 ### files
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/files/:id` | signed in | apps/api/src/routes/files.ts:31 |
+| GET | `/api/v1/files/:id` | signed in | apps/api/src/routes/files.ts:28 |
 | GET | `/api/v1/files/signed/:id` | public | apps/api/src/routes/files.ts:19 |
 
 ### finance
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/finance/bookings` | finance.manage | apps/api/src/routes/finance.ts:93 |
-| GET | `/api/v1/finance/bookings/:id/status` | finance.status.read | apps/api/src/routes/finance.ts:340 |
-| GET | `/api/v1/finance/credit-notes` | finance.manage | apps/api/src/routes/finance.ts:138 |
-| GET | `/api/v1/finance/credit-notes/:id` | signed in | apps/api/src/routes/finance.ts:143 |
-| GET | `/api/v1/finance/invoices` | finance.manage | apps/api/src/routes/finance.ts:117 |
-| POST | `/api/v1/finance/invoices` | finance.record | apps/api/src/routes/finance.ts:113 |
-| GET | `/api/v1/finance/invoices/:id` | signed in | apps/api/src/routes/finance.ts:121 |
-| GET | `/api/v1/finance/overview` | finance.manage | apps/api/src/routes/finance.ts:74 |
-| GET | `/api/v1/finance/payables` | finance.manage | apps/api/src/routes/finance.ts:220 |
-| GET | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:171 |
-| POST | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:167 |
-| PATCH | `/api/v1/finance/payments/:id` | finance.record | apps/api/src/routes/finance.ts:188 |
-| GET | `/api/v1/finance/payments/:id/history` | finance.manage | apps/api/src/routes/finance.ts:197 |
-| GET | `/api/v1/finance/payments/:id/proof` | finance.manage | apps/api/src/routes/finance.ts:208 |
-| POST | `/api/v1/finance/payments/:id/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:192 |
-| GET | `/api/v1/finance/reconciliation` | finance.manage | apps/api/src/routes/finance.ts:312 |
-| GET | `/api/v1/finance/reconciliation/:bookingId` | finance.manage | apps/api/src/routes/finance.ts:317 |
-| POST | `/api/v1/finance/refunds` | finance.record | apps/api/src/routes/finance.ts:169 |
-| GET | `/api/v1/finance/refunds/pending` | finance.manage | apps/api/src/routes/finance.ts:295 |
-| GET | `/api/v1/finance/vendor-banks` | finance.manage | apps/api/src/routes/finance.ts:265 |
-| POST | `/api/v1/finance/vendor-payments` | finance.record | apps/api/src/routes/finance.ts:168 |
-| GET | `/api/v1/finance/vendors/:id/bank` | vendor.bank.read; password again (recent sign-in) | apps/api/src/routes/finance.ts:235 |
-| POST | `/api/v1/finance/vendors/:id/bank/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:299 |
+| GET | `/api/v1/finance/bookings` | finance.manage | apps/api/src/routes/finance.ts:92 |
+| GET | `/api/v1/finance/bookings/:id/status` | finance.status.read | apps/api/src/routes/finance.ts:339 |
+| GET | `/api/v1/finance/credit-notes` | finance.manage | apps/api/src/routes/finance.ts:137 |
+| GET | `/api/v1/finance/credit-notes/:id` | signed in | apps/api/src/routes/finance.ts:142 |
+| GET | `/api/v1/finance/invoices` | finance.manage | apps/api/src/routes/finance.ts:116 |
+| POST | `/api/v1/finance/invoices` | finance.record | apps/api/src/routes/finance.ts:112 |
+| GET | `/api/v1/finance/invoices/:id` | signed in | apps/api/src/routes/finance.ts:120 |
+| GET | `/api/v1/finance/overview` | finance.manage | apps/api/src/routes/finance.ts:73 |
+| GET | `/api/v1/finance/payables` | finance.manage | apps/api/src/routes/finance.ts:219 |
+| GET | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:170 |
+| POST | `/api/v1/finance/payments` | finance.record | apps/api/src/routes/finance.ts:166 |
+| PATCH | `/api/v1/finance/payments/:id` | finance.record | apps/api/src/routes/finance.ts:187 |
+| GET | `/api/v1/finance/payments/:id/history` | finance.manage | apps/api/src/routes/finance.ts:196 |
+| GET | `/api/v1/finance/payments/:id/proof` | finance.manage | apps/api/src/routes/finance.ts:207 |
+| POST | `/api/v1/finance/payments/:id/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:191 |
+| GET | `/api/v1/finance/reconciliation` | finance.manage | apps/api/src/routes/finance.ts:311 |
+| GET | `/api/v1/finance/reconciliation/:bookingId` | finance.manage | apps/api/src/routes/finance.ts:316 |
+| POST | `/api/v1/finance/refunds` | finance.record | apps/api/src/routes/finance.ts:168 |
+| GET | `/api/v1/finance/refunds/pending` | finance.manage | apps/api/src/routes/finance.ts:294 |
+| GET | `/api/v1/finance/vendor-banks` | finance.manage | apps/api/src/routes/finance.ts:264 |
+| POST | `/api/v1/finance/vendor-payments` | finance.record | apps/api/src/routes/finance.ts:167 |
+| GET | `/api/v1/finance/vendors/:id/bank` | vendor.bank.read; password again (recent sign-in) | apps/api/src/routes/finance.ts:234 |
+| POST | `/api/v1/finance/vendors/:id/bank/verify` | finance.verify; password again (recent sign-in) | apps/api/src/routes/finance.ts:298 |
 
 ### geo
 
@@ -670,16 +670,16 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/public/vendors/:vendorId` | public | apps/api/src/routes/public.ts:31 |
+| GET | `/api/v1/public/vendors/:vendorId` | public | apps/api/src/routes/public.ts:28 |
 | GET | `/api/v1/public/vendors/:vendorId/logo` | public | apps/api/src/routes/public.ts:18 |
 
 ### quotes
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/quotes` | quotes.decide | apps/api/src/routes/deals.ts:72 |
-| GET | `/api/v1/quotes/:id` | signed in | apps/api/src/routes/deals.ts:77 |
-| POST | `/api/v1/quotes/:id/decision` | quotes.decide | apps/api/src/routes/deals.ts:98 |
+| GET | `/api/v1/quotes` | quotes.decide | apps/api/src/routes/deals.ts:77 |
+| GET | `/api/v1/quotes/:id` | signed in | apps/api/src/routes/deals.ts:82 |
+| POST | `/api/v1/quotes/:id/decision` | quotes.decide | apps/api/src/routes/deals.ts:103 |
 
 ### rate-cards
 
@@ -738,32 +738,32 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/support/assignees` | support.raise | apps/api/src/routes/support.ts:84 |
-| GET | `/api/v1/support/sla` | support.raise; support.read | apps/api/src/routes/support.ts:89 |
-| GET | `/api/v1/support/tickets` | support.raise | apps/api/src/routes/support.ts:38 |
-| POST | `/api/v1/support/tickets` | support.raise | apps/api/src/routes/support.ts:78 |
-| GET | `/api/v1/support/tickets/:id` | support.raise | apps/api/src/routes/support.ts:95 |
-| POST | `/api/v1/support/tickets/:id/action` | support.raise | apps/api/src/routes/support.ts:105 |
-| POST | `/api/v1/support/tickets/:id/assign` | support.raise | apps/api/src/routes/support.ts:99 |
-| GET | `/api/v1/support/tickets/:id/files/:fileId` | support.raise | apps/api/src/routes/support.ts:120 |
-| POST | `/api/v1/support/tickets/:id/messages` | support.raise | apps/api/src/routes/support.ts:111 |
+| GET | `/api/v1/support/assignees` | support.raise | apps/api/src/routes/support.ts:86 |
+| GET | `/api/v1/support/sla` | support.raise; support.read | apps/api/src/routes/support.ts:91 |
+| GET | `/api/v1/support/tickets` | support.raise | apps/api/src/routes/support.ts:40 |
+| POST | `/api/v1/support/tickets` | support.raise | apps/api/src/routes/support.ts:80 |
+| GET | `/api/v1/support/tickets/:id` | support.raise | apps/api/src/routes/support.ts:97 |
+| POST | `/api/v1/support/tickets/:id/action` | support.raise | apps/api/src/routes/support.ts:107 |
+| POST | `/api/v1/support/tickets/:id/assign` | support.raise | apps/api/src/routes/support.ts:101 |
+| GET | `/api/v1/support/tickets/:id/files/:fileId` | support.raise | apps/api/src/routes/support.ts:122 |
+| POST | `/api/v1/support/tickets/:id/messages` | support.raise | apps/api/src/routes/support.ts:113 |
 
 ### surveys
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/surveys` | surveys.read | apps/api/src/routes/surveys.ts:34 |
-| POST | `/api/v1/surveys` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:49 |
-| GET | `/api/v1/surveys/:id` | surveys.read | apps/api/src/routes/surveys.ts:54 |
-| PATCH | `/api/v1/surveys/:id` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:58 |
-| POST | `/api/v1/surveys/:id/cancel` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:100 |
-| POST | `/api/v1/surveys/:id/decision` | surveys.read; surveys.review | apps/api/src/routes/surveys.ts:105 |
-| PUT | `/api/v1/surveys/:id/gps` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:63 |
-| POST | `/api/v1/surveys/:id/photos` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:68 |
-| DELETE | `/api/v1/surveys/:id/photos/:fileId` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:77 |
-| GET | `/api/v1/surveys/:id/photos/:fileId` | surveys.read | apps/api/src/routes/surveys.ts:83 |
-| POST | `/api/v1/surveys/:id/submit` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:95 |
-| GET | `/api/v1/surveys/vendors` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:44 |
+| GET | `/api/v1/surveys` | surveys.read | apps/api/src/routes/surveys.ts:36 |
+| POST | `/api/v1/surveys` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:51 |
+| GET | `/api/v1/surveys/:id` | surveys.read | apps/api/src/routes/surveys.ts:56 |
+| PATCH | `/api/v1/surveys/:id` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:60 |
+| POST | `/api/v1/surveys/:id/cancel` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:99 |
+| POST | `/api/v1/surveys/:id/decision` | surveys.read; surveys.review | apps/api/src/routes/surveys.ts:104 |
+| PUT | `/api/v1/surveys/:id/gps` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:65 |
+| POST | `/api/v1/surveys/:id/photos` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:70 |
+| DELETE | `/api/v1/surveys/:id/photos/:fileId` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:79 |
+| GET | `/api/v1/surveys/:id/photos/:fileId` | surveys.read | apps/api/src/routes/surveys.ts:85 |
+| POST | `/api/v1/surveys/:id/submit` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:94 |
+| GET | `/api/v1/surveys/vendors` | surveys.read; surveys.work | apps/api/src/routes/surveys.ts:46 |
 
 ### system
 
@@ -775,32 +775,32 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/tasks` | tasks.work | apps/api/src/routes/tasks.ts:36 |
-| POST | `/api/v1/tasks` | tasks.work; tasks.assign | apps/api/src/routes/tasks.ts:67 |
-| GET | `/api/v1/tasks/:id` | tasks.work | apps/api/src/routes/tasks.ts:72 |
-| POST | `/api/v1/tasks/:id/action` | tasks.work | apps/api/src/routes/tasks.ts:76 |
-| POST | `/api/v1/tasks/:id/assign` | tasks.work | apps/api/src/routes/tasks.ts:84 |
-| POST | `/api/v1/tasks/:id/comments` | tasks.work | apps/api/src/routes/tasks.ts:96 |
-| POST | `/api/v1/tasks/:id/due` | tasks.work | apps/api/src/routes/tasks.ts:90 |
-| POST | `/api/v1/tasks/:id/escalate` | tasks.work | apps/api/src/routes/tasks.ts:102 |
-| POST | `/api/v1/tasks/:id/evidence` | tasks.work | apps/api/src/routes/tasks.ts:111 |
-| GET | `/api/v1/tasks/:id/files/:fileId` | tasks.work | apps/api/src/routes/tasks.ts:122 |
+| GET | `/api/v1/tasks` | tasks.work | apps/api/src/routes/tasks.ts:38 |
+| POST | `/api/v1/tasks` | tasks.work; tasks.assign | apps/api/src/routes/tasks.ts:69 |
+| GET | `/api/v1/tasks/:id` | tasks.work | apps/api/src/routes/tasks.ts:74 |
+| POST | `/api/v1/tasks/:id/action` | tasks.work | apps/api/src/routes/tasks.ts:78 |
+| POST | `/api/v1/tasks/:id/assign` | tasks.work | apps/api/src/routes/tasks.ts:86 |
+| POST | `/api/v1/tasks/:id/comments` | tasks.work | apps/api/src/routes/tasks.ts:98 |
+| POST | `/api/v1/tasks/:id/due` | tasks.work | apps/api/src/routes/tasks.ts:92 |
+| POST | `/api/v1/tasks/:id/escalate` | tasks.work | apps/api/src/routes/tasks.ts:104 |
+| POST | `/api/v1/tasks/:id/evidence` | tasks.work | apps/api/src/routes/tasks.ts:113 |
+| GET | `/api/v1/tasks/:id/files/:fileId` | tasks.work | apps/api/src/routes/tasks.ts:124 |
 
 ### training
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/training/people` | training.read; training.record | apps/api/src/routes/training.ts:212 |
-| GET | `/api/v1/training/records` | training.read | apps/api/src/routes/training.ts:123 |
-| POST | `/api/v1/training/records` | training.read; training.record | apps/api/src/routes/training.ts:132 |
-| GET | `/api/v1/training/records/:id` | training.read | apps/api/src/routes/training.ts:166 |
-| POST | `/api/v1/training/records/:id/files` | training.read; training.record | apps/api/src/routes/training.ts:183 |
-| GET | `/api/v1/training/records/:id/files/:fileId` | training.read | apps/api/src/routes/training.ts:200 |
-| POST | `/api/v1/training/records/:id/outcome` | training.read; training.record | apps/api/src/routes/training.ts:170 |
-| GET | `/api/v1/training/topics` | training.read | apps/api/src/routes/training.ts:88 |
-| POST | `/api/v1/training/topics` | training.read; training.manage | apps/api/src/routes/training.ts:97 |
-| PATCH | `/api/v1/training/topics/:id` | training.read; training.manage | apps/api/src/routes/training.ts:106 |
-| GET | `/api/v1/training/vendors` | training.read; training.record | apps/api/src/routes/training.ts:118 |
+| GET | `/api/v1/training/people` | training.read; training.record | apps/api/src/routes/training.ts:213 |
+| GET | `/api/v1/training/records` | training.read | apps/api/src/routes/training.ts:127 |
+| POST | `/api/v1/training/records` | training.read; training.record | apps/api/src/routes/training.ts:136 |
+| GET | `/api/v1/training/records/:id` | training.read | apps/api/src/routes/training.ts:170 |
+| POST | `/api/v1/training/records/:id/files` | training.read; training.record | apps/api/src/routes/training.ts:187 |
+| GET | `/api/v1/training/records/:id/files/:fileId` | training.read | apps/api/src/routes/training.ts:204 |
+| POST | `/api/v1/training/records/:id/outcome` | training.read; training.record | apps/api/src/routes/training.ts:174 |
+| GET | `/api/v1/training/topics` | training.read | apps/api/src/routes/training.ts:92 |
+| POST | `/api/v1/training/topics` | training.read; training.manage | apps/api/src/routes/training.ts:101 |
+| PATCH | `/api/v1/training/topics/:id` | training.read; training.manage | apps/api/src/routes/training.ts:110 |
+| GET | `/api/v1/training/vendors` | training.read; training.record | apps/api/src/routes/training.ts:122 |
 
 ### vendor-activation
 
@@ -862,20 +862,20 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | PUT | `/api/v1/vendors/me/profile` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:343 |
 | PUT | `/api/v1/vendors/me/profile/logo` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:357 |
 | GET | `/api/v1/vendors/me/proofs/overdue` | vendor.profile; vendor team: owner, manager, field | apps/api/src/routes/vendors.ts:332 |
-| GET | `/api/v1/vendors/me/service-work-orders` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:370 |
-| GET | `/api/v1/vendors/me/service-work-orders/:id` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:377 |
-| POST | `/api/v1/vendors/me/service-work-orders/:id/accept` | serviceorders.execute; vendor team: owner, manager | apps/api/src/routes/service-work-orders.ts:385 |
-| POST | `/api/v1/vendors/me/service-work-orders/:id/complete` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:410 |
-| GET | `/api/v1/vendors/me/service-work-orders/:id/inspections` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:420 |
-| POST | `/api/v1/vendors/me/service-work-orders/:id/inspections` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:426 |
-| POST | `/api/v1/vendors/me/service-work-orders/:id/reject` | serviceorders.execute; vendor team: owner, manager | apps/api/src/routes/service-work-orders.ts:390 |
-| POST | `/api/v1/vendors/me/service-work-orders/:id/start` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:395 |
+| GET | `/api/v1/vendors/me/service-work-orders` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:369 |
+| GET | `/api/v1/vendors/me/service-work-orders/:id` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:376 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/accept` | serviceorders.execute; vendor team: owner, manager | apps/api/src/routes/service-work-orders.ts:384 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/complete` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:409 |
+| GET | `/api/v1/vendors/me/service-work-orders/:id/inspections` | serviceorders.read | apps/api/src/routes/service-work-orders.ts:419 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/inspections` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:425 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/reject` | serviceorders.execute; vendor team: owner, manager | apps/api/src/routes/service-work-orders.ts:389 |
+| POST | `/api/v1/vendors/me/service-work-orders/:id/start` | serviceorders.execute; vendor team: owner, manager, field | apps/api/src/routes/service-work-orders.ts:394 |
 | GET | `/api/v1/vendors/me/team` | vendor.profile; vendor team: owner, manager | apps/api/src/routes/vendors.ts:149 |
 | DELETE | `/api/v1/vendors/me/team/:userId` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:260 |
 | PATCH | `/api/v1/vendors/me/team/:userId` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:242 |
 | POST | `/api/v1/vendors/me/team/invite` | vendor.profile; vendor team: owner | apps/api/src/routes/vendors.ts:179 |
-| GET | `/api/v1/vendors/me/work-orders` | workorders.read | apps/api/src/routes/deals.ts:234 |
-| PATCH | `/api/v1/vendors/me/work-orders/:id/assign` | workorders.execute; vendor team: owner, manager | apps/api/src/routes/deals.ts:245 |
+| GET | `/api/v1/vendors/me/work-orders` | workorders.read | apps/api/src/routes/deals.ts:237 |
+| PATCH | `/api/v1/vendors/me/work-orders/:id/assign` | workorders.execute; vendor team: owner, manager | apps/api/src/routes/deals.ts:248 |
 
 ### wallet
 
@@ -889,8 +889,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 
 | Method | Path | Guard | Source |
 |---|---|---|---|
-| GET | `/api/v1/work-orders/:id` | signed in | apps/api/src/routes/deals.ts:200 |
-| POST | `/api/v1/work-orders/:id/acknowledge` | availability.respond | apps/api/src/routes/deals.ts:216 |
+| GET | `/api/v1/work-orders/:id` | signed in | apps/api/src/routes/deals.ts:203 |
+| POST | `/api/v1/work-orders/:id/acknowledge` | availability.respond | apps/api/src/routes/deals.ts:219 |
 | GET | `/api/v1/work-orders/:id/execution` | workorders.execute | apps/api/src/routes/execution.ts:42 |
 | POST | `/api/v1/work-orders/:id/proofs` | workorders.execute; vendor team: owner, manager, field | apps/api/src/routes/execution.ts:64 |
 | POST | `/api/v1/work-orders/:id/status` | workorders.execute; vendor team: owner, manager, field | apps/api/src/routes/execution.ts:37 |

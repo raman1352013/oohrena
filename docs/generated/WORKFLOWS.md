@@ -8,25 +8,31 @@ Every status change goes through one of these tables on the server; any other ju
 
 | From | Can move to |
 |---|---|
-| `due` | `submitted`, `overdue` |
-| `overdue` | `submitted`, `escalated`, `due` |
-| `escalated` | `submitted` |
-| `submitted` | `verified`, `rejected` |
-| `rejected` | `submitted`, `overdue` |
+| `due` | `submitted`, `overdue`, `cancelled` |
+| `overdue` | `submitted`, `escalated`, `due`, `cancelled` |
+| `escalated` | `submitted`, `cancelled` |
+| `submitted` | `verified`, `rejected`, `cancelled` |
+| `rejected` | `submitted`, `overdue`, `cancelled` |
 | `verified` | — (final) |
+| `cancelled` | — (final) |
 
 ```mermaid
 stateDiagram-v2
   due --> submitted
   due --> overdue
+  due --> cancelled
   overdue --> submitted
   overdue --> escalated
   overdue --> due
+  overdue --> cancelled
   escalated --> submitted
+  escalated --> cancelled
   submitted --> verified
   submitted --> rejected
+  submitted --> cancelled
   rejected --> submitted
   rejected --> overdue
+  rejected --> cancelled
 ```
 
 ## booking (`BOOKING_TRANSITIONS`)

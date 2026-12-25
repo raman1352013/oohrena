@@ -20,7 +20,7 @@ import { Client, User, Vendor } from "../models/foundation.js";
 import { DuplicateFlag, Inventory, type InventoryDoc } from "../models/inventory.js";
 import { Lead } from "../models/lead.js";
 import { bookItems, releaseBookingBlocks } from "../services/availability.js";
-import { overdueSlots, startExecution, checkOverdueProofsAndNotify } from "../services/execution.js";
+import { overdueSlots, startExecution, checkOverdueProofsAndNotify, moveExecution } from "../services/execution.js";
 import { syncPayables } from "../services/finance.js";
 import { Issue, Proof } from "../models/execution.js";
 import { toPublic } from "../services/inventory.js";
@@ -266,7 +266,7 @@ export function adminTowerRoutes(cfg: Config) {
     res.status(201).json({ data: created });
   });
 
-  /** Reschedule: shift every item by the same number of days, subject to availability (transactional). */
+  /** Reschedule: shift every item, and the campaign and work that go with it, by the same number of days, subject to availability (transactional). */
   r.post("/bookings/:id/reschedule", validateBody(bookingRescheduleInput), async (req, res) => {
     const { newFrom, reason } = req.body as z.infer<typeof bookingRescheduleInput>;
     const b = await Booking.findById(String(req.params.id)).lean<BookingDoc>();
@@ -276,19 +276,16 @@ export function adminTowerRoutes(cfg: Config) {
     if (toDay(newFrom) < toDay(todayIST())) throw badRequest("New start date can't be in the past");
     const shift = toDay(newFrom) - b.start.getTime();
     const items = b.items.map((i) => ({ ...i, from: new Date(i.from.getTime() + shift), to: new Date(i.to.getTime() + shift) }));
-    const out = await withTransaction(async (session) => {
+    const { out, partners } = await withTransaction(async (session) => {
       await releaseBookingBlocks(req, b._id, `Rescheduled to ${newFrom}`, session);
       const blockIds = await bookItems(req, b._id, items, [], session);
       const after = await Booking.findOneAndUpdate({ _id: b._id }, { $set: { items, start: new Date(b.start.getTime() + shift), end: new Date(b.end.getTime() + shift), blockIds } }, { returnDocument: "after", session }).lean<BookingDoc>();
-      // Each work order carries only its own vendor's items, now with the shifted dates.
-      for (const w of await WorkOrder.find({ bookingId: b._id, status: "scheduled" }).session(session).lean()) {
-        await WorkOrder.updateOne({ _id: w._id }, { $set: { items: items.filter((i) => i.vendorId === w.vendorId) } }, { session });
-      }
+      const partners = await moveExecution(req, after!, shift, session);
       await BookingHistory.create([{ bookingId: b._id, fromStatus: b.status, toStatus: b.status, changedBy: req.user!.userId, reason: `Rescheduled from ${fromDay(b.start.getTime())} to ${newFrom}: ${reason}` }], { session });
       await audit(req, { action: "booking.reschedule", entity: "booking", entityId: b._id, before: { start: fromDay(b.start.getTime()) }, after: { start: newFrom, days: shift / dayMs }, reason }, session);
-      return after!;
+      return { out: after!, partners };
     });
-    await notify("booking.rescheduled", await recipientsForOrgs([b.clientId, ...b.items.map((i) => i.vendorId)]), {
+    await notify("booking.rescheduled", await recipientsForOrgs([b.clientId, ...b.items.map((i) => i.vendorId), ...partners]), {
       bookingId: b._id,
       start: fromDay(out.start.getTime()),
       end: fromDay(out.end.getTime()),

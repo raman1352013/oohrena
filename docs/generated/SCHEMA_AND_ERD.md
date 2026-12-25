@@ -303,7 +303,7 @@ Model `AllClear` · apps/api/src/models/all-clear.ts · indexes: `campaignId+inv
 | `deadlineChanges[].fromDue` | Date | yes |  |  |
 | `deadlineChanges[].toDue` | Date | yes |  |  |
 | `deadlineChanges[].reason` | String | yes |  |  |
-| `status` | String |  | due, overdue, escalated, submitted, verified, rejected |  |
+| `status` | String |  | due, overdue, escalated, submitted, verified, rejected, cancelled |  |
 | `wasLate` | Boolean |  |  |  |
 | `remindersSent` | [Mixed] |  |  |  |
 | `overdueAt` | Date |  |  |  |
@@ -805,6 +805,11 @@ Model `CreditNote` · apps/api/src/models/finance.ts · indexes: `invoiceId`, `b
 | `cancellationFee` | Number | yes |  |  |
 | `refundAmount` | Number | yes |  |  |
 | `gstAdjusted` | Number | yes |  |  |
+| `taxableAmount` | Number |  |  |  |
+| `cgst` | Number |  |  |  |
+| `sgst` | Number |  |  |  |
+| `igst` | Number |  |  |  |
+| `totalCredit` | Number |  |  |  |
 | `reason` | String | yes |  |  |
 | `ruleApplied` | String |  |  |  |
 | `issuedAt` | Date | yes |  |  |

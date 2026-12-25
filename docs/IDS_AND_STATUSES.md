@@ -112,15 +112,17 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> draft: Booking confirmed
-    draft --> issued: Admin issues instructions
-    issued --> accepted: Vendor acknowledges
-    accepted --> in_progress: Mounting started
-    in_progress --> paused: Issue raised (ISS)
-    paused --> in_progress: Issue resolved
-    in_progress --> completed: All proof verified & campaign end reached
-    issued --> cancelled: Booking cancelled
+    [*] --> scheduled: Admin issues the work order
+    scheduled --> installed: Installation proof uploaded
+    installed --> inspection_due: Campaign end is near
+    inspection_due --> completed: Campaign end reached
+    scheduled --> issue_raised: Issue raised (ISS), also from the next two
+    issue_raised --> scheduled: Issue resolved, back to where it was
+    scheduled --> cancelled: Booking cancelled, from every status but completed
 ```
+
+- **Cancelled booking:** everything still open is cancelled with it — vendor work orders, partner orders (`SWO`), proof dates, All Clear tasks (`ALC`) and the campaign (`CMP`); exceptions the system raised are resolved. Finished work, approved proof and issues raised by people stay.
+- **Rescheduled booking:** the campaign, the open work orders, the open proof dates and the partners' due dates move by the same days (a due date never into the past). Approved proof keeps its day.
 
 - **Proof Verification:** Uploaded proof (`PRF`) has status `submitted` → `verified` | `rejected`.
   - Rejection requires an explicit reason and reopens the proof schedule slot for re-upload.

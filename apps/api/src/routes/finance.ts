@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
-  MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, refundDue, refundMetaInput, toDay, todayIST, vendorPayoutMetaInput,
+  MAX_DOC_BYTES, PAYMENT_DIRECTIONS, PAYMENT_STATUSES, bankVerifyInput, fromDay, invoiceCreateInput, paymentDecisionInput, paymentEditInput, paymentMetaInput, platformRows, refundDue, refundMetaInput, timeIST, toDay, todayIST, vendorPayoutMetaInput,
   type BankVerifyInput, type CompanyDetails, type PaymentDirection,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -81,7 +81,7 @@ export function financeRoutes(cfg: Config) {
       Invoice.countDocuments(allOf({ status: { $in: ["issued", "partially_paid"] } }, on)),
       VendorPayable.countDocuments(allOf({ status: { $in: ["due", "partially_paid"] } }, on)),
       pendingRefunds(deals).then((rows) => rows.length),
-      Booking.countDocuments(allOf({ status: { $in: ["confirmed", "live", "completed"] }, _id: { $nin: (await Invoice.find({}).select("bookingId").lean()).map((i) => i.bookingId) } }, deals)),
+      Booking.countDocuments(allOf({ status: { $nin: ["draft", "cancelled"] }, _id: { $nin: (await Invoice.find({}).select("bookingId").lean()).map((i) => i.bookingId) } }, deals)),
       VendorBank.countDocuments(allOf({ verifiedAt: null }, await byVendor(scope))),
     ]);
     const overdueInvoices = await Invoice.countDocuments(allOf({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: startOfToday() } }, on));
@@ -321,13 +321,13 @@ export function financeRoutes(cfg: Config) {
     const name = `reconciliation-${rec.bookingId}.${format}`;
     res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
     if (format === "csv") return res.type("text/csv").send(reconciliationCsv(rec));
-    const pdf = await renderPdf(`Booking reconciliation — ${rec.bookingId}`, `Status ${rec.status} · generated ${rec.generatedAt}`, [
+    const pdf = await renderPdf(`Booking reconciliation — ${rec.bookingId}`, `Status ${rec.status} · Generated ${timeIST(rec.generatedAt)}`, [
       { kind: "heading", text: "Client" },
-      { kind: "kv", rows: [["Billed", pdfMoney(rec.client.billed)], ["GST on invoice", pdfMoney(rec.client.billedGst)], ["Received (verified)", pdfMoney(rec.client.received)], ["Refunded (verified)", pdfMoney(rec.client.refunded)], ["Balance due", pdfMoney(rec.client.balanceDue)]] },
+      { kind: "kv", rows: [["Billed", pdfMoney(rec.client.billed)], ["GST", pdfMoney(rec.client.billedGst)], ["Received (verified)", pdfMoney(rec.client.received)], ["Refunded (verified)", pdfMoney(rec.client.refunded)], ["Balance due", pdfMoney(rec.client.balanceDue)]] },
       { kind: "heading", text: "Vendor payables" },
       { kind: "table", head: ["Vendor", "Payable", "GST", "Paid", "Balance", "Status"], rows: rec.vendors.map((v) => [v.vendorId, pdfMoney(v.payable), pdfMoney(v.payableGst), pdfMoney(v.paid), pdfMoney(v.balance), v.status]) },
       { kind: "heading", text: "Platform" },
-      { kind: "kv", rows: [["Commission", pdfMoney(rec.platform.commission)], ["Service fee", pdfMoney(rec.platform.serviceFee)], ["Output GST", pdfMoney(rec.platform.outputGst)], ["Input GST", pdfMoney(rec.platform.inputGst)], ["Net GST", pdfMoney(rec.platform.netGst)], ["Gross margin", pdfMoney(rec.platform.grossMargin)]] },
+      { kind: "kv", rows: platformRows(rec).map(([k, v]) => [k, pdfMoney(v)]) },
       ...(rec.cancellation ? [{ kind: "text" as const, text: `Cancellation: ${rec.cancellation.rule}; fee ${pdfMoney(rec.cancellation.fee)}, refund due ${pdfMoney(refundDue(rec.cancellation, rec.client.received))}.` }] : []),
       { kind: "heading", text: "Consistency checks" },
       { kind: "table", head: ["Check", "OK", "Detail"], rows: rec.checks.map((c) => [c.name, c.ok ? "Yes" : "NO", c.detail]), widths: [200, 40, 259] },

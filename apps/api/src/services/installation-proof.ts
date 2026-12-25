@@ -11,6 +11,7 @@ import { nextId } from "../lib/ids.js";
 import { computePerceptualHash, hammingDistance } from "../lib/phash.js";
 import { saveUpload } from "../lib/storage.js";
 import { withTransaction } from "../lib/tx.js";
+import { Booking } from "../models/booking.js";
 import { Issue, Proof, ProofSchedule } from "../models/execution.js";
 import { StoredFile } from "../models/files.js";
 import { User } from "../models/foundation.js";
@@ -171,7 +172,7 @@ export async function decideInstallationProof(req: Request, submissionId: string
     );
     if (res.modifiedCount !== proofs.length) throw new AppError(409, "CONFLICT", "This proof changed meanwhile; refresh and try again");
     await ProofSchedule.updateOne(
-      { _id: first.scheduleId, latestSubmissionId: submissionId },
+      { _id: first.scheduleId, latestSubmissionId: submissionId, status: { $ne: "cancelled" } },
       { $set: decision === "approve" ? { status: "verified", receivedProofId: first._id, approvedSubmissionId: submissionId } : { status: "rejected" } },
       { session },
     );
@@ -187,7 +188,8 @@ export async function decideInstallationProof(req: Request, submissionId: string
     // P-9: approving Layer 1 opens the site's Layer 2 All Clear task (never an All Clear itself).
     // D-07: day 0 of the All Clear window is the day this installation set was uploaded.
     const installedAt = new Date(Math.min(...proofs.map((x) => new Date(x.uploadedAt).getTime())));
-    await createAllClearTask(req, { campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, inventoryId: first.inventoryId, submissionId, installedAt });
+    // A cancelled booking has no campaign left to give an All Clear for.
+    if (!(await Booking.exists({ _id: first.bookingId, status: "cancelled" }))) await createAllClearTask(req, { campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, inventoryId: first.inventoryId, submissionId, installedAt });
   }
   let corrections = 0;
   let escalationIssueId: string | null = null;

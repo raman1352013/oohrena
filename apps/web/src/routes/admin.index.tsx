@@ -477,6 +477,7 @@ function Bookings() {
         { label: "Confirmed", value: "confirmed" },
         { label: "Live", value: "live" },
         { label: "Completed", value: "completed" },
+        { label: "Closed", value: "closed" },
         { label: "Cancelled", value: "cancelled" },
       ],
       cell: (x) => (

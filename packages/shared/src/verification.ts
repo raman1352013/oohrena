@@ -2,6 +2,7 @@ import { z } from "zod";
 import { isoDate } from "./availability";
 import type { AllClearStatus } from "./all-clear";
 import type { MonitoringStatus } from "./monitoring";
+import { isBookingDone } from "./quote";
 import { SWO_TYPES } from "./service-work-order";
 
 /**
@@ -64,7 +65,7 @@ export const FINAL_VERIFICATION_LABEL: Record<FinalVerificationStatus, string> =
  */
 export function campaignProgressStep(p: { bookingStatus: string; finalVerified: boolean; reportComplete: boolean }): number {
   if (p.finalVerified && p.reportComplete) return 5;
-  if (p.finalVerified || p.bookingStatus === "completed") return 4;
+  if (p.finalVerified || isBookingDone(p.bookingStatus)) return 4;
   return 3;
 }
 

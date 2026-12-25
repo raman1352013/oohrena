@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { approvedVendor, bookedWorkOrder, PDF, png } from "./fixtures.js";
 import { approveInstallation, installationProof } from "./fixtures.js";
+import { gstWithin } from "@oohrena/shared";
 import { bearer, createStaff, mobileFor, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { Booking } from "../src/models/booking.js";
 import { ReportExport } from "../src/models/report-export.js";
@@ -92,6 +93,8 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     expect(rep.proofs.map((p: { proofId: string }) => p.proofId).sort()).toEqual([...proofIds].sort());
     expect(rep.proofs[0].url).toContain("/api/v1/files/signed/");
     expect(rep.proofs[0].gpsLabel).toBeDefined();
+    // A photo of the finished display is never called a "before" photo.
+    expect(new Set(rep.proofs.map((p: { label: string }) => p.label))).toEqual(new Set(["Before installation", "After installation"]));
 
     // 5. Test CSV and PDF formats
     const csvRes = await request(app)
@@ -122,6 +125,22 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     expect(adminRep.status).toBe(200);
     const finRep = await request(app).get(`/api/v1/reports/client-campaign/${campaignId}`).set(F);
     expect(finRep.status).toBe(200);
+
+    // 8. After a cancellation nothing is outstanding: the fee stays and the rest of what was paid goes back.
+    const b = (await Booking.findById(chain.bookingId).lean())!;
+    const set = (v: Record<string, unknown>) => Booking.collection.updateOne({ _id: b._id as never }, { $set: v });
+    const own = (q = "") => request(app).get(`/api/v1/reports/client-campaign/${campaignId}${q}`).set(bearer(chain.client.token));
+    const fee = Math.round(invoiceTotal / 4);
+    try {
+      await set({ status: "cancelled", cancellation: { fee, feePct: 25, refundable: invoiceTotal - fee, rule: "25%" } });
+      expect((await own()).body.data.spend).toMatchObject({ cancellationFee: fee, refundDue: invoiceTotal - fee, balance: 0 });
+      const csv = (await own("?format=csv")).text;
+      expect(csv).toContain(`"Refund Due","${invoiceTotal - fee}"`);
+      expect(csv).not.toContain("Balance Due");
+      expect((await own("?format=pdf")).status).toBe(200);
+    } finally {
+      await set({ status: b.status, cancellation: null });
+    }
   });
 
   it("A.1: logs every report, audit and reconciliation export in report_exports", async () => {
@@ -213,6 +232,35 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     expect(await on("2030-02-01")).toMatchObject({ bookingValue: b.total, byMonth: [{ month: "2030-02" }] });
     expect((await on("2030-01-31")).bookingValue).toBe(0);
     await madeAt((b as unknown as { createdAt: Date }).createdAt);
+  });
+
+  it("closing a campaign takes nothing out of the figures; a cancelled one counts its fee and nothing else", async () => {
+    const get = async (url: string) => (await request(app).get(`/api/v1/reports/${url}`).set(bearer(financeToken))).body.data;
+    const b = (await Booking.findOne().lean())! as unknown as { _id: string; status: string; createdAt: Date; total: number; serviceFee: number; gst: number };
+    const set = (v: Record<string, unknown>) => Booking.collection.updateOne({ _id: b._id as never }, { $set: v });
+    const march = () => get("revenue?from=2030-03-01&to=2030-03-31");
+    try {
+      await set({ createdAt: new Date("2030-03-10T06:00:00Z"), status: "completed" });
+      const [money, funnel] = [await march(), await get("funnel")];
+      expect(money).toMatchObject({ bookingValue: b.total, serviceFee: b.serviceFee, gstOutput: b.gst, cancellationFee: 0 });
+      expect(funnel.completedLeads).toBeGreaterThan(0);
+      await set({ status: "closed" });
+      expect({ ...(await march()), generatedAt: 0 }).toEqual({ ...money, generatedAt: 0 });
+      expect({ ...(await get("funnel")), generatedAt: 0 }).toEqual({ ...funnel, generatedAt: 0 });
+
+      const fee = Math.round(b.total / 10);
+      const gst = gstWithin(fee);
+      await set({ status: "cancelled", cancellation: { fee, feePct: 10, refundable: b.total - fee, rule: "10%" } });
+      const earned = { bookingValue: fee, commission: 0, serviceFee: 0, cancellationFee: fee - gst };
+      const report = await march();
+      expect(report).toMatchObject({ ...earned, gstOutput: gst, byMonth: [{ month: "2030-03", ...earned, gst }] });
+      const csv = (await request(app).get("/api/v1/reports/revenue?from=2030-03-01&to=2030-03-31&format=csv").set(bearer(financeToken))).text;
+      expect(csv).toContain(`"Cancellation Fees","${fee - gst}"`);
+      expect(csv).toContain(`"2030-03","${fee}","0","0","${fee - gst}","${report.cancelledCost}","${gst}"`);
+      expect((await request(app).get("/api/v1/reports/revenue?format=pdf").set(bearer(financeToken))).status).toBe(200);
+    } finally {
+      await set({ createdAt: b.createdAt, status: b.status, cancellation: null });
+    }
   });
 
   it("A.6: exceptions report surfaces operational bottlenecks", async () => {

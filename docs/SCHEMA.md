@@ -126,7 +126,7 @@ erDiagram
 - **Indexes:** `{ bookingId: 1 }`, `{ clientId: 1 }`, `{ status: 1 }`.
 
 #### `credit_notes`
-- **Fields:** `_id` (`CRN-YYYY-XXXXXX`), `invoiceId`, `bookingId`, `clientId`, `cancellationFee`, `taxableAmount`, `cgst`, `sgst`, `igst`, `totalCredit`, `reason`, `issuedAt`.
+- **Fields:** `_id` (`CRN-YYYY-XXXXXX`), `invoiceId`, `bookingId`, `clientId`, `supplier`, `originalAmount` (the invoice), `cancellationFee` (kept, GST included) with its GST in `gstAdjusted`, `refundAmount` = `totalCredit` (given back) made of `taxableAmount` + `cgst` + `sgst` or `igst` (null on notes from before 25 Dec 2026), `ruleApplied`, `reason`, `issuedAt`, `issuedBy`.
 - **Indexes:** `{ invoiceId: 1 }`, `{ bookingId: 1 }`, `{ clientId: 1 }`.
 
 #### `payments`

@@ -32,6 +32,7 @@ export type CampaignReportView = {
     workOrderId: string;
     inventoryId: string;
     type: string;
+    label: string;
     uploadedAt: string;
     gpsLabel: string;
     url: string;
@@ -51,6 +52,9 @@ export type CampaignReportView = {
     received: number;
     refunded: number;
     balance: number;
+    /** Both null unless the booking was cancelled. */
+    cancellationFee: number | null;
+    refundDue: number | null;
   };
   generatedAt: string;
 };
@@ -97,6 +101,10 @@ export type RevenueReportView = {
   bookingValue: number;
   serviceFee: number;
   commission: number;
+  /** Fees of cancelled bookings, without GST. */
+  cancellationFee: number;
+  /** Work on cancelled campaigns that OOHRENA still pays for. */
+  cancelledCost: number;
   gstOutput: number;
   gstInput: number;
   netGst: number;
@@ -107,6 +115,8 @@ export type RevenueReportView = {
     bookingValue: number;
     commission: number;
     serviceFee: number;
+    cancellationFee: number;
+    cancelledCost: number;
     gst: number;
   }>;
   byCity: Array<{

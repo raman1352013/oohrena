@@ -5,7 +5,7 @@ import { Btn, Empty, KCard, Loading, Pill, Row } from "@/components/app/kit";
 import { ask } from "@/components/app/ask";
 import { MonitoringSites } from "@/components/app/Monitoring";
 import { assetUrl } from "@/lib/api";
-import { fmtDate } from "@/lib/format";
+import { fmtDay } from "@/lib/format";
 import {
   SWO_TONE,
   useMyServiceWorkOrder,
@@ -67,7 +67,7 @@ function Item({ w }: { w: SwoItem }) {
         <span>
           {w.inventoryIds.length} site{w.inventoryIds.length === 1 ? "" : "s"}
         </span>
-        {w.dueDate && <span>Due {fmtDate(w.dueDate)}</span>}
+        {w.dueDate && <span>Due {fmtDay(w.dueDate)}</span>}
       </div>
       {open && (
         <div className="space-y-1">

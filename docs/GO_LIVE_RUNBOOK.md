@@ -126,6 +126,7 @@ City Pilot / Public tabhi hoti hai jab readiness review pass ho (setting `city.r
 5. Kam se kam ek vendor ka KYC approved (§5).
 6. **Readiness review** → "team trained" aur "support contact diya" tick karo.
 7. Status → **Pilot** (ya Public), reason likho. Approvals mein doosre person ki zaroorat ho to woh approve kare.
+8. **Pilot mein sites kaun dekhe (D51):** Admin → System → `marketplace.city_gating`. **Off** (abhi yahi hai): har approved site sabko dikhti hai, city Internal ya Pilot ho tab bhi. **On** (doosra Admin approve kare): Internal = sirf staff, Pilot = login kiye clients + staff, Public = sab. 25 Dec ko practice system par dono tarah chala kar dekha: sahi chalta hai.
 
 Abhi live par sirf **Orai** Public hai.
 
@@ -243,6 +244,9 @@ Client ke saath saare commitments system ke hisaab se: koi reach / footfall ka n
 | D15 | Booking se pehle advance — **decided 24 Dec 2026: launch ke baad** | Nahi |
 | D16 | Cancellation ke 6 stages — **built 24 Dec 2026**; CA ke 6 % aane par Admin → System → Cancellation stages mein bharo (dusra Admin approve kare). Tab tak din wala fee (10 / 25 / 50 / 100 %) | Nahi |
 | D48 | Live campaign cancel ho sakti hai? Abhi nahi hoti | Nahi |
+| D51 | Pilot mein Orai ki sites sabko dikhein ya sirf login kiye clients ko (§4 step 8)? Abhi sabko | Nahi |
+| D49 | Cancel fee, jab client ne kuch nahi ya fee se kam diya ho: baaki maangna hai? Abhi fee sirf mile hue paise mein se rakhi jaati hai | Nahi |
+| D50 | Cancel hui booking: fee ke andar GST aur credit note CA confirm kare; jisne print / install kar diya tha use kya milega? Abhi apne aap kisi ko paisa nahi jaata | Pehli asli cancellation |
 
 ---
 

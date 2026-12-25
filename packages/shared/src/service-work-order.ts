@@ -30,6 +30,8 @@ export const SWO_CATEGORY: Record<SwoType, PartnerCategory> = {
 
 export const SWO_STATUSES = ["issued", "accepted", "rejected", "in_progress", "completed", "cancelled"] as const;
 export type SwoStatus = (typeof SWO_STATUSES)[number];
+/** Work the partner still has to answer or finish. */
+export const SWO_OPEN_STATUSES = ["issued", "accepted", "in_progress"] as const satisfies readonly SwoStatus[];
 
 export const SWO_STATUS_LABEL: Record<SwoStatus, string> = {
   issued: "Issued",

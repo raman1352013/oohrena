@@ -32,11 +32,11 @@ Defined and validated in `apps/api/src/config.ts`. With `NODE_ENV=production` or
 | `DATA_ENCRYPTION_KEY` | 32 random bytes, base64 — `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Losing it makes bank numbers and KYC/payment files unreadable**: keep it in the secret manager **and** an offline sealed copy held by the owner. Different key per environment. |
 | `FILE_STORAGE` | `s3`, `mongo` or `disk` (default: s3 with a bucket, else mongo in staging/production) |
 | `UPLOAD_DIR` | local path, only used when `FILE_STORAGE=disk` (development) |
-| `TRUST_PROXY` | the number of proxies in front of the API: `2` on Vercel + Render, `1` behind a single load balancer. `npm run smoke` checks it ("API sees the visitor's own address"): with a wrong number all visitors share one sign-in limit |
+| `TRUST_PROXY` | the number of proxies in front of the API: `3` on Vercel + Render (Vercel, Render's edge, Render's inner proxy), `1` behind a single load balancer. `npm run smoke` checks it ("API sees the visitor's own address"): with a wrong number all visitors share one limit |
 | `SESSION_TTL_HOURS` | `12` |
 | `BCRYPT_COST` | `12` |
 | `LOGIN_MAX_FAILURES` / `LOGIN_LOCK_MINUTES` | `5` / `15` |
-| `RATE_LIMIT_PER_MINUTE` / `AUTH_RATE_LIMIT_PER_MINUTE` | `300` / `10` |
+| `RATE_LIMIT_PER_MINUTE` / `AUTH_RATE_LIMIT_PER_MINUTE` | `300` / `10` per visitor; one connecting address (the web host, or someone who calls the API directly) gets 20 times that |
 | `HOLD_HOURS` | `48` |
 | `DEFAULT_MARGIN_PCT` | not used since D41 (24 Dec 2026: only the 5 % platform fee); leave unset |
 | `SEED_PASSWORD` | **do not set in production** |

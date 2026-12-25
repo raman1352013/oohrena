@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import { todayIST } from "@oohrena/shared";
@@ -148,6 +149,20 @@ describe("Module 10 — brute-force protection", () => {
     expect(codes.slice(0, 3).every((c) => c !== 429)).toBe(true);
     expect(codes.slice(3)).toEqual([429, 429]);
   });
+
+  it("counts every website visitor on their own, and a made-up address doesn't lift the limit", async () => {
+    const limited = testApp({ TRUST_PROXY: 3, AUTH_RATE_LIMIT_PER_MINUTE: 2 }).app;
+    const signIn = async (forwarded: string) =>
+      (await request(limited).post("/api/v1/auth/login").set("x-forwarded-for", forwarded).send({ email: "x@example.test", password: "y" })).status;
+    const website = "198.51.100.7, 192.0.2.1"; // the web host, the API host's edge
+    expect([await signIn(`203.0.113.5, ${website}`), await signIn(`203.0.113.5, ${website}`), await signIn(`203.0.113.5, ${website}`)]).toEqual([401, 401, 429]);
+    expect(await signIn(`203.0.113.6, ${website}`)).toBe(401);
+    // Straight to the API's host with a new made-up address each time: the caller's own address is counted too (20 × 2).
+    const codes: number[] = [];
+    for (let i = 0; i < 42; i++) codes.push(await signIn(`10.1.0.${i}, 203.0.113.9, 192.0.2.1`));
+    expect(codes.slice(0, 40).every((c) => c === 401)).toBe(true);
+    expect(codes.slice(40)).toEqual([429, 429]);
+  });
 });
 
 describe("Module 9/10 — audit trail", () => {
@@ -189,15 +204,26 @@ describe("System", () => {
     expect(Object.keys(r.body.data).sort()).toEqual(["commit", "db", "ip", "startedAt", "status", "time"]);
   });
 
+  const seen = async (trust: number, forwarded: string) =>
+    (await request(testApp({ TRUST_PROXY: trust }).app).get("/api/v1/system/health").set("x-forwarded-for", forwarded)).body.data.ip;
+
   it("health shows the caller's own address behind the configured number of proxies", async () => {
-    const seen = async (trust: number, forwarded: string) =>
-      (await request(testApp({ TRUST_PROXY: trust }).app).get("/api/v1/system/health").set("x-forwarded-for", forwarded)).body.data.ip;
     // Browser 203.0.113.5 → web host 198.51.100.7 → API host → API.
     expect(await seen(2, "203.0.113.5, 198.51.100.7")).toBe("203.0.113.5");
     // One hop too few: everyone looks like the web host.
     expect(await seen(1, "203.0.113.5, 198.51.100.7")).toBe("198.51.100.7");
     // An address the visitor made up is not believed.
     expect(await seen(2, "10.9.9.9, 203.0.113.5, 198.51.100.7")).toBe("203.0.113.5");
+  });
+
+  it("both Blueprints count every proxy in front of the API", async () => {
+    // Measured on the live site (25 Dec 2026): Vercel writes the visitor, Render's edge adds Vercel, Render's inner proxy adds its edge.
+    for (const file of ["render.yaml", "render.production.yaml"]) {
+      const text = readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8");
+      const proxies = Number(/key: TRUST_PROXY.*\s+value: "(\d+)"/.exec(text)?.[1]);
+      expect([file, await seen(proxies, "203.0.113.5, 198.51.100.7, 192.0.2.1")]).toEqual([file, "203.0.113.5"]);
+      expect([file, "straight", await seen(proxies, "203.0.113.9, 192.0.2.1")]).toEqual([file, "straight", "203.0.113.9"]);
+    }
   });
 
   it("unknown routes and malformed JSON return the standard error envelope", async () => {

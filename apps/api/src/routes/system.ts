@@ -18,7 +18,7 @@ import { emailDeliveryStatus, sendTestEmail } from "../services/notifications.js
 
 /**
  * GET /api/v1/system/health — no sensitive data. `ip` is the caller's own address as this server sees it: rate limits and the
- * audit log use it, and with a wrong TRUST_PROXY every visitor would share one (and so one limit of 10 sign-ins a minute).
+ * audit log use it, and with a wrong TRUST_PROXY every visitor would share one (and so one limit: 300 calls and 10 sign-ins a minute).
  */
 export function healthRoutes() {
   const r = Router();

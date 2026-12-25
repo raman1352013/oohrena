@@ -40,6 +40,7 @@ const Env = z.object({
   LOGIN_LOCK_MINUTES: z.coerce.number().positive().default(15),
   RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(300),
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(10),
+  /** Proxies between the visitor and this server: 3 on Vercel + Render (Vercel, Render's edge, its inner proxy). `npm run smoke` checks it. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /** 32-byte key, base64. Encrypts bank account numbers and KYC files at rest. */
   DATA_ENCRYPTION_KEY: z.string().optional(),
@@ -51,7 +52,7 @@ const Env = z.object({
   HOLD_HOURS: z.coerce.number().positive().max(24 * 30).default(48),
   /** Require 2FA for admin and finance accounts in production/staging. */
   REQUIRE_2FA_PRIVILEGED: envBool.default(false),
-  /** Comma-separated IPs allowed to sign in and work as Admin or Finance. Empty = no IP restriction. */
+  /** Comma-separated IPs allowed to sign in and work as Admin or Finance. Empty = no IP restriction. Only an extra layer next to password and 2FA: someone who calls the API's own host, not the website, can claim any address. */
   ADMIN_ALLOWED_IPS: z.string().default(""),
   /** Public web origin used in emailed links (reset password, invites, email verification). Defaults to the first CORS origin. */
   PUBLIC_WEB_URL: z.string().url().optional(),

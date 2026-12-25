@@ -52,8 +52,15 @@ jobs:
       - name: Build API
         run: npm run build -w @oohrena/api
 
+      # The build Vercel makes, then its route list: /api must go straight to the API, not through a function.
       - name: Build Web
         run: npm run build -w @oohrena/web
+        env:
+          NITRO_PRESET: vercel
+          API_PROXY_ORIGIN: https://api.example.com
+
+      - name: Check the website's routes
+        run: npm run check:vercel -w @oohrena/web
 
   e2e:
     # One whole campaign through the real API on an in-memory database (apps/api/scripts/e2e-campaign.mjs):

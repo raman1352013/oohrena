@@ -4,7 +4,9 @@ Banaya: 22 Dec 2026, update 24 Dec 2026. Live code: jo GitHub `main` par hai (Re
 
 **Status 24 Dec 2026 (`npm run smoke`, signed out):** health ok, API = `main`, saare public pages khulte hain, bina login private API 401, CORS sahi. **25 Dec (`e7b939d`): 20 pass, 0 fail, 3 warning** (test listings, unke rate, purani photos); usi din do live kharabiyan theek hui: 4.5 MB se badi photo website se nahi jaati thi, aur poori site ki ek hi limit thi. Rukawat: (1) ~~D42~~ **decided 24 Dec: alag production banega** (testing set-up par test listings aur test Admin logins hain, isliye wahan asli client nahi). **[`PRODUCTION_SETUP.md`](PRODUCTION_SETUP.md) §4 kholo aur upar se neeche karo**, phir yahan §4–§6; (2) ~~D41~~ decided 24 Dec: sirf 5% fee (built); (3) hosting: SMTP email, file + backup bucket (§1); (4) staff logins 2 Admin + 2 Finance (§2); (5) launch city readiness + 15–25 asli sites approved media rate ke saath (§4–5). Code mein koi launch-blocker baaki nahi.
 
-**Rehearsal 24 Dec 2026 (raat, `npm run rehearse`):** asli build, `NODE_ENV=production`, bilkul khaali database, koi demo data nahi — pehla Admin, email se staff, client / vendor sign-up, KYC, city kholna, aur poori campaign: 89 / 89 pass (kam-adhikar wala database user, R2 jaisa bucket). Isme ek chhupa blocker mila aur theek hua: mail server jawab na de to client ki inquiry 90 second aur listing / KYC approve 30 second atakta tha; ab aadha second, mail background mein jaati hai.
+**Rehearsal 25 Dec 2026 (`npm run rehearse`, ab Orai mein):** neeche wala poora din, aur uske baad city team ka roz ka kaam: employees, photo wala task aur review, daily report, sales lead se vendor registration tak, site survey, support ticket, training, agreement, vendor ki apni booking — 184 / 184 pass. Har role (12) ki har screen browser mein bhi kholi gayi.
+
+**Rehearsal 24 Dec 2026 (raat):** asli build, `NODE_ENV=production`, bilkul khaali database, koi demo data nahi — pehla Admin, email se staff, client / vendor sign-up, KYC, city kholna, aur poori campaign: 89 / 89 pass (kam-adhikar wala database user, R2 jaisa bucket). Isme ek chhupa blocker mila aur theek hua: mail server jawab na de to client ki inquiry 90 second aur listing / KYC approve 30 second atakta tha; ab aadha second, mail background mein jaati hai.
 Live web: `https://oohrena-kappa.vercel.app` · API health: `https://oohrena-api.onrender.com/api/v1/system/health`
 
 **Launch ka matlab:** pilot launch. Sirf woh sites public hongi jo poori tarah verify ho chuki hain; baaki roz batch mein aati rahengi. Client ka kaam (inquiry → quote → booking → proof → invoice → payment) system mein hoga; payment offline (bank / UPI) aur Finance record karega.
@@ -124,6 +126,7 @@ City Pilot / Public tabhi hoti hai jab readiness review pass ho (setting `city.r
 5. Kam se kam ek vendor ka KYC approved (§5).
 6. **Readiness review** → "team trained" aur "support contact diya" tick karo.
 7. Status → **Pilot** (ya Public), reason likho. Approvals mein doosre person ki zaroorat ho to woh approve kare.
+8. **Pilot mein sites kaun dekhe (D51):** Admin → System → `marketplace.city_gating`. **Off** (abhi yahi hai): har approved site sabko dikhti hai, city Internal ya Pilot ho tab bhi. **On** (doosra Admin approve kare): Internal = sirf staff, Pilot = login kiye clients + staff, Public = sab. 25 Dec ko practice system par dono tarah chala kar dekha: sahi chalta hai.
 
 Abhi live par sirf **Orai** Public hai.
 
@@ -241,6 +244,7 @@ Client ke saath saare commitments system ke hisaab se: koi reach / footfall ka n
 | D15 | Booking se pehle advance — **decided 24 Dec 2026: launch ke baad** | Nahi |
 | D16 | Cancellation ke 6 stages — **built 24 Dec 2026**; CA ke 6 % aane par Admin → System → Cancellation stages mein bharo (dusra Admin approve kare). Tab tak din wala fee (10 / 25 / 50 / 100 %) | Nahi |
 | D48 | Live campaign cancel ho sakti hai? Abhi nahi hoti | Nahi |
+| D51 | Pilot mein Orai ki sites sabko dikhein ya sirf login kiye clients ko (§4 step 8)? Abhi sabko | Nahi |
 | D49 | Cancel fee, jab client ne kuch nahi ya fee se kam diya ho: baaki maangna hai? Abhi fee sirf mile hue paise mein se rakhi jaati hai | Nahi |
 | D50 | Cancel hui booking: fee ke andar GST aur credit note CA confirm kare; jisne print / install kar diya tha use kya milega? Abhi apne aap kisi ko paisa nahi jaata | Pehli asli cancellation |
 

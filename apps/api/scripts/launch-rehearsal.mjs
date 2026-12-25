@@ -1,7 +1,9 @@
 // Launch rehearsal: the BUILT API in NODE_ENV=production on a brand-new, empty database — the first day of a production.
 // No seed and no demo data. Every account is made the real way: the first Admin with create-staff, staff by invite email
 // (read from a small local mail server), clients and vendors by signing up. Then vendor onboarding and KYC, the launch city,
-// the whole campaign (e2e-campaign.mjs), and last a mail server that stops answering, which must not hold anybody up.
+// the whole campaign (e2e-campaign.mjs), the daily work of the city team (daily-work.mjs: employees, tasks, sales leads, site
+// survey, support, training, agreement, a vendor's own booking), and last a mail server that stops answering, which must not
+// hold anybody up.
 // The database asks for a login, and the API gets the same limited user as on Atlas (db-role.ts). Files and the backup go to
 // a pretend Cloudflare R2 that refuses what the real one doesn't implement (fake-r2.mjs).
 //
@@ -12,6 +14,7 @@
 //                                         first day of production, to click through (docs/GO_LIVE_RUNBOOK.md, "Ghar par practice")
 //   npm run rehearse -- --stay            checks everything, then leaves it running with the website: records for every role
 // The website is built as on Vercel and opens on http://localhost:8090; the emails are written to a file. Ctrl+C stops it.
+// It all happens in Orai, the launch city; TEST_CITY=Gwalior takes another one (test-place.mjs).
 // REHEARSAL_MONGODB_URI = a replica set you started yourself; the default is an in-memory one. Exit code 1 on any failure.
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -20,8 +23,11 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { MongoClient } from "mongodb";
+import { dailyWork } from "./daily-work.mjs";
 import { startFakeR2 } from "./fake-r2.mjs";
+import { testPlace } from "./test-place.mjs";
 
+const PLACE = testPlace("Orai");
 const BY_HAND = process.argv.includes("--by-hand");
 const CAMPAIGN = !process.argv.includes("--no-campaign");
 const STAY = BY_HAND || process.argv.includes("--stay");
@@ -204,13 +210,13 @@ async function restOfTheDay(admin) {
     await call(`Admin ${p}`, admin, "GET", p, undefined, [200]);
 
   console.log("\n== Staff by invite email");
-  const city = (await call("Add the launch city (Internal)", admin, "POST", "/admin/cities", { stateCode: "MP", city: "Gwalior", status: "internal", reason: "Launch city" })).data;
-  await call("Add a locality", admin, "POST", "/admin/locations", { stateCode: "MP", district: "Gwalior", city: "Gwalior", area: "Phoolbagh" });
-  const staff = { admin2: "admin", ops: "ops", finance: "finance", finance2: "finance", verifier: "verifier", auditor: "auditor", partner: "growth_partner", citymanager: "city_manager" };
+  const city = (await call("Add the launch city (Internal)", admin, "POST", "/admin/cities", { stateCode: PLACE.stateCode, city: PLACE.city, status: "internal", reason: "Launch city" })).data;
+  await call("Add a locality", admin, "POST", "/admin/locations", { stateCode: PLACE.stateCode, district: PLACE.district, city: PLACE.city, area: PLACE.area });
+  const staff = { admin2: "admin", ops: "ops", finance: "finance", finance2: "finance", verifier: "verifier", auditor: "auditor", partner: "growth_partner", citymanager: "city_manager", field: "field_executive", founder: "founder", director: "director" };
   const userIds = {};
   for (const [i, [name, role]] of Object.entries(staff).entries()) {
     const invited = await call(`Invite ${name}`, admin, "POST", "/admin/users", {
-      fullName: `Staff ${name}`, email: at(name), mobile: `+9190000001${String(i).padStart(2, "0")}`, role, ...(role === "city_manager" ? { cityIds: [city?.cityId] } : {}),
+      fullName: `Staff ${name}`, email: at(name), mobile: `+9190000001${String(i).padStart(2, "0")}`, role, ...(role === "city_manager" || role === "field_executive" ? { cityIds: [city?.cityId] } : {}),
     });
     userIds[name] = invited.data?.user?.userId;
     const link = lastLinkTo(at(name));
@@ -225,12 +231,12 @@ async function restOfTheDay(admin) {
   const vendorIds = {};
   for (const [i, name] of ["vendor", "vendor2"].entries()) {
     const mobile = `+91900000030${i}`;
-    const v = (await call(`${name} registers`, null, "POST", "/vendors/register", { fullName: `Test ${name}`, email: at(name), mobile, password: PASSWORD, legalName: `${name} Media`, categories: ["media_owner"], city: "Gwalior", acceptTerms: true })).data;
+    const v = (await call(`${name} registers`, null, "POST", "/vendors/register", { fullName: `Test ${name}`, email: at(name), mobile, password: PASSWORD, legalName: `${name} Media`, categories: ["media_owner"], city: PLACE.city, acceptTerms: true })).data;
     vendorIds[name] = v?.vendorId;
     const steps = {
-      business: { legalName: `${name} Media`, designation: "Owner", officeAddress: { line1: "12 Phoolbagh Road", city: "Gwalior", district: "Gwalior", stateCode: "MP", pin: "474001" }, businessType: "proprietorship", yearEstablished: 2015, pan: `ABCDE100${i}F`, language: "hindi" },
+      business: { legalName: `${name} Media`, designation: "Owner", officeAddress: { line1: `12 ${PLACE.area}`, city: PLACE.city, district: PLACE.district, stateCode: PLACE.stateCode, pin: PLACE.pin }, businessType: "proprietorship", yearEstablished: 2015, pan: `ABCDE100${i}F`, language: "hindi" },
       category: { categories: ["media_owner"] },
-      territory: { primaryCity: "Gwalior", primaryDistrict: "Gwalior", stateCode: "MP", networkSize: 5, approxSites: 10, outsideCity: false, responseTimeH: 24 },
+      territory: { primaryCity: PLACE.city, primaryDistrict: PLACE.district, stateCode: PLACE.stateCode, networkSize: 5, approxSites: 10, outsideCity: false, responseTimeH: 24 },
       execution: { services: ["mounting"], teamSize: 4, dailyCapacity: 2, emergencyResponseH: 24, usesSubcontractors: false, executionContact: { name: "Ravi Kumar", mobile } },
       sla: { updateFrequency: "weekly", canHold: true, maxHoldH: 48, proofWithinSla: true, proofTimeH: 24 },
     };
@@ -241,7 +247,7 @@ async function restOfTheDay(admin) {
     await call("  uploads the PAN card", v?.token, "POST", "/vendors/me/documents", pan);
     await call("  bank details", v?.token, "PUT", "/vendors/me/bank", { accountName: `${name} Media`, accountNo: `12345678900${i}`, accountNoConfirm: `12345678900${i}`, ifsc: "HDFC0001234" });
     const accepted = Object.fromEntries(["infoTrue", "ownershipDisclosed", "permissions", "promptUpdates", "noFalseAvailability", "assetReviewSeparate", "contactConsent", "noBookingUntilConfirmed", "policies"].map((k) => [k, true]));
-    await call("  signs and submits", v?.token, "POST", "/vendors/me/onboarding/submit", { accepted, signatoryName: "Ravi Kumar", designation: "Owner", place: "Gwalior" });
+    await call("  signs and submits", v?.token, "POST", "/vendors/me/onboarding/submit", { accepted, signatoryName: "Ravi Kumar", designation: "Owner", place: PLACE.city });
   }
   await call("Admin approves the first vendor's KYC", admin, "POST", `/admin/vendors/${vendorIds.vendor}/kyc-decision`, { decision: "approve" });
 
@@ -254,7 +260,7 @@ async function restOfTheDay(admin) {
   console.log("\n== Company details for the invoices (Admin → System)");
   // Made up, with a right check digit; the city, state and GSTIN belong together.
   const company = {
-    legalName: "Rehearsal Outdoor Pvt Ltd", gstin: "23ABCDE1234F1Z8", address: { line1: "1 City Centre", city: "Gwalior", stateCode: "MP", pin: "474011" },
+    legalName: "Rehearsal Outdoor Pvt Ltd", gstin: PLACE.gstin, address: { line1: `1 ${PLACE.area}`, city: PLACE.city, stateCode: PLACE.stateCode, pin: PLACE.pin },
     bank: { accountName: "Rehearsal Outdoor Pvt Ltd", accountNo: "123456789012", ifsc: "ABCD0123456", bankName: "Rehearsal Bank" },
   };
   await call("One Admin enters them", admin, "PUT", "/admin/settings/company.details", { value: company, reason: "GST certificate" });
@@ -268,7 +274,7 @@ async function restOfTheDay(admin) {
   if (CAMPAIGN) {
     console.log("\n== The whole campaign on this system (e2e-campaign.mjs)");
     // Not spawnSync: the mail server lives in this process and has to keep answering.
-    const run = spawn(process.execPath, ["apps/api/scripts/e2e-campaign.mjs", "-", path.join(out, "e2e.json")], { env: { ...process.env, SEED_PASSWORD: PASSWORD, E2E_API: BASE, E2E_AUTH_WAIT: "0" } });
+    const run = spawn(process.execPath, ["apps/api/scripts/e2e-campaign.mjs", "-", path.join(out, "e2e.json")], { env: { ...process.env, SEED_PASSWORD: PASSWORD, E2E_API: BASE, E2E_AUTH_WAIT: "0", TEST_CITY: PLACE.city } });
     let text = "";
     for (const s of [run.stdout, run.stderr]) s.on("data", (d) => (text += d));
     const code = await new Promise((r) => run.on("exit", r));
@@ -279,6 +285,11 @@ async function restOfTheDay(admin) {
   if (CAMPAIGN) {
     const bill = (await call("The invoice", await signIn(at("finance")), "GET", "/finance/invoices")).data?.[0];
     check("  carries the company's GSTIN and bank account", bill?.supplier?.gstin === company.gstin && bill?.supplier?.bank?.accountNo === company.bank.accountNo, bill && `${bill.supplier?.gstin}, place of supply ${bill.placeOfSupply}`);
+  }
+  if (CAMPAIGN) {
+    const as = {};
+    for (const [who, name] of Object.entries({ admin2: "admin2", founder: "founder", director: "director", manager: "citymanager", field: "field", ops: "ops", verifier: "verifier", vendor: "vendor", vendor2: "vendor2", client: "client", client2: "client2" })) as[who] = await signIn(at(name));
+    await dailyWork({ base: BASE, call, check, as: { admin, ...as }, users: userIds, vendorId: vendorIds.vendor, cityId: city?.cityId, place: PLACE, linkTo: lastLinkTo, password: PASSWORD });
   }
   const wrong = mailbox.flatMap(linksOf).filter((l) => !l.startsWith(WEB));
   check("Every link in every email opens our website", wrong.length === 0, wrong[0] ?? `${mailbox.length} emails`);
@@ -305,7 +316,7 @@ async function restOfTheDay(admin) {
   const client = await signIn(at("client"));
   silent = true;
   const slow = [
-    await call("A client sends an inquiry", client, "POST", "/leads", { city: "Gwalior", from: "2030-02-01", to: "2030-02-28", requirement: "Hoardings for a store opening" }),
+    await call("A client sends an inquiry", client, "POST", "/leads", { city: PLACE.city, from: "2030-02-01", to: "2030-02-28", requirement: "Hoardings for a store opening" }),
     await call("Admin approves a vendor's KYC", admin, "POST", `/admin/vendors/${vendorIds.vendor2}/kyc-decision`, { decision: "approve" }),
     await call("A client asks for a new password", null, "POST", "/auth/forgot-password", { email: at("client2") }),
   ];

@@ -2,10 +2,12 @@
 // Usage: node apps/api/scripts/e2e-campaign.mjs <path-to-apps/api/.env | -> <out.json>
 //   SEED_PASSWORD comes from that .env file, or from the environment when the path is "-" or missing.
 //   E2E_API (default http://localhost:4000/api/v1) points at another API.
+//   TEST_CITY (default Gwalior, the city of the demo data) is the city of the campaign; see test-place.mjs.
 //   E2E_AUTH_WAIT=0 skips the pause every 9 logins (use it when the API's AUTH_RATE_LIMIT_PER_MINUTE is raised).
 // Exits with code 1 when any flow step or check fails, so CI can rely on it.
 import fs from "node:fs";
 import { deflateSync } from "node:zlib";
+import { testPlace } from "./test-place.mjs";
 
 const [, , envPath, outPath = "e2e-result.json"] = process.argv;
 const env = envPath && envPath !== "-" && fs.existsSync(envPath)
@@ -15,6 +17,7 @@ const PW = env.SEED_PASSWORD ?? process.env.SEED_PASSWORD;
 if (!PW) throw new Error("Set SEED_PASSWORD (in the .env file given as the first argument, or in the environment)");
 const API = process.env.E2E_API ?? "http://localhost:4000/api/v1";
 const AUTH_WAIT = process.env.E2E_AUTH_WAIT !== "0";
+const PLACE = testPlace("Gwalior");
 const RUN = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
 const results = [];
 const ids = {};
@@ -112,11 +115,11 @@ chain.push(await run("0. System health + logins", async () => {
 }));
 
 chain.push(await run("1. Vendor lists a site, Admin verifies it", async () => {
-  const lat = 26.2183 + Math.random() * 0.01, lng = 78.1828 + Math.random() * 0.01;
+  const lat = PLACE.lat + Math.random() * 0.01, lng = PLACE.lng + Math.random() * 0.01;
   ids.geo = { lat, lng };
   const inv = await step("Vendor A (media owner)", "Create listing (draft)", T.vendor, "POST", "/vendors/me/inventory", {
-    category: "hoarding", title: `TEST E2E ${RUN} Phoolbagh Hoarding`, city: "Gwalior", locality: "Phoolbagh", landmark: "Near Phoolbagh Chowk",
-    address: "Phoolbagh Road, Gwalior", pin: "474001", lat, lng, rate: 40000, pricingUnit: "per_month", quantity: 1, attributes: { widthFt: 40, heightFt: 20 },
+    category: "hoarding", title: `TEST E2E ${RUN} ${PLACE.area} Hoarding`, city: PLACE.city, locality: PLACE.area, landmark: `Near ${PLACE.area}`,
+    address: `${PLACE.area}, ${PLACE.city}`, pin: PLACE.pin, lat, lng, rate: 40000, pricingUnit: "per_month", quantity: 1, attributes: { widthFt: 40, heightFt: 20 },
   });
   ids.inv = inv.inventoryId;
   await step("Vendor A (media owner)", "Upload 3 site photos", T.vendor, "POST", `/vendors/me/inventory/${ids.inv}/photos`, fd({}, [["photos", png(), "s1.png"], ["photos", png(), "s2.png"], ["photos", png(), "s3.png"]]));
@@ -139,14 +142,14 @@ chain.push(await run("1. Vendor lists a site, Admin verifies it", async () => {
   await step("Ops", "Set negotiated rate (client rate follows it, D41)", T.ops, "POST", `/media-rates/${ids.inv}/price`, { negotiated: 40000 });
   await deny("Ops", "Ops approves a rate → 403", T.ops, "POST", `/media-rates/${ids.inv}/decision`, { decision: "approve" }, 403);
   await step("Admin", "Approve media rate", T.admin, "POST", `/media-rates/${ids.inv}/decision`, { decision: "approve" });
-  await step("public", "Listing visible in public search", null, "GET", "/inventory/search?city=Gwalior");
+  await step("public", "Listing visible in public search", null, "GET", `/inventory/search?city=${PLACE.city}`);
 }));
 
 chain.push(await run("2. Official partners (printing, execution, monitoring)", async () => {
   const caps = {
-    printing: { category: "printing", facilityAddress: "Plot 12, Industrial Area", facilityCity: "Gwalior", machines: "2 x 10 ft solvent printers", maxPrintWidthFt: 10, materials: ["flex", "vinyl"], dailyCapacitySqft: 5000, turnaroundH: 24, inHouseQc: true, citiesDelivered: ["Gwalior"] },
-    execution: { category: "execution", work: ["mounting", "dismantling"], teamSize: 6, citiesCovered: ["Gwalior"], sitesPerDay: 4, maxHeightFt: 60, equipment: "Ladders, harness", safetyGear: true, turnaroundH: 48 },
-    monitoring: { category: "monitoring", citiesCovered: ["Gwalior"], monitorsCount: 3, visitsPerDay: 10, gpsCamera: true, nightChecks: true, turnaroundH: 24, independenceDeclared: true },
+    printing: { category: "printing", facilityAddress: "Plot 12, Industrial Area", facilityCity: PLACE.city, machines: "2 x 10 ft solvent printers", maxPrintWidthFt: 10, materials: ["flex", "vinyl"], dailyCapacitySqft: 5000, turnaroundH: 24, inHouseQc: true, citiesDelivered: [PLACE.city] },
+    execution: { category: "execution", work: ["mounting", "dismantling"], teamSize: 6, citiesCovered: [PLACE.city], sitesPerDay: 4, maxHeightFt: 60, equipment: "Ladders, harness", safetyGear: true, turnaroundH: 48 },
+    monitoring: { category: "monitoring", citiesCovered: [PLACE.city], monitorsCount: 3, visitsPerDay: 10, gpsCamera: true, nightChecks: true, turnaroundH: 24, independenceDeclared: true },
   };
   const docs = { printing: ["facility_photo", "equipment_list", "work_sample"], execution: ["team_list", "work_sample"], monitoring: ["team_list"] };
   // A separate monitoring vendor: the installer may not be the only verifier (Layer 3 rule).
@@ -154,7 +157,7 @@ chain.push(await run("2. Official partners (printing, execution, monitoring)", a
   if (AUTH_WAIT) { console.log("   (waiting 61s: registration shares the auth rate limit)"); await new Promise((r) => setTimeout(r, 61_000)); }
   const reg = await step("New vendor (monitoring)", "Self-register as vendor", null, "POST", "/vendors/register", {
     fullName: "TEST E2E Monitor", email: `e2e-monitor-${RUN}@test.oohrena.local`, mobile: mob, password: PW,
-    legalName: `TEST E2E ${RUN} Monitoring Services`, categories: ["media_owner"], city: "Gwalior", acceptTerms: true,
+    legalName: `TEST E2E ${RUN} Monitoring Services`, categories: ["media_owner"], city: PLACE.city, acceptTerms: true,
   });
   T.monitor = reg.token; ids.vendorM = reg.vendorId;
   await step("New vendor (monitoring)", "Upload PAN document", T.monitor, "POST", "/vendors/me/documents", fd({ type: "pan" }, [["file", PDF, "pan.pdf"]]));
@@ -162,7 +165,7 @@ chain.push(await run("2. Official partners (printing, execution, monitoring)", a
   const pan = "AAAC" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[Math.floor(Math.random() * 26)] + String(Math.floor(Math.random() * 9000) + 1000) + "F";
   await step("New vendor (monitoring)", "Onboarding: business details + PAN", T.monitor, "PATCH", "/vendors/me/onboarding/business", {
     legalName: `TEST E2E ${RUN} Monitoring Services`, designation: "Director", businessType: "pvt_ltd", yearEstablished: 2018, pan, language: "hindi",
-    officeAddress: { line1: "12 MLB Road", city: "Gwalior", district: "Gwalior", stateCode: "MP", pin: "474001" },
+    officeAddress: { line1: `12 ${PLACE.area}`, city: PLACE.city, district: PLACE.district, stateCode: PLACE.stateCode, pin: PLACE.pin },
   });
   await deny("New vendor (monitoring)", "Vendor approves own KYC → 403", T.monitor, "POST", `/admin/vendors/${ids.vendorM}/kyc-decision`, { decision: "approve" }, 403);
   await step("Admin", "Approve monitoring vendor KYC", T.admin, "POST", `/admin/vendors/${ids.vendorM}/kyc-decision`, { decision: "approve" });
@@ -186,8 +189,8 @@ chain.push(await run("2. Official partners (printing, execution, monitoring)", a
 chain.push(await run("3. Client inquiry → Admin quote → Client approval → Booking", async () => {
   const from = day(3), to = day(32);
   ids.from = from; ids.to = to;
-  await step("Client A", "Search Gwalior listings", T.client, "GET", "/inventory/search?city=Gwalior");
-  ids.lead = (await step("Client A", "Send inquiry (lead)", T.client, "POST", "/leads", { inventoryIds: [ids.inv], from, to, budget: 120000, requirement: `TEST E2E ${RUN} — Gwalior launch campaign, front-lit` })).leadId;
+  await step("Client A", `Search ${PLACE.city} listings`, T.client, "GET", `/inventory/search?city=${PLACE.city}`);
+  ids.lead = (await step("Client A", "Send inquiry (lead)", T.client, "POST", "/leads", { inventoryIds: [ids.inv], from, to, budget: 120000, requirement: `TEST E2E ${RUN} — ${PLACE.city} launch campaign, front-lit` })).leadId;
   await deny("Client B", "Other client opens this lead → 404", T.client2, "GET", `/leads/${ids.lead}`, undefined, 404);
   await step("Admin", "Lead → under review", T.admin, "POST", `/admin/leads/${ids.lead}/status`, { status: "under_review" });
   await deny("Admin", "Unknown lead status → 400", T.admin, "POST", `/admin/leads/${ids.lead}/status`, { status: "new" }, 400);

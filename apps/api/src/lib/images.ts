@@ -1,11 +1,12 @@
 import type { PhotoWidth } from "@oohrena/shared";
-import type Sharp from "sharp";
+import type sharpLibrary from "sharp";
+import type { Sharp } from "sharp";
 import type { Config } from "../config.js";
 import { logger } from "./logger.js";
 import { readUpload } from "./storage.js";
 import { turns } from "./turns.js";
 
-let library: Promise<typeof Sharp | null> | undefined;
+let library: Promise<typeof sharpLibrary | null> | undefined;
 
 /**
  * The image library, loaded when the first photo needs it. It brings its own program for each kind of server; if that is
@@ -33,7 +34,7 @@ const photoTurns = turns(3);
 const MOST_DOTS = 120_000_000;
 
 /** The picture upright, on white where it is see-through, as `make` wants it. Null when the file can't be read as a picture. */
-async function draw(read: () => Buffer | Promise<Buffer>, make: (picture: Sharp.Sharp) => Sharp.Sharp): Promise<Buffer | null> {
+async function draw(read: () => Buffer | Promise<Buffer>, make: (picture: Sharp) => Sharp): Promise<Buffer | null> {
   const sharp = await imageLibrary();
   if (!sharp) return null;
   const turn = photoTurns(1);

@@ -116,13 +116,13 @@ export function inventoryRoutes(cfg: Config) {
     res.json({ data: { inventoryId: i._id, from: q.from, to: q.to, mode: i.availabilityMode, capacityModel: cap.model, unitLabel: cap.unitLabel, minDays: minDaysFor(i.category), summary: summarise(i, days, 1), note: i.availabilityMode === "managed" ? null : SUBJECT_TO_VENDOR, days } });
   });
 
-  /** Photos of approved listings are public; everything else goes through /files with an ownership check. */
+  /** Photos of approved listings are public, as copies; the photo itself and everything else go through /files with an ownership check. */
   r.get("/:id/photos/:fileId", async (req, res) => {
     const i = await Inventory.findOne({ _id: String(req.params.id), status: "approved", "photos.fileId": String(req.params.fileId) }).select("_id").lean();
     if (!i) throw notFound("Photo not found");
     const f = await StoredFile.findById(String(req.params.fileId)).lean();
     if (!f || f.kind !== "inventory_photo") throw notFound("Photo not found");
-    await sendFile(cfg, req, res, f, { cache: "public, max-age=300" });
+    await sendFile(cfg, req, res, f, { cache: "public, max-age=300", copy: 1280 });
   });
 
   return r;

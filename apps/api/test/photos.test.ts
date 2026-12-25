@@ -50,7 +50,7 @@ const addPhoto = async (id: string, p: Buffer, token = vendor.token) => {
 };
 
 describe("A page gets photos in the width it shows", () => {
-  it("a phone photo comes small and upright, without the phone's data; without a width it is the file itself", async () => {
+  it("a phone photo comes small and upright, without the phone's data; the photo itself opens only for its vendor and the reviewers", async () => {
     // Held upright: the phone stores the picture lying down and a note to turn it.
     const phone = await sharp(await photo(1)).withMetadata({ orientation: 6 }).toBuffer();
     const id = await liveListing(app, vendor.token, admin.token);
@@ -72,7 +72,10 @@ describe("A page gets photos in the width it shows", () => {
     // The second visitor gets the same picture.
     expect(((await request(app).get(`${url}?w=640`)).body as Buffer).equals(card.body as Buffer)).toBe(true);
 
-    expect(((await request(app).get(url)).body as Buffer).equals(phone)).toBe(true);
+    const noWidth = await sharp((await request(app).get(url)).body as Buffer).metadata();
+    expect([noWidth.width, noWidth.exif]).toEqual([1280, undefined]);
+    expect(((await request(app).get(`/api/v1/files/${fileId}`).set(bearer(vendor.token))).body as Buffer).equals(phone)).toBe(true);
+    expect((await request(app).get(`/api/v1/files/${fileId}`).set(bearer((await registerClient(app)).token))).status).toBe(404);
     expect((await request(app).get(`${url}?w=641`)).status).toBe(400);
     // Off the marketplace, off the page: also for a photo that was just shown.
     await Inventory.updateOne({ _id: id }, { $set: { status: "suspended" } });

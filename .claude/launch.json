@@ -4,22 +4,71 @@
     {
       "name": "api-memory",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:api:memory"],
-      "env": { "CORS_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080" },
+      "runtimeArgs": [
+        "run",
+        "dev:api:memory"
+      ],
+      "env": {
+        "CORS_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080"
+      },
       "port": 4000
     },
     {
       "name": "api",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:api"],
-      "env": { "CORS_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080" },
+      "runtimeArgs": [
+        "run",
+        "dev:api"
+      ],
+      "env": {
+        "CORS_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080"
+      },
       "port": 4000
     },
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:web"],
+      "runtimeArgs": [
+        "run",
+        "dev:web"
+      ],
       "port": 8080
+    },
+    {
+      "name": "api-memory-verify",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:api:memory"
+      ],
+      "env": {
+        "CORS_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080",
+        "SEED_PASSWORD": "Lc5l9xYYpFO07#q"
+      },
+      "port": 4000
+    },
+    {
+      "name": "api-check",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/hp/AppData/Local/Temp/claude/s/547729904472/scratchpad/api-check.mjs"
+      ],
+      "port": 4000
+    },
+    {
+      "name": "api-memory-e2e",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:api:memory"
+      ],
+      "env": {
+        "CORS_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080",
+        "SEED_PASSWORD": "Lc5l9xYYpFO07#q",
+        "AUTH_RATE_LIMIT_PER_MINUTE": "1000",
+        "RATE_LIMIT_PER_MINUTE": "5000"
+      },
+      "port": 4000
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   SWO_CATEGORY,
   SWO_STATUSES,
   SWO_TYPES,
+  SWO_TYPE_LABEL,
   canSwoTransition,
   creativeDecisionInput,
   deliveryInput,
@@ -42,6 +43,7 @@ import { withIdempotency } from "../lib/idempotency.js";
 import { assertIndependent, listInspections, missingInspections, submitInspection } from "../services/monitoring.js";
 import { allOf, byVendor, cityScopeOf, recordScope } from "../services/city-scope.js";
 import { assertBodyInCities } from "../middleware/city-guard.js";
+import { notify, recipientsForOrgs, recipientsForUsers } from "../services/notifications.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Doc = any;
@@ -192,7 +194,9 @@ export function serviceWorkOrderAdminRoutes(cfg: Config) {
 
   r.post("/:id/cancel", requirePermission("serviceorders.manage"), validateBody(swoReasonInput), async (req, res) => {
     const w = await load(String(req.params.id));
-    const updated = await moveStatus(req, w, "cancelled", (req.body as { reason: string }).reason);
+    const { reason } = req.body as { reason: string };
+    const updated = await moveStatus(req, w, "cancelled", reason);
+    await notify("serviceorder.cancelled", await recipientsForOrgs([w.vendorId]), { serviceOrderId: w._id, work: SWO_TYPE_LABEL[w.type as SwoType], reason });
     res.json({ data: (await withVendorNames(cfg, [updated]))[0] });
   });
 
@@ -350,7 +354,20 @@ export async function issueServiceWorkOrder(req: Request, input: SwoCreateInput,
     entityId: id,
     after: { type: input.type, bookingId: input.bookingId, vendorId: input.vendorId, partnerApplicationId: partnerApp._id, inventoryIds: input.inventoryIds, issueId: extra.issueId ?? null, quantity: input.quantity ?? null, parentSwoId: extra.parentSwoId ?? null },
   });
+  await notify("serviceorder.issued", await recipientsForOrgs([input.vendorId]), {
+    serviceOrderId: id,
+    work: SWO_TYPE_LABEL[input.type],
+    sites: siteNames(booking.items.filter((i) => input.inventoryIds.includes(i.inventoryId))),
+    dueDate: input.dueDate ?? null,
+    instructions: input.instructions ?? null,
+  });
   return doc.toObject();
+}
+
+/** The sites of an order as the partner reads them in a message; a long list ends with how many more there are. */
+function siteNames(items: { inventoryId: string; title: string; city: string }[]) {
+  const names = items.slice(0, 10).map((i) => `${i.title}, ${i.city} (${i.inventoryId})`);
+  return [...names, ...(items.length > 10 ? [`and ${items.length - 10} more`] : [])].join("; ");
 }
 
 const inspectionUpload = fileUpload({ fileSize: MAX_PROOF_BYTES, files: 10, fields: 30 });
@@ -388,7 +405,12 @@ export function vendorServiceWorkOrderRoutes(cfg: Config) {
 
   r.post("/:id/reject", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager"), validateBody(swoReasonInput), async (req, res) => {
     const w = await own(req);
-    res.json({ data: shape(cfg, await moveStatus(req, w, "rejected", (req.body as { reason: string }).reason)) });
+    const { reason } = req.body as { reason: string };
+    const updated = await moveStatus(req, w, "rejected", reason);
+    // The work stands still until somebody gives it to another partner.
+    const partner = (await currentVendor(req)).legalName;
+    await notify("serviceorder.rejected", await recipientsForUsers([w.createdBy]), { serviceOrderId: w._id, work: SWO_TYPE_LABEL[w.type as SwoType], bookingId: w.bookingId, partner, reason });
+    res.json({ data: shape(cfg, updated) });
   });
 
   r.post("/:id/start", requirePermission("serviceorders.execute"), requireVendorRole("owner", "manager", "field"), async (req, res) => {

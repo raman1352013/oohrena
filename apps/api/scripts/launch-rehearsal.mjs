@@ -61,7 +61,8 @@ const smtp = net.createServer((s) => {
       const chunk = buf.slice(0, end);
       buf = buf.slice(end + (inData ? 5 : 2));
       if (inData) {
-        mailbox.push({ ...msg, raw: chunk });
+        // SMTP doubles a dot at the start of a line; whoever receives the message takes it away again.
+        mailbox.push({ ...msg, raw: chunk.replace(/^\.\./gm, ".") });
         if (STAY) fs.appendFileSync(mailFile, `${textOf(mailbox.at(-1))}\n\n${"-".repeat(60)}\n`);
         msg = { to: [], raw: "" };
         inData = false;
@@ -285,6 +286,8 @@ async function restOfTheDay(admin) {
   if (CAMPAIGN) {
     const bill = (await call("The invoice", await signIn(at("finance")), "GET", "/finance/invoices")).data?.[0];
     check("  carries the company's GSTIN and bank account", bill?.supplier?.gstin === company.gstin && bill?.supplier?.bank?.accountNo === company.bank.accountNo, bill && `${bill.supplier?.gstin}, place of supply ${bill.placeOfSupply}`);
+    const unheard = ["Printing", "Installation", "Monitoring"].filter((work) => !mailbox.some((m) => new RegExp(`^Subject: New partner work order SWO-[\\d-]+: ${work}`, "m").test(textOf(m))));
+    check("Partners get an email for each printing, installation and monitoring order", unheard.length === 0, unheard.join(", "));
   }
   if (CAMPAIGN) {
     const as = {};

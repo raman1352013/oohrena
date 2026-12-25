@@ -2,7 +2,9 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { nextId } from "../src/lib/ids.js";
 import { AuditLog } from "../src/models/audit-log.js";
+import { User } from "../src/models/foundation.js";
 import { OfficialPartnerApplication } from "../src/models/official-partner.js";
+import { ConsoleNotificationProvider, setNotificationProvider } from "../src/services/notifications.js";
 import { approvedVendor, bookedWorkOrder, PDF, png } from "./fixtures.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
@@ -209,6 +211,44 @@ describe("P-6 typed service work orders + P-7 creative → printing → QC → d
     const actions = (await audits(printingId)).map((a) => a.action);
     for (const a of ["service_work_order.accepted", "service_work_order.in_progress", "service_work_order.completed", "service_work_order.qc_failed", "service_work_order.qc_passed", "service_work_order.dispatched"]) {
       expect(actions).toContain(a);
+    }
+  });
+
+  it("a new order and its cancellation are mailed to the partner, a rejection to whoever issued the order", async () => {
+    const sent: { to: string; subject: string; body: string }[] = [];
+    setNotificationProvider({ send: async (_channel, to, m) => { sent.push({ to, ...m }); return { providerRef: "t" }; } });
+    try {
+      const mailOf = async (orgId: string) => (await User.findOne({ orgId }).lean())!.email;
+      const [toPrinter, toInstaller] = [await mailOf(printer.vendorId), await mailOf(installer.vendorId)];
+      const issuer = await createStaff(app, cfg, "ops");
+      const base = { bookingId: chain.bookingId, inventoryIds: [chain.inv] };
+
+      // A refused order is not announced.
+      expect((await issue({ ...base, type: "printing", vendorId: installer.vendorId }, issuer.token)).status).toBe(409);
+      expect(sent).toEqual([]);
+
+      const print = (await issue({ ...base, type: "printing", vendorId: printer.vendorId, instructions: "Star flex 40x20.", dueDate: "2099-01-05" }, issuer.token)).body.data.serviceWorkOrderId as string;
+      expect(sent.map((m) => m.to)).toEqual([toPrinter]);
+      expect(sent[0]!.subject).toBe(`New partner work order ${print}: Printing`);
+      expect(sent[0]!.body).toContain(`(${chain.inv})`);
+      expect(sent[0]!.body).toContain("Due: 5 Jan 2099. Details: Star flex 40x20. Accept or reject it");
+      sent.length = 0;
+
+      expect((await request(app).post(`${A}/${print}/cancel`).set(bearer(issuer.token)).send({ reason: "Client changed the size" })).status).toBe(200);
+      expect(sent.map((m) => [m.to, m.body])).toEqual([[toPrinter, `Please stop the work on ${print} (Printing): it is cancelled. Reason: Client changed the size.`]]);
+      sent.length = 0;
+
+      // Without a due date or instructions those words are left out.
+      const mount = (await issue({ ...base, type: "site_condition", vendorId: installer.vendorId }, issuer.token)).body.data.serviceWorkOrderId as string;
+      expect(sent.map((m) => m.to)).toEqual([toInstaller]);
+      expect(sent[0]!.body).toMatch(/\)\. Accept or reject it/);
+      sent.length = 0;
+
+      expect((await request(app).post(`${V}/${mount}/reject`).set(bearer(installer.token)).send({ reason: "No crew that week" })).status).toBe(200);
+      expect(sent.map((m) => m.to)).toEqual([issuer.email]);
+      expect(sent[0]!.body).toContain(`rejected ${mount} (Site condition) for booking ${chain.bookingId}. Reason: No crew that week.`);
+    } finally {
+      setNotificationProvider(new ConsoleNotificationProvider());
     }
   });
 });

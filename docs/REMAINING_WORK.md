@@ -197,7 +197,7 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] C11 PDFs: "→" was printed as "!’" and one Hindi letter spoiled the rest of its line. Our own texts say "to", "₹" is "Rs.", other scripts are a "?" (printing Hindi names needs an embedded font: not built) — `pdf-layout.test.ts`
 - [x] C12 The campaign report called photos of the finished display "before"; it uses the names of the other screens. A partner order's due date is shown as a day, without "05:30"
 - [x] C13 `partner-network.test.ts` failed when the clock's milliseconds happened to contain the price it looks for
-- [ ] C14 Partners (printing, installation, monitoring) get no e-mail when an order is issued to them; they see it only when they open Vendor → Work Orders
+- [x] C14 Partners (printing, installation, monitoring) got no e-mail when an order was issued to them or cancelled, and nobody was told when a partner rejected one — `service-work-orders.test.ts` (branch `feat/partner-order-message`)
 - [ ] C15 Proofs and Approvals don't say that a waiting photo set belongs to a cancelled booking (the photos stay for a person to decide, since they may mean pay: D50)
 
 ## 0. Acceptance tests (MVP doc §4) — where each stands

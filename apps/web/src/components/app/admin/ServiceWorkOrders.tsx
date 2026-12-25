@@ -18,7 +18,7 @@ import { Field, FormError } from "@/components/app/AuthShell";
 import { assetUrl, photoSrc } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useAdminBookings, useBookingWorkOrders } from "@/lib/deals-api";
-import { fmtDate, selectCls } from "@/lib/format";
+import { fmtDate, fmtDay, selectCls } from "@/lib/format";
 import {
   SWO_TONE,
   useActivePartnersFor,
@@ -423,7 +423,7 @@ function WorkOrderCard({ w }: { w: SwoItem }) {
         <span>
           {w.inventoryIds.length} site{w.inventoryIds.length === 1 ? "" : "s"}
         </span>
-        {w.dueDate && <span>Due {fmtDate(w.dueDate)}</span>}
+        {w.dueDate && <span>Due {fmtDay(w.dueDate)}</span>}
         {w.quantity !== null && <span>{w.quantity} pcs</span>}
       </div>
       {!open ? (

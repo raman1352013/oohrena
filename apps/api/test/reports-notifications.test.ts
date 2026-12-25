@@ -93,6 +93,8 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     expect(rep.proofs.map((p: { proofId: string }) => p.proofId).sort()).toEqual([...proofIds].sort());
     expect(rep.proofs[0].url).toContain("/api/v1/files/signed/");
     expect(rep.proofs[0].gpsLabel).toBeDefined();
+    // A photo of the finished display is never called a "before" photo.
+    expect(new Set(rep.proofs.map((p: { label: string }) => p.label))).toEqual(new Set(["Before installation", "After installation"]));
 
     // 5. Test CSV and PDF formats
     const csvRes = await request(app)

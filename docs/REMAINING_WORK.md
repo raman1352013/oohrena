@@ -189,6 +189,12 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] C5 A cancelled booking showed the full campaign's commission, service fee and GST in the reconciliation and Reports → Revenue; now its fee (before GST), the GST inside it and the cost of work done — `finance.test.ts`, `reports-notifications.test.ts`
 - [x] C6 Credit note: "GST Adjustment" was the GST of the fee, not the GST given back — `company-details.test.ts`, `deals-finance-hardening.test.ts`
 - [x] C7 Closing a campaign took it out of Reports → Revenue, the funnel and the Growth Partner's commission, and moved the client's tracker one step back — `reports-notifications.test.ts`, `security-auth.test.ts`
+- [x] C8 Reports → Revenue counted a cancelled booking's fee but not the cost of the work done for it; the margin now agrees with the booking's reconciliation, and "Cost of cancelled campaigns" has its own tile and column — `finance.test.ts`
+- [x] C9 The client's campaign report of a cancelled booking asked for the unpaid part of the full invoice; it now shows the cancellation fee and the refund due — `reports-notifications.test.ts`
+- [x] C10 Every PDF: text after a list of amounts began in the middle of the page and ran off it, a row was split over two pages, and each page's footer added an empty page — `pdf-layout.test.ts`
+- [x] C11 PDFs: "→" was printed as "!’" and one Hindi letter spoiled the rest of its line. Our own texts say "to", "₹" is "Rs.", other scripts are a "?" (printing Hindi names needs an embedded font: not built) — `pdf-layout.test.ts`
+- [x] C12 The campaign report called photos of the finished display "before"; it uses the names of the other screens. A partner order's due date is shown as a day, without "05:30"
+- [x] C13 `partner-network.test.ts` failed when the clock's milliseconds happened to contain the price it looks for
 
 ## 0. Acceptance tests (MVP doc §4) — where each stands
 

@@ -32,6 +32,7 @@ export type CampaignReportView = {
     workOrderId: string;
     inventoryId: string;
     type: string;
+    label: string;
     uploadedAt: string;
     gpsLabel: string;
     url: string;

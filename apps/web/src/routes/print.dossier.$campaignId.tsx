@@ -37,8 +37,8 @@ function Dossier() {
 
   return (
     <div className="max-w-3xl mx-auto bg-card my-6 p-10 border border-line rounded-xl print:border-0 print:my-0 text-[13px] space-y-6">
-      <div className="no-print flex justify-between items-center gap-2 pb-4 border-b border-line">
-        <div className="flex gap-2">
+      <div className="no-print flex flex-wrap justify-between items-center gap-2 pb-4 border-b border-line">
+        <div className="flex flex-wrap gap-2">
           <a
             href={assetUrl(`/api/v1/reports/client-campaign/${d.campaignId}?format=pdf`)}
             target="_blank"
@@ -120,12 +120,12 @@ function Dossier() {
               >
                 <img
                   src={photoSrc(p.url, 1280)}
-                  alt={`${p.type} proof`}
+                  alt={`${p.label} proof`}
                   className="h-44 w-full object-cover"
                 />
                 <div className="p-3 space-y-1">
                   <div className="flex justify-between font-semibold">
-                    <span>{p.type.toUpperCase()} PROOF</span>
+                    <span>{p.label}</span>
                     <span className="font-mono text-[11px] text-mute">{p.inventoryId}</span>
                   </div>
                   <div className="text-mute text-[12px]">Uploaded: {fmtDate(p.uploadedAt)}</div>

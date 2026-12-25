@@ -59,6 +59,7 @@ export function renderPdf(title: string, subtitle: string, blocks: PdfBlock[]): 
             { text: latin(String(v)), x: MARGIN + width * 0.6, width: width * 0.4, align: "right", style: () => doc.fillColor("#0B192C").fontSize(9).font("Helvetica-Bold") },
           ], 2);
         }
+        doc.moveDown(0.2);
       }
       if (b.kind === "table") {
         const widths = b.widths ?? b.head.map(() => width / b.head.length);

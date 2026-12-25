@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
-import { dayIST, fromDay, gpsLabel, isBookingDone, refundDue, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
+import { dayIST, fromDay, gpsLabel, INSTALLATION_PHASE_LABEL, isBookingDone, PROOF_TYPE_LABEL, refundDue, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { notFound } from "../lib/errors.js";
@@ -104,6 +104,7 @@ export async function buildClientCampaignReport(cfg: Config, req: Request, campa
       workOrderId: p.workOrderId,
       inventoryId: p.inventoryId,
       type: p.type,
+      label: p.phase ? INSTALLATION_PHASE_LABEL[p.phase] : PROOF_TYPE_LABEL[p.type],
       uploadedAt: p.uploadedAt,
       gpsLabel: view.gpsLabel,
       url: view.url,
@@ -184,7 +185,7 @@ export function clientCampaignCsv(data: Awaited<ReturnType<typeof buildClientCam
   lines.push(toCsvRow(["VERIFIED PROOF OF DISPLAY"]));
   lines.push(toCsvRow(["Proof ID", "Work Order", "Media ID", "Type", "Uploaded At", "Location"]));
   for (const p of data.proofs) {
-    lines.push(toCsvRow([p.proofId, p.workOrderId, p.inventoryId, p.type, p.uploadedAt.toISOString(), p.gpsLabel]));
+    lines.push(toCsvRow([p.proofId, p.workOrderId, p.inventoryId, p.label, p.uploadedAt.toISOString(), p.gpsLabel]));
   }
   lines.push("");
 
@@ -231,7 +232,7 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
       kind: "table",
       head: ["Proof ID", "Type", "Media ID", "Uploaded Time", "Location"],
       rows: data.proofs.length
-        ? data.proofs.map((p) => [p.proofId, p.type, p.inventoryId, timeIST(p.uploadedAt), p.gpsLabel])
+        ? data.proofs.map((p) => [p.proofId, p.label, p.inventoryId, timeIST(p.uploadedAt), p.gpsLabel])
         : [["No verified proof records yet", "", "", "", ""]],
     },
     ...(data.issues.length

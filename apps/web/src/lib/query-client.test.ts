@@ -34,4 +34,25 @@ describe("lists kept for minutes", () => {
     expect(reads).toBe(1); // nothing is loaded for a screen nobody looks at
     expect(await visit()).toBe(2);
   });
+
+  // Found on 25 Dec 2026: "Verify" on one card left the next card and the menu's count as they were.
+  it("are read once more on the screen in use, also when the save itself read them", async () => {
+    const client = makeQueryClient();
+    const reads = { count: 0, list: 0 };
+    const open = (key: "count" | "list") =>
+      new QueryObserver(client, {
+        queryKey: [key],
+        queryFn: async () => ++reads[key],
+        staleTime: 5 * 60_000,
+      }).subscribe(() => {});
+    const leave = [open("count"), open("list")];
+    await new Promise((r) => setTimeout(r, 5));
+    await new MutationObserver(client, {
+      mutationFn: async () => {},
+      onSuccess: () => client.invalidateQueries({ queryKey: ["list"] }),
+    }).mutate();
+    await new Promise((r) => setTimeout(r, 350));
+    expect(reads).toEqual({ count: 2, list: 2 });
+    leave.forEach((l) => l());
+  });
 });

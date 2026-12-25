@@ -583,7 +583,10 @@ export function OwnershipAdmin() {
     if (!r) return;
     verify.mutate(
       { inventoryId, result: "rejected", note: r.reason },
-      { onError: (e) => toast.error(e.message) },
+      {
+        onSuccess: () => toast.success("Ownership rejected"),
+        onError: (e) => toast.error(e.message),
+      },
     );
   }
 
@@ -649,7 +652,10 @@ export function OwnershipAdmin() {
                   onClick={() =>
                     verify.mutate(
                       { inventoryId: o.inventoryId, result: "verified" },
-                      { onError: (e) => toast.error(e.message) },
+                      {
+                        onSuccess: () => toast.success("Ownership verified"),
+                        onError: (e) => toast.error(e.message),
+                      },
                     )
                   }
                 >

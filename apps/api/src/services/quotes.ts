@@ -287,7 +287,7 @@ export async function clientDecision(req: Request, id: string, decision: "approv
   const admins = await User.find({ role: "admin" }).select("_id email mobile").lean();
   await notify("quote.decision", admins.map((a) => ({ userId: a._id, email: a.email, mobile: a.mobile })), {
     quoteId: id,
-    decision,
+    decision: status,
     comment: comment ?? "",
   });
   return after;

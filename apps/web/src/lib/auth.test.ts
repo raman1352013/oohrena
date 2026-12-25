@@ -57,5 +57,7 @@ describe("post-login redirect", () => {
     expect(safeRedirect("//evil.example")).toBeUndefined();
     expect(safeRedirect("https://evil.example")).toBeUndefined();
     expect(safeRedirect(42)).toBeUndefined();
+    for (const page of ["/login", "/register?as=vendor", "/forgot-password", "/reset-password"])
+      expect(safeRedirect(page)).toBeUndefined();
   });
 });

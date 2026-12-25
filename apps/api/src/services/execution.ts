@@ -2,7 +2,7 @@ import { assertCorrectiveDone } from "./verification.js";
 import type { Request } from "express";
 import type { ClientSession } from "mongoose";
 import {
-  MAX_PROOF_BYTES, PROOF_MIME, WO_FLOW, canRaiseIssueFrom, fromDay, gpsLabel, proofScheduleFor, toDay, todayIST,
+  MAX_PROOF_BYTES, PROOF_MIME, PROOF_TYPE_LABEL, WO_FLOW, canRaiseIssueFrom, dayText, fromDay, gpsLabel, proofScheduleFor, toDay, todayIST,
   type WorkOrderStatus,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -18,7 +18,8 @@ import { Inventory } from "../models/inventory.js";
 import { campaignIdFor } from "./campaign-stages.js";
 import { assertNotOwn } from "./own-work.js";
 import { syncPayables } from "./finance.js";
-import { notify } from "./notifications.js";
+import { notify, recipientsForOrgs, type Recipient } from "./notifications.js";
+import { staffRecipients } from "./city-scope.js";
 import { assertFreshEvidence, gpsFor } from "./installation-proof.js";
 
 type WO = { _id: string; bookingId: string; vendorId: string; status: string; previousStatus?: string | null; campaignId?: string | null; assignedUserId?: string | null; items: { inventoryId: string; from: Date; to: Date }[] };
@@ -117,7 +118,7 @@ export async function changeWorkOrderStatus(req: Request, id: string, to: "insta
   }
   if (to === "completed") {
     const end = Math.max(...w.items.map((i) => i.to.getTime()));
-    if (toDay(todayIST()) < end) throw new AppError(409, "CONFLICT", `The campaign runs until ${fromDay(end)}; complete it after that date`);
+    if (toDay(todayIST()) < end) throw new AppError(409, "CONFLICT", `The campaign runs until ${dayText(end)}; complete it after that date`);
   }
   const res = await WorkOrder.updateOne({ _id: id, status: from }, { $set: { status: to } });
   if (!res.modifiedCount) throw new AppError(409, "CONFLICT", "Work order changed meanwhile; refresh and try again");
@@ -228,27 +229,21 @@ export async function overdueSlots(filter: Record<string, unknown> = {}) {
   return ProofSchedule.find({ ...filter, workOrderId: { $in: activeWOs }, dueDate: { $lt: today }, status: { $in: ["due", "rejected"] } }).sort({ dueDate: 1 }).lean();
 }
 
-/** Periodic job: dispatches proof.overdue notification to vendor and admin. */
+/** Daily job: every vendor with overdue proof gets one message that lists it all, and so do the Admins and Operations of each city. */
 export async function checkOverdueProofsAndNotify() {
   const slots = await overdueSlots();
-  let notifiedCount = 0;
-  for (const s of slots) {
-    const wo = await WorkOrder.findById(s.workOrderId).lean();
-    if (!wo) continue;
-    const vendorUsers = await User.find({ orgId: wo.vendorId }).select("_id email mobile").lean();
-    const admins = await User.find({ role: "admin" }).select("_id email mobile").lean();
-    const recipients = [...vendorUsers, ...admins].map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
-    if (recipients.length > 0) {
-      await notify("proof.overdue", recipients, {
-        workOrderId: wo._id,
-        inventoryId: s.inventoryId,
-        type: s.type,
-        dueDate: fromDay(s.dueDate.getTime()),
-      });
-      notifiedCount++;
-    }
-  }
-  return { overdueSlotsFound: slots.length, notificationsSent: notifiedCount };
+  const sites = new Map((await Inventory.find({ _id: { $in: slots.map((s) => s.inventoryId) } }).select("title cityId").lean()).map((i) => [i._id, i]));
+  const cityOf = (s: (typeof slots)[number]) => sites.get(s.inventoryId)?.cityId ?? null;
+  let notificationsSent = 0;
+  const tell = async (to: Recipient[], mine: typeof slots) => {
+    if (!to.length) return;
+    const line = (s: (typeof slots)[number]) => `${dayText(s.dueDate)}: ${PROOF_TYPE_LABEL[s.type]}, ${sites.get(s.inventoryId)?.title ?? s.inventoryId}, work order ${s.workOrderId}`;
+    await notify("proof.overdue", to, { count: mine.length, list: mine.map(line).join("\n") });
+    notificationsSent++;
+  };
+  for (const vendorId of new Set(slots.map((s) => s.vendorId))) await tell(await recipientsForOrgs([vendorId]), slots.filter((s) => s.vendorId === vendorId));
+  for (const cityId of new Set(slots.map(cityOf))) await tell(await staffRecipients(["admin", "ops"], [cityId]), slots.filter((s) => cityOf(s) === cityId));
+  return { overdueSlotsFound: slots.length, notificationsSent };
 }
 
 /* ---------- Issues ---------- */

@@ -6,6 +6,7 @@ import {
   mediaRateState,
   rateChangePct,
   toDay,
+  dayText,
   todayIST,
   type ListingStatus,
   type MediaRateFilter,
@@ -209,7 +210,7 @@ export async function proposeMediaRate(req: Request, l: Listing, input: { vendor
   const byVendor = input.vendorRate !== undefined;
   if (byVendor ? l.status === "rejected" : !PRICEABLE.includes(l.status as ListingStatus)) throw conflict(`This listing is ${l.status}; a rate can't be started`);
   if (!byVendor && l.rateValidUntil && input.validUntil > l.rateValidUntil) {
-    throw badRequest("The vendor's rate ends earlier", { fieldErrors: { validUntil: [`The vendor gave this rate until ${l.rateValidUntil}`] } });
+    throw badRequest("The vendor's rate ends earlier", { fieldErrors: { validUntil: [`The vendor gave this rate until ${dayText(l.rateValidUntil)}`] } });
   }
   const vendorRate = input.vendorRate ?? l.rate;
   const now = new Date();

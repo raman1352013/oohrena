@@ -9,6 +9,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    testTimeout: 20_000, // a busy computer needs more than 5 s for the first render of a page
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

@@ -277,7 +277,7 @@ export async function buildVendorPerformanceReport(targetVendorId?: string, scop
     const timelyCount = vSlots.filter((s) => {
       if (s.status !== "verified" && s.status !== "uploaded") return false;
       const p = proofs.find((x) => x._id === (s.receivedProofId || s.latestProofId));
-      return p ? p.uploadedAt.getTime() < s.dueDate.getTime() + 86_400_000 : false;
+      return p ? dayIST(p.uploadedAt) <= fromDay(s.dueDate.getTime()) : false;
     }).length;
     const proofTimelinessPct = vSlots.length ? Math.round((timelyCount / vSlots.length) * 100) : null; // nothing due yet = no data, not 100% (test report 14 Dec)
 
@@ -649,9 +649,9 @@ export async function buildExceptionsReport(scope: CityScope = EVERY_CITY) {
       expiresAt: { $gt: now, $lt: new Date(now.getTime() + 12 * 3600_000) },
     }, onSite)).lean(),
     overdueSlots(on),
-    Invoice.find(allOf({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: now } }, on)).lean(),
+    Invoice.find(allOf({ status: { $in: ["issued", "partially_paid"] }, dueDate: { $lt: today } }, on)).lean(),
     VendorPayable.find(allOf({ status: { $in: ["due", "partially_paid"] } }, on)).lean(),
-    Issue.find(allOf({ status: { $ne: "resolved" }, dueDate: { $lt: now } }, on)).lean(),
+    Issue.find(allOf({ status: { $ne: "resolved" }, dueDate: { $lt: today } }, on)).lean(),
     Quote.find(allOf({ status: "released", validUntil: { $lt: today } }, deals)).lean(),
   ]);
 

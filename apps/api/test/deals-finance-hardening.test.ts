@@ -2,6 +2,10 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approvedVendor, bookedWorkOrder, dayPlus } from "./fixtures.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { dayText } from "@oohrena/shared";
+import { ProofSchedule } from "../src/models/execution.js";
+import { User } from "../src/models/foundation.js";
+import { ConsoleNotificationProvider, setNotificationProvider } from "../src/services/notifications.js";
 import { arePhotosSimilar, computePerceptualHash, hammingDistance } from "../src/lib/phash.js";
 
 describe("Section C: Deals, Quotes, Invoices, Credit Notes & Photo Similarity", () => {
@@ -117,6 +121,12 @@ describe("Section C: Deals, Quotes, Invoices, Credit Notes & Photo Similarity", 
       .set(bearer(client.token));
     expect(clientCns.status).toBe(200);
     expect(clientCns.body.data.some((c: any) => c._id === cn._id)).toBe(true);
+
+    // 8. The lists of invoices name it, so that both sides can open it.
+    const own = (await request(app).get("/api/v1/clients/me/payments").set(bearer(client.token))).body.data.invoices;
+    expect(own.find((i: any) => i.invoiceId === invoiceId).creditNoteId).toBe(cn._id);
+    const books = (await request(app).get("/api/v1/finance/bookings").set(bearer(financeToken))).body.data;
+    expect(books.find((b: any) => b.bookingId === bookingId)).toMatchObject({ invoiceId, creditNoteId: cn._id });
   });
 
   it("triggers periodic overdue proof notification job", async () => {
@@ -126,6 +136,25 @@ describe("Section C: Deals, Quotes, Invoices, Credit Notes & Photo Similarity", 
     expect(jobRes.status).toBe(200);
     expect(jobRes.body.data).toHaveProperty("overdueSlotsFound");
     expect(jobRes.body.data).toHaveProperty("notificationsSent");
+  });
+
+  it("A.8: a vendor with several late proofs gets one message that lists them all", async () => {
+    const vendor = await approvedVendor(app, adminToken);
+    const x = await bookedWorkOrder(app, adminToken, vendor);
+    const slots = await ProofSchedule.find({ workOrderId: x.woId }).sort({ dueDate: 1 }).limit(2).lean();
+    await ProofSchedule.updateMany({ _id: { $in: slots.map((s) => s._id) } }, { $set: { dueDate: new Date(`${dayPlus(-3)}T00:00:00Z`) } });
+    const vendorEmail = (await User.findOne({ orgId: vendor.vendorId }).lean())!.email;
+    const sent: { to: string; subject: string; body: string }[] = [];
+    setNotificationProvider({ send: async (_channel, to, m) => { sent.push({ to, ...m }); return { providerRef: "t" }; } });
+    try {
+      await request(app).post("/api/v1/admin/jobs/check-overdue-proofs").set(bearer(adminToken));
+    } finally {
+      setNotificationProvider(new ConsoleNotificationProvider());
+    }
+    const mine = sent.filter((m) => m.to === vendorEmail);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.subject).toBe("Overdue proof of display: 2");
+    expect(mine[0]!.body.split("\n").filter((l) => l.startsWith(`${dayText(dayPlus(-3))}: `) && l.endsWith(`work order ${x.woId}`))).toHaveLength(2);
   });
 
   it("calculates perceptual photo hash and Hamming distance for visual similarity", () => {

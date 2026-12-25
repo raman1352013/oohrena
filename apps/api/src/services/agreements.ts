@@ -4,6 +4,7 @@ import {
   agreementState,
   dayIST,
   mediaRateOn,
+  dayText,
   todayIST,
   type AgreementAcceptInput,
   type AgreementIssueInput,
@@ -213,7 +214,7 @@ export async function activationView(vendorId: string, staff: boolean): Promise<
   const kyc = v.kycStatus === "approved";
   const checks: VendorActivationView["checks"] = [
     { key: "kyc", ok: kyc, detail: kyc ? "Approved" : `KYC is ${v.kycStatus}` },
-    { key: "agreement", ok: !!current, detail: current ? `${current.agreementId} until ${current.expiresOn}` : "No agreement in force" },
+    { key: "agreement", ok: !!current, detail: current ? `${current.agreementId} until ${dayText(current.expiresOn)}` : "No agreement in force" },
     { key: "site", ok: sites > 0, detail: sites ? `${sites} verified` : "No verified site" },
   ];
   const ready = checks.every((c) => c.ok);

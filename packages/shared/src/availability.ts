@@ -47,6 +47,10 @@ export const daysInclusive = (from: string, to: string) => Math.round((toDay(to)
 export const todayIST = (now = Date.now()) => fromDay(now + 5.5 * 3600_000);
 /** The Indian day of a moment (an upload, an invoice). A stored calendar day (UTC midnight) keeps its day. */
 export const dayIST = (at: Date | string | number) => todayIST(new Date(at).getTime());
+/** A calendar day in the words of a message: "30 Dec 2026". */
+export const dayText = (day: string | number | Date) => new Date(day).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** A moment in the words of a message, Indian time: "25 Dec 2026, 1:14 am". */
+export const whenText = (at: string | number | Date) => new Date(at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 /** The moment itself, as documents print it: "2026-12-25 01:14 IST". */
 export const timeIST = (at: Date | string | number) => `${new Date(new Date(at).getTime() + 5.5 * 3600_000).toISOString().slice(0, 16).replace("T", " ")} IST`;
 

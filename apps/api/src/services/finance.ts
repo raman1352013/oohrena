@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
 import {
-  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, dayIST, fromDay, payableFor, placeOfSupplyLabel, splitGst, stateName, toDay, todayIST,
+  DOC_MIME, INVOICE_DUE_DAYS, MAX_DOC_BYTES, PAYMENT_DIRECTION_LABEL, dayIST, fromDay, payableFor, placeOfSupplyLabel, refundDue, splitGst, stateName, toDay, todayIST,
   type CompanyDetails, type PaymentDirection, type PayableStatus, type Reconciliation,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -164,8 +164,8 @@ export async function recordPayment(cfg: Config, req: Request, direction: Paymen
   } else {
     if (b.status !== "cancelled" || !b.cancellation) throw new AppError(409, "CONFLICT", "Refunds are recorded against a cancelled booking");
     const received = sum((await Payment.find({ bookingId: b._id, direction: "client_receipt", status: "verified" }).lean()).map((p) => p.amount));
-    const owed = Math.min(b.cancellation.refundable, received) - (await pending({}));
-    if (meta.amount > owed + 0.5) throw new AppError(409, "CONFLICT", `Refund exceeds what the cancellation rule allows (₹${Math.max(0, Math.round(owed))} left: ${b.cancellation.rule}; only verified receipts can be refunded)`);
+    const owed = refundDue(b.cancellation, received) - (await pending({}));
+    if (meta.amount > owed + 0.5) throw new AppError(409, "CONFLICT", `At most ₹${Math.max(0, Math.round(owed))} can be refunded: the client's verified payments (₹${Math.round(received)}) less the cancellation fee (₹${Math.round(b.cancellation.fee)}) and refunds already recorded`);
     ruleApplied = `${b.cancellation.rule} (fee ${b.cancellation.feePct}%)`;
   }
 
@@ -264,7 +264,7 @@ export async function reconcile(bookingId: string): Promise<Reconciliation> {
     { name: "Invoice total equals booking total", ok: !inv || inv.total === b.total, detail: inv ? `invoice ${inv.total} vs booking ${b.total}` : "No invoice yet" },
     { name: "Subtotal + fee + GST equals total", ok: b.subtotal + b.serviceFee + b.gst === b.total, detail: `${b.subtotal} + ${b.serviceFee} + ${b.gst} = ${b.total}` },
     { name: "Client not over-collected", ok: received - refunded <= Math.max(billed, inv?.total ?? 0) + 1, detail: `net received ${received - refunded} vs billable ${billed}` },
-    { name: "Refunds within the cancellation rule", ok: refunded <= (b.cancellation?.refundable ?? 0) + 1, detail: `refunded ${refunded} vs refundable ${b.cancellation?.refundable ?? 0}` },
+    { name: "Refunds within the cancellation rule", ok: refunded <= (b.cancellation ? refundDue(b.cancellation, received) : 0) + 1, detail: `refunded ${refunded} of ${b.cancellation ? refundDue(b.cancellation, received) : 0}` },
     { name: "No vendor overpaid", ok: vendors.every((v) => v.paid <= v.payable + 1), detail: vendors.map((v) => `${v.vendorId}: ${v.paid}/${v.payable}`).join(", ") || "No payables" },
     { name: "Vendor payouts covered by client receipts", ok: sum(vendors.map((v) => v.paid)) <= received - refunded + 1, detail: `paid out ${sum(vendors.map((v) => v.paid))} vs net received ${received - refunded}` },
     {
@@ -394,13 +394,13 @@ export async function renderCreditNotePdf(cn: any): Promise<Buffer> {
         ["Original Invoiced Amount", pdfMoney(cn.originalAmount)],
         ["Cancellation Fee", pdfMoney(cn.cancellationFee)],
         ["GST Adjustment", pdfMoney(cn.gstAdjusted)],
-        ["Refundable Amount", pdfMoney(cn.refundAmount)],
+        ["Amount Credited", pdfMoney(cn.refundAmount)],
         ["Reason for Cancellation", cn.reason],
       ],
     },
     {
       kind: "text",
-      text: "Note: This credit note is issued in accordance with GST statutory requirements for booking cancellation and service fee adjustment. Refund processing is initiated within 3-5 business days to the original payment source.",
+      text: "Note: This credit note is issued in accordance with GST statutory requirements for booking cancellation and service fee adjustment.",
     },
   ];
 

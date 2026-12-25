@@ -649,6 +649,7 @@ function AssignDialog({ t, onClose }: { t: TicketDetail; onClose: () => void }) 
       title={t.department ? "Reassign ticket" : "Assign ticket"}
       action="Assign"
       busy={assign.isPending}
+      disabled={!q.data?.departments.length}
       error={p?.message}
       onClose={onClose}
       onSubmit={() =>

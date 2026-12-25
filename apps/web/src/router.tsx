@@ -2,11 +2,27 @@ import { MutationCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
-/** Lists that are kept for minutes (cities, staff, areas) are read again on the next screen after any change is saved. */
+/**
+ * After any saved change, everything read before it is old: other screens read it again when they open, and the screen in
+ * use a moment later (its other cards and the menu's counts too, unless the save already loaded them).
+ */
 export const makeQueryClient = () => {
+  let refresh: ReturnType<typeof setTimeout>;
   const client: QueryClient = new QueryClient({
     mutationCache: new MutationCache({
-      onSuccess: () => client.invalidateQueries({ type: "inactive", refetchType: "none" }),
+      onSuccess: () => {
+        const savedAt = Date.now();
+        void client.invalidateQueries({ refetchType: "none" });
+        clearTimeout(refresh);
+        refresh = setTimeout(
+          () =>
+            void client.refetchQueries(
+              { type: "active", predicate: (q) => q.state.dataUpdatedAt < savedAt },
+              { cancelRefetch: false },
+            ),
+          300,
+        );
+      },
     }),
   });
   return client;

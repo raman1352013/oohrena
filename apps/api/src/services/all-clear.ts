@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import {
   ALL_CLEAR_CHECKS, ALL_CLEAR_DEADLINE_OPEN, MAX_PROOF_BYTES, PROOF_MIME,
-  canMoveAllClear, clampAllClearWindow, dayMs, fromDay, isStaffRole, toDay, todayIST,
+  canMoveAllClear, clampAllClearWindow, dayMs, dayText, fromDay, isStaffRole, toDay, todayIST,
   type AllClearCheck, type AllClearDeadlineInput, type AllClearDeadlineKind, type AllClearDecisionInput, type AllClearStatus,
   type AllClearSubmitInput, type AllClearView,
 } from "@oohrena/shared";
@@ -200,7 +200,7 @@ export async function changeAllClearDeadline(cfg: Config, req: Request, id: stri
   }
   const oldDue = doc.dueDate.getTime();
   const newDue = toDay(input.dueDate);
-  if (newDue <= oldDue) throw badRequest("Pick a date after the current deadline", { fieldErrors: { dueDate: [`Must be after ${fromDay(oldDue)}`] } });
+  if (newDue <= oldDue) throw badRequest("Pick a date after the current deadline", { fieldErrors: { dueDate: [`Must be after ${dayText(oldDue)}`] } });
   if (newDue < toDay(todayIST())) throw badRequest("Pick today or a later date", { fieldErrors: { dueDate: ["Can't be in the past"] } });
   const [maxExtensions, maxDays] = await Promise.all([getSetting("proof.layer2.max_extensions"), getSetting("proof.layer2.extension_max_days")]);
   const used = (doc.deadlineChanges ?? []).filter((c) => c.kind === "extension").length;

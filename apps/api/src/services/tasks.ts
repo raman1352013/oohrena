@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import type { ClientSession } from "mongoose";
 import {
-  MAX_TASK_FILES, TASK_ACTIONS, TASK_ACTION_FROM, TASK_ACTION_RULES, TASK_FILE_MIME, TASK_LIVE, TASK_OPEN, TASK_STATUS_LABEL, can, isTaskOverdue, managersAbove,
+  MAX_TASK_FILES, TASK_ACTIONS, TASK_ACTION_FROM, TASK_ACTION_RULES, TASK_FILE_MIME, TASK_LIVE, TASK_OPEN, TASK_STATUS_LABEL, can, isTaskOverdue, managersAbove, whenText,
   type DailyFigures, type SessionUser, type TaskAction, type TaskActionInput, type TaskActivityType, type TaskCreateInput, type TaskDetail, type TaskItem, type TaskStatus,
 } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -132,7 +132,7 @@ export async function taskDetail(t: TaskDoc, u: SessionUser, below: readonly str
 async function tell(event: "task.assigned" | "task.review" | "task.returned" | "task.escalated", userId: string | null, t: { _id: string; title: string; dueAt: Date }, note = "") {
   const u = userId ? await activeStaff(userId) : null;
   if (!u) return;
-  await notify(event, [{ userId: u.userId, email: u.email, mobile: u.mobile }], { taskId: t._id, title: t.title, dueAt: t.dueAt.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" }), note: note || "—" });
+  await notify(event, [{ userId: u.userId, email: u.email, mobile: u.mobile }], { taskId: t._id, title: t.title, dueAt: whenText(t.dueAt), note });
 }
 
 /** The assignee must be active and work in the task's city; the giver must be allowed to give that person work. */

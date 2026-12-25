@@ -444,6 +444,7 @@ export function ListingEditor({
             <Field
               id="title"
               label="Listing title"
+              required
               value={f.title}
               error={errors["title"]}
               onChange={set("title")}
@@ -462,6 +463,7 @@ export function ListingEditor({
             </div>
             <LocalityField
               id="locality"
+              required
               city={f.city}
               value={f.locality}
               error={errors["locality"]}
@@ -470,6 +472,7 @@ export function ListingEditor({
             <Field
               id="address"
               label="Site address"
+              required
               className="sm:col-span-2"
               value={f.address}
               error={errors["address"]}
@@ -485,6 +488,7 @@ export function ListingEditor({
             <Field
               id="pin"
               label="PIN code"
+              required
               inputMode="numeric"
               value={f.pin}
               error={errors["pin"]}
@@ -493,6 +497,7 @@ export function ListingEditor({
             <Field
               id="lat"
               label="Latitude"
+              required
               inputMode="decimal"
               value={f.lat}
               error={errors["lat"]}
@@ -501,6 +506,7 @@ export function ListingEditor({
             <Field
               id="lng"
               label="Longitude"
+              required
               inputMode="decimal"
               value={f.lng}
               error={errors["lng"]}
@@ -518,6 +524,7 @@ export function ListingEditor({
             <Field
               id="rate"
               label="Your rate (₹, private)"
+              required
               inputMode="decimal"
               value={f.rate}
               error={errors["rate"]}
@@ -714,6 +721,7 @@ export function ListingEditor({
                   key={a.key}
                   id={`attr-${a.key}`}
                   label={`${a.label}${"unit" in a && a.unit ? ` (${a.unit})` : ""}`}
+                  required={a.required}
                   inputMode={a.type === "number" ? "decimal" : "text"}
                   value={String(f.attributes[a.key] ?? "")}
                   error={

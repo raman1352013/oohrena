@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Booking } from "../src/models/booking.js";
+import { Invoice } from "../src/models/finance.js";
 import { Session } from "../src/models/foundation.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
-import { PDF, approvedVendor, bookedWorkOrder, png } from "./fixtures.js";
+import { PDF, approvedVendor, bookedWorkOrder, dayPlus, png } from "./fixtures.js";
 import { approveInstallation, installationProof } from "./fixtures.js";
 
 const uploadDir = mkdtempSync(path.join(tmpdir(), "oohrena-fin-"));
@@ -36,8 +37,8 @@ function pay(kind: "payments" | "vendor-payments" | "refunds", token: string, fi
   return withProof ? r.attach("file", PDF, { filename: "utr.pdf", contentType: "application/pdf" }) : r;
 }
 const verify = (id: string, token: string, decision = "verify", reason?: string) => request(app).post(`/api/v1/finance/payments/${id}/verify`).set(bearer(token)).send(reason ? { decision, reason } : { decision });
-async function invoiced() {
-  const x = await bookedWorkOrder(app, admin.token, vendor);
+async function invoiced(dates: { from?: string; to?: string } = {}) {
+  const x = await bookedWorkOrder(app, admin.token, vendor, dates);
   const inv = await request(app).post("/api/v1/finance/invoices").set(bearer(fin1.token)).send({ bookingId: x.bookingId });
   expect(inv.status, JSON.stringify(inv.body)).toBe(201);
   const b = await Booking.findById(x.bookingId).lean();
@@ -149,6 +150,26 @@ describe("Vendor payable, commission and reconciliation", () => {
   });
 });
 
+describe("An invoice is late from the day after its due date", () => {
+  it("due today: not overdue in the overview, the booking list or the exceptions; a day later it is", async () => {
+    const x = await invoiced();
+    const late = async () => {
+      const [ov, list, ex] = await Promise.all(["/finance/overview", "/finance/bookings", "/reports/exceptions"].map((u) => request(app).get(`/api/v1${u}`).set(bearer(fin1.token))));
+      return {
+        overview: ov!.body.data.overdueInvoices as number,
+        booking: list!.body.data.find((b: { bookingId: string }) => b.bookingId === x.bookingId).overdue as boolean,
+        exception: JSON.stringify(ex!.body.data).includes(x.invoice.invoiceId),
+      };
+    };
+    const due = (n: number) => Invoice.updateOne({ _id: x.invoice.invoiceId }, { $set: { dueDate: new Date(`${dayPlus(n)}T00:00:00Z`) } });
+    await due(0);
+    const today = await late();
+    expect(today).toMatchObject({ booking: false, exception: false });
+    await due(-1);
+    expect(await late()).toEqual({ overview: today.overview + 1, booking: true, exception: true });
+  });
+});
+
 describe("Refunds follow the cancellation rule", () => {
   it("refund is capped by the rule and linked to it", async () => {
     const x = await invoiced();
@@ -167,6 +188,31 @@ describe("Refunds follow the cancellation rule", () => {
     expect(rec.checks.every((c2: { ok: boolean }) => c2.ok)).toBe(true);
   });
 
+  it("someone who paid only the advance still pays the fee: the refund is what they paid less the fee", async () => {
+    const x = await invoiced({ from: dayPlus(40), to: dayPlus(69) }); // 30+ days before start: 10%
+    const p = await pay("payments", fin1.token, { bookingId: x.bookingId, amount: x.invoice.advanceAmount });
+    await verify(p.body.data.paymentId, fin2.token);
+    const paid = x.invoice.advanceAmount as number;
+    const before = (await request(app).get(`/api/v1/bookings/${x.bookingId}/cancellation`).set(bearer(x.client.token))).body.data;
+    expect(before).toMatchObject({ received: paid, refund: Math.max(0, paid - before.fee) });
+    const c = await request(app).post(`/api/v1/bookings/${x.bookingId}/cancel`).set(bearer(x.client.token)).send({ reason: "Campaign dropped" });
+    const { fee } = c.body.data.cancellation as { fee: number };
+    const owed = paid - fee;
+    expect(owed).toBeGreaterThan(0);
+    const row = (await request(app).get("/api/v1/finance/refunds/pending").set(bearer(fin1.token))).body.data.find((r: { bookingId: string }) => r.bookingId === x.bookingId);
+    expect(row).toMatchObject({ received: paid, fee, owed });
+
+    const over = await pay("refunds", fin1.token, { bookingId: x.bookingId, amount: paid, reason: "Cancellation refund" });
+    expect(over.status).toBe(409);
+    expect(over.body.error.message).toContain(`At most ₹${owed}`);
+    const ok = await pay("refunds", fin1.token, { bookingId: x.bookingId, amount: owed, reason: "Cancellation refund" });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    await verify(ok.body.data.paymentId, fin2.token);
+    const rec = (await request(app).get(`/api/v1/finance/reconciliation/${x.bookingId}`).set(bearer(fin1.token))).body.data;
+    expect(rec.client).toMatchObject({ billed: fee, received: paid, refunded: owed, balanceDue: 0 }); // OOHRENA keeps exactly the fee
+    expect(rec.checks.every((c2: { ok: boolean }) => c2.ok)).toBe(true);
+  });
+
   it("F10: the pending list and the overview count match; a verified refund clears it", async () => {
     const pendingIds = async () => (await request(app).get("/api/v1/finance/refunds/pending").set(bearer(fin1.token))).body.data.map((r: { bookingId: string }) => r.bookingId);
     const x = await invoiced();
@@ -178,6 +224,7 @@ describe("Refunds follow the cancellation rule", () => {
     expect(rows.find((r: { bookingId: string }) => r.bookingId === x.bookingId)).toMatchObject({ owed: refundable, refunded: 0 });
     const ov = (await request(app).get("/api/v1/finance/overview").set(bearer(fin1.token))).body.data;
     expect(ov.refundsPending).toBe(rows.length);
+    expect(ov.banksToVerify).toBe((await request(app).get("/api/v1/finance/vendor-banks").set(bearer(fin1.token))).body.data.length);
 
     const ref = await pay("refunds", fin1.token, { bookingId: x.bookingId, amount: refundable, reason: "Cancellation refund" });
     expect((await request(app).get("/api/v1/finance/refunds/pending").set(bearer(fin1.token))).body.data.find((r: { bookingId: string }) => r.bookingId === x.bookingId)).toMatchObject({ awaitingVerification: refundable });

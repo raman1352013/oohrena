@@ -224,7 +224,10 @@ function Partner() {
                 />
                 <div className="md:col-span-3 space-y-1.5">
                   <Label htmlFor="ref-req" className="text-[13px] text-ink">
-                    Requirement
+                    Requirement{" "}
+                    <span aria-hidden className="text-destructive">
+                      *
+                    </span>
                   </Label>
                   <Textarea
                     id="ref-req"

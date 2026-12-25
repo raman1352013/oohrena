@@ -1,7 +1,7 @@
 import type { Request } from "express";
 import {
   MAX_TICKET_FILES, TICKET_ACTIONS, TICKET_ACTION_RULES, TICKET_ASSIGNABLE, TICKET_FILE_MIME, TICKET_OPEN, TICKET_SOURCE_LABEL, TICKET_CATEGORY_LABEL, TICKET_STATUS_LABEL,
-  can, dayMs, fromDay, isTicketPastSla, managersAbove, ticketDue, toDay, todayIST,
+  can, dayMs, fromDay, isTicketPastSla, managersAbove, ticketDue, toDay, todayIST, whenText,
   type SessionUser, type TicketAction, type TicketActionInput, type TicketAssignInput, type TicketAssignees, type TicketCategory, type TicketCreateInput, type TicketDetail,
   type TicketHistoryType, type TicketItem, type TicketPriority, type TicketSlaReport, type TicketSlaRow, type TicketSource, type TicketStatus,
 } from "@oohrena/shared";
@@ -280,7 +280,6 @@ export async function createTicket(req: Request, input: TicketCreateInput) {
 }
 
 /* ---------- Notifications ---------- */
-const fmtWhen = (d: Date) => d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
 /** The company side: the person who raised it, plus the vendor's owner / the client login. */
 async function raiserRecipients(t: SupportTicketDoc): Promise<Recipient[]> {
   const ids = new Set<string>();
@@ -297,7 +296,7 @@ async function handlerRecipients(t: SupportTicketDoc): Promise<Recipient[]> {
 }
 async function tell(event: "support.assigned" | "support.escalated" | "support.reply" | "support.resolved" | "support.reopened", to: Recipient[], t: SupportTicketDoc, note = "") {
   if (!to.length) return;
-  await notify(event, to, { ticketId: t._id, subject: t.subject, note: note || "—", at: fmtWhen(new Date()) });
+  await notify(event, to, { ticketId: t._id, subject: t.subject, note, at: whenText(new Date()) });
 }
 
 /* ---------- Working on a ticket ---------- */

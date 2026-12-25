@@ -134,7 +134,6 @@ export function ClientProfileCard() {
             <Field
               id="cp-gstin"
               label="GSTIN"
-              className="font-mono"
               value={form.gstin}
               error={errs.gstin}
               onChange={set("gstin")}

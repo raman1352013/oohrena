@@ -80,8 +80,16 @@ const smtp = net.createServer((s) => {
     }
   });
 });
-/** The message as text; quoted-printable is undone so that links are whole. */
-const textOf = (m) => m.raw.replace(/=\r\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+/** The message as text; quoted-printable is undone so that links are whole and "₹" and "—" read as written. */
+const bytesToText = (s) => s.replace(/(?:=[0-9A-F]{2})+/g, (b) => Buffer.from(b.replaceAll("=", ""), "hex").toString("utf8"));
+const textOf = (m) => {
+  const cut = m.raw.indexOf("\r\n\r\n");
+  const head = m.raw.slice(0, cut)
+    .replace(/\?=\r\n\s+=\?UTF-8\?Q\?/gi, "")
+    .replace(/=\?UTF-8\?Q\?(.*?)\?=/gi, (_, t) => bytesToText(t.replaceAll("_", " ")))
+    .replace(/=\?UTF-8\?B\?(.*?)\?=/gi, (_, t) => Buffer.from(t, "base64").toString("utf8"));
+  return head + bytesToText(m.raw.slice(cut).replace(/=\r\n/g, ""));
+};
 const linksOf = (m) => [...textOf(m).matchAll(/https?:\/\/[^\s<>"]+/g)].map((x) => x[0]);
 const lastLinkTo = (email) => {
   const m = mailbox.findLast((x) => x.to.includes(email) && textOf(x).includes("/reset-password?token="));

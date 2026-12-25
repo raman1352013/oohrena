@@ -4,17 +4,21 @@ import { toast } from "sonner";
 import { ArrowLeft, FileText } from "lucide-react";
 import {
   ASSET_REVIEW,
+  BUSINESS_TYPE_LABEL,
+  EXECUTION_SERVICE_LABEL,
+  INDIAN_STATES,
   KYC_DOC_LABEL,
   RATE_CARD_REVIEW,
   REQUIRED_KYC_DOCS,
   REVIEW_CHECKS,
+  VENDOR_CATEGORY_LABEL,
   reviewHasRejection,
   vendorReviewInput,
   type VendorReview,
   type VendorReviewInput,
 } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
-import { fmtDate } from "@/lib/format";
+import { fmtDate, fmtDay } from "@/lib/format";
 import {
   useAdminVendor,
   useKycDecision,
@@ -143,6 +147,23 @@ const KEY_LABEL: Record<string, string> = {
   blackoutDates: "Blackout dates",
   escalationContact: "Escalation contact",
   executionContact: "Execution contact",
+  pan: "PAN",
+  whatsapp: "WhatsApp",
+  stateCode: "State",
+  accepted: "Statements accepted",
+  signatoryName: "Signed by",
+  signedAt: "Signed on",
+  ip: "IP address",
+};
+/** Answers stored as codes, in the words the vendor picked them by. */
+const STATE_LABEL = Object.fromEntries(INDIAN_STATES.map((s) => [s.code, s.name]));
+const ANSWER_LABEL: Record<string, Record<string, string>> = {
+  businessType: BUSINESS_TYPE_LABEL,
+  categories: VENDOR_CATEGORY_LABEL,
+  services: EXECUTION_SERVICE_LABEL,
+  subcontractedServices: EXECUTION_SERVICE_LABEL,
+  stateCode: STATE_LABEL,
+  statesServed: STATE_LABEL,
 };
 const humanize = (k: string) =>
   KEY_LABEL[k] ??
@@ -152,18 +173,22 @@ const humanize = (k: string) =>
     .toLowerCase()
     .replace(/^./, (c) => c.toUpperCase());
 
-function show(v: unknown): ReactNode {
+function show(key: string, v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
   if (typeof v === "boolean") return v ? "Yes" : "No";
-  if (Array.isArray(v)) return v.length ? v.map((x) => String(show(x))).join(", ") : "—";
-  if (typeof v === "object")
-    return Object.entries(v as Record<string, unknown>)
-      .filter(([, x]) => x !== null && x !== undefined && x !== "")
-      .map(([k, x]) => `${humanize(k)}: ${String(show(x))}`)
-      .join(" · ");
-  // Stored enum values (pvt_ltd, gps_proof) read as words; IDs, codes and free text stay as typed.
-  if (typeof v === "string" && /^[a-z]+(_[a-z]+)*$/.test(v)) return humanize(v);
-  return String(v);
+  if (Array.isArray(v)) return v.length ? v.map((x) => show(key, x)).join(", ") : "—";
+  if (typeof v === "object") {
+    const parts = Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== "");
+    if (key === "accepted") return `${parts.filter(([, x]) => x).length} of ${parts.length}`;
+    // An address or a contact person, on one line.
+    return parts.map(([k, x]) => show(k, x)).join(", ");
+  }
+  const text = String(v);
+  if (ANSWER_LABEL[key]?.[text]) return ANSWER_LABEL[key][text];
+  if (/^\d{4}-\d\d-\d\dT/.test(text)) return fmtDate(text);
+  if (/^\d{4}-\d\d-\d\d$/.test(text)) return fmtDay(text);
+  // Other stored values (on_request) read as words; IDs, codes and free text stay as typed.
+  return /^[a-z]+(_[a-z]+)*$/.test(text) ? humanize(text) : text;
 }
 
 function Section({ title, data }: { title: string; data: Record<string, unknown> | null }) {
@@ -171,7 +196,7 @@ function Section({ title, data }: { title: string; data: Record<string, unknown>
     <KCard title={title} bodyClass="px-5 divide-y divide-line">
       {data ? (
         Object.entries(data).map(([k, x]) => (
-          <Row key={k} k={humanize(k)} v={<span className="break-words">{show(x)}</span>} />
+          <Row key={k} k={humanize(k)} v={<span className="break-words">{show(k, x)}</span>} />
         ))
       ) : (
         <Empty title="Not filled" />

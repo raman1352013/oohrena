@@ -14,12 +14,16 @@ export function RequestsCard() {
 
   const cols: ColumnDef<VendorRequest>[] = [
     {
-      id: "inventoryId",
-      header: "Site ID",
-      accessorKey: "inventoryId",
+      id: "site",
+      header: "Site",
+      accessorFn: (r) => `${r.title ?? ""} ${r.inventoryId}`.trim(),
       sortable: true,
-      filterable: true,
-      className: "font-mono text-[12px] whitespace-nowrap",
+      cell: (r) => (
+        <div className="min-w-40">
+          {r.title && <div className="font-medium">{r.title}</div>}
+          <div className="font-mono text-[12px] text-mute">{r.inventoryId}</div>
+        </div>
+      ),
     },
     {
       id: "dates",

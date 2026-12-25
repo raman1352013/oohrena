@@ -133,7 +133,7 @@ export async function assertBodyInCities(req: Request) {
 
 /** Own account, public reference data and the open marketplace: nothing here depends on a staff member's cities. */
 const OPEN = [
-  /^\/auth(\/|$)/, /^\/system\/health$/, /^\/consents$/, /^\/geo\/locations$/, /^\/cities(\/|$)/, /^\/public\//, /^\/inventory(\/|$)/, /^\/service-catalogue$/,
+  /^\/auth(\/|$)/, /^\/system\/health$/, /^\/consents$/, /^\/geo\/locations(\/added)?$/, /^\/cities(\/|$)/, /^\/public\//, /^\/inventory(\/|$)/, /^\/service-catalogue$/,
 ];
 
 /** Staff lists and actions whose handlers apply the city filter themselves. "METHOD /path", ":x" = one part. */

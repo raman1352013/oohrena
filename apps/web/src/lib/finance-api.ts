@@ -72,6 +72,7 @@ export type FinanceBooking = {
   invoiceStatus: InvoiceStatus | null;
   invoiceDueDate: string | null;
   overdue: boolean;
+  creditNoteId: string | null;
   client: Reconciliation["client"];
   vendors: Reconciliation["vendors"];
   checksOk: boolean;
@@ -83,6 +84,7 @@ export type Overview = {
   payablesDue: number;
   refundsPending: number;
   uninvoicedBookings: number;
+  banksToVerify: number;
 };
 
 const K = ["finance"] as const;
@@ -131,7 +133,7 @@ export type PendingRefund = {
   clientId: string | null;
   received: number;
   refunded: number;
-  refundable: number;
+  fee: number;
   owed: number;
   awaitingVerification: number;
   rule: string | null;
@@ -249,7 +251,10 @@ export const fetchVendorBank = (vendorId: string) =>
 export const useMyPayments = () =>
   useQuery({
     queryKey: ["client", "payments"],
-    queryFn: () => api<{ invoices: InvoiceRow[]; payments: PaymentRow[] }>("/clients/me/payments"),
+    queryFn: () =>
+      api<{ invoices: (InvoiceRow & { creditNoteId: string | null })[]; payments: PaymentRow[] }>(
+        "/clients/me/payments",
+      ),
   });
 export const useMyPayables = () =>
   useQuery({

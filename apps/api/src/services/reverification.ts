@@ -2,6 +2,7 @@ import type { Request } from "express";
 import type { ClientSession } from "mongoose";
 import {
   dayMs,
+  dayText,
   fromDay,
   reverifyDaysLeft,
   reverifyState,
@@ -217,7 +218,7 @@ export async function runReverification(now = new Date()) {
     const expired = await withTransaction(async (session) => {
       const claimed = await AssetReverify.updateOne({ _id: s._id, dueOn: s.dueOn, expiredFor: { $ne: s.dueOn } }, { $set: { expiredFor: s.dueOn } }, { session });
       if (!claimed.modifiedCount) return false;
-      const reason = `Re-verification was due on ${dueOn}`;
+      const reason = `Re-verification was due on ${dayText(dueOn)}`;
       const inv = await Inventory.findOneAndUpdate({ _id: l._id, status: "approved" }, { $set: { status: "expired", statusReason: reason } }, { session }).lean<InventoryDoc>();
       if (!inv) return false;
       await writeHistory(l._id, [{ field: "status", old: "approved", new: "expired" }], "SYSTEM", inv.version, session);

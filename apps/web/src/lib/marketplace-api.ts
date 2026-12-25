@@ -65,6 +65,7 @@ export type VendorRequest = {
   requestId: string;
   holdId: string;
   inventoryId: string;
+  title: string | null;
   from: string;
   to: string;
   qty: number;

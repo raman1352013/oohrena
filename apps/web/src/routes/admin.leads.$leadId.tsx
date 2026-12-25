@@ -936,7 +936,7 @@ function BookingSection({ l }: { l: LeadDetail }) {
           {b.cancellation && (
             <p className="rounded-lg bg-destructive/5 border border-destructive/20 p-3">
               Cancelled {fmtDate(b.cancellation.at)}: {b.cancellation.reason}. {b.cancellation.rule}{" "}
-              → fee {inr(b.cancellation.fee)}, refundable {inr(b.cancellation.refundable)}.
+              → fee {inr(b.cancellation.fee)}.
             </p>
           )}
           <div>

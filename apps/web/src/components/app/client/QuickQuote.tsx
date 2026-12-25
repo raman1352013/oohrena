@@ -42,6 +42,9 @@ const dayText = (d: string) =>
     timeZone: "UTC",
   });
 
+/** The form opens below the photos and the calendar, and each step has another height: show its top. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "start" });
+
 type Length = QuoteLength;
 const LENGTHS: { id: Length; label: string }[] = [
   { id: "1", label: "1 month" },
@@ -128,7 +131,10 @@ export function QuickQuote({
 
   if (done)
     return (
-      <div className="rounded-lg border border-verified/30 bg-verified-soft p-5 text-center">
+      <div
+        ref={intoView}
+        className="rounded-lg border border-verified/30 bg-verified-soft p-5 text-center"
+      >
         <CheckCircle2 className="mx-auto text-verified" size={32} />
         <div className="font-semibold mt-2">Inquiry received</div>
         <p className="font-mono text-[15px] mt-1">{done}</p>
@@ -210,6 +216,8 @@ export function QuickQuote({
   if (step === "account")
     return (
       <form
+        key="account"
+        ref={intoView}
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -313,7 +321,13 @@ export function QuickQuote({
     );
 
   return (
-    <form onSubmit={next} noValidate className="space-y-4 text-[13px]">
+    <form
+      key="campaign"
+      ref={intoView}
+      onSubmit={next}
+      noValidate
+      className="space-y-4 text-[13px]"
+    >
       <div className="flex items-center justify-between">
         <div className="font-semibold text-[15px]">
           {sites.length > 1 ? `Get a quote for ${sites.length} sites` : "Get a quote"}

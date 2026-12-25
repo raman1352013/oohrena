@@ -24,6 +24,8 @@ export type Slot = {
   layer1Status?: Layer1Status;
   latestSubmissionId?: string | null;
   approvedSubmissionId?: string | null;
+  /** Site name, in the admin lists. */
+  title?: string | null;
 };
 export type ProofView = {
   proofId: string;
@@ -54,6 +56,8 @@ export type ProofView = {
   installerMobile?: string | null;
   quantityInstalled?: number | null;
   flags?: { code: ProofFlag; detail: string | null; refProofId: string | null }[];
+  /** Site name, in the admin lists. */
+  title?: string | null;
 };
 export type IssueView = {
   issueId: string;
@@ -224,6 +228,7 @@ export type InstallationSet = {
   bookingId: string;
   campaignId: string;
   inventoryId: string;
+  title: string | null;
   vendorId: string;
   installerName: string | null;
   installerMobile: string | null;

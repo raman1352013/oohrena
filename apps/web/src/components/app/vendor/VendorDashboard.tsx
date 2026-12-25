@@ -152,7 +152,7 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
     <div className="space-y-5">
       <PilotBanner />
       {/* KPI tiles (6 cards matching executive overview layout) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-7 gap-3">
         <Tile
           icon={Monitor}
           label="Total assets"
@@ -212,14 +212,14 @@ export function VendorDashboard({ showRequests }: { showRequests: boolean }) {
         <div className="flex flex-wrap gap-2">
           {holds > 0 && showRequests && (
             <Link to="/vendor" search={{ tab: "requests" }}>
-              <Pill tone="hold">{holds} holds to confirm</Pill>
+              <Pill tone="hold">Holds to confirm: {holds}</Pill>
             </Link>
           )}
           {late > 0 && (
             <Link to="/vendor" search={{ tab: "work-orders" }}>
               <Pill tone="danger">
                 <CircleAlert size={12} className="inline mr-1" />
-                {late} proofs overdue
+                Proofs overdue: {late}
               </Pill>
             </Link>
           )}
@@ -449,7 +449,7 @@ function Tile({
         <Icon size={20} />
       </div>
       <div className="min-w-0">
-        <div className={cn("text-[12px] font-medium truncate", labelClassName ?? "text-mute")}>
+        <div className={cn("text-[12px] font-medium leading-tight", labelClassName ?? "text-mute")}>
           {label}
         </div>
         <div className="text-2xl font-bold tabular-nums leading-tight mt-0.5">{value}</div>

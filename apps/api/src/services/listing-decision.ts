@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import type { ClientSession } from "mongoose";
-import { LISTING_TRANSITIONS, fromDay, todayIST, type ListingStatus } from "@oohrena/shared";
+import { LISTING_TRANSITIONS, dayText, fromDay, todayIST, type ListingStatus } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, notFound } from "../lib/errors.js";
@@ -53,7 +53,7 @@ export async function decideListing(
     if (!own) throw new AppError(409, "CONFLICT", "Declare who owns this site (Site ownership) before approving it");
     if (own.status === "rejected") throw new AppError(409, "CONFLICT", "The ownership declaration for this site was rejected; it can't be approved");
     if (own.ownerType === "third_party" && own.authorisedUntil && fromDay(own.authorisedUntil.getTime()) < todayIST()) {
-      throw new AppError(409, "CONFLICT", `The owner's authorisation ended on ${fromDay(own.authorisedUntil.getTime())}`);
+      throw new AppError(409, "CONFLICT", `The owner's authorisation ended on ${dayText(own.authorisedUntil)}`);
     }
     // G-08: the declaration and its document must be verified first (Admin / Verifier → Site ownership).
     if (own.status !== "verified") throw new AppError(409, "CONFLICT", "Verify the site ownership and its document (Site ownership) before approving this listing");
@@ -82,7 +82,7 @@ export async function decideListing(
   }
   const vUser = await User.findOne({ orgId: i.vendorId }).select("_id email mobile").session(session).lean();
   if (vUser) {
-    await notify("inventory.decision", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], { inventoryId: i._id, status: to, reason: reason ?? "" });
+    await notify("inventory.decision", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], { inventoryId: i._id, title: i.title, status: to, reason: reason ?? "" });
   }
   return { before: i, updated, view: toOwnerView(updated) };
 }

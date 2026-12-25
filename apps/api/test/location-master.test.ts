@@ -1,8 +1,10 @@
 import { buildLocationEntries } from "@oohrena/shared";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cityRowFor } from "../src/lib/city-resolver.js";
 import { AuditLog } from "../src/models/audit-log.js";
 import { bearer, createStaff, ORIGIN, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { GWALIOR, limitedStaff } from "./two-cities.js";
 
 describe("Location Master API (State -> District -> City)", () => {
   const { app, cfg } = testApp();
@@ -77,6 +79,12 @@ describe("Location Master API (State -> District -> City)", () => {
     const added = await request(app).get("/api/v1/geo/locations/added");
     expect(added.body.data).toEqual([expect.objectContaining({ locationId: locId, stateCode: "MP", city: "Badagaon", active: false })]);
     expect(buildLocationEntries(added.body.data).filter((e) => e.active)).toEqual(pub2.body.data.entries);
+
+    // Staff limited to a city fill the same forms: they get the list too, and nothing is logged as refused.
+    const manager = await limitedStaff(app, cfg, "city_manager", [await cityRowFor(GWALIOR)]);
+    const seen = await request(app).get("/api/v1/geo/locations/added").set(bearer(manager.token));
+    expect(seen.body.data).toEqual(added.body.data);
+    expect(await AuditLog.countDocuments({ action: "access.city_denied" })).toBe(0);
 
     const adminList = await request(app)
       .get("/api/v1/admin/locations")

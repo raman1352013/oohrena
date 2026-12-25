@@ -136,7 +136,7 @@ function RegisterPage() {
       setErrors({});
       regVendor.mutate(p.data, {
         onSuccess: (r) => {
-          toast.success(`Registered as ${r.vendorId}. Your KYC is pending admin review.`);
+          toast.success(`Registered as ${r.vendorId}`);
           void nav({ to: ROLE_HOME[r.user.role], replace: true });
         },
         onError: onApiError,

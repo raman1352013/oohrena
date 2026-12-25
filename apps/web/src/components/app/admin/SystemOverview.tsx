@@ -15,6 +15,9 @@ import { SettingsPanel } from "./SettingsPanel";
 
 const str = (d: Record<string, unknown>, k: string) =>
   typeof d[k] === "string" ? d[k] : undefined;
+/** "booking.created" → "Booking created". */
+const eventText = (event: string) =>
+  event.replace(/[._]/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /** Uploads whose bytes are gone; the vendor or installer has to upload them again. */
 function MissingFiles() {
@@ -215,14 +218,18 @@ function EmailDelivery({ email }: { email: SystemOverviewData["email"] }) {
       <Row k="Links open" v={<span className="font-mono">{email.linksOpen}</span>} />
       <Row
         k="Last sent"
-        v={email.lastSent ? `${fmtDate(email.lastSent.at)} · ${email.lastSent.event}` : "—"}
+        v={
+          email.lastSent
+            ? `${fmtDate(email.lastSent.at)} · ${eventText(email.lastSent.event)}`
+            : "—"
+        }
       />
       <Row
         k="Last failed"
         v={
           email.lastFailed ? (
             <span className="text-destructive">
-              {fmtDate(email.lastFailed.at)} · {email.lastFailed.event}
+              {fmtDate(email.lastFailed.at)} · {eventText(email.lastFailed.event)}
               {email.lastFailed.error ? ` · ${email.lastFailed.error}` : ""}
             </span>
           ) : (

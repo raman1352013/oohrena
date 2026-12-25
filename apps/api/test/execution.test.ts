@@ -142,7 +142,7 @@ describe("T-10 Proof upload and verification", () => {
     const x = await bookedWorkOrder(app, admin.token, vendor);
     await ProofSchedule.updateOne({ workOrderId: x.woId, type: "before" }, { $set: { dueDate: new Date(Date.now() - 2 * 86_400_000) } });
     const adminList = (await request(app).get("/api/v1/admin/proofs/overdue").set(A())).body.data;
-    expect(adminList.some((s: { workOrderId: string }) => s.workOrderId === x.woId)).toBe(true);
+    expect(adminList.find((s: { workOrderId: string }) => s.workOrderId === x.woId).title).toMatch(/^Fixture Hoarding/);
     const mine = (await request(app).get("/api/v1/vendors/me/proofs/overdue").set(V())).body.data;
     expect(mine.some((s: { workOrderId: string }) => s.workOrderId === x.woId)).toBe(true);
     expect((await request(app).get("/api/v1/admin/dashboard").set(A())).body.data.exceptions.overdueProofs).toBe(adminList.length);

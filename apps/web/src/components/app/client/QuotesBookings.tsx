@@ -415,7 +415,7 @@ export function MyBookings() {
           )}
           {x.cancellation && (
             <div className="text-[12px] text-destructive">
-              Cancelled: fee {inr(x.cancellation.fee)}, refundable {inr(x.cancellation.refundable)}
+              Cancellation fee {inr(x.cancellation.fee)}
             </div>
           )}
         </div>

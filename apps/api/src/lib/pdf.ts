@@ -13,6 +13,13 @@ export const pdfMoney = inr;
 export const pdfRate = (n: number) => `Rs. ${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 const MARGIN = 48;
+/**
+ * The built-in font has Latin letters only, and one other character spoils the rest of its line. So the rupee sign becomes
+ * "Rs.", odd dashes a hyphen, and any other text a question mark.
+ */
+const latin = (s: string) =>
+  s.replace(/\u20B9\s?/g, "Rs. ").replace(/[\u2012\u2015\u2212]/g, "-")
+    .replace(/[^\s -~\u00A0-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2010\u2011\u2013\u2014\u2018-\u201A\u201C-\u201E\u2020-\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]+/g, "?");
 
 /** Plain, printable A4 document: OOHRENA header, title, blocks, and a generated-at footer on every page. */
 export function renderPdf(title: string, subtitle: string, blocks: PdfBlock[]): Promise<Buffer> {
@@ -36,19 +43,20 @@ export function renderPdf(title: string, subtitle: string, blocks: PdfBlock[]): 
     };
 
     doc.fillColor("#0B192C").fontSize(18).font("Helvetica-Bold").text("OOHRENA", { continued: true }).fillColor("#EA580C").fontSize(10).font("Helvetica").text("   Outdoor x Digital x Trackable");
-    doc.moveDown(0.6).fillColor("#0B192C").fontSize(14).font("Helvetica-Bold").text(title);
-    doc.fillColor("#64748B").fontSize(9).font("Helvetica").text(subtitle).moveDown(0.8);
+    doc.moveDown(0.6).fillColor("#0B192C").fontSize(14).font("Helvetica-Bold").text(latin(title));
+    doc.fillColor("#64748B").fontSize(9).font("Helvetica").text(latin(subtitle)).moveDown(0.8);
 
     for (const b of blocks) {
-      if (doc.y > doc.page.height - 120) doc.addPage();
+      // A heading leaves room for the start of what it announces.
+      if (doc.y > doc.page.height - (b.kind === "heading" ? 150 : 120)) doc.addPage();
       doc.x = MARGIN; // rows leave it in their last column
-      if (b.kind === "heading") doc.moveDown(0.4).fillColor("#0B192C").fontSize(11).font("Helvetica-Bold").text(b.text).moveDown(0.3);
-      if (b.kind === "text") doc.fillColor("#334155").fontSize(9).font("Helvetica").text(b.text, { width }).moveDown(0.3);
+      if (b.kind === "heading") doc.moveDown(0.4).fillColor("#0B192C").fontSize(11).font("Helvetica-Bold").text(latin(b.text)).moveDown(0.3);
+      if (b.kind === "text") doc.fillColor("#334155").fontSize(9).font("Helvetica").text(latin(b.text), { width }).moveDown(0.3);
       if (b.kind === "kv") {
         for (const [k, v] of b.rows) {
           row([
-            { text: k, x: MARGIN, width: width * 0.6, style: () => doc.fillColor("#64748B").fontSize(9).font("Helvetica") },
-            { text: String(v), x: MARGIN + width * 0.6, width: width * 0.4, align: "right", style: () => doc.fillColor("#0B192C").fontSize(9).font("Helvetica-Bold") },
+            { text: latin(k), x: MARGIN, width: width * 0.6, style: () => doc.fillColor("#64748B").fontSize(9).font("Helvetica") },
+            { text: latin(String(v)), x: MARGIN + width * 0.6, width: width * 0.4, align: "right", style: () => doc.fillColor("#0B192C").fontSize(9).font("Helvetica-Bold") },
           ], 2);
         }
       }
@@ -57,7 +65,7 @@ export function renderPdf(title: string, subtitle: string, blocks: PdfBlock[]): 
         const line = (cells: (string | number)[], bold: boolean) => {
           const style = () => doc.fillColor(bold ? "#0B192C" : "#334155").fontSize(8).font(bold ? "Helvetica-Bold" : "Helvetica");
           const left = (i: number) => MARGIN + widths.slice(0, i).reduce((s, w) => s + w, 0);
-          row(cells.map((c, i) => ({ text: String(c), x: left(i) + 2, width: widths[i]! - 4, style })), 4);
+          row(cells.map((c, i) => ({ text: latin(String(c)), x: left(i) + 2, width: widths[i]! - 4, style })), 4);
           doc.moveTo(MARGIN, doc.y - 2).lineTo(MARGIN + width, doc.y - 2).strokeColor("#E2E8F0").lineWidth(0.5).stroke();
         };
         line(b.head, true);

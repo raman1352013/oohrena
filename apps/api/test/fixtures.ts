@@ -13,7 +13,11 @@ export const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
 
 /** What stands where on a PDF made by lib/pdf.ts: one compressed stream a page; x from the left edge, y from the bottom. */
 export function pdfLines(file: Buffer) {
-  const streams = [...file.toString("latin1").matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)].map((m) => inflateSync(Buffer.from(m[1]!, "latin1")).toString("latin1"));
+  // By the length each stream states: its last byte may itself be a line break.
+  const streams = [...file.toString("latin1").matchAll(/\/Length (\d+)[^>]*>>\s*stream\n/g)].map((m) => {
+    const from = m.index + m[0].length;
+    return inflateSync(file.subarray(from, from + Number(m[1]))).toString("latin1");
+  });
   const text = (tj: string) => [...tj.matchAll(/<([0-9a-f]*)>/g)].map((h) => Buffer.from(h[1]!, "hex").toString("latin1")).join("");
   return streams.flatMap((s, i) => [...s.matchAll(/1 0 0 1 (\S+) (\S+) Tm([\s\S]*?)ET/g)].map((m) => ({ page: i + 1, x: Number(m[1]), y: Number(m[2]), text: text(m[3]!) })));
 }

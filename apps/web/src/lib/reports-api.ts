@@ -51,6 +51,9 @@ export type CampaignReportView = {
     received: number;
     refunded: number;
     balance: number;
+    /** Both null unless the booking was cancelled. */
+    cancellationFee: number | null;
+    refundDue: number | null;
   };
   generatedAt: string;
 };

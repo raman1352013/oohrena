@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { csvSafe } from "../lib/csv.js";
-import { dayIST, fromDay, gpsLabel, isBookingDone, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
+import { dayIST, fromDay, gpsLabel, isBookingDone, refundDue, timeIST, toDay, todayIST, type ReportFormat } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { notFound } from "../lib/errors.js";
@@ -93,7 +93,9 @@ export async function buildClientCampaignReport(cfg: Config, req: Request, campa
     .filter((p) => p.direction === "refund")
     .reduce((sum, p) => sum + p.amount, 0);
   const invoiced = invoice?.total ?? booking.total ?? 0;
-  const balance = invoiced - receipts + refunds;
+  // After a cancellation the fee is kept from what was paid and the rest goes back; nothing more is asked for (D49).
+  const cancellation = booking.status === "cancelled" ? { fee: booking.cancellation?.fee ?? 0, refundable: booking.cancellation?.refundable ?? 0 } : null;
+  const balance = cancellation ? 0 : invoiced - receipts + refunds;
 
   const proofRows = proofs.map((p) => {
     const view = proofView(cfg, p as never, req.user!.role === "client" ? "client" : "admin");
@@ -149,6 +151,8 @@ export async function buildClientCampaignReport(cfg: Config, req: Request, campa
       received: receipts,
       refunded: refunds,
       balance,
+      cancellationFee: cancellation?.fee ?? null,
+      refundDue: cancellation ? Math.max(0, refundDue(cancellation, receipts) - refunds) : null,
     },
     generatedAt: new Date().toISOString(),
   };
@@ -164,9 +168,10 @@ export function clientCampaignCsv(data: Awaited<ReturnType<typeof buildClientCam
 
   lines.push(toCsvRow(["FINANCIAL SUMMARY"]));
   lines.push(toCsvRow(["Invoice Total", data.spend.invoiced]));
+  if (data.spend.cancellationFee !== null) lines.push(toCsvRow(["Cancellation Fee", data.spend.cancellationFee]));
   lines.push(toCsvRow(["Verified Received", data.spend.received]));
   lines.push(toCsvRow(["Verified Refunded", data.spend.refunded]));
-  lines.push(toCsvRow(["Balance Due", data.spend.balance]));
+  lines.push(toCsvRow(data.spend.refundDue === null ? ["Balance Due", data.spend.balance] : ["Refund Due", data.spend.refundDue]));
   lines.push("");
 
   lines.push(toCsvRow(["WORK ORDERS"]));
@@ -177,7 +182,7 @@ export function clientCampaignCsv(data: Awaited<ReturnType<typeof buildClientCam
   lines.push("");
 
   lines.push(toCsvRow(["VERIFIED PROOF OF DISPLAY"]));
-  lines.push(toCsvRow(["Proof ID", "Work Order", "Media ID", "Type", "Uploaded At", "GPS Verification"]));
+  lines.push(toCsvRow(["Proof ID", "Work Order", "Media ID", "Type", "Uploaded At", "Location"]));
   for (const p of data.proofs) {
     lines.push(toCsvRow([p.proofId, p.workOrderId, p.inventoryId, p.type, p.uploadedAt.toISOString(), p.gpsLabel]));
   }
@@ -200,7 +205,7 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
       rows: [
         ["Campaign ID", data.campaignId],
         ["Booking ID", data.bookingId],
-        ["Period", `${data.start} → ${data.end}`],
+        ["Period", `${data.start} to ${data.end}`],
         ["Status", data.status.toUpperCase()],
       ],
     },
@@ -209,9 +214,10 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
       kind: "kv",
       rows: [
         ["Invoice Total", pdfMoney(data.spend.invoiced ?? 0)],
+        ...(data.spend.cancellationFee === null ? [] : [["Cancellation Fee", pdfMoney(data.spend.cancellationFee)] as [string, string]]),
         ["Verified Receipts", pdfMoney(data.spend.received)],
         ["Verified Refunds", pdfMoney(data.spend.refunded)],
-        ["Outstanding Balance", pdfMoney(data.spend.balance)],
+        data.spend.refundDue === null ? ["Outstanding Balance", pdfMoney(data.spend.balance)] : ["Refund Due", pdfMoney(data.spend.refundDue)],
       ],
     },
     { kind: "heading", text: "Work Orders" },
@@ -223,7 +229,7 @@ export async function clientCampaignPdf(data: Awaited<ReturnType<typeof buildCli
     { kind: "heading", text: "Verified Proof of Display" },
     {
       kind: "table",
-      head: ["Proof ID", "Type", "Media ID", "Uploaded Time", "GPS Verification"],
+      head: ["Proof ID", "Type", "Media ID", "Uploaded Time", "Location"],
       rows: data.proofs.length
         ? data.proofs.map((p) => [p.proofId, p.type, p.inventoryId, timeIST(p.uploadedAt), p.gpsLabel])
         : [["No verified proof records yet", "", "", "", ""]],
@@ -364,7 +370,7 @@ export async function vendorPerformancePdf(rows: Awaited<ReturnType<typeof build
       kind: "table",
       head: ["Vendor", "City", "Hold Resp", "Timeliness", "Rejection", "Issues", "WO Done %"],
       rows: rows.map((r) => [
-        `${r.vendorId}\n${r.legalName.slice(0, 15)}`,
+        `${r.vendorId}\n${r.legalName}`,
         r.city,
         r.holdResponseTimeMin !== null ? `${r.holdResponseTimeMin}m` : "N/A",
         r.proofTimelinessPct === null ? "No data yet" : `${r.proofTimelinessPct}%`,
@@ -372,6 +378,7 @@ export async function vendorPerformancePdf(rows: Awaited<ReturnType<typeof build
         r.issuesCount,
         `${r.woCompletionRatePct}%`,
       ]),
+      widths: [130, 79, 58, 58, 58, 58, 58],
     },
   ];
   return renderPdf("Vendor Performance Report", `Generated ${timeIST(Date.now())}`, blocks);
@@ -470,9 +477,9 @@ export async function funnelReportPdf(data: Awaited<ReturnType<typeof buildFunne
         ["Quoted Leads", data.quotedLeads],
         ["Won Bookings", data.wonLeads],
         ["Completed Campaigns", data.completedLeads],
-        ["Inquiry → Quote Conversion", `${data.conversion.leadToQuotePct}%`],
-        ["Quote → Won Conversion", `${data.conversion.quoteToWonPct}%`],
-        ["Overall Inquiry → Won %", `${data.conversion.overallWonPct}%`],
+        ["Inquiry to Quote Conversion", `${data.conversion.leadToQuotePct}%`],
+        ["Quote to Won Conversion", `${data.conversion.quoteToWonPct}%`],
+        ["Overall Inquiry to Won %", `${data.conversion.overallWonPct}%`],
       ],
     },
     { kind: "heading", text: "Conversion by Source" },

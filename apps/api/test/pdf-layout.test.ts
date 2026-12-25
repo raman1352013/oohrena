@@ -21,6 +21,20 @@ describe("PDF layout", () => {
     expect(body.map((l) => l.x)).toEqual(body.map(() => LEFT));
   });
 
+  it("a character the font lacks doesn't spoil the rest of its line", async () => {
+    const lines = await print([{ kind: "kv", rows: [["Site", "\u0917\u093E\u0902\u0927\u0940 \u091A\u094C\u0915 Hoarding \u2013 \u20B95,000"], ["Dates", "1 May \u2192 5 May, it\u2019s \u201Cnew\u201D"]] }]);
+    expect(lines.some((l) => l.text === "? ? Hoarding \u0096 Rs. 5,000")).toBe(true); // \u0096 is the dash in the font's own code
+    expect(lines.some((l) => l.text === "1 May ? 5 May, it\u0092s \u0093new\u0094")).toBe(true);
+  });
+
+  it("a heading is never the last thing on a page", async () => {
+    for (let n = 30; n < 60; n++) {
+      const lines = await print([{ kind: "kv", rows: Array.from({ length: n }, (_, i) => [`Key ${i}`, "1"]) }, { kind: "heading", text: "Heading" }, { kind: "kv", rows: [["First", "1"]] }]);
+      const page = (text: string) => lines.find((l) => l.text === text)!.page;
+      expect([n, page("First")]).toEqual([n, page("Heading")]);
+    }
+  });
+
   it("the footer stands on its own page and adds none", async () => {
     const one = await print([{ kind: "text", text: "Short" }]);
     expect(Math.max(...one.map((l) => l.page))).toBe(1);

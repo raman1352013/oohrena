@@ -123,6 +123,22 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
     expect(adminRep.status).toBe(200);
     const finRep = await request(app).get(`/api/v1/reports/client-campaign/${campaignId}`).set(F);
     expect(finRep.status).toBe(200);
+
+    // 8. After a cancellation nothing is outstanding: the fee stays and the rest of what was paid goes back.
+    const b = (await Booking.findById(chain.bookingId).lean())!;
+    const set = (v: Record<string, unknown>) => Booking.collection.updateOne({ _id: b._id as never }, { $set: v });
+    const own = (q = "") => request(app).get(`/api/v1/reports/client-campaign/${campaignId}${q}`).set(bearer(chain.client.token));
+    const fee = Math.round(invoiceTotal / 4);
+    try {
+      await set({ status: "cancelled", cancellation: { fee, feePct: 25, refundable: invoiceTotal - fee, rule: "25%" } });
+      expect((await own()).body.data.spend).toMatchObject({ cancellationFee: fee, refundDue: invoiceTotal - fee, balance: 0 });
+      const csv = (await own("?format=csv")).text;
+      expect(csv).toContain(`"Refund Due","${invoiceTotal - fee}"`);
+      expect(csv).not.toContain("Balance Due");
+      expect((await own("?format=pdf")).status).toBe(200);
+    } finally {
+      await set({ status: b.status, cancellation: null });
+    }
   });
 
   it("A.1: logs every report, audit and reconciliation export in report_exports", async () => {

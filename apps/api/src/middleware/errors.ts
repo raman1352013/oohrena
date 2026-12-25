@@ -21,7 +21,8 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   // A file route may set image/PDF headers before the read fails; the error body is JSON and must
   // not be cached or offered as a download.
   if (!res.headersSent) {
-    for (const h of ["Content-Type", "Content-Disposition", "Cache-Control"]) res.removeHeader(h);
+    for (const h of ["Content-Type", "Content-Disposition"]) res.removeHeader(h);
+    res.setHeader("Cache-Control", "no-store");
   }
 
   if (err instanceof AppError) {

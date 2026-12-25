@@ -38,7 +38,7 @@ describe("Stored file whose bytes are gone", () => {
     const gone = await request(app).get(url);
     expect(gone.status).toBe(404);
     expect(gone.headers["content-type"]).toMatch(/^application\/json/);
-    expect(gone.headers["cache-control"] ?? "").not.toMatch(/public/);
+    expect(gone.headers["cache-control"]).toBe("no-store");
     expect(gone.body.error.code).toBe("NOT_FOUND");
   });
 });

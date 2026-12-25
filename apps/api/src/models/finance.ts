@@ -118,3 +118,16 @@ const creditNoteSchema = new Schema(
 );
 export const CreditNote = mongoose.model("CreditNote", creditNoteSchema, "credit_notes");
 
+/** A booking whose money did not add up in the daily check. At most one open row per booking; closed rows stay as history. */
+const reconciliationIssueSchema = new Schema(
+  {
+    bookingId: { type: String, required: true },
+    checks: { type: [{ name: String, detail: String, _id: false }], required: true },
+    firstSeenAt: { type: Date, required: true },
+    lastSeenAt: { type: Date, required: true },
+    resolvedAt: { type: Date, default: null },
+  },
+  { versionKey: false },
+);
+reconciliationIssueSchema.index({ bookingId: 1 }, { unique: true, partialFilterExpression: { resolvedAt: null } });
+export const ReconciliationIssue = mongoose.model("ReconciliationIssue", reconciliationIssueSchema, "reconciliation_issues");

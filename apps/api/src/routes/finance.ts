@@ -21,6 +21,7 @@ import { CreditNote, Invoice, Payment, PaymentHistory, VendorPayable } from "../
 import { User, Vendor } from "../models/foundation.js";
 import { VendorBank } from "../models/vendor-kyc.js";
 import { createInvoice, decidePayment, editPayment, paymentView, reconcile, reconciliationCsv, recordPayment, renderCreditNotePdf, renderInvoicePdf, syncPayables } from "../services/finance.js";
+import { openReconciliationIssues } from "../services/daily-reconciliation.js";
 import { logReportExport } from "../services/reports.js";
 import { allOf, byBooking, byVendor, cityScopeOf, recordScope } from "../services/city-scope.js";
 import { assertBodyInCities } from "../middleware/city-guard.js";
@@ -305,6 +306,11 @@ export function financeRoutes(cfg: Config) {
     if (!b) throw notFound("No bank details on file for this vendor");
     await audit(req, { action: "vendor.bank.verify", entity: "vendor", entityId: b.vendorId, after: { duplicateFlags: flags }, reason: duplicateReviewNote ?? null });
     res.json({ data: { vendorId: b.vendorId, verified: true } });
+  });
+
+  /** Bookings the daily check found wrong, and when it last ran. */
+  r.get("/reconciliation", requirePermission("finance.manage"), async (req, res) => {
+    res.json({ data: await openReconciliationIssues(await byBooking(cityScopeOf(req))) });
   });
 
   /* ---------- Reconciliation (JSON / CSV / PDF); exports are logged ---------- */

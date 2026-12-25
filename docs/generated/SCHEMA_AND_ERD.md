@@ -4,7 +4,7 @@ Generated 2026-12-25 by `apps/api/scripts/gen-docs.ts` from the Mongoose models 
 
 One MongoDB database for every city (city is a field / link, never a separate database — acceptance 16). Records point at each other **by ID** (`vendorId`, `inventoryId`, …), never by embedding another module's document. IDs are server-generated (`nextId(PREFIX)`, see `docs/IDS_AND_STATUSES.md`) and never change.
 
-81 collections.
+82 collections.
 
 ## Index
 
@@ -61,6 +61,7 @@ One MongoDB database for every city (city is a field / link, never a separate da
 | [`proof_schedule`](#proof-schedule) | ProofSchedule | apps/api/src/models/execution.ts |
 | [`quotes`](#quotes) | Quote | apps/api/src/models/booking-cities.ts |
 | [`rate_cards`](#rate-cards) | RateCard | apps/api/src/models/partner-network.ts |
+| [`reconciliation_issues`](#reconciliation-issues) | ReconciliationIssue | apps/api/src/models/finance.ts |
 | [`referrals`](#referrals) | Referral | apps/api/src/models/referral.ts |
 | [`report_exports`](#report-exports) | ReportExport | apps/api/src/models/report-export.ts |
 | [`sales_leads`](#sales-leads) | SalesLead | apps/api/src/models/crm.ts |
@@ -111,6 +112,7 @@ erDiagram
   bookings ||--o{ payments : "bookingId"
   bookings ||--o{ proof_schedule : "bookingId"
   bookings ||--o{ proofs : "bookingId"
+  bookings ||--o{ reconciliation_issues : "bookingId"
   bookings ||--o{ service_work_orders : "bookingId"
   bookings ||--o{ vendor_payables : "bookingId"
   bookings ||--o{ work_orders : "bookingId"
@@ -1299,7 +1301,7 @@ Model `Notification` · apps/api/src/models/notification.ts · indexes: `notific
 | `userId` | String | yes |  | `users` |
 | `channel` | String | yes | email, sms, whatsapp |  |
 | `template` | String | yes |  |  |
-| `event` | String |  | lead.created, quote.released, quote.decision, booking.created, booking.rescheduled, booking.cancelled, workorder.issued, hold.requested, proof.rejected, proof.verified, payment.verified, issue.raised, … |  |
+| `event` | String |  | lead.created, quote.released, quote.decision, booking.created, booking.rescheduled, booking.cancelled, workorder.issued, hold.requested, proof.rejected, proof.verified, payment.verified, reconciliation.mismatch, … |  |
 | `recipient` | String |  |  |  |
 | `status` | String |  | queued, sent, failed |  |
 | `sentAt` | Date |  |  |  |
@@ -1324,7 +1326,7 @@ Model `NotificationTemplate` · apps/api/src/models/notification.ts · indexes: 
 |---|---|---|---|---|
 | `_id` | String | yes |  |  |
 | `templateId` | String | yes |  |  |
-| `event` | String | yes | lead.created, quote.released, quote.decision, booking.created, booking.rescheduled, booking.cancelled, workorder.issued, hold.requested, proof.rejected, proof.verified, payment.verified, issue.raised, … |  |
+| `event` | String | yes | lead.created, quote.released, quote.decision, booking.created, booking.rescheduled, booking.cancelled, workorder.issued, hold.requested, proof.rejected, proof.verified, payment.verified, reconciliation.mismatch, … |  |
 | `channel` | String | yes | email, sms, whatsapp |  |
 | `subject` | String | yes |  |  |
 | `body` | String | yes |  |  |
@@ -1636,6 +1638,21 @@ Model `RateCard` · apps/api/src/models/partner-network.ts · indexes: `applicat
 | `versions[].createdAt` | Date | yes |  |  |
 | `createdAt` | Date |  |  |  |
 | `updatedAt` | Date |  |  |  |
+
+### reconciliation_issues
+
+Model `ReconciliationIssue` · apps/api/src/models/finance.ts · indexes: `bookingId (unique)`
+
+| Field | Type | Required | Allowed values | Points to |
+|---|---|---|---|---|
+| `bookingId` | String | yes |  | `bookings` |
+| `checks` | [Sub-document] | yes |  |  |
+| `checks[].name` | String |  |  |  |
+| `checks[].detail` | String |  |  |  |
+| `firstSeenAt` | Date | yes |  |  |
+| `lastSeenAt` | Date | yes |  |  |
+| `resolvedAt` | Date |  |  |  |
+| `_id` | ObjectId |  |  |  |
 
 ### referrals
 

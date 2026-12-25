@@ -147,7 +147,7 @@ export const CITY_AWARE_ROUTES: string[] = [
   "GET /all-clears", "GET /proof-reports", "GET /rate-cards", "GET /rate-cards/compare", "GET /asset-ownership", "GET /asset-ownership/undeclared", "GET /creatives",
   "GET /holds", "POST /holds", "DELETE /holds/:id", "GET /files/:id",
   "GET /finance/overview", "GET /finance/bookings", "GET /finance/invoices", "GET /finance/credit-notes", "GET /finance/payments", "GET /finance/payables",
-  "GET /finance/vendor-banks", "GET /finance/refunds/pending", "POST /finance/payments", "POST /finance/vendor-payments", "POST /finance/refunds", "POST /creatives",
+  "GET /finance/vendor-banks", "GET /finance/refunds/pending", "GET /finance/reconciliation", "POST /finance/payments", "POST /finance/vendor-payments", "POST /finance/refunds", "POST /creatives",
   "GET /reports/vendor-performance", "GET /reports/funnel", "GET /reports/revenue", "GET /reports/exceptions",
   "GET /partner/leads",
 ];

@@ -190,7 +190,7 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 | T-08 Quotation creation & client approval | `quotes-bookings.test.ts` | Done |
 | T-09 Booking & Work Order generation | `quotes-bookings.test.ts`, `booking-vendor-confirmation.test.ts` | Done |
 | T-10 Campaign proof upload & verification | `execution.test.ts` | Done |
-| T-11 Client payment & vendor payable reconciliation | `finance.test.ts` | Done |
+| T-11 Client payment & vendor payable reconciliation | `finance.test.ts`, `daily-reconciliation.test.ts` | Done |
 | T-12 Client campaign report generation (PDF/CSV) | `reports-notifications.test.ts` | Done |
 | T-13 Role-based access & API security (all 5 roles) | `role-matrix.test.ts`, `security-auth.test.ts` | Done |
 | T-14 Audit logs & backup restoration | audit: `foundation.test.ts`, restore: `backup-restore.ts` | Done |

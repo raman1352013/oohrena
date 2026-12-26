@@ -3,7 +3,7 @@ import request from "supertest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp, joinTeam } from "./helpers.js";
 import { approvedVendor, bookedWorkOrder, dayPlus, liveListing } from "./fixtures.js";
 import { AuditLog } from "../src/models/audit-log.js";
 
@@ -24,9 +24,7 @@ async function invite(role: "accounts" | "field", n: string) {
   const r = await request(app).post("/api/v1/vendors/me/team/invite").set(bearer(vendor.token))
     .send({ fullName: `XBK ${role}`, email: `xbk-${role}@vendor.test`, mobile: `+91987650${n}`, role });
   expect(r.status, JSON.stringify(r.body)).toBe(201);
-  const l = await request(app).post("/api/v1/auth/login").set("x-auth-mode", "token").send({ email: `xbk-${role}@vendor.test`, password: r.body.data.tempPassword });
-  expect(l.status, JSON.stringify(l.body)).toBe(200);
-  return l.body.data.token as string;
+  return joinTeam(app, r.body.data);
 }
 
 const publicDays = async (inv: string, from: string, to: string) =>

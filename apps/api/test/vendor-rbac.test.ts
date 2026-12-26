@@ -1,11 +1,14 @@
 import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import request from "supertest";
-import { bearer, createStaff, startTestDb, stopTestDb, testApp } from "./helpers.js";
+import { bearer, createStaff, startTestDb, stopTestDb, testApp, GOOD_PW, joinTeam } from "./helpers.js";
 import { approvedVendor, bookedWorkOrder, listingBody, liveListing, png } from "./fixtures.js";
 import { installationProof } from "./fixtures.js";
+import { User } from "../src/models/foundation.js";
+import { hashPassword } from "../src/services/session.js";
 
 describe("V0.1 Vendor RBAC & §2.1 Matrix (AT-RBAC-01, AT-WO-01, AT-WO-02, AT-SEC-01)", () => {
   let app: ReturnType<typeof testApp>["app"];
+  let cfg: ReturnType<typeof testApp>["cfg"];
   let adminToken: string;
   let vendorOwner: { token: string; vendorId: string };
   let managerToken: string;
@@ -17,6 +20,7 @@ describe("V0.1 Vendor RBAC & §2.1 Matrix (AT-RBAC-01, AT-WO-01, AT-WO-02, AT-SE
     await startTestDb();
     const t = testApp();
     app = t.app;
+    cfg = t.cfg;
     const admin = await createStaff(app, t.cfg, "admin");
     adminToken = admin.token;
     vendorOwner = await approvedVendor(app, adminToken);
@@ -32,12 +36,7 @@ describe("V0.1 Vendor RBAC & §2.1 Matrix (AT-RBAC-01, AT-WO-01, AT-WO-02, AT-SE
         role: "manager",
       });
     expect(mgrRes.status, JSON.stringify(mgrRes.body)).toBe(201);
-    const mgrLogin = await request(app)
-      .post("/api/v1/auth/login")
-      .set("x-auth-mode", "token")
-      .send({ email: "mgr@vendor.test", password: mgrRes.body.data.tempPassword });
-    expect(mgrLogin.status, JSON.stringify(mgrLogin.body)).toBe(200);
-    managerToken = mgrLogin.body.data.token;
+    managerToken = await joinTeam(app, mgrRes.body.data);
 
     // Owner invites Field staff
     const fieldRes = await request(app)
@@ -51,12 +50,7 @@ describe("V0.1 Vendor RBAC & §2.1 Matrix (AT-RBAC-01, AT-WO-01, AT-WO-02, AT-SE
       });
     expect(fieldRes.status, JSON.stringify(fieldRes.body)).toBe(201);
     fieldUserId = fieldRes.body.data.userId;
-    const fieldLogin = await request(app)
-      .post("/api/v1/auth/login")
-      .set("x-auth-mode", "token")
-      .send({ email: "field@vendor.test", password: fieldRes.body.data.tempPassword });
-    expect(fieldLogin.status, JSON.stringify(fieldLogin.body)).toBe(200);
-    fieldToken = fieldLogin.body.data.token;
+    fieldToken = await joinTeam(app, fieldRes.body.data);
 
     // Owner invites Accounts staff
     const accRes = await request(app)
@@ -69,16 +63,58 @@ describe("V0.1 Vendor RBAC & §2.1 Matrix (AT-RBAC-01, AT-WO-01, AT-WO-02, AT-SE
         role: "accounts",
       });
     expect(accRes.status, JSON.stringify(accRes.body)).toBe(201);
-    const accLogin = await request(app)
-      .post("/api/v1/auth/login")
-      .set("x-auth-mode", "token")
-      .send({ email: "acc@vendor.test", password: accRes.body.data.tempPassword });
-    expect(accLogin.status, JSON.stringify(accLogin.body)).toBe(200);
-    accountsToken = accLogin.body.data.token;
+    accountsToken = await joinTeam(app, accRes.body.data);
   });
 
   afterAll(async () => {
     await stopTestDb();
+  });
+
+  describe("Invited members set their own password (UAT finding U7, 26 Dec 2026)", () => {
+    const team = () => request(app).get("/api/v1/vendors/me/team").set(bearer(vendorOwner.token)).then((r) => r.body.data as { userId: string; status: string }[]);
+    const invite = (o: Record<string, unknown> = {}) =>
+      request(app).post("/api/v1/vendors/me/team/invite").set(bearer(vendorOwner.token)).send({ name: "New Member", email: "new@vendor.test", mobile: "+919876543220", role: "field", ...o });
+    const sendAgain = (id: string, token = vendorOwner.token) => request(app).post(`/api/v1/vendors/me/team/${id}/invite`).set(bearer(token));
+    const signIn = (email: string, password: string) => request(app).post("/api/v1/auth/login").set("x-auth-mode", "token").send({ email, password });
+    const setPassword = (link: string) => request(app).post("/api/v1/auth/reset-password").send({ token: new URL(link).searchParams.get("token"), password: GOOD_PW, acceptTerms: true });
+
+    it("nobody makes up a password for them; the link can be sent again until they sign in", async () => {
+      const r = await invite({ password: "Chosen!ByOwner1" }); // ignored
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      expect(r.body.data).toMatchObject({ status: "invited", role: "field" });
+      expect(r.body.data).not.toHaveProperty("tempPassword");
+      const id = r.body.data.userId as string;
+      expect((await signIn("new@vendor.test", "Chosen!ByOwner1")).status).toBe(401);
+      expect((await team()).find((m) => m.userId === id)?.status).toBe("invited");
+
+      const again = await sendAgain(id);
+      expect(again.status, JSON.stringify(again.body)).toBe(200);
+      expect((await setPassword(r.body.data.devInviteLink)).status).toBe(400); // the first link is dead
+      expect((await setPassword(again.body.data.devInviteLink)).status).toBe(200);
+      expect((await signIn("new@vendor.test", GOOD_PW)).status).toBe(200);
+      expect((await team()).find((m) => m.userId === id)?.status).toBe("active");
+      expect((await sendAgain(id)).status).toBe(409);
+    });
+
+    it("the old shared password opens no account, not even one that still has it", async () => {
+      const r = await invite({ email: "old@vendor.test", mobile: "+919876543221" });
+      const old = "Temp!Password123";
+      await User.updateOne({ _id: r.body.data.userId }, { $set: { passwordHash: await hashPassword(cfg, old) } });
+      expect((await signIn("old@vendor.test", old)).status).toBe(401);
+      expect((await setPassword(r.body.data.devInviteLink)).status).toBe(200);
+      expect((await signIn("old@vendor.test", GOOD_PW)).status).toBe(200);
+    });
+
+    it("a used email or mobile is refused on its field; only the owner sends links, only to their own members", async () => {
+      const mail = await invite({ email: "mgr@vendor.test", mobile: "+919876543222" });
+      expect([mail.status, Object.keys(mail.body.error.details?.fieldErrors ?? {})]).toEqual([409, ["email"]]);
+      const mobile = await invite({ email: "free@vendor.test", mobile: "+919876543210" });
+      expect([mobile.status, Object.keys(mobile.body.error.details?.fieldErrors ?? {})]).toEqual([409, ["mobile"]]);
+      const r = await invite({ email: "third@vendor.test", mobile: "+919876543223" });
+      expect((await sendAgain(r.body.data.userId, managerToken)).status).toBe(403);
+      const other = await approvedVendor(app, adminToken);
+      expect((await sendAgain(r.body.data.userId, other.token)).status).toBe(404);
+    });
   });
 
   describe("AT-RBAC-01: Vendor team roles and matrix enforcement", () => {

@@ -7,7 +7,9 @@ import { Session } from "../models/foundation.js";
 import { SESSION_COOKIE, cityIdsFor, hashToken, newToken } from "../middleware/auth.js";
 
 export const hashPassword = (cfg: Config, plain: string) => bcrypt.hash(plain, cfg.BCRYPT_COST);
-export const verifyPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
+/** Until 26 Dec 2026 every invited vendor team member got this same password. An account that still has it stays closed until the person sets their own. */
+const RETIRED_PASSWORD = "Temp!Password123";
+export const verifyPassword = async (plain: string, hash: string) => (await bcrypt.compare(plain, hash)) && plain !== RETIRED_PASSWORD;
 /** Compared against when the email is unknown, so response time doesn't reveal which emails exist. */
 let dummyHash: string | undefined;
 export const dummyHashFor = (cfg: Config) => (dummyHash ??= bcrypt.hashSync("not-a-real-password", cfg.BCRYPT_COST));

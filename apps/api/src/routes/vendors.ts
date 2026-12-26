@@ -1,6 +1,6 @@
-import { Router, type RequestHandler } from "express";
+import { Router, type Request, type RequestHandler } from "express";
 import { z } from "zod";
-import { LOGO_MIME, MAX_LOGO_BYTES, vendorProfileInput, type VendorProfileInput, type VendorProfileView } from "@oohrena/shared";
+import { LOGO_MIME, MAX_LOGO_BYTES, VENDOR_ROLE_LABELS, vendorProfileInput, type VendorProfileInput, type VendorProfileView, type VendorRole } from "@oohrena/shared";
 import { VendorProfile } from "../models/vendor-profile.js";
 import { DOC_MIME, KYC_DOC_TYPES, MAX_DOC_BYTES, REQUIRED_KYC_DOCS, inviteVendorStaffInput, registerVendorInput, updateVendorStaffInput, vendorBankInput, type RegisterVendorInput } from "@oohrena/shared";
 import type { Config } from "../config.js";
@@ -12,7 +12,7 @@ import { nextId } from "../lib/ids.js";
 import { saveUpload } from "../lib/storage.js";
 import { withTransaction } from "../lib/tx.js";
 import { newReferralCode, resolveReferredBy } from "../lib/referral-code.js";
-import { assertRecentAuth, requirePermission, requireVendorRole } from "../middleware/auth.js";
+import { assertRecentAuth, hashToken, newToken, requirePermission, requireVendorRole } from "../middleware/auth.js";
 import { currentVendor, upload } from "../middleware/upload.js";
 import { validateBody } from "../middleware/validate.js";
 import { Consent, User, Vendor, VendorUser } from "../models/foundation.js";
@@ -29,6 +29,7 @@ import { ownPayables } from "./finance.js";
 import { overdueSlots } from "../services/execution.js";
 import { getOnboardingState, saveOnboardingStep, submitOnboarding } from "../services/onboarding.js";
 import { onUserRegistered } from "../services/referrals.js";
+import { sendInvite } from "../services/staff.js";
 
 export const maskPan = (pan: string | null | undefined) => (pan ? `${pan.slice(0, 2)}XXXXX${pan.slice(-3)}` : null);
 export const maskAccount = (last4: string) => `XXXXXX${last4}`;
@@ -146,6 +147,10 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
   });
 
   /* ---------- Team management (Blueprint §2.1) ---------- */
+  /** Emails the member their own set-password link; nobody makes up a password for them. */
+  const teamInvite = (req: Request, legalName: string, to: { userId: string; email: string; fullName: string; role: string }, token: string) =>
+    sendInvite(cfg, "vendor.staff_invited", to, token, { legalName, fullName: to.fullName, role: VENDOR_ROLE_LABELS[to.role as VendorRole], invitedBy: req.user!.fullName });
+
   r.get("/me/team", requireVendorRole("owner", "manager"), async (req, res) => {
     const v = await currentVendor(req);
     const members = await VendorUser.find({ vendorId: v._id }).lean();
@@ -158,7 +163,8 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
         vendorUserId: m._id,
         userId: m.userId,
         role: m.role,
-        status: m.status,
+        // Added but never signed in: the invitation can still be sent again.
+        status: m.status === "active" && m.role !== "owner" && u && !u.lastLoginAt ? "invited" : m.status,
         name: u?.fullName ?? "Unknown",
         fullName: u?.fullName ?? "Unknown",
         email: u?.email ?? "",
@@ -179,11 +185,15 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
   r.post("/me/team/invite", requireVendorRole("owner"), validateBody(inviteVendorStaffInput), async (req, res) => {
     const v = await currentVendor(req);
     const input = req.body as z.infer<typeof inviteVendorStaffInput>;
-    const existing = await User.findOne({ email: input.email }).lean();
-    if (existing) throw new AppError(409, "CONFLICT", "A user with this email already exists");
+    const taken = await User.findOne({ $or: [{ email: input.email }, { mobile: input.mobile }] }).select("email").lean();
+    if (taken) {
+      const field = taken.email === input.email ? "email" : "mobile";
+      const message = field === "email" ? "This email already has an account" : "This mobile number already has an account";
+      throw new AppError(409, "CONFLICT", message, { fieldErrors: { [field]: [message] } });
+    }
 
-    const password = input.password ?? "Temp!Password123";
-    const passwordHash = await hashPassword(cfg, password);
+    const inviteToken = newToken();
+    const passwordHash = await hashPassword(cfg, newToken());
     const out = await withTransaction(async (session) => {
       const userId = await nextId("USR", session);
       const [user] = await User.create(
@@ -199,6 +209,8 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
             status: "active",
             orgId: v._id,
             createdBy: req.user!.userId,
+            passwordResetTokenHash: hashToken(inviteToken),
+            passwordResetExpiresAt: new Date(Date.now() + 7 * 86_400_000), // 7 days, as for staff
           },
         ],
         { session },
@@ -231,12 +243,25 @@ export function vendorRoutes(cfg: Config, authLimiter: RequestHandler) {
         email: user!.email,
         mobile: user!.mobile,
         role: vu!.role,
-        status: vu!.status,
-        tempPassword: password,
+        status: "invited" as const,
         createdAt: vu!.createdAt,
       };
     });
-    res.status(201).json({ data: out });
+    res.status(201).json({ data: { ...out, ...(await teamInvite(req, v.legalName, out, inviteToken)) } });
+  });
+
+  /** A fresh set-password link while the member has never signed in. */
+  r.post("/me/team/:userId/invite", requireVendorRole("owner"), async (req, res) => {
+    const v = await currentVendor(req);
+    const vu = await VendorUser.findOne({ vendorId: v._id, userId: String(req.params.userId) }).lean();
+    const u = vu ? await User.findById(vu.userId).select("email fullName status lastLoginAt").lean() : null;
+    if (!vu || !u || vu.role === "owner") throw notFound("Team member not found");
+    if (u.lastLoginAt) throw new AppError(409, "CONFLICT", "This person has already signed in");
+    if (u.status !== "active") throw new AppError(409, "CONFLICT", "This account is suspended");
+    const token = newToken();
+    await User.updateOne({ _id: u._id }, { $set: { passwordResetTokenHash: hashToken(token), passwordResetExpiresAt: new Date(Date.now() + 7 * 86_400_000) } });
+    await audit(req, { action: "vendor.staff.invite_again", entity: "vendor_user", entityId: vu._id, after: { userId: u._id } });
+    res.json({ data: await teamInvite(req, v.legalName, { userId: u._id, email: u.email, fullName: u.fullName, role: vu.role }, token) });
   });
 
   r.patch("/me/team/:userId", requireVendorRole("owner"), validateBody(updateVendorStaffInput), async (req, res) => {

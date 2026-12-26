@@ -264,6 +264,7 @@ export type ClientProfileUpdate = z.infer<typeof clientProfileUpdate>;
 export type CreateStaffUserInput = z.infer<typeof createStaffUserInput>;
 export type PartnerLeadInput = z.infer<typeof partnerLeadInput>;
 
+/** Nobody chooses a password for a team member: the member sets it from the emailed link. */
 export const inviteVendorStaffInput = z
   .object({
     fullName: nameText(120).optional(),
@@ -271,7 +272,6 @@ export const inviteVendorStaffInput = z
     email,
     mobile,
     role: z.enum(["manager", "field", "accounts"]),
-    password: password.optional(),
   })
   .transform((d) => ({
     ...d,

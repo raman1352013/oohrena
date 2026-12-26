@@ -12,18 +12,18 @@ Documents under `generated/` are written from the code by `npm run docs:gen -w @
 | 4 | RBAC and Territory Permission Matrix | [`../generated/RBAC_MATRIX.md`](../generated/RBAC_MATRIX.md); city limits in [`ARCHITECTURE.md`](ARCHITECTURE.md) §4 (per-area: D33) | Submitted | |
 | 5 | Geography Master Design | [`ARCHITECTURE.md`](ARCHITECTURE.md) §4 | Submitted | |
 | 6 | Organization and Employee Design | [`ARCHITECTURE.md`](ARCHITECTURE.md) §5 | Submitted | |
-| 7 | Database Schema | [`../generated/SCHEMA_AND_ERD.md`](../generated/SCHEMA_AND_ERD.md) (81 collections) | Submitted | |
+| 7 | Database Schema | [`../generated/SCHEMA_AND_ERD.md`](../generated/SCHEMA_AND_ERD.md) (82 collections) | Submitted | |
 | 8 | ER Diagram | [`../generated/SCHEMA_AND_ERD.md`](../generated/SCHEMA_AND_ERD.md) → ER diagram (Mermaid) | Submitted | |
 | 9 | Unique ID Strategy | [`../generated/ID_REGISTRY.md`](../generated/ID_REGISTRY.md) (46 prefixes), [`../IDS_AND_STATUSES.md`](../IDS_AND_STATUSES.md) | Submitted | |
 | 10 | Module Dependency Matrix | [`ARCHITECTURE.md`](ARCHITECTURE.md) §6 | Submitted | |
 | 11 | Complete MVP Scope Freeze Register | [`SCOPE_FREEZE_REGISTER.md`](SCOPE_FREEZE_REGISTER.md) | Submitted | |
 | 12 | Screen-by-Screen Blueprint | [`SCREEN_BLUEPRINT.md`](SCREEN_BLUEPRINT.md) | Submitted | |
-| 13 | API Catalogue | [`../generated/API_CATALOGUE.md`](../generated/API_CATALOGUE.md) (427 endpoints) | Submitted | |
+| 13 | API Catalogue | [`../generated/API_CATALOGUE.md`](../generated/API_CATALOGUE.md) (434 endpoints) | Submitted | |
 | 14 | Vendor and Inventory Workflows | [`../generated/WORKFLOWS.md`](../generated/WORKFLOWS.md) (11 status flows), [`VENDOR_MANUAL.md`](VENDOR_MANUAL.md) | Submitted | |
 | 15 | City Replication Test Results | [`../P4_TEST_EVIDENCE.md`](../P4_TEST_EVIDENCE.md) → UAT-SR-01…05 (`second-city` test, green on CI) | Submitted | |
 | 16 | Security Architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) §7, [`../P4_SECURITY_REVIEW.md`](../P4_SECURITY_REVIEW.md) | Submitted | |
 | 17 | QA / UAT Results | [`../P4_TEST_EVIDENCE.md`](../P4_TEST_EVIDENCE.md) (automated + E2E), [`../P4_UAT_SCRIPT.md`](../P4_UAT_SCRIPT.md), UAT sheet [`../uat/OOHRENA_UAT_SHEET.xlsx`](../uat/OOHRENA_UAT_SHEET.xlsx) | Submitted — practice run of 26 Dec 2026 filled in (88 + 122 cases, 22 faults found and fixed); official UAT results to be filled by the Orai team | |
-| 18 | Performance and Load Test Report | `docs/P4_LOAD_TEST.md` | Submitted (24 Dec 2026, local run; pass marks = D36 suggestion until decided) | |
+| 18 | Performance and Load Test Report | `docs/P4_LOAD_TEST.md` | Submitted (24 Dec 2026, repeated 26 Dec, local runs; pass marks = D36 suggestion until decided) | |
 | 19 | Deployment and Rollback Plan | [`DEPLOYMENT_AND_ROLLBACK.md`](DEPLOYMENT_AND_ROLLBACK.md), [`../PRODUCTION_SETUP.md`](../PRODUCTION_SETUP.md), [`../GO_LIVE_RUNBOOK.md`](../GO_LIVE_RUNBOOK.md) | Submitted | |
 | 20 | Backup and Recovery Plan | [`../BACKUP_RESTORE_RUNBOOK.md`](../BACKUP_RESTORE_RUNBOOK.md) | Submitted — staging drill pending | |
 | 21 | Admin Manual | [`ADMIN_MANUAL.md`](ADMIN_MANUAL.md) | Submitted | |

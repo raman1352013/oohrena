@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import request from "supertest";
 import { approvedMediaRate, approvedVendor, dayPlus, liveListing } from "./fixtures.js";
+import { Inventory } from "../src/models/inventory.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 
 /** D45 (owner, 24 Dec 2026): an approved listing without a media rate in use shows "Price on request" and still takes inquiries. */
@@ -56,6 +57,25 @@ describe("D45 price on request", () => {
     expect(after.items.map((x: { inventoryId: string }) => x.inventoryId)).not.toContain(id);
     const own2 = (await request(app).get("/api/v1/vendors/me/inventory?pageSize=100").set(bearer(vendor.token))).body.data.items as { inventoryId: string; priceOnRequest: boolean }[];
     expect(own2.find((x) => x.inventoryId === id)?.priceOnRequest).toBe(false);
+  });
+
+  it("the approved media rate is the client price, whatever was sent with a later approval; the admin list says what clients see (UAT U8)", async () => {
+    const id = await liveListing(app, vendor.token, admin, {}, 45000, false);
+    const row = async () => ((await request(app).get(`/api/v1/admin/inventory?vendorId=${vendor.vendorId}&pageSize=100`).set(bearer(admin))).body.data.items as { inventoryId: string }[]).find((x) => x.inventoryId === id);
+    expect(await row()).toMatchObject({ priceOnRequest: true });
+    await approvedMediaRate(id, 40000);
+    expect(await row()).toMatchObject({ priceOnRequest: false });
+
+    // Back in review (the vendor changed something important), then approved again with another number.
+    await Inventory.updateOne({ _id: id }, { $set: { status: "pending" } });
+    const again = await request(app).post(`/api/v1/admin/inventory/${id}/decision`).set(bearer(admin)).send({ decision: "approve", indicativePrice: 99000 });
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+    expect((await request(app).get(`/api/v1/inventory/${id}`)).body.data).toMatchObject({ priceOnRequest: false, indicativePrice: 40000 });
+
+    // UAT U1: who changed it, by name, for a Verifier who can't read the user list.
+    const verifier = await createStaff(app, cfg, "verifier");
+    const history = (await request(app).get(`/api/v1/admin/inventory/${id}/history`).set(bearer(verifier.token))).body.data as { field: string; changedByName: string | null }[];
+    expect(history.find((h) => h.field === "status")?.changedByName).toBe("Test admin");
   });
 
   it("a vendor sees only their own listings under Needs a rate; a client can't read the list", async () => {

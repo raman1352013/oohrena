@@ -9,6 +9,7 @@ import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { AssetOwnership } from "../models/partner-network.js";
 import { AssetVerification } from "../models/asset-verification.js";
 import { toOwnerView, writeHistory } from "./inventory.js";
+import { currentMediaRates } from "./media-rates.js";
 import { notify } from "./notifications.js";
 import { assertNotOwn } from "./own-work.js";
 import { assertPermitValidToday } from "./permit.js";
@@ -63,8 +64,9 @@ export async function decideListing(
     set.approvedBy = req.user!.userId;
     set.approvedAt = new Date();
     // D41 (owner, 24 Dec 2026): no OOHRENA margin on media, so the starting price is the vendor's own rate; the marketplace
-    // shows a price only once a media rate is approved (D45), and then the negotiated rate.
-    set.indicativePrice = indicativePrice ?? i.indicativePrice ?? i.rate;
+    // shows a price only once a media rate is approved (D45), and then that rate, whatever was sent with this decision.
+    const inUse = (await currentMediaRates([i._id])).get(i._id);
+    set.indicativePrice = inUse?.clientRate ?? indicativePrice ?? i.indicativePrice ?? i.rate;
     // Approval verifies a real listing unless an admin has explicitly marked it as DEMO.
     if (i.dataType !== "DEMO") set.dataType = "VERIFIED";
   }

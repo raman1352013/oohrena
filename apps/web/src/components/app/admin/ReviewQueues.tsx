@@ -44,7 +44,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/app/AuthShell";
 import { OwnerAvailabilityDialog } from "@/components/app/OwnerAvailabilityDialog";
 import { cn } from "@/lib/utils";
-import { UserName } from "@/components/app/admin/UserName";
 
 type Decision = "approve" | "reject" | "suspend" | "reinstate" | "correction";
 const VERB: Record<Decision, string> = {
@@ -60,7 +59,6 @@ function DecisionDialog({
   open,
   title,
   decision,
-  price,
   gpsNeeded,
   busy,
   onClose,
@@ -69,29 +67,24 @@ function DecisionDialog({
   open: boolean;
   title: string;
   decision: Decision;
-  price?: number | undefined;
   /** D43: the site GPS isn't verified — approving needs a GPS note. */
   gpsNeeded?: boolean | undefined;
   busy: boolean;
   onClose: () => void;
-  onConfirm: (v: { reason?: string; indicativePrice?: number; gpsNote?: string }) => void;
+  onConfirm: (v: { reason?: string; gpsNote?: string }) => void;
 }) {
   const [reason, setReason] = useState("");
   const [gps, setGps] = useState("");
-  const [p, setP] = useState(price ? String(price) : "");
   const [err, setErr] = useState<string>();
   const needsReason = decision === "reject" || decision === "suspend";
   const askGps = decision === "approve" && !!gpsNeeded;
   function go() {
     if (needsReason && reason.trim().length < 3)
       return setErr("Give a reason (at least 3 characters). The vendor will see it.");
-    const n = Number(p);
-    if (price !== undefined && !(n > 0)) return setErr("Enter the client-facing indicative price");
     if (askGps && gps.trim().length < 5)
       return setErr("Say how you checked the pin (at least 5 characters)");
     onConfirm({
       ...(reason.trim() ? { reason: reason.trim() } : {}),
-      ...(price !== undefined ? { indicativePrice: n } : {}),
       ...(askGps ? { gpsNote: gps.trim() } : {}),
     });
     return undefined;
@@ -114,15 +107,6 @@ function DecisionDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3 text-[13px]">
-          {price !== undefined && (
-            <Field
-              id="price"
-              label="Client price (₹)"
-              inputMode="decimal"
-              value={p}
-              onChange={(e) => setP(e.target.value)}
-            />
-          )}
           {askGps && (
             <Field
               id="gps-note"
@@ -810,9 +794,9 @@ export function ListingReviewQueue({
             <span className="font-normal text-mute">{PRICING_UNIT_LABEL[l.pricingUnit]}</span>
           </div>
           <div className="text-mute">
-            {l.indicativePrice
-              ? `Client: ${inr(l.indicativePrice)}`
-              : `Suggested: ${inr(l.suggestedPrice)}`}
+            {l.priceOnRequest || !l.indicativePrice
+              ? "Client: on request"
+              : `Client: ${inr(l.indicativePrice)}`}
           </div>
         </div>
       ),
@@ -829,6 +813,7 @@ export function ListingReviewQueue({
         { label: "Rejected", value: "rejected" },
         { label: "Suspended", value: "suspended" },
         { label: "Correction", value: "correction_requested" },
+        { label: "Draft", value: "draft" },
         { label: "Expired", value: "expired" },
       ],
       cell: (l) => (
@@ -1040,9 +1025,6 @@ export function ListingReviewQueue({
           title={`${dlg.l.inventoryId}`}
           decision={dlg.decision}
           busy={decide.isPending}
-          price={
-            dlg.decision === "approve" ? (dlg.l.indicativePrice ?? dlg.l.suggestedPrice) : undefined
-          }
           gpsNeeded={
             !dlg.l.gps || ["not_declared", "field_check_pending"].includes(dlg.l.gps.state)
           }
@@ -1126,7 +1108,7 @@ function ListingHistoryModal({ id, onClose }: { id: string | undefined; onClose:
               accessorKey: "changedBy",
               sortable: true,
               className: "text-mute text-[12px]",
-              cell: (h) => <UserName id={h.changedBy} />,
+              cell: (h) => h.changedByName ?? (h.changedBy === "system" ? "System" : h.changedBy),
             },
           ]}
         />

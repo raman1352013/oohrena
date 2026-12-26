@@ -98,7 +98,7 @@ function VendorHub() {
 
   return (
     <VendorShell tab={currentTab} vendorRole={vRole}>
-      <div className="space-y-6">
+      <main className="space-y-6">
         {/* Header bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-line">
           <div className="flex items-center gap-3">
@@ -219,7 +219,7 @@ function VendorHub() {
         {currentTab === "support" && <MySupport />}
         {currentTab === "training" && (isOwner || isManager) && <TrainingRecords />}
         {currentTab === "all-clear" && (isOwner || isManager) && <VendorAllClear />}
-      </div>
+      </main>
       <GiftBox
         reward={reward}
         onShare={() => {

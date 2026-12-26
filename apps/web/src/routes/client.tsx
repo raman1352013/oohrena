@@ -97,7 +97,7 @@ function ClientPortal() {
         },
       ]}
     >
-      <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-5">
+      <main className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-5">
         <ClientHeading />
         {tab !== "profile" && tab !== "wallet" && tab !== "support" && <BillingDetailsNotice />}
         {tab !== "profile" && tab !== "wallet" && tab !== "support" && <ClientSummary />}
@@ -109,7 +109,7 @@ function ClientPortal() {
         {tab === "wallet" && <WalletPanel role="client" />}
         {tab === "profile" && <ClientProfileCard />}
         {tab === "support" && <MySupport />}
-      </div>
+      </main>
     </WorkspaceShell>
   );
 }

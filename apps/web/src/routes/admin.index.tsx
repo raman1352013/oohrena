@@ -16,10 +16,13 @@ import { LEAD_SOURCE_LABEL, type LeadStatus } from "@oohrena/shared";
 import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
 import {
   useAdminBookings,
+  allConfirmed,
+  holdState,
   useAwaitingBookings,
   useCreateBooking,
   useDashboard,
   useInbox,
+  type QuoteHold,
 } from "@/lib/deals-api";
 import { cn } from "@/lib/utils";
 import {
@@ -533,6 +536,20 @@ function Bookings() {
   );
 }
 
+/** What an approved quotation still waits for: the vendor's yes, or a new version because a site is lost. */
+function HoldsPill({ holds }: { holds: QuoteHold[] }) {
+  const n = (s: ReturnType<typeof holdState>) => holds.filter((h) => holdState(h) === s).length;
+  const lost = n("declined") + n("lapsed");
+  if (lost) return <Pill tone="danger">{n("declined") ? "Vendor declined" : "Hold lapsed"}</Pill>;
+  if (n("waiting"))
+    return (
+      <Pill tone="hold">
+        Waiting for vendor{holds.length > 1 && ` (${n("waiting")} of ${holds.length})`}
+      </Pill>
+    );
+  return null;
+}
+
 /** F4: quotes the client approved that still need a booking. Past-validity quotes can't be booked. */
 function AwaitingBookings() {
   const q = useAwaitingBookings();
@@ -560,10 +577,11 @@ function AwaitingBookings() {
           ) : (
             <Pill>Valid until {fmtDay(x.validUntil)}</Pill>
           )}
+          <HoldsPill holds={x.holds} />
           <Btn
             variant="dark"
             size="sm"
-            disabled={x.pastValidity || book.isPending}
+            disabled={x.pastValidity || !allConfirmed(x.holds) || book.isPending}
             onClick={() =>
               book.mutate(x.quoteId, {
                 onSuccess: (b) => toast.success(`${b.bookingId} created`),

@@ -137,7 +137,7 @@ function Partner() {
         },
       ]}
     >
-      <div className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-6">
+      <main className="max-w-[1216px] mx-auto px-4 md:px-8 py-6 space-y-6">
         <h1 className="text-[22px] font-semibold">
           {
             {
@@ -406,7 +406,7 @@ function Partner() {
           </KCard>
         )}
         {tab === "wallet" && <WalletPanel role="growth_partner" />}
-      </div>
+      </main>
     </WorkspaceShell>
   );
 }

@@ -9,6 +9,7 @@ import { withIdempotency } from "../lib/idempotency.js";
 import { audit } from "../lib/audit.js";
 import { decryptString } from "../lib/crypto.js";
 import { AppError, badRequest, notFound } from "../lib/errors.js";
+import { logger } from "../lib/logger.js";
 import { renderPdf, pdfMoney } from "../lib/pdf.js";
 import { readUpload } from "../lib/storage.js";
 import { requireAuth, requirePermission, requireRecentAuth } from "../middleware/auth.js";
@@ -230,13 +231,28 @@ export function financeRoutes(cfg: Config) {
     res.json({ data: items.map((p) => ({ ...payableView(p), vendorName: vendors.find((v) => v._id === p.vendorId)?.legalName ?? null, sites: sitesOf(p.bookingId, p.vendorId) })) });
   });
 
+  /** The number in the clear; null when it can't be read, for example because it was saved with another encryption key. */
+  const accountNoOf = (b: { vendorId: string; accountNoEnc?: string | null }) => {
+    if (!b.accountNoEnc) return null;
+    try {
+      return decryptString(cfg.encryptionKey, b.accountNoEnc);
+    } catch {
+      logger.warn({ vendorId: b.vendorId }, "A vendor's bank account number can't be decrypted");
+      return null;
+    }
+  };
+
+  const unreadable = () => new AppError(409, "CONFLICT", "This account number can't be read any more. The vendor has to enter it again");
+
   /** Full account number for making a payout — Finance only, logged every time. Requires recent re-auth. */
   r.get("/vendors/:id/bank", requirePermission("vendor.bank.read"), requireRecentAuth(), async (req, res) => {
     if (req.user!.role !== "finance") throw notFound();
     const b = await VendorBank.findOne({ vendorId: String(req.params.id) }).select("+accountNoEnc").lean();
     if (!b) throw notFound("No bank details on file for this vendor");
+    const accountNo = accountNoOf(b);
+    if (accountNo === null) throw unreadable();
     await audit(req, { action: "vendor.bank.view", entity: "vendor", entityId: String(req.params.id) });
-    res.json({ data: { vendorId: b.vendorId, accountName: b.accountName, accountNo: decryptString(cfg.encryptionKey, b.accountNoEnc!), ifsc: b.ifsc, bankName: b.bankName, verified: !!b.verifiedAt } });
+    res.json({ data: { vendorId: b.vendorId, accountName: b.accountName, accountNo, ifsc: b.ifsc, bankName: b.bankName, verified: !!b.verifiedAt } });
   });
 
   /**
@@ -246,10 +262,11 @@ export function financeRoutes(cfg: Config) {
   async function bankDuplicates() {
     const all = await VendorBank.find({}).select("+accountNoEnc vendorId accountName ifsc").lean();
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-    const rows = all.map((b) => ({ vendorId: b.vendorId, acct: b.accountNoEnc ? decryptString(cfg.encryptionKey, b.accountNoEnc) : "", nameIfsc: `${norm(b.accountName)}|${b.ifsc.toUpperCase()}` }));
+    const rows = all.map((b) => ({ vendorId: b.vendorId, acct: accountNoOf(b), nameIfsc: `${norm(b.accountName)}|${b.ifsc.toUpperCase()}` }));
     const out = new Map<string, string[]>();
     for (const r of rows) {
       const flags: string[] = [];
+      if (r.acct === null) flags.push("Account number can't be read: the vendor has to enter it again");
       for (const o of rows) {
         if (o.vendorId === r.vendorId) continue;
         if (r.acct && o.acct === r.acct) flags.push(`Same account number as ${o.vendorId}`);
@@ -297,7 +314,9 @@ export function financeRoutes(cfg: Config) {
 
   r.post("/vendors/:id/bank/verify", requirePermission("finance.verify"), requireRecentAuth(), validateBody(bankVerifyInput), async (req, res) => {
     const vendorId = String(req.params.id);
-    if (!(await VendorBank.exists({ vendorId }))) throw notFound("No bank details on file for this vendor");
+    const bank = await VendorBank.findOne({ vendorId }).select("+accountNoEnc vendorId").lean();
+    if (!bank) throw notFound("No bank details on file for this vendor");
+    if (accountNoOf(bank) === null) throw unreadable();
     const { duplicateReviewNote } = req.body as BankVerifyInput;
     const flags = (await bankDuplicates()).get(vendorId) ?? [];
     if (flags.length && !duplicateReviewNote) throw new AppError(409, "CONFLICT", `This account matches another vendor's (${flags.join("; ")}). Check it, then verify with a note.`, { duplicateFlags: flags });

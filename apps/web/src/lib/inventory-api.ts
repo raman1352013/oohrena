@@ -84,7 +84,7 @@ export type Listing = {
   pricingUnit: PricingUnit;
   quantity: number;
   indicativePrice: number | null;
-  /** D45: approved but no media rate in use yet — the marketplace shows "Price on request" (vendor list only). */
+  /** D45: no media rate in use yet, so the marketplace shows "Price on request" (vendor and admin lists). */
   priceOnRequest?: boolean;
   faces?: number | null;
   faceDirection?: string | null;
@@ -124,7 +124,6 @@ export type Listing = {
 };
 export type AdminListing = Listing & {
   vendor: { vendorId: string; legalName: string; kycStatus: KycStatus } | null;
-  suggestedPrice: number;
   openDuplicates: { flagId: string; other: string; score: number; reasons: string[] }[];
   gps: SiteGpsView | null;
 };
@@ -176,6 +175,8 @@ export type HistoryRow = {
   old: unknown;
   new: unknown;
   changedBy: string;
+  /** Admin list only. */
+  changedByName?: string | null;
   changedAt: string;
   version: number;
 };

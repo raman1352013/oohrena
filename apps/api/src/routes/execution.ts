@@ -4,6 +4,7 @@ import { can, CREATIVE_MIME, ISSUE_STATUSES, installationDecisionInput, installa
 import type { Config } from "../config.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { audit } from "../lib/audit.js";
+import { userNames } from "../lib/names.js";
 import { saveUpload } from "../lib/storage.js";
 import { requireAuth, requirePermission, requireVendorRole } from "../middleware/auth.js";
 import { fileUpload } from "../middleware/upload.js";
@@ -171,7 +172,8 @@ export function executionRoutes(cfg: Config) {
   r.get("/admin/issues", requirePermission("issues.read"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(ISSUE_STATUSES).optional() }), req);
     const items = await Issue.find(allOf(q.status ? { status: q.status } : { status: { $ne: "resolved" } }, await byBooking(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(200).lean();
-    res.json({ data: items.map((i) => issueView(i as never)) });
+    const names = await userNames(items.map((i) => i.raisedBy));
+    res.json({ data: items.map((i) => ({ ...issueView(i as never), raisedByName: names.get(i.raisedBy) ?? null })) });
   });
 
   r.patch("/admin/issues/:id", requirePermission("issues.manage"), validateBody(issueUpdateInput), async (req, res) => {

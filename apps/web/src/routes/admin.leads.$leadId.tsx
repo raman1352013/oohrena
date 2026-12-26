@@ -19,7 +19,9 @@ import {
 import { ApiError } from "@/lib/api";
 import { dayRange, fmtDate, inr, inrRate } from "@/lib/format";
 import {
+  allConfirmed,
   fetchCancellation,
+  holdState,
   useLeadActions,
   useLeadDetail,
   type LeadDetail,
@@ -94,7 +96,7 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
   };
 
   return (
-    <div className="max-w-[1216px] mx-auto p-4 md:p-8 space-y-5">
+    <main className="max-w-[1216px] mx-auto p-4 md:p-8 space-y-5">
       <Link
         to="/admin"
         search={{ tab: "inbox" }}
@@ -243,21 +245,10 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
           </KCard>
         )
       )}
-    </div>
+    </main>
   );
 }
 
-/** A booking waits until every site is confirmed (managed listing or vendor said yes) and no hold has lapsed. */
-const holdState = (h: LeadDetail["latestQuoteHolds"][number]) =>
-  h.status === "held" && (!h.expiresAt || Date.parse(h.expiresAt) > Date.now())
-    ? "confirmed"
-    : h.status === "pending_vendor"
-      ? "waiting"
-      : h.status === "declined"
-        ? "declined"
-        : "lapsed";
-const allConfirmed = (holds: LeadDetail["latestQuoteHolds"]) =>
-  holds.every((h) => holdState(h) === "confirmed");
 const HOLD_PILL = {
   confirmed: ["verified", "Vendor confirmed"],
   waiting: ["hold", "Waiting for vendor"],
@@ -566,7 +557,7 @@ function QuoteEditor({
   const act = useLeadActions(l.leadId);
   const [lines, setLines] = useState<Line[]>(() => linesFrom(l, draft));
   const [fee, setFee] = useState(String(draft?.serviceFeePct ?? DEFAULT_SERVICE_FEE_PCT));
-  const [validUntil, setValidUntil] = useState(draft?.validUntil ?? "");
+  const [validUntil, setValidUntil] = useState(draft?.validUntil ?? l.newQuoteValidUntil);
   const [terms, setTerms] = useState(draft?.terms ?? "");
   const [services, setServices] = useState<SvcLine[]>(() =>
     (draft?.services ?? []).map((s) => ({

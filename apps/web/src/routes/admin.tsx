@@ -27,6 +27,7 @@ const PAGES: readonly [prefix: string, tab: AdminTab][] = [
   ["/admin/leads/", "inbox"],
   ["/admin/tasks/", "tasks"],
   ["/admin/sales/", "crm"],
+  ["/admin/vendors/", "vendors"],
 ];
 const tabOfPage = (path: string) => PAGES.find(([p]) => path.startsWith(p))?.[1];
 

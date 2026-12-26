@@ -18,8 +18,8 @@ Mandate Part 16 deliverable **#11**. Frozen scope = the **12 Build Now modules**
 | 08 | Rate card management | Built | Media rates (vendor / negotiated / client, versions, second approval, linked to the agreement); partner rate cards (`media-rates`, `partner-network`) | — |
 | 09 | Partner management | Built | Official partner applications per category, service catalogue, typed service work orders (`official-partners`, `service-work-orders`) | — |
 | 10 | Campaign management | Built | Inquiry → quote → booking → work orders; campaign stages with history; creative → printing → QC → dispatch (`quotes-bookings`, `campaign-stages`, `execution`) | Advance before booking D15; the CA's % for the cancellation stages (D16 built) |
-| 11 | Proof & verification | Built | Installation proof (GPS, duplicates), All Clear (10 days), independent monitoring, exceptions, final verification, proof report PDF (`installation-proof`, `all-clear`, `monitoring`, `proof-report`) | Automatic monitoring triggers C-04 |
-| 12 | Reports, basic finance, audit & security | Built | Invoices, maker-checker payments, refunds, payouts, reconciliation, reports, audit hash chain, backup / restore (`finance`, `reports-notifications`, `audit-chain`, `backup-restore`) | Production finance switch D17; load test P4-5 (D36) |
+| 11 | Proof & verification | Built | Installation proof (GPS, duplicates), All Clear (10 days), independent monitoring, exceptions, final verification, proof report PDF (`installation-proof`, `all-clear`, `monitoring`, `proof-report`) | Monitoring is switched on by an Admin with a reason (C-04, decided 24 Dec 2026) |
+| 12 | Reports, basic finance, audit & security | Built | Invoices, maker-checker payments, refunds, payouts, reconciliation, reports, audit hash chain, backup / restore (`finance`, `reports-notifications`, `audit-chain`, `backup-restore`) | Production finance switch D17; load test P4-5 done, its pass marks (D36) to be confirmed |
 
 Mandate Build Now items added after the Scope document and built: vendor agreements and activation, support tickets, training records, site surveys, My day, second city by configuration.
 
@@ -40,12 +40,13 @@ Scope §4 and AGENTS rule 13. The data is structured so these can come later; **
 
 | # | Decision | Affects |
 |---|---|---|
-| D41 | Price model shown to clients | Quotes, client screens |
+| ~~D41~~ | Price model shown to clients — decided 24 Dec 2026: the negotiated rate plus the 5 % platform fee | Quotes, client screens |
 | ~~D42~~ | Separate production environment — decided 24 Dec 2026: yes | Launch |
 | D15 / D17 / D48 | Advance before booking; finance switch; cancelling a Live campaign | Module 10, 12 |
 | D33 / D34 / D35 | Per-area access; permission editing; ordinary Admin | Module 03 |
 | D36 | Load-test pass marks | P4-5 |
-| C-04 / C-10 / OD-11 | Monitoring triggers; photo age; emergency access design | Modules 11, 07, 03 |
+| ~~C-04~~ | Monitoring triggers — decided 24 Dec 2026: an Admin switches it on | Module 11 |
+| C-10 / OD-11 | Photo age; emergency access design | Modules 07, 03 |
 | D29 | Consent wording | Module 05 |
 
 Full table with both sides and suggested answers: `docs/VENDOR_BLUEPRINT_BUILD_PLAN.md` → "Decisions needed".

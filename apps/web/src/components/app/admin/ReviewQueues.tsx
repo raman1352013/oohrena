@@ -388,6 +388,11 @@ export function VendorKycQueue({ show }: { show?: string | undefined } = {}) {
           columns={columns}
           keyExtractor={(v) => v.vendorId}
           loading={list.isPending}
+          startFilters={
+            show === "refused"
+              ? { kycStatus: { label: "Rejected or suspended", values: ["rejected", "suspended"] } }
+              : undefined
+          }
           emptyTitle={
             filter === "pending" || filter === "submitted"
               ? "No vendors waiting for KYC review"

@@ -7,6 +7,7 @@ import { bearer, createStaff, mobileFor, registerClient, startTestDb, stopTestDb
 import { Booking } from "../src/models/booking.js";
 import { ReportExport } from "../src/models/report-export.js";
 import { Notification } from "../src/models/notification.js";
+import { AuditLog } from "../src/models/audit-log.js";
 
 describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
   let app: import("express").Express;
@@ -159,6 +160,21 @@ describe("Module 9 — Reporting, Notifications & Audit Trail", () => {
       .set(A);
     expect(exportListRes.status).toBe(200);
     expect(exportListRes.body.data.items.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("UAT-DE-02: a table saved from a screen is written to the export log and the audit log with who and scope", async () => {
+    const save = (token: string | null, body: object) => {
+      const r = request(app).post("/api/v1/reports/exports");
+      return (token ? r.set(bearer(token)) : r).send(body);
+    };
+    const ok = await save(financeToken, { table: "payments", rows: 12, search: "TEST" });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(201);
+    const row = (await ReportExport.findById(ok.body.data.exportId).lean())!;
+    expect(row).toMatchObject({ report: "payments", format: "csv", role: "finance", params: { rows: 12, search: "TEST", cityIds: null } });
+    expect(await AuditLog.findOne({ action: "report.export", entityId: row._id }).lean()).toMatchObject({ userId: row.requestedBy, after: { report: "payments" } });
+    expect((await save(financeToken, { table: "../payments", rows: 1 })).status).toBe(400);
+    expect((await save(financeToken, { table: "payments", rows: 0 })).status).toBe(400);
+    expect((await save(null, { table: "payments", rows: 1 })).status).toBe(401);
   });
 
   it("A.3: vendor performance report calculates metrics and respects vendor scoping", async () => {

@@ -2,7 +2,7 @@
 
 Generated 2026-12-26 by `apps/api/scripts/gen-docs.ts` from `apps/api/src/app.ts` and `apps/api/src/routes/*.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
-433 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
+434 endpoints under `/api/v1`. Every request goes through: request ID → security headers → CORS (configured origins only) → JSON body limit 100 KB → rate limit (per IP; stricter on sign-in) → session → privileged-IP rule → CSRF guard for cookie writes → city guard. Errors come back as `{ "error": { "code", "message", "requestId", "details"? } }`: 400 `VALIDATION_ERROR` (with the fields), 401, 403 `FORBIDDEN`, 404 (also for someone else's record), 409 `CONFLICT` / `INVALID_TRANSITION`, 413, 429, 500.
 
 **Guard** is what the server checks before the handler: a permission from [RBAC_MATRIX.md](RBAC_MATRIX.md), a vendor-team role, or "password again" for sensitive actions. Inside the handler every route also checks the record itself. "public" routes need no sign-in (25: sign-up / sign-in, public marketplace, public vendor profile, health, signed file links).
 
@@ -73,7 +73,7 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 | [quotes](#quotes) | 3 |
 | [rate-cards](#rate-cards) | 7 |
 | [referrals](#referrals) | 1 |
-| [reports](#reports) | 6 |
+| [reports](#reports) | 7 |
 | [service-catalogue](#service-catalogue) | 4 |
 | [shortlists](#shortlists) | 3 |
 | [staff](#staff) | 2 |
@@ -705,7 +705,8 @@ Clients send the session cookie (web app) or `Authorization: Bearer <token>` wit
 |---|---|---|---|
 | GET | `/api/v1/reports/client-campaign/:campaignId` | reports.client_campaign | apps/api/src/routes/reports.ts:33 |
 | GET | `/api/v1/reports/exceptions` | reports.admin | apps/api/src/routes/reports.ts:110 |
-| GET | `/api/v1/reports/exports` | reports.admin | apps/api/src/routes/reports.ts:128 |
+| GET | `/api/v1/reports/exports` | reports.admin | apps/api/src/routes/reports.ts:134 |
+| POST | `/api/v1/reports/exports` | signed in | apps/api/src/routes/reports.ts:129 |
 | GET | `/api/v1/reports/funnel` | reports.admin | apps/api/src/routes/reports.ts:74 |
 | GET | `/api/v1/reports/revenue` | reports.finance | apps/api/src/routes/reports.ts:92 |
 | GET | `/api/v1/reports/vendor-performance` | reports.vendor_performance | apps/api/src/routes/reports.ts:52 |

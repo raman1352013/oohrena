@@ -13,6 +13,9 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
+import { csvSafe, type TableExportInput } from "@oohrena/shared";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Btn, Empty, Skeleton } from "@/components/app/kit";
 
@@ -82,6 +85,11 @@ export type DataTableProps<T> = {
   defaultPageSize?: number | undefined;
   pageSizeOptions?: number[] | undefined;
   defaultColumnFilters?: boolean | undefined;
+  /**
+   * Dropdown choices the list opens with, by column: a figure on the Overview opens the records it counted.
+   * Several values make one choice ("Confirmed or live").
+   */
+  startFilters?: Record<string, { label: string; values: readonly string[] }> | undefined;
   exportable?: boolean | undefined;
   exportFilename?: string | undefined;
   /** Optional custom mobile card renderer. If supplied, phone screens display cards instead of wide table. */
@@ -130,6 +138,7 @@ export function DataTable<T>({
   defaultPageSize = 10,
   pageSizeOptions = [5, 10, 25, 50],
   defaultColumnFilters = true,
+  startFilters,
   exportable = false,
   exportFilename = "export.csv",
   mobileCard,
@@ -139,7 +148,11 @@ export function DataTable<T>({
   title,
 }: DataTableProps<T>) {
   const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState<Record<string, string>>({});
+  const [filters, setFilters] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      Object.entries(startFilters ?? {}).map(([id, f]) => [id, f.values.join("|")]),
+    ),
+  );
   const [colFilters, setColFilters] = useState<Record<string, string>>({});
   const [showColFilters, setShowColFilters] = useState(defaultColumnFilters);
   const [sortKey, setSortKey] = useState<string | null>(null);
@@ -178,8 +191,13 @@ export function DataTable<T>({
         );
       }
     }
+    for (const [id, f] of Object.entries(startFilters ?? {})) {
+      const value = f.values.join("|");
+      const known = map.get(id) ?? [];
+      if (!known.some((o) => o.value === value)) map.set(id, [...known, { label: f.label, value }]);
+    }
     return map;
-  }, [columns, data]);
+  }, [columns, data, startFilters]);
 
   const filterableColumns = useMemo(
     () => columns.filter((c) => c.filterable && (columnOptionsMap.get(c.id)?.length ?? 0) > 0),
@@ -273,7 +291,7 @@ export function DataTable<T>({
           continue;
         }
         const cellVal = readFilterRaw(col, row);
-        if (cellVal == null || String(cellVal) !== filterVal) return false;
+        if (cellVal == null || !filterVal.split("|").includes(String(cellVal))) return false;
       }
 
       for (const [colId, rawQuery] of Object.entries(colFilters)) {
@@ -330,8 +348,24 @@ export function DataTable<T>({
   );
 
   // CSV Export utility
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
     if (!sortedData.length) return;
+    // Every export is in the export log (AGENTS §4.4): no entry, no file.
+    const body: TableExportInput = {
+      table: exportFilename
+        .replace(/\.csv$/, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .slice(0, 80),
+      rows: sortedData.length,
+      search: search.slice(0, 200),
+    };
+    try {
+      await api("/reports/exports", { method: "POST", body });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Export failed");
+      return;
+    }
     const exportCols = columns.filter(
       (c) =>
         c.accessorKey ||
@@ -347,7 +381,8 @@ export function DataTable<T>({
     for (const row of sortedData) {
       const values = exportCols.map((col) => {
         const val = readRaw(col, row) ?? readFilterRaw(col, row);
-        const str = val == null ? "" : String(val).replace(/"/g, '""');
+        const text = val == null ? "" : String(val);
+        const str = (typeof val === "number" ? text : csvSafe(text)).replace(/"/g, '""');
         return `"${str}"`;
       });
       csvRows.push(values.join(","));
@@ -498,7 +533,7 @@ export function DataTable<T>({
                 variant="secondary"
                 size="sm"
                 className="h-9 gap-1.5 text-[12px]"
-                onClick={handleExportCsv}
+                onClick={() => void handleExportCsv()}
                 title="Export filtered records to CSV"
               >
                 <Download size={14} />

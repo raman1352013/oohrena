@@ -33,12 +33,25 @@ const show = (m: MetricValue) =>
 
 /** The filter a list opens with, so that it shows the records the figure counted and no others. */
 const SHOW: Readonly<Record<string, string>> = {
+  staffActive: "staff",
   tasksOverdue: "overdue",
   tasksBlocked: "blocked",
   vendorsPending: "pending",
   vendorsApproved: "approved",
+  vendorsRejected: "refused",
   sitesLive: "approved",
   sitesPending: "pending",
+  leadsNew: "new",
+  leadsOpen: "progress",
+  leadsStale: "stale",
+  quotesOut: "quoted",
+  salesOpen: "open",
+  followUpsLate: "late",
+  bookingsActive: "active",
+  campaignsScheduled: "scheduled",
+  campaignsLive: "live",
+  campaignsDone: "done",
+  allClearLate: "late",
 };
 
 /** Where a figure's records are: an admin section, or the reports page. Plain text if this person can't open it. */

@@ -241,14 +241,14 @@ function Section({
       {tab === "approvals" && <ApprovalQueue />}
       {tab === "tasks" && <TaskBoard show={show} />}
       {tab === "reports-daily" && <DailyReports />}
-      {tab === "crm" && <SalesCrm />}
+      {tab === "crm" && <SalesCrm show={show} />}
       {tab === "support" && <SupportDesk />}
       {tab === "surveys" && <SiteSurveys />}
       {tab === "training" && <TrainingRecords />}
       {tab === "inbox" && <WorkStats />}
-      {tab === "inbox" && <Inbox />}
-      {tab === "bookings" && <Bookings />}
-      {tab === "campaigns" && <Campaigns />}
+      {tab === "inbox" && <Inbox show={show} />}
+      {tab === "bookings" && <Bookings show={show} />}
+      {tab === "campaigns" && <Campaigns show={show} />}
       {tab === "inventory" && <InventoryDashboard />}
       {tab === "listings" && (
         <ListingReviewQueue
@@ -259,13 +259,13 @@ function Section({
       )}
       {tab === "vendors" && <VendorKycQueue show={show} />}
       {tab === "proofs" && <ProofQueue />}
-      {tab === "allclear" && <AdminAllClear />}
+      {tab === "allclear" && <AdminAllClear show={show} />}
       {tab === "verify" && <VerifierConsole />}
       {tab === "permits" && <AdminPermits />}
       {tab === "monitoring" && <AdminMonitoring />}
       {tab === "issues" && <IssueTracker />}
       {tab === "employees" && <Employees />}
-      {tab === "users" && <UserManagement />}
+      {tab === "users" && <UserManagement show={show} />}
       {tab === "locations" && <LocationMasters />}
       {tab === "cities" && <CityRollout />}
       {tab === "agreements" && <AgreementsAdmin />}
@@ -280,8 +280,14 @@ function Section({
   );
 }
 
-function Inbox() {
-  const [status, setStatus] = useState<LeadStatus | undefined>("new");
+const DAY_MS = 86_400_000;
+const IN_PROGRESS = { label: "In progress", values: ["under_review", "assigned", "quoted"] };
+const STALE = { label: "More than a day ago", values: ["stale"] };
+
+function Inbox({ show }: { show: string | undefined }) {
+  const [status, setStatus] = useState<LeadStatus | undefined>(
+    show === "progress" ? undefined : show === "quoted" ? "quoted" : "new",
+  );
   const inbox = useInbox(status);
   const rows = inbox.data?.items ?? [];
   const columns: ColumnDef<(typeof rows)[number]>[] = [
@@ -374,6 +380,10 @@ function Inbox() {
       header: "Received",
       accessorKey: "createdAt",
       sortable: true,
+      filterable: true,
+      filterPlaceholder: "Any age",
+      filterOptions: [{ label: STALE.label, value: "stale" }],
+      filterFn: (l) => Date.now() - new Date(l.createdAt).getTime() > DAY_MS,
       className: "text-[12px] text-mute whitespace-nowrap",
       cell: (l) => age(l.createdAt),
     },
@@ -409,6 +419,13 @@ function Inbox() {
           columns={columns}
           keyExtractor={(l) => l.leadId}
           loading={inbox.isPending}
+          startFilters={
+            show === "progress"
+              ? { status: IN_PROGRESS }
+              : show === "stale"
+                ? { createdAt: STALE }
+                : undefined
+          }
           emptyTitle={status === "new" ? "No new inquiries" : "Nothing in this view"}
           searchPlaceholder="Search lead, client, city..."
           exportable
@@ -419,7 +436,7 @@ function Inbox() {
   );
 }
 
-function Bookings() {
+function Bookings({ show }: { show: string | undefined }) {
   const b = useAdminBookings();
   const rows = b.data ?? [];
   const columns: ColumnDef<(typeof rows)[number]>[] = [
@@ -536,6 +553,11 @@ function Bookings() {
           columns={columns}
           keyExtractor={(x) => x.bookingId}
           loading={b.isPending}
+          startFilters={
+            show === "active"
+              ? { status: { label: "Confirmed or live", values: ["confirmed", "live"] } }
+              : undefined
+          }
           emptyTitle="No bookings"
           searchPlaceholder="Search booking, lead, site..."
           exportable

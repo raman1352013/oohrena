@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 
 type Row = { id: string; name: string; city: string; rate: number };
@@ -45,6 +45,74 @@ describe("DataTable", () => {
   afterEach(() => {
     act(() => root.unmount());
     host.remove();
+  });
+
+  it("Export CSV: reports the export first, writes formula-like names as text, and saves nothing when refused", async () => {
+    const files: string[] = [];
+    // jsdom's Blob can't be read back.
+    vi.stubGlobal(
+      "Blob",
+      class {
+        constructor(parts: string[]) {
+          files.push(parts.join(""));
+        }
+      },
+    );
+    const calls: { url: string; body: unknown }[] = [];
+    let status = 201;
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify({ data: { exportId: "EXP-2026-000001" } }), { status });
+    });
+    URL.createObjectURL = () => "blob:x";
+    URL.revokeObjectURL = () => {};
+    HTMLAnchorElement.prototype.click = () => {};
+    act(() => {
+      root.render(
+        <DataTable
+          data={[{ id: "1", name: '=HYPERLINK("http://x")', city: "Orai", rate: -5 }]}
+          columns={COLUMNS}
+          keyExtractor={(r) => r.id}
+          exportable
+          exportFilename="vendors-directory.csv"
+        />,
+      );
+    });
+    const button = [...host.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes("Export CSV"),
+    )!;
+    await act(async () => button.click());
+    await vi.waitFor(() => expect(files).toHaveLength(1));
+    expect(calls[0]).toMatchObject({
+      url: "/api/v1/reports/exports",
+      body: { table: "vendors-directory", rows: 1 },
+    });
+    expect(files[0]!.split("\n")[1]).toBe(`"'=HYPERLINK(""http://x"")","Orai","-5"`);
+    status = 403;
+    await act(async () => button.click());
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    expect(files).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("opens with the choice a figure asked for, several states as one, and can be reset", () => {
+    act(() => {
+      root.render(
+        <DataTable
+          data={ROWS}
+          columns={COLUMNS}
+          keyExtractor={(r) => r.id}
+          startFilters={{ city: { label: "Bundelkhand", values: ["Jhansi", "Orai"] } }}
+        />,
+      );
+    });
+    expect(host.textContent).toContain("Showing 1 to 2 of 2");
+    expect(host.textContent).toContain("Station Unipole");
+    expect(host.textContent).not.toContain("Airport LED");
+    const choice = host.querySelector<HTMLSelectElement>('select[aria-label="City"]')!;
+    expect(choice.selectedOptions[0]!.textContent).toBe("Bundelkhand");
+    act(() => setNativeValue(choice, ""));
+    expect(host.textContent).toContain("of 6");
   });
 
   it("paginates rows, changes page size, sorts and filters columns", () => {

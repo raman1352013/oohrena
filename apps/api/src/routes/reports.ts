@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
-import { clientCampaignReportQuery, exceptionsReportQuery, funnelReportQuery, revenueReportQuery, vendorPerformanceQuery } from "@oohrena/shared";
+import { clientCampaignReportQuery, exceptionsReportQuery, funnelReportQuery, revenueReportQuery, tableExportInput, vendorPerformanceQuery } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { badRequest, notFound } from "../lib/errors.js";
-import { requirePermission } from "../middleware/auth.js";
-import { parseQuery } from "../middleware/validate.js";
+import { requireAuth, requirePermission } from "../middleware/auth.js";
+import { parseQuery, validateBody } from "../middleware/validate.js";
 import { ReportExport } from "../models/report-export.js";
 import {
   buildClientCampaignReport,
@@ -124,7 +124,13 @@ export function reportRoutes(cfg: Config) {
     return res.type("application/pdf").send(pdf);
   });
 
-  /* ---------- A.1 Report exports log inquiry ---------- */
+  /* ---------- A.1 Report exports log ---------- */
+  /** "Export CSV" of a table: the rows are on the person's screen already, so the server only writes down who saved what. */
+  r.post("/exports", requireAuth, validateBody(tableExportInput), async (req, res) => {
+    const { table, rows, search } = req.body as z.infer<typeof tableExportInput>;
+    const e = await logReportExport(req, table, { rows, ...(search ? { search } : {}), cityIds: req.user!.cityIds ?? null }, "csv");
+    res.status(201).json({ data: { exportId: e._id } });
+  });
   r.get("/exports", requirePermission("reports.admin"), async (req, res) => {
     const q = parseQuery(
       z.object({

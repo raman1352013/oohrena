@@ -221,12 +221,14 @@ export function getPosition(): Promise<
 export const useProofQueue = (status: ProofStatus = "uploaded") =>
   useQuery({
     queryKey: ["admin", "proofs", status],
-    queryFn: () => api<ProofView[]>(`/admin/proofs?status=${status}`),
+    queryFn: () =>
+      api<(ProofView & { bookingCancelled: boolean })[]>(`/admin/proofs?status=${status}`),
   });
 export type InstallationSet = {
   submissionId: string;
   workOrderId: string;
   bookingId: string;
+  bookingCancelled: boolean;
   campaignId: string;
   inventoryId: string;
   title: string | null;

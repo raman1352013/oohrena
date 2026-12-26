@@ -100,7 +100,7 @@ Asli value: **har cheez ka saboot** — site sach mein hai ya nahi (permit, owne
 | Booking start date par nahi, pehli site lagne par "Live" hoti hai | Jaan-boojh kar aisa hai |
 | 5 galat password ke baad account kuch der ke liye lock | Security |
 
-**Abhi bana hi nahi (bug report mat karo, sirf note):** mobile OTP / SMS, online payment, load test, emergency access, photo kitni purani chalegi wala niyam, booking se pehle advance, cancellation ke stages.
+**Abhi bana hi nahi (bug report mat karo, sirf note):** mobile OTP / SMS, online payment, emergency access, security incidents wala page, photo kitni purani chalegi wala niyam, booking se pehle advance.
 
 ---
 

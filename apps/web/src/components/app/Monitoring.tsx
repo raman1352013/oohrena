@@ -361,8 +361,11 @@ export function AdminMonitoring() {
       ) : (
         q.data.map((m) => (
           <div key={m.inspectionId} className="p-5 space-y-3">
-            <div className="font-mono text-[12px] text-mute">
-              {m.serviceWorkOrderId} · {m.bookingId} · partner {m.vendorId}
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-[12px] text-mute">
+                {m.serviceWorkOrderId} · {m.bookingId} · partner {m.vendorId}
+              </span>
+              {m.bookingCancelled && <Pill tone="danger">Booking cancelled</Pill>}
             </div>
             <Report m={m} />
             {m.status === "submitted" && (

@@ -19,7 +19,7 @@ import {
 } from "@oohrena/shared";
 import { audit } from "../lib/audit.js";
 import { AllClear } from "../models/all-clear.js";
-import { WorkOrder } from "../models/booking.js";
+import { Booking, WorkOrder } from "../models/booking.js";
 import { Campaign, ExecutionUpdate, Issue, ProofSchedule } from "../models/execution.js";
 import { Payment } from "../models/finance.js";
 import { Creative, ServiceWorkOrder } from "../models/service-work-order.js";
@@ -70,7 +70,12 @@ export async function cancellationPreview(b: BookingLike, session?: ClientSessio
 
 const OPEN_ALL_CLEAR = ALL_CLEAR_STATUSES.filter((s) => canMoveAllClear(s, "cancelled"));
 /** What vendors and partners read on their records; the client's own reason is for staff (audit log) only. */
-const NOTE = "Booking cancelled";
+export const BOOKING_CANCELLED = "Booking cancelled";
+
+/** The bookings among these records that were cancelled: what still waits for a decision on them is shown as such. */
+export async function cancelledAmong(rows: { bookingId: string }[]) {
+  return new Set(await Booking.distinct("_id", { _id: { $in: [...new Set(rows.map((r) => r.bookingId))] }, status: "cancelled" }));
+}
 
 /**
  * A cancelled booking leaves nobody with work. Vendor and partner work orders, proof dates and All Clear tasks that are
@@ -89,7 +94,7 @@ export async function closeBookingWork(req: Request, bookingId: string, reason: 
     const reached = w.status === "issue_raised" ? (w.previousStatus ?? "scheduled") : w.status;
     if (reached !== "scheduled") begun.push(`${w._id} (${WO_STATUS_LABEL[reached]})`);
     await WorkOrder.updateOne({ _id: w._id }, { $set: { status: "cancelled" } }, { session });
-    await ExecutionUpdate.create([{ workOrderId: w._id, fromStatus: w.status, status: "cancelled", note: NOTE, byUser: by }], { session });
+    await ExecutionUpdate.create([{ workOrderId: w._id, fromStatus: w.status, status: "cancelled", note: BOOKING_CANCELLED, byUser: by }], { session });
     await log("work_order", "workorder.status", w._id, w.status);
   }
 
@@ -97,7 +102,7 @@ export async function closeBookingWork(req: Request, bookingId: string, reason: 
   for (const w of await ServiceWorkOrder.find({ bookingId, status: { $in: [...SWO_OPEN_STATUSES, "completed"] } }).sort({ createdAt: 1 }).session(session).lean()) {
     if (w.status === "in_progress" || w.status === "completed") begun.push(`${w._id} (${SWO_TYPE_LABEL[w.type]}, ${SWO_STATUS_LABEL[w.status]})`);
     if (w.status === "completed") continue;
-    await ServiceWorkOrder.updateOne({ _id: w._id }, { $set: { status: "cancelled" }, $push: { history: { from: w.status, to: "cancelled", by, at: new Date(), reason: NOTE } } }, { session });
+    await ServiceWorkOrder.updateOne({ _id: w._id }, { $set: { status: "cancelled" }, $push: { history: { from: w.status, to: "cancelled", by, at: new Date(), reason: BOOKING_CANCELLED } } }, { session });
     await log("service_work_order", "service_work_order.cancelled", w._id, w.status);
     stopped.push({ id: w._id, type: SWO_TYPE_LABEL[w.type], vendorId: w.vendorId });
   }
@@ -107,7 +112,7 @@ export async function closeBookingWork(req: Request, bookingId: string, reason: 
     await AllClear.updateOne({ _id: a._id }, { $set: { status: "cancelled" } }, { session });
     await log("all_clear", "allclear.cancel", a._id, a.status);
   }
-  await Issue.updateMany({ bookingId, raisedBy: "SYSTEM", status: { $ne: "resolved" } }, { $set: { status: "resolved", resolutionNote: NOTE, resolvedAt: new Date(), resolvedBy: by } }, { session });
+  await Issue.updateMany({ bookingId, raisedBy: "SYSTEM", status: { $ne: "resolved" } }, { $set: { status: "resolved", resolutionNote: BOOKING_CANCELLED, resolvedAt: new Date(), resolvedBy: by } }, { session });
 
   const c = await Campaign.findOneAndUpdate({ bookingId, status: { $in: ["scheduled", "live"] } }, { $set: { status: "cancelled" } }, { session }).select("status").lean();
   if (c) await log("campaign", "campaign.cancel", c._id, c.status);

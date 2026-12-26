@@ -182,18 +182,19 @@ export async function decideInstallationProof(req: Request, submissionId: string
       reason: reason ?? null,
     }, session);
   });
+  // A cancelled booking has no work left: no All Clear to give, and nothing the vendor could upload again.
+  const cancelled = !!(await Booking.exists({ _id: first.bookingId, status: "cancelled" }));
   if (decision === "approve") {
     await syncPayables(first.bookingId);
     await markLiveOnInstallation(req, first.bookingId);
     // P-9: approving Layer 1 opens the site's Layer 2 All Clear task (never an All Clear itself).
     // D-07: day 0 of the All Clear window is the day this installation set was uploaded.
     const installedAt = new Date(Math.min(...proofs.map((x) => new Date(x.uploadedAt).getTime())));
-    // A cancelled booking has no campaign left to give an All Clear for.
-    if (!(await Booking.exists({ _id: first.bookingId, status: "cancelled" }))) await createAllClearTask(req, { campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, inventoryId: first.inventoryId, submissionId, installedAt });
+    if (!cancelled) await createAllClearTask(req, { campaignId: first.campaignId, bookingId: first.bookingId, workOrderId: first.workOrderId, inventoryId: first.inventoryId, submissionId, installedAt });
   }
   let corrections = 0;
   let escalationIssueId: string | null = null;
-  if (decision === "correction") {
+  if (decision === "correction" && !cancelled) {
     const vUser = await User.findOne({ orgId: first.vendorId }).select("_id email mobile").lean();
     if (vUser) await notify("proof.rejected", [{ userId: vUser._id, email: vUser.email, mobile: vUser.mobile }], { proofId: submissionId, workOrderId: first.workOrderId, reason: reason ?? "" });
     // T-040: count correction cycles for this site's slot; past the threshold, open one exception for Admin.

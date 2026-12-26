@@ -25,31 +25,41 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, 
 const waitDays = (at: string | Date) =>
   Math.floor((Date.now() - new Date(at).getTime()) / 86_400_000);
 
+/** On a cancelled booking nothing can be uploaded again: its photos are accepted or refused. */
+const Cancelled = () => <Pill tone="danger">Booking cancelled</Pill>;
+
 /** Admin verifies or rejects (with reason) every uploaded proof before clients can see it. */
 export function ProofQueue() {
   const q = useProofQueue("uploaded");
   const overdue = useOverdue();
   const act = useAdminExecution();
-  const decide = async (id: string, decision: "verify" | "reject") => {
+  const decide = async (
+    p: { proofId: string; bookingCancelled: boolean },
+    decision: "verify" | "reject",
+  ) => {
     let reason: string | undefined;
     if (decision === "reject") {
       const r = await ask({
         title: "Reject proof",
         action: "Reject",
         danger: true,
-        body: "The vendor sees this reason and uploads again.",
+        body: p.bookingCancelled
+          ? "The vendor sees this reason."
+          : "The vendor sees this reason and uploads again.",
       });
       if (!r) return;
       reason = r.reason;
     }
     act.decide.mutate(
-      { id, decision, ...(reason ? { reason } : {}) },
+      { id: p.proofId, decision, ...(reason ? { reason } : {}) },
       {
         onSuccess: () =>
           toast.success(
             decision === "verify"
               ? "Proof verified — visible to the client"
-              : "Proof rejected — sent back to vendor",
+              : p.bookingCancelled
+                ? "Proof rejected"
+                : "Proof rejected — sent back to vendor",
           ),
         onError: (e) => toast.error(e.message),
       },
@@ -73,8 +83,11 @@ export function ProofQueue() {
             <div key={p.proofId} className="p-5 flex flex-wrap gap-5 text-[13px]">
               <ProofTile p={p} />
               <div className="flex-1 min-w-60 space-y-1">
-                <div className="font-semibold">
-                  {PROOF_TYPE_LABEL[p.type]} · {p.title ?? p.inventoryId}
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-semibold">
+                    {PROOF_TYPE_LABEL[p.type]} · {p.title ?? p.inventoryId}
+                  </span>
+                  {p.bookingCancelled && <Cancelled />}
                 </div>
                 <div className="font-mono text-[12px] text-mute">
                   {p.inventoryId} · {p.workOrderId} · {p.bookingId} · {p.campaignId} · vendor{" "}
@@ -105,7 +118,7 @@ export function ProofQueue() {
                     variant="secondary"
                     className="h-8 px-3 text-[12px]"
                     disabled={act.decide.isPending}
-                    onClick={() => decide(p.proofId, "reject")}
+                    onClick={() => decide(p, "reject")}
                   >
                     Reject…
                   </Btn>
@@ -114,7 +127,7 @@ export function ProofQueue() {
                     variant="dark"
                     className="h-8 px-3 text-[12px]"
                     disabled={act.decide.isPending}
-                    onClick={() => decide(p.proofId, "verify")}
+                    onClick={() => decide(p, "verify")}
                   >
                     Verify
                   </Btn>
@@ -158,9 +171,15 @@ function InstallationQueue() {
   const decide = async (set: InstallationSet, decision: "approve" | "correction") => {
     let reason: string | undefined;
     if (decision === "correction" || set.flagged) {
+      const [title, action] =
+        decision === "approve"
+          ? ["Approve flagged proof", "Approve"]
+          : set.bookingCancelled
+            ? ["Reject proof", "Reject"]
+            : ["Ask for correction", "Send back"];
       const r = await ask({
-        title: decision === "correction" ? "Ask for correction" : "Approve flagged proof",
-        action: decision === "correction" ? "Send back" : "Approve",
+        title,
+        action,
         danger: decision === "correction",
       });
       if (!r) return;
@@ -173,7 +192,9 @@ function InstallationQueue() {
           toast.success(
             decision === "approve"
               ? `${set.submissionId} approved`
-              : `${set.submissionId} sent back to vendor`,
+              : set.bookingCancelled
+                ? `${set.submissionId} rejected`
+                : `${set.submissionId} sent back to vendor`,
           ),
         onError: (e) => toast.error(e.message),
       },
@@ -207,6 +228,7 @@ function InstallationQueue() {
                 {set.submissionId} · {set.inventoryId} · {set.workOrderId} · {set.bookingId} ·
                 vendor {set.vendorId}
               </span>
+              {set.bookingCancelled && <Cancelled />}
               {set.flagged && <Pill tone="danger">Flagged</Pill>}
               {waitDays(set.uploadedAt) >= 2 && (
                 <Pill tone="danger">Waiting {waitDays(set.uploadedAt)} days</Pill>
@@ -233,7 +255,7 @@ function InstallationQueue() {
                 disabled={act.decideInstallation.isPending}
                 onClick={() => void decide(set, "correction")}
               >
-                Ask for correction…
+                {set.bookingCancelled ? "Reject…" : "Ask for correction…"}
               </Btn>
               <Btn
                 needs="proofs.decide"

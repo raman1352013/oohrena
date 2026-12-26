@@ -198,7 +198,7 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] C12 The campaign report called photos of the finished display "before"; it uses the names of the other screens. A partner order's due date is shown as a day, without "05:30"
 - [x] C13 `partner-network.test.ts` failed when the clock's milliseconds happened to contain the price it looks for
 - [x] C14 Partners (printing, installation, monitoring) got no e-mail when an order was issued to them or cancelled, and nobody was told when a partner rejected one — `service-work-orders.test.ts` (branch `feat/partner-order-message`)
-- [ ] C15 Proofs and Approvals don't say that a waiting photo set belongs to a cancelled booking (the photos stay for a person to decide, since they may mean pay: D50)
+- [x] C15 Proofs and Approvals didn't say that a waiting photo set belongs to a cancelled booking. Now the photo set, the single photo and the monitoring report show "Booking cancelled" there and under Monitoring; staff approve or reject (the photos stay for a person to decide, since they may mean pay: D50). A refusal asks the vendor for no new photos: no email, no exception (`cancel-closes-work.test.ts`, 26 Dec 2026)
 
 ### UAT practice round, 26 Dec 2026 (branches `fix/vendor-team-invite`, `fix/uat-dec26`)
 

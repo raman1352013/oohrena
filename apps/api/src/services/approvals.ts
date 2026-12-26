@@ -12,6 +12,7 @@ import { OfficialPartnerApplication } from "../models/official-partner.js";
 import { AssetOwnership, RateCard } from "../models/partner-network.js";
 import { SystemSetting } from "../models/settings.js";
 import { VendorBank } from "../models/vendor-kyc.js";
+import { BOOKING_CANCELLED, cancelledAmong } from "./cancellation.js";
 import { allOf, byBooking, byListing, byVendor, cityScopeOf, listingScope, vendorScope, type CityScope } from "./city-scope.js";
 import { getSetting } from "./settings.js";
 
@@ -92,7 +93,8 @@ const SOURCES: ApprovalSource[] = [
   {
     permission: "proofs.decide",
     load: async (s) => {
-      const rows = await Proof.find(allOf({ status: "uploaded" }, await byBooking(s))).sort({ uploadedAt: 1 }).limit(1000).select("submissionId inventoryId type uploadedBy uploadedAt").lean();
+      const rows = await Proof.find(allOf({ status: "uploaded" }, await byBooking(s))).sort({ uploadedAt: 1 }).limit(1000).select("submissionId bookingId inventoryId type uploadedBy uploadedAt").lean();
+      const cancelled = await cancelledAmong(rows);
       const inv = new Map((await Inventory.find({ _id: { $in: [...new Set(rows.map((p) => p.inventoryId))] } }).select("title cityId").lean()).map((i) => [i._id, i]));
       const seen = new Set<string>();
       const out: ApprovalDraft[] = [];
@@ -102,7 +104,7 @@ const SOURCES: ApprovalSource[] = [
         seen.add(id);
         out.push({
           type: p.submissionId ? "installation_proof" : "proof", typeLabel: p.submissionId ? "Installation proof" : "Display proof", id, title: inv.get(p.inventoryId)?.title ?? p.inventoryId,
-          cityIds: [inv.get(p.inventoryId)?.cityId], requestedBy: p.uploadedBy, notBy: [p.uploadedBy], requestedAt: when(p.uploadedAt), permission: "proofs.decide", tab: "proofs",
+          detail: cancelled.has(p.bookingId) ? BOOKING_CANCELLED : null, cityIds: [inv.get(p.inventoryId)?.cityId], requestedBy: p.uploadedBy, notBy: [p.uploadedBy], requestedAt: when(p.uploadedAt), permission: "proofs.decide", tab: "proofs",
         });
       }
       return out;
@@ -120,8 +122,9 @@ const SOURCES: ApprovalSource[] = [
     permission: "monitoring.decide",
     load: async (s) => {
       const rows = await MonitoringInspection.find(allOf({ status: "submitted" }, await byBooking(s)) as never).sort({ createdAt: 1 }).limit(LIMIT).lean();
+      const cancelled = await cancelledAmong(rows);
       const inv = new Map((await Inventory.find({ _id: { $in: rows.map((a) => a.inventoryId) } }).select("title cityId").lean()).map((i) => [i._id, i]));
-      return rows.map((a) => ({ type: "monitoring", typeLabel: "Monitoring report", id: a._id, title: inv.get(a.inventoryId)?.title ?? a.inventoryId, cityIds: [inv.get(a.inventoryId)?.cityId], ...sentBy(a.submissions), requestedAt: when((a as { createdAt?: Date }).createdAt), permission: "monitoring.decide" as const, tab: "monitoring" }));
+      return rows.map((a) => ({ type: "monitoring", typeLabel: "Monitoring report", id: a._id, title: inv.get(a.inventoryId)?.title ?? a.inventoryId, detail: cancelled.has(a.bookingId) ? BOOKING_CANCELLED : null, cityIds: [inv.get(a.inventoryId)?.cityId], ...sentBy(a.submissions), requestedAt: when((a as { createdAt?: Date }).createdAt), permission: "monitoring.decide" as const, tab: "monitoring" }));
     },
   },
   {

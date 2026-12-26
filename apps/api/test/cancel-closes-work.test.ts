@@ -9,8 +9,9 @@ import { AllClear } from "../src/models/all-clear.js";
 import { AuditLog } from "../src/models/audit-log.js";
 import { WorkOrder } from "../src/models/booking.js";
 import { CampaignStageRecord } from "../src/models/campaign-stage.js";
-import { Campaign, Issue, ProofSchedule } from "../src/models/execution.js";
+import { Campaign, Issue, Proof, ProofSchedule } from "../src/models/execution.js";
 import { User } from "../src/models/foundation.js";
+import { MonitoringInspection } from "../src/models/monitoring.js";
 import { OfficialPartnerApplication } from "../src/models/official-partner.js";
 import { ServiceWorkOrder } from "../src/models/service-work-order.js";
 import { runAllClearSla } from "../src/services/all-clear.js";
@@ -173,6 +174,48 @@ describe("Cancelling a booking whose work has begun", () => {
     expect(await ProofSchedule.distinct("status", { bookingId: x.bookingId })).toEqual(["cancelled"]);
     await runCampaignStages();
     expect(await CampaignStageRecord.findOne({ leadId: x.leadId }).lean()).toMatchObject({ stage: "work_order", outcome: "cancelled" });
+  });
+
+  it("what still waits for a decision says that its booking is cancelled, and a refusal asks nobody for new photos", async () => {
+    const x = await bookedWorkOrder(app, admin.token, vendor, { from: dayPlus(200), to: dayPlus(229) });
+    const set = await installed(x, false);
+    // The site's photos were sent back twice before; a single photo and a monitoring report wait as well.
+    const { _id: _id, ...photo } = (await Proof.findOne({ submissionId: set }).lean())!;
+    for (const n of [1, 2]) await Proof.create({ ...photo, _id: await nextId("PRF"), submissionId: `${set}-${n}`, status: "rejected" });
+    const single = (await Proof.create({ ...photo, _id: await nextId("PRF"), submissionId: null, type: "periodic" }))._id;
+    const checks = { creativeCondition: true, placementAndVisibility: true, structureAndLighting: true };
+    const report = (await MonitoringInspection.create({
+      _id: await nextId("MON"), serviceWorkOrderId: "SWO-TEST-1", bookingId: x.bookingId, inventoryId: x.inv, vendorId: installer.vendorId, status: "submitted", outcome: "satisfactory",
+      submissions: [{ at: new Date(), by: "USR-TEST", inspectorName: "Ravi", checks, severity: "none", reinspectionRequired: false, gpsSource: "none" }],
+    }))._id;
+
+    const get = async (list: string) => {
+      const r = await request(app).get(`/api/v1/${list}`).set(A());
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.data;
+    };
+    type Row = { submissionId?: string; proofId?: string; inspectionId?: string; bookingCancelled: boolean };
+    const waiting = async () => ({
+      set: (await get("admin/installation-proofs")).find((s: Row) => s.submissionId === set)?.bookingCancelled,
+      single: (await get("admin/proofs")).find((p: Row) => p.proofId === single)?.bookingCancelled,
+      report: (await get("admin/monitoring-inspections?status=submitted")).find((m: Row) => m.inspectionId === report)?.bookingCancelled,
+      approvals: (await get("management/approvals")).items.filter((i: { id: string }) => [set, single, report].includes(i.id)).map((i: { detail: string | null }) => i.detail),
+    });
+    expect(await waiting()).toEqual({ set: false, single: false, report: false, approvals: [null, null, null] });
+    expect((await cancel(x)).status).toBe(200);
+    const note = "Booking cancelled";
+    expect(await waiting()).toEqual({ set: true, single: true, report: true, approvals: [note, note, note] });
+
+    const mailed = await mailsOf(async () => {
+      const decide = (path: string, decision: string) => request(app).post(`/api/v1/admin/${path}/decision`).set(A()).send({ decision, reason: "The photo shows another site" });
+      const refused = await decide(`installation-proofs/${set}`, "correction");
+      expect(refused.status, JSON.stringify(refused.body)).toBe(200);
+      expect(refused.body.data).toMatchObject({ status: "correction_required", escalationIssueId: null });
+      expect((await decide(`proofs/${single}`, "reject")).status).toBe(200);
+    });
+    expect(await mailed({ orgId: vendor.vendorId })).toEqual([]);
+    expect(await Issue.countDocuments({ bookingId: x.bookingId })).toBe(0);
+    expect(await waiting()).toEqual({ set: undefined, single: undefined, report: true, approvals: [note] });
   });
 
   it("a booking on which nothing was started: no word about work begun", async () => {

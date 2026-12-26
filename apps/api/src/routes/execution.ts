@@ -17,6 +17,7 @@ import { decideInstallationProof, submitInstallationProof } from "../services/in
 import { withIdempotency } from "../lib/idempotency.js";
 import { changeWorkOrderStatus, decideProof, loadWorkOrderFor, overdueSlots, proofView, raiseIssue, updateIssue, uploadProof } from "../services/execution.js";
 import { allOf, byBooking, cityScopeOf, recordScope } from "../services/city-scope.js";
+import { cancelledAmong } from "../services/cancellation.js";
 
 const creativeUpload = fileUpload({ fileSize: MAX_CREATIVE_BYTES, files: 1, fields: 5 });
 const proofUpload = fileUpload({ fileSize: MAX_PROOF_BYTES, files: 1, fields: 20 });
@@ -111,8 +112,8 @@ export function executionRoutes(cfg: Config) {
     const filter: Record<string, unknown> = { status: q.status, submissionId: null };
     if (q.bookingId) filter.bookingId = q.bookingId;
     const items = await Proof.find(allOf(filter, await byBooking(cityScopeOf(req)))).sort({ uploadedAt: 1 }).limit(200).lean();
-    const titles = await siteTitles(items);
-    res.json({ data: items.map((p) => ({ ...proofView(cfg, p as never, "admin"), title: titles.get(p.inventoryId) ?? null })) });
+    const [titles, cancelled] = await Promise.all([siteTitles(items), cancelledAmong(items)]);
+    res.json({ data: items.map((p) => ({ ...proofView(cfg, p as never, "admin"), title: titles.get(p.inventoryId) ?? null, bookingCancelled: cancelled.has(p.bookingId) })) });
   });
 
   r.post("/admin/proofs/:id/decision", requirePermission("proofs.decide"), validateBody(proofDecisionInput), async (req, res) => {
@@ -124,14 +125,14 @@ export function executionRoutes(cfg: Config) {
   r.get("/admin/installation-proofs", requirePermission("proofs.read"), async (req, res) => {
     const q = parseQuery(z.object({ status: z.enum(PROOF_STATUSES).default("uploaded") }), req);
     const items = await Proof.find(allOf({ submissionId: { $ne: null }, status: q.status }, await byBooking(cityScopeOf(req)))).sort({ uploadedAt: 1 }).limit(500).lean();
-    const titles = await siteTitles(items);
+    const [titles, cancelled] = await Promise.all([siteTitles(items), cancelledAmong(items)]);
     const sets = new Map<string, typeof items>();
     for (const p of items) sets.set(p.submissionId!, [...(sets.get(p.submissionId!) ?? []), p]);
     res.json({
       data: [...sets.entries()].map(([submissionId, ps]) => {
         const f = ps[0]!;
         return {
-          submissionId, workOrderId: f.workOrderId, bookingId: f.bookingId, campaignId: f.campaignId, inventoryId: f.inventoryId, title: titles.get(f.inventoryId) ?? null, vendorId: f.vendorId,
+          submissionId, workOrderId: f.workOrderId, bookingId: f.bookingId, bookingCancelled: cancelled.has(f.bookingId), campaignId: f.campaignId, inventoryId: f.inventoryId, title: titles.get(f.inventoryId) ?? null, vendorId: f.vendorId,
           installerName: f.installerName ?? null, installerMobile: f.installerMobile ?? null, quantityInstalled: f.quantityInstalled ?? null,
           uploadedAt: f.uploadedAt, status: f.status, flagged: ps.some((p) => (p.flags ?? []).length > 0),
           proofs: ps.map((p) => proofView(cfg, p as never, "admin")),

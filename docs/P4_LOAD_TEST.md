@@ -1,6 +1,6 @@
 # P4-5 Performance and Load Test Report (Mandate deliverable #18)
 
-Run: 24 Dec 2026, 13:47 IST · API commit `558aa64` · script `apps/api/scripts/load-test.mjs`
+Run: 26 Dec 2026, 18:23 IST · API commit `a0c8ff4` · script `apps/api/scripts/load-test.mjs` (first run: 24 Dec 2026, `558aa64`, p95 44 ms, also all marks passed)
 
 ## What was measured
 
@@ -22,35 +22,35 @@ The owner's Windows laptop: one API process (`npm run dev:api:memory`, launch co
 | Pass mark (D36 suggested) | Result | Pass |
 |---|---|---|
 | 25 people at once | 25 virtual users for 62 s | Yes |
-| 95 % of list pages under 2 s | p95 44 ms over 3085 list requests | Yes |
+| 95 % of list pages under 2 s | p95 51 ms over 2996 list requests | Yes |
 | No failed uploads | 10 of 10 vendors uploaded 3 photos | Yes |
 | No server errors | 0 server errors / timeouts | Yes |
 
 | Page / action | Requests | Errors | p50 ms | p95 ms | p99 ms | Max ms |
 |---|---:|---:|---:|---:|---:|---:|
-| sign-in | 3 | 0 | 1127 | 1369 | 1369 | 1369 |
-| Marketplace list | 565 | 0 | 11 | 25 | 39 | 60 |
-| Listing detail | 565 | 0 | 9 | 27 | 52 | 71 |
-| City list | 169 | 0 | 10 | 32 | 52 | 56 |
-| Vendor inventory | 188 | 0 | 22 | 64 | 110 | 120 |
-| Vendor work orders | 188 | 0 | 15 | 40 | 63 | 78 |
-| Client inquiries | 252 | 0 | 30 | 97 | 144 | 184 |
-| Client quotes | 252 | 0 | 12 | 34 | 54 | 64 |
-| Client bookings | 252 | 0 | 16 | 55 | 85 | 134 |
-| Listing availability | 284 | 0 | 9 | 25 | 45 | 58 |
-| Admin inbox | 159 | 0 | 19 | 52 | 77 | 114 |
-| Admin bookings | 159 | 0 | 13 | 44 | 73 | 77 |
-| Funnel report | 52 | 0 | 14 | 50 | 85 | 85 |
-| Create draft listing | 10 | 0 | 2208 | 4626 | 4626 | 4626 |
-| Upload 3 photos | 10 | 0 | 2215 | 4568 | 4568 | 4568 |
+| sign-in | 3 | 0 | 670 | 713 | 713 | 713 |
+| Marketplace list | 578 | 0 | 12 | 35 | 72 | 98 |
+| Listing detail | 578 | 0 | 10 | 34 | 70 | 102 |
+| Listing availability | 267 | 0 | 10 | 30 | 53 | 94 |
+| Vendor inventory | 173 | 0 | 28 | 81 | 212 | 219 |
+| Vendor work orders | 173 | 0 | 17 | 52 | 110 | 133 |
+| Client inquiries | 219 | 0 | 38 | 105 | 180 | 201 |
+| Client quotes | 219 | 0 | 12 | 48 | 90 | 108 |
+| Client bookings | 219 | 0 | 16 | 53 | 136 | 171 |
+| City list | 172 | 0 | 19 | 42 | 80 | 98 |
+| Admin inbox | 172 | 0 | 22 | 48 | 96 | 118 |
+| Admin bookings | 172 | 0 | 13 | 43 | 81 | 96 |
+| Funnel report | 54 | 0 | 16 | 46 | 84 | 84 |
+| Create draft listing | 10 | 0 | 1409 | 2970 | 2970 | 2970 |
+| Upload 3 photos | 10 | 0 | 1735 | 3262 | 3262 | 3262 |
 
-3,108 requests in 62 s (about 50 per second) while browsing; no errors.
+3,019 requests in 62 s (about 49 per second) while browsing; no errors.
 
 ## Reading the result
 
-- **Pass on all four suggested marks.** Every list page answered in well under the 2 s mark (slowest p95: client inquiries 97 ms), so on this data the code leaves a wide margin for network and hosting time.
-- **Creating a listing and uploading photos are the heavy actions:** with 10 vendors at the same moment a draft took 2.2 s (p50) to 4.6 s (worst), and 3 photos 2.2 s to 4.6 s — duplicate and photo-similarity checks run on every save. All 10 succeeded. Vendors do this a few times a day, not 10 at the same second; watch it if a CSV import or a survey team adds many sites at once.
-- Sign-in takes about 1.1 s on purpose (password hashing); it is not a list page.
+- **Pass on all four suggested marks.** Every list page answered in well under the 2 s mark (slowest p95: client inquiries 105 ms), so on this data the code leaves a wide margin for network and hosting time.
+- **Creating a listing and uploading photos are the heavy actions:** with 10 vendors at the same moment a draft took 1.4 s (p50) to 3.0 s (worst), and 3 photos 1.7 s to 3.3 s — duplicate and photo-similarity checks run on every save. All 10 succeeded. Vendors do this a few times a day, not 10 at the same second; watch it if a CSV import or a survey team adds many sites at once.
+- Sign-in takes about 0.7 s on purpose (password hashing); it is not a list page.
 - Not measured here: Render cold start, Atlas latency, more data than the demo set (list pages are paged; inquiries and bookings are capped at 200 rows per screen). Re-run on staging before scale-up and after D36 sets the official numbers.
 
 ## Run it again

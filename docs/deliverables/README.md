@@ -22,7 +22,7 @@ Documents under `generated/` are written from the code by `npm run docs:gen -w @
 | 14 | Vendor and Inventory Workflows | [`../generated/WORKFLOWS.md`](../generated/WORKFLOWS.md) (11 status flows), [`VENDOR_MANUAL.md`](VENDOR_MANUAL.md) | Submitted | |
 | 15 | City Replication Test Results | [`../P4_TEST_EVIDENCE.md`](../P4_TEST_EVIDENCE.md) → UAT-SR-01…05 (`second-city` test, green on CI) | Submitted | |
 | 16 | Security Architecture | [`ARCHITECTURE.md`](ARCHITECTURE.md) §7, [`../P4_SECURITY_REVIEW.md`](../P4_SECURITY_REVIEW.md) | Submitted | |
-| 17 | QA / UAT Results | [`../P4_TEST_EVIDENCE.md`](../P4_TEST_EVIDENCE.md) (automated + E2E), [`../P4_UAT_SCRIPT.md`](../P4_UAT_SCRIPT.md), UAT sheet [`../uat/OOHRENA_UAT_SHEET.xlsx`](../uat/OOHRENA_UAT_SHEET.xlsx) | Submitted — manual QA and UAT results to be filled | |
+| 17 | QA / UAT Results | [`../P4_TEST_EVIDENCE.md`](../P4_TEST_EVIDENCE.md) (automated + E2E), [`../P4_UAT_SCRIPT.md`](../P4_UAT_SCRIPT.md), UAT sheet [`../uat/OOHRENA_UAT_SHEET.xlsx`](../uat/OOHRENA_UAT_SHEET.xlsx) | Submitted — practice run of 26 Dec 2026 filled in (88 + 122 cases, 22 faults found and fixed); official UAT results to be filled by the Orai team | |
 | 18 | Performance and Load Test Report | `docs/P4_LOAD_TEST.md` | Submitted (24 Dec 2026, local run; pass marks = D36 suggestion until decided) | |
 | 19 | Deployment and Rollback Plan | [`DEPLOYMENT_AND_ROLLBACK.md`](DEPLOYMENT_AND_ROLLBACK.md), [`../PRODUCTION_SETUP.md`](../PRODUCTION_SETUP.md), [`../GO_LIVE_RUNBOOK.md`](../GO_LIVE_RUNBOOK.md) | Submitted | |
 | 20 | Backup and Recovery Plan | [`../BACKUP_RESTORE_RUNBOOK.md`](../BACKUP_RESTORE_RUNBOOK.md) | Submitted — staging drill pending | |

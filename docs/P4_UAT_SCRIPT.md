@@ -14,6 +14,8 @@ Prepared 22 Dec 2026. The **88 UAT cases of the Global-Ready MVP Mandate**, writ
 
 Accounts needed: Founder, Director, two Admins, City Manager (city A), Field Executive (city A), a Field Executive or City Manager in city B, Operations, Verifier, two Finance users, Auditor, one vendor owner, one client.
 
+The testing site has a test account for each of them (all `@test.oohrena.local`; the owner gives the password): founder@, director@, admin@, admin2@, citymanager.orai@ and field.orai@ (city A = Orai), citymanager@ and field@ (city B = Gwalior), ops@, verifier@, finance@, finance2@, auditor@, vendor@, vendor2@, client@, client2@, partner@.
+
 ## Session 1 — Access, administration, cities
 
 | Test ID | Who | Steps | Expected result | Actual result | Pass / Fail | Defect |
@@ -36,9 +38,9 @@ Accounts needed: Founder, Director, two Admins, City Manager (city A), Field Exe
 | UAT-RR-01 | Client, then Vendor | Paste an admin address (e.g. /admin?tab=users) or another account's record ID. | Refused; no data shown. |  |  |  |
 | UAT-RR-02 | The person who submitted a record | Try to approve your own submission (KYC you uploaded, your own payment entry, your own survey). | Blocked every time (maker-checker). |  |  |  |
 | UAT-RR-03 | Admin with two-factor enrolled | Sign out, sign in: try without the code, then with it. (Needs REQUIRE_2FA_PRIVILEGED=true on the server.) | No access without the code; access after a valid code. |  |  |  |
-| UAT-SC-01 | Any staff user, two browsers | Sign in on both → Account & Security → sign out everywhere (or Admin suspends the user). | The other browser is signed out on its next action. |  |  |  |
+| UAT-SC-01 | Any staff user, two browsers | Sign in on both → Account & Security → Signed-in devices → Sign out everywhere (or Admin suspends the user). | The other browser is signed out on its next action. |  |  |  |
 | UAT-SC-04 | Development team | Run the refusal list (role-matrix tests and Duet module M25) and show the results. | Each action with too few rights is refused by the server. |  |  |  |
-| UAT-AL-01 | Admin | Approve something, then Reports → Audit log. | Who, what, when, before / after, reason and the record ID present. |  |  |  |
+| UAT-AL-01 | Admin | Approve something, then Reports → Audit log → Details. | Who, what, when, before / after, reason and the record ID present. |  |  |  |
 | UAT-AL-02 | Admin | Look for any way to edit or delete an audit entry. | None exists. |  |  |  |
 | UAT-AL-03 | Verifier / Admin | Approve one item and reject another with a reason; open the audit log. | Both reasons recorded. |  |  |  |
 
@@ -80,7 +82,7 @@ Accounts needed: Founder, Director, two Admins, City Manager (city A), Field Exe
 | UAT-ID-03 | Admin | Create comparable records in the second city. | IDs continue the same sequence; unique across cities. |  |  |  |
 | UAT-VF-01 | Verifier (not on the vendor's team) | Verify listings → open the site → decide. | Decision recorded with the verifier's name. |  |  |  |
 | UAT-VF-02 | Verifier / Admin | Look at a site that has photos and GPS but no review; approve one whose site GPS isn't verified. | Not verified until reviewed; approving without a verified GPS asks for a GPS note and shows "Approved without a GPS check" (D43). |  |  |  |
-| UAT-VF-03 | Verifier | Permits → record the permit review; compare with Site Ownership. | Permit status stored separately from ownership evidence. |  |  |  |
+| UAT-VF-03 | Verifier | Verify listings → open a site whose vendor recorded a permit: compare the Permit row with the Ownership row; then open Site Ownership. | Two separate records: the permit (number, authority, dates, document, recorded by the vendor) and the ownership evidence (verified or rejected on its own). |  |  |  |
 | UAT-VF-04 | Admin | Open the listing's history after several decisions. | All decisions with reasons. |  |  |  |
 | UAT-AG-01 | Admin + second Admin | Agreements → new text version → second Admin approves → issue to the vendor. | The approved version is applied and recorded. (Real text from legal.) |  |  |  |
 | UAT-AG-02 | Vendor owner, then Admin | Vendor → Agreement → accept; Admin opens it. | Status, effective and expiry dates visible. |  |  |  |

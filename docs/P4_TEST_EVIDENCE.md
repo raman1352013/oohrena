@@ -6,10 +6,10 @@ Prepared 22 Dec 2026 by the development team. Commit tested: `372f93d` on `main`
 
 | Source | What it runs | Result | Where to see it |
 |---|---|---|---|
-| Automated tests (GitHub CI, job "Lint, Typecheck, Test, and Build") | API: 481 tests in 74 files, each file on its own in-memory MongoDB replica set; web: 24 tests in 6 files; shared contracts: ~59 tests in 10 files; plus security audit, typecheck, lint, both builds | All pass on `372f93d` | [CI run](https://github.com/raman1352013/oohrena/actions/runs/51060757945) |
+| Automated tests (GitHub CI, job "Lint, Typecheck, Test, and Build") | API: 481 tests in 74 files, each file on its own in-memory MongoDB replica set; web: 24 tests in 6 files; shared contracts: ~59 tests in 10 files; plus security audit, typecheck, lint, both builds | All pass on `372f93d`; 26 Dec 2026 on `a0c8ff4`: API 584 tests in 89 files, web 51 in 13, shared 79 in 15, all pass | [CI run](https://github.com/raman1352013/oohrena/actions/runs/51060757945) |
 | End-to-end campaign (GitHub CI, job "End-to-end campaign"; `npm run e2e` locally) | One whole campaign through the real API on fresh data, 11 sections: listing with permit / owner / GPS → verifier + Admin → media rate → partners → inquiry → quote → booking → invoice + maker-checker payment → creative → printing → QC → dispatch → installation proof → All Clear → independent monitoring → exception → corrective work → final verification → proof report → client acceptance → audit / auditor / growth partner | 99 / 99 flow steps, 41 / 41 refusal checks, ~20 s | same CI run, artifact `e2e-result` (JSON, proof report PDF, API log) |
-| Manual browser test (Claude Duet or a QA person) | 25 modules, ~100 cases on the testing site: [`CLAUDE_DUET_TEST_PROMPT.md`](CLAUDE_DUET_TEST_PROMPT.md) | **Not run yet** — its report gets attached here | — |
-| UAT by the Orai team | The 88 cases below, with real users | **Not started** | — |
+| Practice run by the development team, 26 Dec 2026 | The 88 cases below and the 122 browser cases of 29 modules ([`CLAUDE_DUET_TEST_PROMPT.md`](CLAUDE_DUET_TEST_PROMPT.md)) in a real browser on the practice system: Orai data, all 12 roles signed in, Jhansi opened as second city | 86 of 88 pass, 2 need the real campaign or management (FW-03, BR-03); 122 of 122 browser cases pass; 22 faults found, all fixed and checked again | [`uat/OOHRENA_UAT_SHEET.xlsx`](uat/OOHRENA_UAT_SHEET.xlsx) |
+| UAT by the Orai team | The 88 cases below, with real users, on the testing site | **Not started** — the yellow columns of the same sheet | — |
 
 Every API test file states which rule it proves (test names quoted below). Each test also checks the refusals: wrong role → 403, someone else's record → 404, bad input → 400, invalid step → 409.
 
@@ -36,7 +36,7 @@ Every API test file states which rule it proves (test names quoted below). Each 
 
 ## 3. The 88 UAT cases
 
-Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owner decision or gap) · 3 load test (local run, 24 Dec 2026) · 2 need people or hosting.**
+Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owner decision or gap) · 3 load test (local run, 26 Dec 2026) · 2 need people or hosting.**
 
 "Actual result", "Pass / Fail" and "Defect ref." are left blank for the UAT run, as the Mandate asks.
 
@@ -46,7 +46,7 @@ Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owne
 | UAT-FD-02 | Director dashboard scope | management-roles: “UAT-FD-02: a Director sees operations and approvals; security, settings and daily actions are refused” | Automated test | — |  |  |  |
 | UAT-FD-03 | No placeholder figures | management-roles: figures equal the records; second-city: “HQ sees both cities and the totals add up” | Automated test | — |  |  |  |
 | UAT-AC-01 | Admin creates department and employee | employees: “department and designation master, with unique IDs and an audit entry” | Automated test | — |  |  |  |
-| UAT-AC-02 | Ordinary admin is restricted | staff-roles: Operations can't decide KYC or touch finance; city-scope: every refusal is logged | Partly — see note | D35: there is no separate “ordinary Admin” role; Operations is used for that. Owner to confirm. |  |  |  |
+| UAT-AC-02 | Ordinary admin is restricted | staff-roles: Operations can't decide KYC or touch finance; city-scope and foundation: every refusal is logged | Partly — see note | D35: there is no separate “ordinary Admin” role; Operations is used for that. Owner to confirm. |  |  |  |
 | UAT-AC-03 | Permission change is controlled | foundation: role change needs a reason, is audited, revokes sessions; staff-roles: second Admin approves | Partly — see note | D34: role permissions live in the code (reviewed with it); who has which role is changed on screen and audited. |  |  |  |
 | UAT-EA-01 | Own-task visibility | tasks (UAT-EA-01); my-day | Automated test | — |  |  |  |
 | UAT-EA-02 | Cross-territory denial at API level | city-scope (UAT-EA-02): records of another city refused; refusal logged | Partly — see note | D33: enforced per city; per-area limits wait for the owner. |  |  |  |
@@ -73,7 +73,7 @@ Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owne
 | UAT-CN-03 | Consent history | crm (UAT-CN-01…03) | Automated test | — |  |  |  |
 | UAT-KY-01 | Submit KYC documents | vendor-inventory: “uploads KYC encrypted at rest and rejects files by real type” | Automated test | — |  |  |  |
 | UAT-KY-02 | Independent KYC review | crm (UAT-KY-02): whoever uploaded can't decide | Automated test | — |  |  |  |
-| UAT-KY-03 | Rejection and resubmission | vendor-inventory: reject with reason → vendor resubmits → pending → approved | Automated test | — |  |  |  |
+| UAT-KY-03 | Rejection and resubmission | vendor-inventory: reject with reason → vendor resubmits → pending → approved; onboarding: the reason shows before the eight steps are finished | Automated test | — |  |  |  |
 | UAT-KY-04 | KYC document access control | vendor-inventory: “KYC files are private … (logged)”; city-scope: KYC opens for that city's verifier only | Automated test | — |  |  |  |
 | UAT-MS-01 | Several sites for one vendor | vendor-inventory: unique Inventory ID per item; demo data and E2E: one vendor with many sites, each its own record | Automated test | — |  |  |  |
 | UAT-MS-02 | Vendor and site verification are separate | agreements: activation needs KYC, an agreement and a verified site, each its own record | Automated test | — |  |  |  |
@@ -97,15 +97,15 @@ Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owne
 | UAT-RP-01 | Daily report | tasks (UAT-RP-01) | Automated test | — |  |  |  |
 | UAT-RP-02 | HQ dashboard updates from records | management-roles: figures equal the records | Automated test | — |  |  |  |
 | UAT-RP-03 | Report scope by role | management-roles: “a City Manager gets only theirs”; city-scope | Automated test | — |  |  |  |
-| UAT-AL-01 | Audit content | audit-chain: “AT-AUD-01: … hash chain, actorType & requestId” | Automated test | — |  |  |  |
+| UAT-AL-01 | Audit content | audit-chain: “AT-AUD-01: … hash chain, actorType & requestId”, names, before / after, search by record | Automated test | — |  |  |  |
 | UAT-AL-02 | Audit logs can't be edited | audit-chain: “AT-AUD-02: app-level immutability”; DB role insert + find only on audit_logs | Automated test | — |  |  |  |
 | UAT-AL-03 | Approval reasons captured | verifier-console reason codes; closure override reason; finance reject reason | Automated test | — |  |  |  |
-| UAT-SC-01 | Session revocation | foundation: “logs out and the token stops working”; role change revokes sessions; security-auth B.3/B.4 | Automated test | — |  |  |  |
+| UAT-SC-01 | Session revocation | foundation: “logs out and the token stops working”; role change revokes sessions; security-auth B.3/B.4 (sign out everywhere) | Automated test | — |  |  |  |
 | UAT-SC-02 | Encryption in transit | P4-3: live testing site checked 22 Dec — HTTP redirects to HTTPS, HSTS 1 year; secure cookies in staging / production | Manual check | Re-check on the production servers. |  |  |  |
 | UAT-SC-03 | Secure document storage | vendor-inventory: KYC files private (404 to others); file-storage: encrypted at rest | Automated test | — |  |  |  |
 | UAT-SC-04 | Sample backend authorization | role-matrix; staff-roles; city-scope | Automated test | — |  |  |  |
 | UAT-DE-01 | Export authorization | external-bookings: field staff and clients get 403 on export | Automated test | — |  |  |  |
-| UAT-DE-02 | Export logging | reports-notifications: “logs every report … export in report_exports” | Automated test | — |  |  |  |
+| UAT-DE-02 | Export logging | reports-notifications: “logs every report … export in report_exports”, also the “Export CSV” of a table | Automated test | — |  |  |  |
 | UAT-DE-03 | Restricted data excluded from exports | P4-3 review: no export carries bank or PAN fields; PAN / bank masked in views (foundation, vendor-inventory); exports formula-safe (security-review) | Manual check | Show in UAT with a restricted user. |  |  |  |
 | UAT-EX-01 | Revoke access on exit | employees (UAT-EX-01…03) | Automated test | — |  |  |  |
 | UAT-EX-02 | Task handover | employees (UAT-EX-01…03) | Automated test | — |  |  |  |
@@ -118,9 +118,9 @@ Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owne
 | UAT-SR-03 | City data segregation | second-city: “the Jhansi team … gets nothing from Orai” | Automated test | — |  |  |  |
 | UAT-SR-04 | Consolidated HQ reporting | second-city: “HQ sees both cities and the totals add up” | Automated test | — |  |  |  |
 | UAT-SR-05 | No duplicate codebase or database | second-city: same database and collections before and after; one repository | Automated test | — |  |  |  |
-| UAT-LP-01 | Concurrent users | `scripts/load-test.mjs` → `docs/P4_LOAD_TEST.md` | Pass (local) | 25 users 62 s, list p95 44 ms, 0 errors; D36 suggested marks |  |  |  |
+| UAT-LP-01 | Concurrent users | `scripts/load-test.mjs` → `docs/P4_LOAD_TEST.md` | Pass (local) | 26 Dec 2026: 25 users 62 s, list p95 51 ms, 0 errors; D36 suggested marks |  |  |  |
 | UAT-LP-02 | Document upload load | `scripts/load-test.mjs` → `docs/P4_LOAD_TEST.md` | Pass (local) | 10 vendors × 3 photos at once, 0 failed |  |  |  |
-| UAT-LP-03 | Search and report performance | `scripts/load-test.mjs` → `docs/P4_LOAD_TEST.md` | Pass (local) | Marketplace list p95 25 ms, funnel report p95 50 ms |  |  |  |
+| UAT-LP-03 | Search and report performance | `scripts/load-test.mjs` → `docs/P4_LOAD_TEST.md` | Pass (local) | Marketplace list p95 35 ms, funnel report p95 46 ms |  |  |  |
 | UAT-LP-04 | Background jobs and rate limits | foundation: login rate-limited per IP; backup-restore: jobs run when due, not twice | Partly — see note | Burst measurement in P4-5. |  |  |  |
 | UAT-CW-01 | Requirement to authorized quotation | quote-media-rates; E2E section 3 | E2E script | — |  |  |  |
 | UAT-CW-02 | Unauthorized quotation blocked | staff-roles: verifier can't touch quotes; role-matrix | Automated test | — |  |  |  |
@@ -134,10 +134,10 @@ Summary: **70 automated test · 3 E2E script · 5 manual check · 5 partly (owne
 ## 4. What this evidence does not cover
 
 - **Real-world proof:** a real installation in Orai (acceptance 10), real Orai tasks (acceptance 3) and one controlled real campaign with finance reconciliation (G10) need people in the field.
-- **Load and performance** (UAT-LP-01…03): measured 24 Dec 2026 on a local run, all pass on D36's suggested marks (`docs/P4_LOAD_TEST.md`); a staging run on the production plan and D36's official numbers are still open. LP-04 partly (see the row).
+- **Load and performance** (UAT-LP-01…03): measured 24 and 26 Dec 2026 on a local run, all pass on D36's suggested marks (`docs/P4_LOAD_TEST.md`); a staging run on the production plan and D36's official numbers are still open. LP-04 partly (see the row).
 - **Owner decisions** that change what is built: D33 (per-area access), D34 (permission editing on screen), D35 (ordinary Admin role), D29 (consent wording).
 - **Hosting checks:** HTTPS / encryption in transit on the production servers, the staging restore drill, the backup bucket.
-- **Manual UI behaviour** (layout, phone width, wording): the Duet / QA run.
+- **Manual UI behaviour** (layout, phone width, wording): seen in the practice run of 26 Dec 2026 (every screen of 12 roles at 375, 1024 and 1280 px); the opinion of the people in Orai is still missing.
 
 ## 5. How to reproduce
 

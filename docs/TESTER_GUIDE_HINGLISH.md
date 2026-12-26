@@ -57,7 +57,7 @@ Asli value: **har cheez ka saboot** — site sach mein hai ya nahi (permit, owne
 
 **Kahan:** `https://oohrena-kappa.vercel.app` — yeh **testing site** hai. (`oohrena.vercel.app` ek purani alag site hai — usse mat kholo.)
 
-**Login:** test accounts `@test.oohrena.local` wale hain (jaise `admin@test.oohrena.local`, `vendor@test.oohrena.local`, `client@test.oohrena.local`, `finance@…`, `finance2@…`, `verifier@…`, `ops@…`, `citymanager@…`, `field@…`, `founder@…`, `director@…`, `auditor@…`, `partner@…`, `client2@…`, `vendor2@…`). **Password owner alag se dega — kabhi report, screenshot ya chat mein mat likhna.**
+**Login:** test accounts `@test.oohrena.local` wale hain (jaise `admin@test.oohrena.local`, `vendor@test.oohrena.local`, `client@test.oohrena.local`, `finance@…`, `finance2@…`, `verifier@…`, `ops@…`, `founder@…`, `director@…`, `auditor@…`, `partner@…`, `client2@…`, `vendor2@…`, doosra Admin `admin2@…`; **Orai ki team:** `citymanager.orai@…`, `field.orai@…`; Gwalior ki team: `citymanager@…`, `field@…`). **Password owner alag se dega — kabhi report, screenshot ya chat mein mat likhna.**
 
 **Niyam:**
 - Jo bhi naam / title type karo, `TEST` se shuru karo (jaise `TEST Phoolbagh Hoarding`) — baad mein dhoondhna aasaan.

@@ -9,10 +9,10 @@ Mandate Part 16 deliverable **#27**. State on 22 Dec 2026. Each risk has an owne
 | # | Issue | Effect | Workaround / next step | Owner |
 |---|---|---|---|---|
 | K1 | Mobile OTP / SMS not integrated (needs a DLT-registered sender) | Mobile codes answer `503 SMS_NOT_CONFIGURED`; sign-in works by email + password | Integrate after DLT registration (change request) | Owner |
-| K2 | Load / performance not measured (P4-5) | Unknown behaviour above the pilot load | Run the load test once D36 sets pass marks | Development |
+| K2 | Load / performance measured for the pilot only (P4-5, 26 Dec 2026: 25 people at once, p95 51 ms, 0 errors, on a laptop); the pass marks (D36) are still a suggestion | Unknown behaviour above the pilot load | Confirm D36; run `apps/api/scripts/load-test.mjs` again before growing beyond the pilot | Owner → development |
 | K3 | Activation (Registered / Verified / Active) is shown but blocks nothing | A vendor without an agreement can still be booked | Decide when activation should block (owner) | Owner |
 | K4 | Per-area access, ordinary Admin role, on-screen permission editing not built (D33–D35) | 5 UAT cases only partly met | Owner decisions | Owner |
-| K5 | Features waiting on decisions: advance before booking (D15), cancelling a Live campaign (D48), the CA's % for the cancellation stages, finance switch (D17), automatic monitoring (C-04), photo age (C-10), emergency access (OD-11), security incidents view (Mandate text) | Not available | Build after each answer (½–2 days each) | Owner → development |
+| K5 | Features waiting on decisions: advance before booking (D15), cancelling a Live campaign (D48), the CA's % for the cancellation stages, finance switch (D17), photo age (C-10), emergency access (OD-11), security incidents view (Mandate text) | Not available | Build after each answer (½–2 days each) | Owner → development |
 | K6 | Some early listing photos were lost on Render's wiped disk (before GridFS / S3) | Broken images on old test listings | Admin → System → Missing files; vendors re-upload | Operations |
 | K7 | Web CSP keeps `'unsafe-inline'` for scripts (server-rendered hydration) | Weaker XSS defence-in-depth (React escaping still applies) | Per-request nonces later | Development |
 | K8 | Rate limits are per server in memory | Limits multiply with 2+ API servers | Set `REDIS_URL` before scaling out | Development |

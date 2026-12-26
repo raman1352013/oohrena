@@ -1,6 +1,8 @@
 # OOHRENA — tester ke liye guide (Hinglish)
 
-*22 Dec 2026. Pehle yeh poora padho (15 minute), phir testing shuru karo.*
+*26 Dec 2026. Pehle yeh poora padho (15 minute), phir testing shuru karo.*
+
+**Photos ke saath poora flow:** [`OOHRENA_USER_FLOW_HINGLISH.pdf`](OOHRENA_USER_FLOW_HINGLISH.pdf) (7 pages; English: [`OOHRENA_USER_FLOW_ENGLISH.pdf`](OOHRENA_USER_FLOW_ENGLISH.pdf)).
 
 ---
 
@@ -42,7 +44,7 @@ Asli value: **har cheez ka saboot** — site sach mein hai ya nahi (permit, owne
 
 1. **Vendor site daalta hai** — Vendor → Inventory: title, city, size, rate, photos. Phir **permit** (ya "zaroorat nahi") aur **site ka maalik + document**. **GPS** (site par phone se) optional hai. Tabhi "Submit" hota hai.
 2. **Verifier / Admin check karta hai** — Site Ownership (document) verify, phir approve. Site GPS verify na ho to Admin office se ek **GPS note** likh kar approve kar sakta hai (jaise "map par pin check kiya") — listing par "Approved without a GPS check" dikhega.
-3. **Rate fix hota hai** — vendor rate propose karta hai → Operations client rate set karta hai → **doosra Admin approve** karta hai. Bina approved rate ke us site ka quote nahi ban sakta.
+3. **Rate fix hota hai** — vendor rate propose karta hai → Operations baat karke rate tay karta hai (client ko yahi rate dikhta hai, OOHRENA sirf 5% platform fee leta hai) → **doosra Admin approve** karta hai. Bina approved rate ke us site ka quote nahi ban sakta.
 4. **Client inquiry bhejta hai** — marketplace mein site dekhkar dates ke saath.
 5. **Admin quote banata hai** → client approve karta hai → Admin **booking** banata hai → vendor ko **work order**.
 6. **Finance** — invoice, client ka payment record (Finance 1) → **Finance 2 verify** karta hai.

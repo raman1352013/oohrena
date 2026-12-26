@@ -36,4 +36,4 @@ Documents under `generated/` are written from the code by `npm run docs:gen -w @
 | 28 | Founder Acceptance Register | [`../P4_ACCEPTANCE_REGISTER.md`](../P4_ACCEPTANCE_REGISTER.md) | Submitted — management columns blank | |
 | 29 | Post-MVP Development Roadmap | [`POST_MVP_ROADMAP.md`](POST_MVP_ROADMAP.md) | Submitted | |
 
-Also for the team: tester guide in Hinglish [`../TESTER_GUIDE_HINGLISH.md`](../TESTER_GUIDE_HINGLISH.md); manual browser test for Claude Duet / QA [`../CLAUDE_DUET_TEST_PROMPT.md`](../CLAUDE_DUET_TEST_PROMPT.md).
+Also for the client and the testers: the user flow with screenshots, [`../OOHRENA_USER_FLOW_ENGLISH.pdf`](../OOHRENA_USER_FLOW_ENGLISH.pdf) and [`../OOHRENA_USER_FLOW_HINGLISH.pdf`](../OOHRENA_USER_FLOW_HINGLISH.pdf) (made from [`../OOHRENA_OVERVIEW.html`](../OOHRENA_OVERVIEW.html)); tester guide in Hinglish [`../TESTER_GUIDE_HINGLISH.md`](../TESTER_GUIDE_HINGLISH.md); manual browser test for Claude Duet / QA [`../CLAUDE_DUET_TEST_PROMPT.md`](../CLAUDE_DUET_TEST_PROMPT.md).

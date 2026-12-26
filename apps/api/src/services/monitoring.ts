@@ -16,6 +16,7 @@ import { MonitoringInspection } from "../models/monitoring.js";
 import { ServiceWorkOrder } from "../models/service-work-order.js";
 import { assertNeverUsed } from "./evidence.js";
 import { gpsFor } from "./installation-proof.js";
+import { cancelledAmong } from "./cancellation.js";
 import { allOf, byBooking, cityScopeOf } from "./city-scope.js";
 import { assertNotOwn } from "./own-work.js";
 
@@ -152,7 +153,8 @@ export async function listInspections(cfg: Config, req: Request, filter: Record<
   const u = req.user!;
   const f = { ...filter, ...(isStaffRole(u.role) ? {} : { vendorId: u.orgId ?? "-" }) };
   const rows = await MonitoringInspection.find(allOf(f, await byBooking(cityScopeOf(req)))).sort({ createdAt: -1 }).limit(500).lean();
-  return rows.map((r) => monitoringView(cfg, r));
+  const cancelled = await cancelledAmong(rows);
+  return rows.map((r) => ({ ...monitoringView(cfg, r), bookingCancelled: cancelled.has(r.bookingId) }));
 }
 
 export function monitoringView(cfg: Config, d: Lean): MonitoringView {

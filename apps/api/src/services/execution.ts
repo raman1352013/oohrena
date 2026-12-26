@@ -205,6 +205,8 @@ export async function decideProof(req: Request, id: string, decision: "verify" |
   }
   if (decision === "verify") await syncPayables(p.bookingId); // execution evidenced → vendor payable becomes due
   await audit(req, { action: `proof.${decision}`, entity: "proof", entityId: id, before: { status: "uploaded" }, after: { status, workOrderId: p.workOrderId }, reason: reason ?? null });
+  // On a cancelled booking the vendor can't upload again and the client has no campaign to hear about.
+  if (await Booking.exists({ _id: p.bookingId, status: "cancelled" })) return { proofId: id, status, rejectReason: decision === "reject" ? reason ?? null : null };
   if (decision === "reject") {
     const vUser = await User.findOne({ orgId: p.vendorId }).select("_id email mobile").lean();
     if (vUser) {

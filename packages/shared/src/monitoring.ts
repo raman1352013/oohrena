@@ -82,6 +82,8 @@ export type MonitoringView = {
   inspectionId: string;
   serviceWorkOrderId: string;
   bookingId: string;
+  /** In lists: the booking was cancelled while the report waited. */
+  bookingCancelled?: boolean;
   campaignId: string | null;
   inventoryId: string;
   vendorId: string;

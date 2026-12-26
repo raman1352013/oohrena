@@ -19,7 +19,6 @@ import {
   useAdminVendors,
   useKycDecision,
   useListingDecision,
-  useListingHistory,
   useResolveDuplicate,
   useSetDataType,
   type AdminListing,
@@ -28,6 +27,7 @@ import {
 import { Btn, KCard, Loading, Photo, Pill, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
+import { ListingHistoryDialog } from "@/components/app/ListingHistory";
 import { SiteGpsPill } from "@/components/app/SiteGps";
 import { gpsDetail } from "@/lib/site-gps-api";
 import { useGpsFieldCheck } from "@/lib/site-gps-api";
@@ -161,8 +161,10 @@ function ageText(iso: string): string {
   return days <= 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
-export function VendorKycQueue() {
-  const [filter, setFilter] = useState<KycStatus | "submitted" | undefined>(undefined);
+export function VendorKycQueue({ show }: { show?: string | undefined } = {}) {
+  const [filter, setFilter] = useState<KycStatus | "submitted" | undefined>(
+    KYC_FILTERS.find((f) => f.id === show)?.id,
+  );
   const list = useAdminVendors(filter);
   const decide = useKycDecision();
   const [detailId, setDetailId] = useState<string>();
@@ -571,13 +573,17 @@ const LISTING_FILTERS: { id: ListingStatus | undefined; label: string }[] = [
 ];
 
 export function ListingReviewQueue({
+  show,
   vendorId,
   onClearVendor,
 }: {
+  show?: string | undefined;
   vendorId?: string | undefined;
   onClearVendor?: (() => void) | undefined;
 } = {}) {
-  const [filter, setFilter] = useState<ListingStatus | undefined>(undefined);
+  const [filter, setFilter] = useState<ListingStatus | undefined>(
+    LISTING_FILTERS.find((f) => f.id === show)?.id,
+  );
   const canDecide = useCan("inventory.decide");
   const [selectedVendor, setSelectedVendor] = useState<string>(vendorId ?? "");
   useEffect(() => {
@@ -1050,69 +1056,7 @@ export function ListingReviewQueue({
         onClose={() => setCalItem(undefined)}
       />
 
-      <ListingHistoryModal id={histId} onClose={() => setHistId(undefined)} />
+      <ListingHistoryDialog id={histId} scope="admin" onClose={() => setHistId(undefined)} />
     </KCard>
-  );
-}
-
-function ListingHistoryModal({ id, onClose }: { id: string | undefined; onClose: () => void }) {
-  const hist = useListingHistory(id, "admin");
-  const rows = hist.data ?? [];
-  return (
-    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            Change history <span className="font-mono text-[13px] text-mute">{id}</span>
-          </DialogTitle>
-        </DialogHeader>
-        <DataTable
-          data={rows}
-          keyExtractor={(h, i) => `${h.changedAt}-${h.field}-${i}`}
-          loading={hist.isPending}
-          defaultPageSize={5}
-          emptyTitle="No changes recorded"
-          searchPlaceholder="Filter field or actor..."
-          columns={[
-            {
-              id: "changedAt",
-              header: "When",
-              accessorKey: "changedAt",
-              sortable: true,
-              className: "whitespace-nowrap text-[12px] text-mute",
-              cell: (h) => fmtDate(h.changedAt),
-            },
-            {
-              id: "field",
-              header: "Field",
-              accessorKey: "field",
-              sortable: true,
-              filterable: true,
-              className: "font-mono text-[12px]",
-            },
-            {
-              id: "old",
-              header: "Old",
-              accessorFn: (h) => String(h.old ?? "—"),
-              className: "text-mute text-[12px]",
-            },
-            {
-              id: "new",
-              header: "New",
-              accessorFn: (h) => String(h.new ?? "—"),
-              className: "text-[12px]",
-            },
-            {
-              id: "changedBy",
-              header: "Changed by",
-              accessorKey: "changedBy",
-              sortable: true,
-              className: "text-mute text-[12px]",
-              cell: (h) => h.changedByName ?? (h.changedBy === "system" ? "System" : h.changedBy),
-            },
-          ]}
-        />
-      </DialogContent>
-    </Dialog>
   );
 }

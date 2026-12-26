@@ -107,7 +107,7 @@ function counters(s: CityScope) {
     moneyVendorsDue: async () => total(VendorPayable as never, allOf({ status: { $in: ["due", "partially_paid"] } }, await on()), { $subtract: ["$amount", "$paid"] }),
     invoicesOverdue: async () => Invoice.countDocuments(allOf({ ...openInvoice, dueDate: { $lt: today } }, await on())),
 
-    accessDenied: () => AuditLog.countDocuments({ action: { $in: ["access.city_denied", "auth.ip_blocked"] }, at: { $gte: week } }),
+    accessDenied: () => AuditLog.countDocuments({ action: { $in: ["access.denied", "access.city_denied", "auth.ip_blocked"] }, at: { $gte: week } }),
     loginsLocked: () => AuditLog.countDocuments({ action: "auth.locked", at: { $gte: week } }),
     permitsExpired: async () => AssetPermit.countDocuments(allOf({ required: true, validTo: { $ne: null, $lt: todayIST() } }, await byListing(s, "_id")) as never),
     jobsFailed: () => JobRun.countDocuments({ status: "failed", startedAt: { $gte: week } }),

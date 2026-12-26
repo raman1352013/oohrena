@@ -7,11 +7,17 @@ import { useSession } from "@/lib/auth";
 export const Route = createFileRoute("/admin")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { tab?: AdminTab | undefined; vendor?: string | undefined } => ({
+  ): {
+    tab?: AdminTab | undefined;
+    vendor?: string | undefined;
+    show?: string | undefined;
+  } => ({
     ...(ADMIN_TABS.includes(s["tab"] as AdminTab) ? { tab: s["tab"] as AdminTab } : {}),
     ...(typeof s["vendor"] === "string" && s["vendor"].trim()
       ? { vendor: s["vendor"].trim() }
       : {}),
+    // The filter a list opens with, when a figure on the Overview led to it.
+    ...(typeof s["show"] === "string" && s["show"].trim() ? { show: s["show"].trim() } : {}),
   }),
   component: AdminLayout,
 });

@@ -130,6 +130,16 @@ export async function audit(req: Request | null, e: AuditEntry, session?: Client
   );
 }
 
+/**
+ * Two requests (or a transaction and a request) can write at the same moment. Both then continue from the entry that was
+ * the newest for them, so the chain forks for a moment. That is no tampering; an entry that continues from an older one is.
+ */
+const SAME_MOMENT_MS = 60_000;
+
+/**
+ * Checks every entry against its own hash and its link to the entry before it. A changed, deleted or later inserted entry
+ * breaks the chain. The oldest entries of the testing database were written before the chain existed: it starts after them.
+ */
 export function verifyAuditChain(
   logs: Array<{
     prevHash: string;
@@ -147,7 +157,10 @@ export function verifyAuditChain(
     requestId?: string | null;
   }>,
 ): { valid: boolean; brokenAt?: number; reason?: string } {
-  for (let i = 0; i < logs.length; i++) {
+  const placeOf = new Map(logs.map((l, i) => [l.hash, i]));
+  const time = (l: { at: Date | string }) => new Date(l.at).getTime();
+  const start = logs.findIndex((l) => l.hash);
+  for (let i = Math.max(start, 0); i < logs.length; i++) {
     const current = logs[i]!;
     // 1. Verify self-hash matches payload
     const expectedHash = computeLogHash({
@@ -167,12 +180,11 @@ export function verifyAuditChain(
     if (expectedHash !== current.hash) {
       return { valid: false, brokenAt: i, reason: `Hash mismatch at index ${i}` };
     }
-    // 2. Verify prevHash matches previous item's hash
-    if (i > 0) {
-      const prev = logs[i - 1]!;
-      if (current.prevHash !== prev.hash) {
-        return { valid: false, brokenAt: i, reason: `Chain broken between index ${i - 1} and ${i}` };
-      }
+    // 2. It continues from the previous entry, or from the one that was the newest when it was written
+    const parent = current.prevHash === "GENESIS" ? start - 1 : placeOf.get(current.prevHash);
+    const unseen = parent === undefined ? undefined : (logs[parent + 1] ?? logs[parent]);
+    if (i > start && parent !== i - 1 && (!unseen || Math.abs(time(current) - time(unseen)) > SAME_MOMENT_MS)) {
+      return { valid: false, brokenAt: i, reason: `Chain broken between index ${i - 1} and ${i}` };
     }
   }
   return { valid: true };

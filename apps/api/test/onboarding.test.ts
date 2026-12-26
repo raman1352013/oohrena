@@ -345,6 +345,11 @@ describe("T3 — Vendor Onboarding Wizard API", () => {
     expect(preState.body.data.steps.documents).toBe(true);
     expect(preState.body.data.steps.bank).toBe(true);
 
+    // An Admin turned the KYC down before the form was finished: the vendor sees why (UAT-KY-03).
+    await Vendor.updateOne({ _id: vendor1Id }, { $set: { kycStatus: "rejected", kycReason: "PAN copy can't be read" } });
+    const me = await request(app).get("/api/v1/vendors/me").set(bearer(vendor1Token));
+    expect(me.body.data).toMatchObject({ kycStatus: "rejected", kycReason: "PAN copy can't be read" });
+
     // Submit declaration
     const subRes = await request(app)
       .post("/api/v1/vendors/me/onboarding/submit")
@@ -361,6 +366,7 @@ describe("T3 — Vendor Onboarding Wizard API", () => {
     // Verify vendor state
     const v = await Vendor.findById(vendor1Id).lean();
     expect(v?.onboarding?.submittedAt).toBeDefined();
+    expect(v).toMatchObject({ kycStatus: "pending", kycReason: null });
     expect(v?.declaration?.version).toBe("2026-11");
     expect(v?.declaration?.signatoryName).toBe("Ram Kumar");
   });

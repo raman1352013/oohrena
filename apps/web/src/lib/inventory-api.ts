@@ -149,6 +149,8 @@ export type AdminVendorRow = {
 };
 export type AdminVendorDetail = {
   vendorId: string;
+  /** Another vendor with the same PAN, owner mobile or owner name. */
+  duplicateFlags: string[];
   legalName: string;
   city: string;
   pan: string;
@@ -179,6 +181,8 @@ export type HistoryRow = {
   changedByName?: string | null;
   changedAt: string;
   version: number;
+  /** Why the status changed; earlier entries have none. */
+  reason?: string | null;
 };
 export type Category = (typeof CATEGORY_DEFS)[number];
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number };

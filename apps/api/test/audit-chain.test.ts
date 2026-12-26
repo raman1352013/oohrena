@@ -121,6 +121,23 @@ describe("V0.4: Audit log hardening, hash chain & append-only protection", () =>
     }
   });
 
+  it("entries written at the same moment are no tampering; a deleted or later inserted entry is", async () => {
+    await Promise.all(Array.from({ length: 8 }, (_, i) => audit(null, { action: "test.same_moment", entity: "test", entityId: `T-${i}` })));
+    await audit(null, { action: "test.after", entity: "test" });
+    const logs = await AuditLog.find().sort({ _id: 1 }).lean();
+    const parents = new Set(logs.map((l) => l.prevHash));
+    // At least two of them continued from the same entry.
+    expect(parents.size).toBeLessThan(logs.length);
+    expect(verifyAuditChain(logs)).toEqual({ valid: true });
+
+    const used = logs.findIndex((l, i) => i > 0 && parents.has(l.hash));
+    expect(verifyAuditChain(logs.filter((_, i) => i !== used)).valid).toBe(false);
+
+    // Added an hour later, and it claims to follow the very first entry.
+    const late = { ...logs[logs.length - 1]!, prevHash: logs[0]!.hash, at: new Date(Date.now() + 3_600_000), action: "test.inserted" };
+    expect(verifyAuditChain([...logs, { ...late, hash: computeLogHash(late) }]).valid).toBe(false);
+  });
+
   it("GET /api/v1/audit-logs/verify-chain verifies the entire audit log collection", async () => {
     const { app, cfg } = testApp();
     const admin = await createStaff(app, cfg, "admin");
@@ -140,6 +157,8 @@ describe("V0.4: Audit log hardening, hash chain & append-only protection", () =>
     // Client is forbidden (403)
     const clientRes = await request(app).get("/api/v1/audit-logs/verify-chain").set(bearer(client.token));
     expect(clientRes.status).toBe(403);
+    // The refusal is written down with who tried what (UAT-AC-02).
+    expect(await AuditLog.findOne({ action: "access.denied" }).sort({ _id: -1 }).lean()).toMatchObject({ role: "client", entity: "route", entityId: "GET /api/v1/audit-logs/verify-chain" });
   });
 
   it("CSV export includes Actor Type, Request ID, and Hash columns", async () => {

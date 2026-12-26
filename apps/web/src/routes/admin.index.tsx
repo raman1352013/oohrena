@@ -135,7 +135,7 @@ const age = (d: string) => {
 };
 
 function AdminTower() {
-  const { tab: asked, vendor } = useSearch({ from: "/admin" });
+  const { tab: asked, vendor, show } = useSearch({ from: "/admin" });
   const user = useSession().data;
   if (!user) return <Loading />;
   const tab = asked ?? firstTab(user);
@@ -148,7 +148,8 @@ function AdminTower() {
       {!tab ? (
         <Empty title="No section is open for your role yet" />
       ) : canOpen(user, tab) ? (
-        <Section tab={tab} vendor={vendor} />
+        // Another filter in the address starts the list again with it.
+        <Section key={`${tab}:${show ?? ""}`} tab={tab} vendor={vendor} show={show} />
       ) : (
         <Empty title="This section isn't part of your role" />
       )}
@@ -217,7 +218,15 @@ function WorkStats() {
   return <Stats items={kpis} />;
 }
 
-function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined }) {
+function Section({
+  tab,
+  vendor,
+  show,
+}: {
+  tab: AdminTab;
+  vendor: string | undefined;
+  show: string | undefined;
+}) {
   const nav = useNavigate();
   const management = useCan("management.view");
   return (
@@ -230,7 +239,7 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
       )}
       {tab === "my-day" && <MyDay />}
       {tab === "approvals" && <ApprovalQueue />}
-      {tab === "tasks" && <TaskBoard />}
+      {tab === "tasks" && <TaskBoard show={show} />}
       {tab === "reports-daily" && <DailyReports />}
       {tab === "crm" && <SalesCrm />}
       {tab === "support" && <SupportDesk />}
@@ -243,11 +252,12 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
       {tab === "inventory" && <InventoryDashboard />}
       {tab === "listings" && (
         <ListingReviewQueue
+          show={show}
           vendorId={vendor}
           onClearVendor={() => void nav({ to: "/admin", search: { tab: "listings" } })}
         />
       )}
-      {tab === "vendors" && <VendorKycQueue />}
+      {tab === "vendors" && <VendorKycQueue show={show} />}
       {tab === "proofs" && <ProofQueue />}
       {tab === "allclear" && <AdminAllClear />}
       {tab === "verify" && <VerifierConsole />}

@@ -106,6 +106,9 @@ describe("Employee Master", () => {
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(r.body.data).toMatchObject({ designation: "Team Lead", managerId: admin.userId });
     expect(r.body.data.history[0]).toMatchObject({ reason: "Promoted", by: admin.userId });
+    // Names, not IDs: whoever opens the history can read it (UAT-TM-02).
+    expect(r.body.data.history[0].what).toMatch(/^Designation: .+ → Team Lead; Reporting manager: .+ → .+$/);
+    expect(r.body.data.history[0].what).not.toMatch(/USR-/);
     expect(r.body.data.history).toHaveLength(2);
     expect(await AuditLog.countDocuments({ action: "employee.update", entityId: exec.employeeId })).toBe(1);
   });

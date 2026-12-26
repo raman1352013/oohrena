@@ -1,6 +1,6 @@
 # Founder / Director / Admin authority matrix
 
-Generated 2026-12-25 by `apps/api/scripts/gen-docs.ts` from `packages/shared/src/roles.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-26 by `apps/api/scripts/gen-docs.ts` from `packages/shared/src/roles.ts`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
 What the management roles may see and decide, as the server enforces it (Mandate Part 3). Rows marked **decides** are actions that change a record's state (approve, decide, verify, manage, assign, override, …). Full matrix for every role: [RBAC_MATRIX.md](RBAC_MATRIX.md).
 

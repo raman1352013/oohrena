@@ -1,6 +1,6 @@
 # Workflows — status transitions
 
-Generated 2026-12-25 by `apps/api/scripts/gen-docs.ts` from the `*_TRANSITIONS` tables in `packages/shared/src`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-26 by `apps/api/scripts/gen-docs.ts` from the `*_TRANSITIONS` tables in `packages/shared/src`. **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
 Every status change goes through one of these tables on the server; any other jump answers **409 INVALID_TRANSITION**. Each change is audited with the person, the time and (for reject / cancel / override) the reason. Rendered by GitHub as Mermaid state diagrams.
 

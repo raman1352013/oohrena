@@ -32,6 +32,10 @@ describe("Admin vendor list flags likely duplicate vendors", () => {
     expect(rows.find((r) => r.vendorId === a.vendorId)?.duplicateFlags).toEqual([`Same owner name as ${b.vendorId}`]);
     expect(rows.find((r) => r.vendorId === c.vendorId)?.duplicateFlags).toEqual([]);
     expect(rows.find((r) => r.vendorId === c.vendorId)?.hasPan).toBe(false);
+    // The page where the KYC is decided shows the same warning.
+    const page = async (id: string) => (await request(app).get(`/api/v1/admin/vendors/${id}`).set(bearer(admin))).body.data.duplicateFlags as string[];
+    expect(await page(a.vendorId)).toEqual([`Same owner name as ${b.vendorId}`]);
+    expect(await page(c.vendorId)).toEqual([]);
 
     // Vendors can't read the list.
     expect((await request(app).get("/api/v1/admin/vendors").set(bearer(a.token))).status).toBe(403);

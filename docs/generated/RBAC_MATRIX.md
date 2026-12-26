@@ -1,6 +1,6 @@
 # RBAC permission matrix
 
-Generated 2026-12-25 by `apps/api/scripts/gen-docs.ts` from `packages/shared/src/roles.ts` (the single source the API enforces). **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
+Generated 2026-12-26 by `apps/api/scripts/gen-docs.ts` from `packages/shared/src/roles.ts` (the single source the API enforces). **Do not edit by hand** — change the code and run `npm run docs:gen -w @oohrena/api`.
 
 Every API route checks one of these permissions on the server (`requirePermission`), then checks the record itself (someone else's record answers 404). City-limited people (City Manager, Field Executive, and any staff given cities) also pass the deny-by-default city guard (`middleware/city-guard.ts`). The web app uses the same matrix only to decide what to show.
 

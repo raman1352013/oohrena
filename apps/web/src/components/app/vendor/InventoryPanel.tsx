@@ -10,21 +10,15 @@ import {
   Upload,
 } from "lucide-react";
 import { CATEGORY_DEFS, IMPORT_COLUMNS, PRICING_UNIT_LABEL, todayIST } from "@oohrena/shared";
-import { ApiError, fieldLabel } from "@/lib/api";
-import { count, fmtDate, inr, valueText } from "@/lib/format";
+import { ApiError } from "@/lib/api";
+import { count, fmtDate, inr } from "@/lib/format";
 import { useMyWorkOrders } from "@/lib/deals-api";
 import { useVendorRequests } from "@/lib/marketplace-api";
-import {
-  useImportCsv,
-  useListingHistory,
-  useMyInventory,
-  useSubmitListing,
-  type Listing,
-} from "@/lib/inventory-api";
+import { useImportCsv, useMyInventory, useSubmitListing, type Listing } from "@/lib/inventory-api";
 import { Btn, Empty, KCard, Loading, Photo, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
+import { ListingHistoryDialog } from "@/components/app/ListingHistory";
 import { ListingPill } from "@/components/app/status";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ListingEditor } from "./ListingEditor";
 import { OwnerAvailabilityDialog } from "@/components/app/OwnerAvailabilityDialog";
 
@@ -347,73 +341,17 @@ export function InventoryPanel({ canList }: { canList: boolean }) {
         listing={editing.listing}
         onClose={() => setEditing({ open: false })}
       />
-      <HistoryDialog id={historyFor} onClose={() => setHistoryFor(undefined)} />
+      <ListingHistoryDialog
+        id={historyFor}
+        scope="vendor"
+        onClose={() => setHistoryFor(undefined)}
+      />
       <OwnerAvailabilityDialog
         scope="vendor"
         listing={calFor}
         onClose={() => setCalFor(undefined)}
       />
     </>
-  );
-}
-
-function HistoryDialog({ id, onClose }: { id: string | undefined; onClose: () => void }) {
-  const h = useListingHistory(id, "vendor");
-  return (
-    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            Change history <span className="font-mono text-[13px] text-mute">{id}</span>
-          </DialogTitle>
-        </DialogHeader>
-        <DataTable
-          data={h.data ?? []}
-          keyExtractor={(r, i) => `${r.changedAt}-${r.field}-${i}`}
-          loading={h.isPending}
-          defaultPageSize={5}
-          emptyTitle="No changes"
-          searchPlaceholder="Filter history..."
-          columns={[
-            {
-              id: "changedAt",
-              header: "When",
-              accessorKey: "changedAt",
-              sortable: true,
-              className: "whitespace-nowrap text-[12px]",
-              cell: (r) => fmtDate(r.changedAt),
-            },
-            {
-              id: "field",
-              header: "Field",
-              accessorFn: (r) => fieldLabel(r.field),
-              sortable: true,
-              filterable: true,
-              className: "text-[12px]",
-            },
-            {
-              id: "old",
-              header: "Old",
-              accessorFn: (r) => valueText(r.old),
-              className: "text-mute break-all text-[12px]",
-            },
-            {
-              id: "new",
-              header: "New",
-              accessorFn: (r) => valueText(r.new),
-              className: "break-all text-[12px]",
-            },
-            {
-              id: "version",
-              header: "v",
-              accessorKey: "version",
-              sortable: true,
-              className: "tabular-nums text-[12px]",
-            },
-          ]}
-        />
-      </DialogContent>
-    </Dialog>
   );
 }
 

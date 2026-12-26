@@ -94,6 +94,8 @@ const historySchema = new Schema(
     changedBy: { type: String, required: true },
     changedAt: { type: Date, required: true, default: () => new Date() },
     version: { type: Number, required: true },
+    /** Why a status changed: the reviewer's words, or the rule that expired the listing. */
+    reason: { type: String, default: null },
   },
   { versionKey: false },
 );

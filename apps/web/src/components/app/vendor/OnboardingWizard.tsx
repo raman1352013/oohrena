@@ -112,6 +112,17 @@ export function OnboardingWizard({ onSubmitted }: OnboardingWizardProps) {
         </div>
       </div>
 
+      {/* The Documents step shows it itself, next to the papers to replace. */}
+      {me.kycStatus === "rejected" && activeStep !== "documents" && (
+        <div
+          role="status"
+          className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-[13px] text-destructive"
+        >
+          <div className="font-semibold">KYC was rejected</div>
+          <div className="mt-0.5">Reason: {me.kycReason}</div>
+        </div>
+      )}
+
       {/* Main Stepper Layout */}
       <div className="md:grid md:grid-cols-[230px_minmax(0,1fr)] gap-6 items-start">
         {/* Left Step Navigator (Desktop) / Horizontal Bar (Mobile) */}

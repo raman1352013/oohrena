@@ -37,15 +37,20 @@ const STATES: readonly { id: TaskState; label: string }[] = [
 ];
 
 /** The list of tasks. Managers start with everyone's, so a dashboard figure opens the tasks it counts. */
-export function TaskBoard() {
+export function TaskBoard({ show }: { show?: string | undefined } = {}) {
   const role = useSession().data?.role;
   if (!role) return <Loading />;
-  return <Board start={can(role, "tasks.read") ? "all" : "mine"} />;
+  return (
+    <Board
+      start={can(role, "tasks.read") ? "all" : "mine"}
+      show={STATES.find((s) => s.id === show)?.id ?? "open"}
+    />
+  );
 }
 
-function Board({ start }: { start: TaskView }) {
+function Board({ start, show }: { start: TaskView; show: TaskState }) {
   const [view, setView] = useState<TaskView>(start);
-  const [state, setState] = useState<TaskState>("open");
+  const [state, setState] = useState<TaskState>(show);
   const [adding, setAdding] = useState(false);
   const assign = useCan("tasks.assign");
   const q = useTasks(view, state);

@@ -72,9 +72,9 @@ export async function decideListing(
   }
   const updated = await Inventory.findOneAndUpdate({ _id: i._id, status: from }, { $set: set }, { returnDocument: "after", session }).lean<InventoryDoc>();
   if (!updated) throw new AppError(409, "CONFLICT", "Listing changed while deciding; refresh and try again");
-  const changes = [{ field: "status", old: from, new: to }];
-  if (set.indicativePrice !== undefined && set.indicativePrice !== i.indicativePrice) changes.push({ field: "indicativePrice", old: (i.indicativePrice ?? null) as never, new: set.indicativePrice as never });
-  if (set.dataType && set.dataType !== i.dataType) changes.push({ field: "dataType", old: (i.dataType ?? null) as never, new: set.dataType as never });
+  const changes: { field: string; old: unknown; new: unknown; reason?: string | null }[] = [{ field: "status", old: from, new: to, reason }];
+  if (set.indicativePrice !== undefined && set.indicativePrice !== i.indicativePrice) changes.push({ field: "indicativePrice", old: i.indicativePrice ?? null, new: set.indicativePrice });
+  if (set.dataType && set.dataType !== i.dataType) changes.push({ field: "dataType", old: i.dataType ?? null, new: set.dataType });
   await writeHistory(i._id, changes, req.user!.userId, i.version, session);
   await audit(req, { action: `inventory.${decision}`, entity: "inventory", entityId: i._id, before: { status: from, indicativePrice: i.indicativePrice ?? null, dataType: i.dataType ?? null }, after: { status: to, indicativePrice: updated.indicativePrice ?? null, dataType: updated.dataType ?? null, roundId: fromRound ?? null }, reason }, session);
   // V1.17: an approval (not a reinstatement) starts the re-verification cycle.

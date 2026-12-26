@@ -85,7 +85,7 @@ export const MANAGEMENT_METRICS = {
   moneyVendorsDue: m("finance", "Due to vendors", "Vendor payables with status Due or Partially paid, less what was paid", "reports", { unit: "inr", needs: "reports.finance" }),
   invoicesOverdue: m("finance", "Invoices overdue", "Open invoices past their due date", "reports", { alert: true, needs: "reports.finance" }),
 
-  accessDenied: m("risk", "Blocked access attempts (7 days)", "Audit entries access.city_denied and auth.ip_blocked in the last 7 days", null, { alert: true, needs: "audit.read" }),
+  accessDenied: m("risk", "Blocked access attempts (7 days)", "Audit entries access.denied, access.city_denied and auth.ip_blocked in the last 7 days", null, { alert: true, needs: "audit.read" }),
   loginsLocked: m("risk", "Accounts locked (7 days)", "Audit entries for locked sign-ins in the last 7 days", null, { alert: true, needs: "audit.read" }),
   permitsExpired: m("risk", "Permits expired", "Required site permits past their end date", "permits", { alert: true }),
   jobsFailed: m("risk", "Background jobs failed (7 days)", "Job runs with status Failed in the last 7 days", "system", { alert: true, needs: "jobs.read" }),

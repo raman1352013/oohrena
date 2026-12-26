@@ -25,7 +25,7 @@ import {
   useSaveVendorReview,
   type AdminVendorDetail,
 } from "@/lib/inventory-api";
-import { Btn, Empty, KCard, Loading, Row } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, Row } from "@/components/app/kit";
 import { KycPill } from "@/components/app/status";
 import { ListingReviewQueue } from "@/components/app/admin/ReviewQueues";
 import { VendorAgreementCard } from "@/components/app/agreements/Agreements";
@@ -76,6 +76,11 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
             Submitted {fmtDate(v.onboarding.submittedAt)}
           </span>
         )}
+        {v.duplicateFlags.map((f) => (
+          <Pill key={f} tone="danger">
+            {f}
+          </Pill>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px] items-start">

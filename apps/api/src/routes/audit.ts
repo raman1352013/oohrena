@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { timeIST } from "@oohrena/shared";
 import { verifyAuditChain } from "../lib/audit.js";
+import { userNames } from "../lib/names.js";
 import { forbidden } from "../lib/errors.js";
 import { renderPdf } from "../lib/pdf.js";
 import { requirePermission } from "../middleware/auth.js";
@@ -49,7 +50,8 @@ export function auditRoutes() {
         AuditLog.find(filter).sort({ at: -1, _id: -1 }).skip((q.page - 1) * q.pageSize).limit(q.pageSize).lean(),
         AuditLog.countDocuments(filter),
       ]);
-      return res.json({ data: { items: items.map(({ _id, ...rest }) => ({ logId: String(_id), ...rest })), total, page: q.page, pageSize: q.pageSize } });
+      const names = await userNames(items.map((i) => i.userId));
+      return res.json({ data: { items: items.map(({ _id, ...rest }) => ({ logId: String(_id), ...rest, userName: names.get(rest.userId ?? "") ?? null })), total, page: q.page, pageSize: q.pageSize } });
     }
 
     const exportLimit = 1000;

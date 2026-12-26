@@ -1,11 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Btn, KCard, Loading, Pill, Row } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { PasswordChangeForm } from "@/components/app/PasswordChangeForm";
 import { TwoFactorSetup } from "@/components/app/TwoFactorSetup";
-import { ROLE_HOME, ROLE_LABEL, isAdminSide, useSession, useTwoFactor } from "@/lib/auth";
+import {
+  ROLE_HOME,
+  ROLE_LABEL,
+  isAdminSide,
+  useLogout,
+  useSession,
+  useTwoFactor,
+} from "@/lib/auth";
 import { WorkspaceShell } from "@/components/app/WorkspaceShell";
 import { AdminShell } from "@/components/app/admin/AdminShell";
 import { VendorShell } from "@/components/app/vendor/VendorShell";
@@ -31,6 +38,7 @@ function AccountPage() {
       </KCard>
       <TwoFactorCard enabled={!!user.twoFactorEnabled} />
       <PasswordCard />
+      <DevicesCard />
     </main>
   );
   // Live test 17 Dec (A25, PT6, C5): the account page keeps the role's own menu where it has a shared layout.
@@ -163,6 +171,29 @@ function PasswordCard() {
       <PasswordChangeForm
         onDone={() => toast.success("Password changed. Other devices are signed out.")}
       />
+    </KCard>
+  );
+}
+
+/** Ends every session of this account, this one too (UAT-SC-01). */
+function DevicesCard() {
+  const nav = useNavigate();
+  const out = useLogout({ everywhere: true });
+  const signOut = () =>
+    out.mutateAsync().then(
+      () => {
+        toast.success("Signed out on every device");
+        void nav({ to: "/login", replace: true });
+      },
+      (e: Error) => toast.error(e.message),
+    );
+  return (
+    <KCard title="Signed-in devices">
+      <div className="flex justify-end">
+        <Btn size="sm" variant="secondary" loading={out.isPending} onClick={() => void signOut()}>
+          Sign out everywhere
+        </Btn>
+      </div>
     </KCard>
   );
 }

@@ -5,20 +5,25 @@ import { Btn, KCard, Loading, Pill } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { ask } from "@/components/app/ask";
+import { InviteNotice } from "@/components/app/InviteNotice";
 import { selectCls } from "@/lib/format";
 import {
   useInviteVendorStaff,
+  useInviteVendorStaffAgain,
   useRemoveVendorStaff,
   useUpdateVendorStaff,
   useVendorTeam,
   type VendorStaffItem,
 } from "@/lib/inventory-api";
+import type { Invite } from "@/lib/crm-api";
 
 export function TeamPanel({ isOwner }: { isOwner: boolean }) {
   const team = useVendorTeam();
   const invite = useInviteVendorStaff();
   const update = useUpdateVendorStaff();
   const remove = useRemoveVendorStaff();
+  const again = useInviteVendorStaffAgain();
+  const [sent, setSent] = useState<Invite>();
 
   const [showInvite, setShowInvite] = useState(false);
   const [name, setName] = useState("");
@@ -33,8 +38,8 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
     invite.mutate(
       { name, email, mobile, role },
       {
-        onSuccess: () => {
-          toast.success("Team member invited");
+        onSuccess: (r) => {
+          setSent(r);
           setName("");
           setEmail("");
           setMobile("");
@@ -143,6 +148,21 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
             cell: (m: VendorStaffItem) =>
               m.role === "owner" ? null : (
                 <div className="inline-flex items-center gap-2 justify-end">
+                  {m.status === "invited" && (
+                    <Btn
+                      size="sm"
+                      variant="secondary"
+                      loading={again.isPending && again.variables === m.userId}
+                      onClick={() =>
+                        again.mutate(m.userId, {
+                          onSuccess: setSent,
+                          onError: (e) => toast.error(e.message),
+                        })
+                      }
+                    >
+                      Send again
+                    </Btn>
+                  )}
                   <select
                     aria-label={`Role for ${m.name}`}
                     value={m.role}
@@ -237,6 +257,7 @@ export function TeamPanel({ isOwner }: { isOwner: boolean }) {
           </form>
         )}
 
+        {sent && <InviteNotice i={sent} />}
         <DataTable
           data={members}
           columns={cols}

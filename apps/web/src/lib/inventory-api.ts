@@ -22,6 +22,7 @@ import type {
   VendorReviewInput,
 } from "@oohrena/shared";
 import { api } from "./api";
+import type { Invite } from "./crm-api";
 
 /* ---------- Response shapes (mirror apps/api views) ---------- */
 export type KycDoc = {
@@ -520,8 +521,16 @@ export function useInviteVendorStaff() {
       email: string;
       mobile: string;
       role: "manager" | "field" | "accounts";
-    }) => api<VendorStaffItem>("/vendors/me/team/invite", { body }),
+    }) => api<VendorStaffItem & Invite>("/vendors/me/team/invite", { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["vendor", "team"] }),
+  });
+}
+
+/** A new set-password link for a member who has never signed in. */
+export function useInviteVendorStaffAgain() {
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api<Invite>(`/vendors/me/team/${userId}/invite`, { method: "POST" }),
   });
 }
 

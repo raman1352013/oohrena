@@ -114,6 +114,16 @@ export async function createStaff(app: Express, cfg: Config, role: Role) {
 
 export const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
+/** An invited vendor team member sets the password from the emailed link and signs in. Returns the session token. */
+export async function joinTeam(app: Express, invited: { email: string; devInviteLink: string }): Promise<string> {
+  const token = new URL(invited.devInviteLink).searchParams.get("token");
+  const set = await request(app).post("/api/v1/auth/reset-password").send({ token, password: GOOD_PW, acceptTerms: true });
+  if (set.status !== 200) throw new Error(`set password: ${set.status} ${JSON.stringify(set.body)}`);
+  const login = await request(app).post("/api/v1/auth/login").set("x-auth-mode", "token").send({ email: invited.email, password: GOOD_PW });
+  if (login.status !== 200) throw new Error(`sign in: ${login.status} ${JSON.stringify(login.body)}`);
+  return login.body.data.token as string;
+}
+
 /** Puts settings straight into the test database (the propose / approve flow is covered in settings.test.ts). */
 export async function overrideSettings(values: Record<string, unknown>) {
   const { SystemSetting } = await import("../src/models/settings.js");

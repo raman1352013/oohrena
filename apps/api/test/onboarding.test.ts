@@ -10,6 +10,7 @@ import {
   testApp,
   uniq,
   vendorPayload,
+  joinTeam,
 } from "./helpers.js";
 import { Vendor } from "../src/models/foundation.js";
 import { VendorDocument } from "../src/models/vendor-kyc.js";
@@ -154,12 +155,7 @@ describe("T3 — Vendor Onboarding Wizard API", () => {
         role: "manager",
       });
     expect(mgrRes.status).toBe(201);
-    const mgrLogin = await request(app)
-      .post("/api/v1/auth/login")
-      .set("x-auth-mode", "token")
-      .send({ email: mgrRes.body.data.email, password: mgrRes.body.data.tempPassword });
-    expect(mgrLogin.status).toBe(200);
-    managerToken = mgrLogin.body.data.token;
+    managerToken = await joinTeam(app, mgrRes.body.data);
   });
 
   afterAll(async () => {

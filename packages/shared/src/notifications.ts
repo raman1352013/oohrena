@@ -53,6 +53,7 @@ export const NOTIFICATION_EVENTS = [
   "support.reopened",
   "survey.accepted",
   "vendor.invited",
+  "vendor.staff_invited",
   "user.invited",
   "user.password_reset",
   "user.password_reset_by_admin",
@@ -64,7 +65,7 @@ export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number];
 /**
  * G-15: messages carrying a sign-in link or code are never stored for a retry (the user asks again instead).
  */
-export const NO_RETRY_EVENTS: readonly NotificationEvent[] = ["user.invited", "vendor.invited", "user.password_reset", "auth.mobile_otp", "auth.verify_email"];
+export const NO_RETRY_EVENTS: readonly NotificationEvent[] = ["user.invited", "vendor.invited", "vendor.staff_invited", "user.password_reset", "auth.mobile_otp", "auth.verify_email"];
 
 export const notificationTemplateInput = z.object({
   event: z.enum(NOTIFICATION_EVENTS),

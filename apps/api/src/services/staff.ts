@@ -82,7 +82,7 @@ export async function createStaffAccount(req: Request, cfg: Config, input: Creat
  * The set-password link is a credential for the new user, so it goes only to their mailbox.
  * Local development has no mail server, so there (only) it is also returned for the admin to copy.
  */
-export async function sendInvite(cfg: Config, event: "user.invited" | "vendor.invited", to: { userId: string; email: string }, inviteToken: string, words: Record<string, string>) {
+export async function sendInvite(cfg: Config, event: "user.invited" | "vendor.invited" | "vendor.staff_invited", to: { userId: string; email: string }, inviteToken: string, words: Record<string, string>) {
   const inviteLink = `${cfg.webUrl}/reset-password?token=${inviteToken}`;
   // Whoever invites is told whether the mail left, so this one waits longer than the mail server's own limit.
   const sent = await notify(event, [to], { ...words, inviteLink }, { waitMs: 15_000 });

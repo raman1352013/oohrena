@@ -13,6 +13,7 @@ import {
 } from "@oohrena/shared";
 import { ask } from "@/components/app/ask";
 import { Btn, Empty, KCard, Loading, Notice, Pill, Row } from "@/components/app/kit";
+import { InviteNotice } from "@/components/app/InviteNotice";
 import { NewTaskDialog } from "@/components/app/work/TaskBoard";
 import { canOpen } from "@/lib/admin-access";
 import { assetUrl, photoSrc } from "@/lib/api";
@@ -346,17 +347,6 @@ function StagePicker({ l }: { l: SalesLeadDetail }) {
     </div>
   );
 }
-
-const InviteNotice = ({ i }: { i: Invite }) => (
-  <Notice tone={i.inviteSent ? "verified" : "hold"}>
-    {i.inviteSent ? "Invitation sent. The link works for 7 days." : "The invitation email failed."}
-    {i.devInviteLink && (
-      <div className="mt-1 break-all text-[12px]">
-        Set-password link (development): {i.devInviteLink}
-      </div>
-    )}
-  </Notice>
-);
 
 /** Registered, verified and live are different steps; each shows its own state. */
 function Won({

@@ -362,6 +362,13 @@ const DEFAULT_TEMPLATES: Array<{
       body: "Hello {{fullName}},\n\nYour vendor account for {{legalName}} is ready. Set your password within 7 days using this link:\n{{inviteLink}}",
     },
     {
+      templateId: "TPL-VENDOR-STAFF-INVITED-EMAIL",
+      event: "vendor.staff_invited",
+      channel: "email",
+      subject: "You have been added to {{legalName}} on OOHRENA",
+      body: "Hello {{fullName}},\n\n{{invitedBy}} added you to {{legalName}} ({{role}}). Set your password within 7 days using this link:\n{{inviteLink}}\n\nIf you were not expecting this, ignore this email.",
+    },
+    {
       templateId: "TPL-ALLCLEAR-REQUESTED-EMAIL",
       event: "allclear.requested",
       channel: "email",

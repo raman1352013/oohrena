@@ -34,7 +34,7 @@ import { useSession } from "@/lib/auth";
 import { CART_MAX, toCartSite, useQuoteCart } from "@/lib/quote-cart";
 import { QuickQuote } from "@/components/app/client/QuickQuote";
 import { hasQuoteDraft } from "@/lib/quote-draft";
-import { inr, fmtDate } from "@/lib/format";
+import { inr, fmtDate, sizeText } from "@/lib/format";
 import {
   useCalendar,
   useCompare,
@@ -616,9 +616,11 @@ function ListingCard({
         <div className="mt-3">
           <AvailabilityPill a={x.availability} />
         </div>
-        <div className="flex justify-between mt-3 text-[13px]">
-          <span className="text-mute">{x.categoryName}</span>
-          <span className="font-semibold">{priceText(x)}</span>
+        <div className="flex justify-between gap-2 mt-3 text-[13px]">
+          <span className="text-mute">
+            {[x.categoryName, sizeText(x.attributes)].filter(Boolean).join(" · ")}
+          </span>
+          <span className="shrink-0 font-semibold">{priceText(x)}</span>
         </div>
         <div className="flex items-center justify-between mt-auto pt-3">
           <Btn variant="secondary" className="h-9 px-3" onClick={onOpen}>
@@ -825,13 +827,7 @@ function CompareDialog({
     ["Category", (l) => l.categoryName],
     ["Indicative price", priceText],
     ["Quantity", (l) => String(l.quantity)],
-    [
-      "Size",
-      (l) =>
-        l.attributes["widthFt"]
-          ? `${String(l.attributes["widthFt"])} × ${String(l.attributes["heightFt"])} ft`
-          : "—",
-    ],
+    ["Size", (l) => sizeText(l.attributes) ?? "—"],
     ["Verified", (l) => (l.verified ? "Yes" : "No")],
   ];
   return (

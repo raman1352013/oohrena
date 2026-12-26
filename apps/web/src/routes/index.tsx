@@ -31,7 +31,7 @@ import {
   todayIST,
 } from "@oohrena/shared";
 import { ROLE_HOME, useSession } from "@/lib/auth";
-import { inr, selectCls } from "@/lib/format";
+import { inr, selectCls, sizeText } from "@/lib/format";
 import { useSearch, useSiteCities, type SearchItem } from "@/lib/marketplace-api";
 import { cn } from "@/lib/utils";
 import { Btn, Photo, Pill, PinLogo, Tabs, btnClass } from "@/components/app/kit";
@@ -354,9 +354,7 @@ function LiveMedia() {
 }
 
 function LiveCard({ x }: { x: SearchItem }) {
-  const w = x.attributes["widthFt"];
-  const h = x.attributes["heightFt"];
-  const dims = w && h ? `${String(w)}×${String(h)} ft` : null;
+  const dims = sizeText(x.attributes);
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-card shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-saffron/50 hover:shadow-lg">

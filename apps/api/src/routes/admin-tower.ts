@@ -25,12 +25,15 @@ import { syncPayables } from "../services/finance.js";
 import { Issue, Proof } from "../models/execution.js";
 import { toPublic } from "../services/inventory.js";
 import { notify, recipientsForOrgs } from "../services/notifications.js";
-import { createQuote, effectiveStatus, quoteView, releaseQuote, reviseQuote, updateDraft, type QuoteDoc } from "../services/quotes.js";
+import { createQuote, defaultValidity, effectiveStatus, quoteView, releaseQuote, reviseQuote, updateDraft, type QuoteDoc } from "../services/quotes.js";
 import { currentMediaRates } from "../services/media-rates.js";
 import { bookingView, workOrderView, type BookingDoc } from "./deals.js";
 import { allOf, assertNewRecordCities, byBooking, byListing, cityScopeOf, duplicateScope, listingScope, recordScope, vendorScope } from "../services/city-scope.js";
 
 type LeadDoc = { _id: string; source: string; status: string; clientId?: string | null; inventoryIds: string[]; city?: string | null; from: Date; to: Date; qty: number; budget?: number | null; requirement: string; contact?: unknown; createdAt: Date; updatedAt: Date };
+
+/** A site's hold as the screens read it: confirmed, waiting for the vendor, declined or lapsed. */
+const holdRow = (h: { _id: unknown; inventoryId: string; status: string; expiresAt?: Date | null }) => ({ holdId: String(h._id), inventoryId: h.inventoryId, status: h.status, expiresAt: h.expiresAt ?? null });
 
 export async function setLeadStatus(leadId: string, from: string, to: string) {
   const allowed = (LEAD_TRANSITIONS as Record<string, readonly string[]>)[from] ?? [];
@@ -98,7 +101,8 @@ export function adminTowerRoutes(cfg: Config) {
         vendors: vendors.map((v) => ({ vendorId: v._id, legalName: v.legalName, kycStatus: v.kycStatus, city: v.city })),
         assignments: assignments.map((a) => ({ vendorId: a.vendorId, status: a.status, assignedBy: a.assignedBy, assignedAt: a.assignedAt, reason: a.reason })),
         quotes: quotes.map((q) => quoteView(q, "admin")),
-        latestQuoteHolds: holds.map((h) => ({ holdId: String(h._id), inventoryId: h.inventoryId, status: h.status, expiresAt: h.expiresAt ?? null })),
+        latestQuoteHolds: holds.map(holdRow),
+        newQuoteValidUntil: await defaultValidity(),
         booking: booking ? bookingView(booking, "admin") : null,
         workOrders: wos.map((w) => workOrderView(w as never, "admin")),
         possibleDuplicates: dups.map((d) => (d.entityA === l._id ? d.entityB : d.entityA)),
@@ -189,11 +193,13 @@ export function adminTowerRoutes(cfg: Config) {
     const booked = (await Booking.find({}).select("quoteId").lean()).map((b) => b.quoteId);
     const quotes = await Quote.find(allOf({ status: "approved", _id: { $nin: booked } }, recordScope(cityScopeOf(req)))).sort({ updatedAt: 1 }).limit(200).lean<QuoteDoc[]>();
     const today = toDay(todayIST());
+    const holds = await AvailabilityBlock.find({ _id: { $in: quotes.flatMap((q) => q.holdIds) } }).select("_id inventoryId status expiresAt").lean();
     res.json({
       data: quotes.map((q) => ({
         quoteId: q._id, leadId: q.leadId, clientId: q.clientId ?? null, total: q.total,
         validUntil: fromDay(q.validUntil.getTime()), pastValidity: q.validUntil.getTime() < today,
         approvedAt: (q as { updatedAt?: Date }).updatedAt ?? null, sites: q.items.length,
+        holds: holds.filter((h) => q.holdIds.includes(String(h._id))).map(holdRow),
       })),
     });
   });

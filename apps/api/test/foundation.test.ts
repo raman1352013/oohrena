@@ -4,6 +4,7 @@ import request from "supertest";
 import { todayIST } from "@oohrena/shared";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Consent, Vendor } from "../src/models/foundation.js";
+import { audit } from "../src/lib/audit.js";
 import { nextId } from "../src/lib/ids.js";
 import { GOOD_PW, ORIGIN, bearer, clientPayload, createStaff, registerClient, startTestDb, stopTestDb, testApp, vendorPayload } from "./helpers.js";
 
@@ -181,6 +182,19 @@ describe("Module 9/10 — audit trail", () => {
     expect(res.status).toBe(200);
     expect(res.body.data.items.length).toBeGreaterThan(0);
     expect(JSON.stringify(res.body)).not.toMatch(/password|tokenHash/i);
+  });
+
+  it("names the person and gives the values before and after for one record (UAT-AL-01)", async () => {
+    const admin = await createStaff(app, cfg, "admin");
+    const target = await createStaff(app, cfg, "auditor");
+    await audit(null, { action: "user.role.assign", entity: "user", entityId: target.userId, userId: admin.userId, role: "admin", before: { role: "auditor" }, after: { role: "founder" }, reason: "Audit log test" });
+    const res = await request(app).get(`/api/v1/audit-logs?entityId=${target.userId}`).set(bearer(admin.token));
+    const items = res.body.data.items as { userName: string | null; userId: string; reason: string | null; entityId: string; before: unknown; after: unknown }[];
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((i) => i.entityId === target.userId)).toBe(true);
+    const row = items.find((i) => i.reason === "Audit log test")!;
+    expect(row).toMatchObject({ userId: admin.userId, before: { role: "auditor" }, after: { role: "founder" } });
+    expect(row.userName).toBeTruthy();
   });
 });
 

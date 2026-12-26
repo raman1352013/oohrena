@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressLine, count, fmtDay, valueText } from "./format";
+import { addressLine, count, fmtDay, sizeText, valueText } from "./format";
 
 describe("addressLine", () => {
   it("doesn't repeat a locality or city the address already names", () => {
@@ -28,6 +28,13 @@ describe("fmtDay", () => {
     expect(fmtDay("2026-12-24T19:44:05.000Z")).toBe("25 Dec 2026");
     expect(fmtDay("2026-12-24T18:29:59.000Z")).toBe("24 Dec 2026");
     expect(fmtDay(null)).toBe("—");
+  });
+});
+
+describe("sizeText", () => {
+  it("names the face of a board, and nothing for media sold by vehicle or slot", () => {
+    expect(sizeText({ widthFt: 40, heightFt: 20, illuminated: false })).toBe("40 × 20 ft");
+    expect(sizeText({ fleetSize: 12 })).toBeNull();
   });
 });
 

@@ -221,7 +221,7 @@ export async function runReverification(now = new Date()) {
       const reason = `Re-verification was due on ${dayText(dueOn)}`;
       const inv = await Inventory.findOneAndUpdate({ _id: l._id, status: "approved" }, { $set: { status: "expired", statusReason: reason } }, { session }).lean<InventoryDoc>();
       if (!inv) return false;
-      await writeHistory(l._id, [{ field: "status", old: "approved", new: "expired" }], "SYSTEM", inv.version, session);
+      await writeHistory(l._id, [{ field: "status", old: "approved", new: "expired", reason }], "SYSTEM", inv.version, session);
       await AssetVerification.updateMany({ inventoryId: l._id, status: "open" }, { $set: { status: "cancelled", decidedAt: new Date(), remarks: reason } }, { session });
       await audit(null, { action: "inventory.expired", entity: "inventory", entityId: l._id, before: { status: "approved" }, after: { status: "expired" }, reason, userId: null, role: "system" }, session);
       return true;

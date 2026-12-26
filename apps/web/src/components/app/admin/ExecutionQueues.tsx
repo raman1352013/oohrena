@@ -17,7 +17,6 @@ import { ProofTile } from "@/components/app/ProofMedia";
 import { useCan } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { IssueActions } from "@/components/app/Verification";
-import { UserName } from "@/components/app/admin/UserName";
 
 /** "in_progress" → "In progress" (live test 17 Dec, A19). */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ");
@@ -332,7 +331,8 @@ function IssueRow({ i }: { i: IssueView }) {
           </span>
         ))}
         <span className="text-[12px] text-mute">
-          raised by <UserName id={i.raisedBy} /> · {fmtDate(i.createdAt)}
+          raised by {i.raisedByName ?? (i.raisedBy === "SYSTEM" ? "System" : i.raisedBy)} ·{" "}
+          {fmtDate(i.createdAt)}
         </span>
         <span className="font-mono text-[12px] text-mute">{i.workOrderId ?? i.bookingId}</span>
         <Pill

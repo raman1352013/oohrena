@@ -72,10 +72,18 @@ export async function employeeViews(rows: EmployeeDoc[]): Promise<EmployeeItem[]
 export async function employeeDetail(e: EmployeeDoc): Promise<EmployeeDetail> {
   const [item] = await employeeViews([e]);
   const team = await Employee.find({ managerId: e.userId, status: { $ne: "exited" } }).select("userId designation").lean();
-  const names = await userNames([...e.history.map((h) => h.by), ...team.map((t) => t.userId), e.exit?.handoverTo]);
+  const mentioned = (prefix: string) => e.history.flatMap((h) => h.what.match(new RegExp(`\\b${prefix}-\\d{6}\\b`, "g")) ?? []);
+  const [names, departments, areas] = await Promise.all([
+    userNames([...e.history.map((h) => h.by), ...mentioned("USR"), ...team.map((t) => t.userId), e.exit?.handoverTo]),
+    Department.find({ _id: { $in: mentioned("DPT") } }).select("name").lean(),
+    LocationMaster.find({ _id: { $in: mentioned("LOC") } }).select("area").lean(),
+  ]);
+  // The stored text keeps the exact IDs; people read names.
+  const nameOf = new Map([...names, ...departments.map((d) => [d._id, d.name] as const), ...areas.map((a) => [a._id, a.area] as const)]);
+  const readable = (what: string) => what.replace(/\b(?:USR|DPT|LOC)-\d{6}\b/g, (id) => nameOf.get(id) ?? id);
   return {
     ...item!,
-    history: e.history.map((h) => ({ at: h.at.toISOString(), by: h.by, byName: names.get(h.by) ?? null, what: h.what, reason: h.reason ?? null })).reverse(),
+    history: e.history.map((h) => ({ at: h.at.toISOString(), by: h.by, byName: names.get(h.by) ?? null, what: readable(h.what), reason: h.reason ?? null })).reverse(),
     team: team.map((t) => ({ userId: t.userId, fullName: names.get(t.userId) ?? t.userId, designation: t.designation })),
     openWork: await openWorkOf(e.userId),
     exit: e.exit ? { lastDay: e.exit.lastDay!, reason: e.exit.reason!, handoverTo: e.exit.handoverTo ?? null, handoverName: e.exit.handoverTo ? (names.get(e.exit.handoverTo) ?? null) : null, at: e.exit.at!.toISOString() } : null,

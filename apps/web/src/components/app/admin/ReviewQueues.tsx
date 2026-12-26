@@ -19,7 +19,6 @@ import {
   useAdminVendors,
   useKycDecision,
   useListingDecision,
-  useListingHistory,
   useResolveDuplicate,
   useSetDataType,
   type AdminListing,
@@ -28,6 +27,7 @@ import {
 import { Btn, KCard, Loading, Photo, Pill, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
+import { ListingHistoryDialog } from "@/components/app/ListingHistory";
 import { SiteGpsPill } from "@/components/app/SiteGps";
 import { gpsDetail } from "@/lib/site-gps-api";
 import { useGpsFieldCheck } from "@/lib/site-gps-api";
@@ -44,7 +44,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field } from "@/components/app/AuthShell";
 import { OwnerAvailabilityDialog } from "@/components/app/OwnerAvailabilityDialog";
 import { cn } from "@/lib/utils";
-import { UserName } from "@/components/app/admin/UserName";
 
 type Decision = "approve" | "reject" | "suspend" | "reinstate" | "correction";
 const VERB: Record<Decision, string> = {
@@ -60,7 +59,6 @@ function DecisionDialog({
   open,
   title,
   decision,
-  price,
   gpsNeeded,
   busy,
   onClose,
@@ -69,29 +67,24 @@ function DecisionDialog({
   open: boolean;
   title: string;
   decision: Decision;
-  price?: number | undefined;
   /** D43: the site GPS isn't verified — approving needs a GPS note. */
   gpsNeeded?: boolean | undefined;
   busy: boolean;
   onClose: () => void;
-  onConfirm: (v: { reason?: string; indicativePrice?: number; gpsNote?: string }) => void;
+  onConfirm: (v: { reason?: string; gpsNote?: string }) => void;
 }) {
   const [reason, setReason] = useState("");
   const [gps, setGps] = useState("");
-  const [p, setP] = useState(price ? String(price) : "");
   const [err, setErr] = useState<string>();
   const needsReason = decision === "reject" || decision === "suspend";
   const askGps = decision === "approve" && !!gpsNeeded;
   function go() {
     if (needsReason && reason.trim().length < 3)
       return setErr("Give a reason (at least 3 characters). The vendor will see it.");
-    const n = Number(p);
-    if (price !== undefined && !(n > 0)) return setErr("Enter the client-facing indicative price");
     if (askGps && gps.trim().length < 5)
       return setErr("Say how you checked the pin (at least 5 characters)");
     onConfirm({
       ...(reason.trim() ? { reason: reason.trim() } : {}),
-      ...(price !== undefined ? { indicativePrice: n } : {}),
       ...(askGps ? { gpsNote: gps.trim() } : {}),
     });
     return undefined;
@@ -114,15 +107,6 @@ function DecisionDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3 text-[13px]">
-          {price !== undefined && (
-            <Field
-              id="price"
-              label="Client price (₹)"
-              inputMode="decimal"
-              value={p}
-              onChange={(e) => setP(e.target.value)}
-            />
-          )}
           {askGps && (
             <Field
               id="gps-note"
@@ -177,8 +161,10 @@ function ageText(iso: string): string {
   return days <= 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
-export function VendorKycQueue() {
-  const [filter, setFilter] = useState<KycStatus | "submitted" | undefined>(undefined);
+export function VendorKycQueue({ show }: { show?: string | undefined } = {}) {
+  const [filter, setFilter] = useState<KycStatus | "submitted" | undefined>(
+    KYC_FILTERS.find((f) => f.id === show)?.id,
+  );
   const list = useAdminVendors(filter);
   const decide = useKycDecision();
   const [detailId, setDetailId] = useState<string>();
@@ -402,6 +388,11 @@ export function VendorKycQueue() {
           columns={columns}
           keyExtractor={(v) => v.vendorId}
           loading={list.isPending}
+          startFilters={
+            show === "refused"
+              ? { kycStatus: { label: "Rejected or suspended", values: ["rejected", "suspended"] } }
+              : undefined
+          }
           emptyTitle={
             filter === "pending" || filter === "submitted"
               ? "No vendors waiting for KYC review"
@@ -587,13 +578,17 @@ const LISTING_FILTERS: { id: ListingStatus | undefined; label: string }[] = [
 ];
 
 export function ListingReviewQueue({
+  show,
   vendorId,
   onClearVendor,
 }: {
+  show?: string | undefined;
   vendorId?: string | undefined;
   onClearVendor?: (() => void) | undefined;
 } = {}) {
-  const [filter, setFilter] = useState<ListingStatus | undefined>(undefined);
+  const [filter, setFilter] = useState<ListingStatus | undefined>(
+    LISTING_FILTERS.find((f) => f.id === show)?.id,
+  );
   const canDecide = useCan("inventory.decide");
   const [selectedVendor, setSelectedVendor] = useState<string>(vendorId ?? "");
   useEffect(() => {
@@ -810,9 +805,9 @@ export function ListingReviewQueue({
             <span className="font-normal text-mute">{PRICING_UNIT_LABEL[l.pricingUnit]}</span>
           </div>
           <div className="text-mute">
-            {l.indicativePrice
-              ? `Client: ${inr(l.indicativePrice)}`
-              : `Suggested: ${inr(l.suggestedPrice)}`}
+            {l.priceOnRequest || !l.indicativePrice
+              ? "Client: on request"
+              : `Client: ${inr(l.indicativePrice)}`}
           </div>
         </div>
       ),
@@ -829,6 +824,7 @@ export function ListingReviewQueue({
         { label: "Rejected", value: "rejected" },
         { label: "Suspended", value: "suspended" },
         { label: "Correction", value: "correction_requested" },
+        { label: "Draft", value: "draft" },
         { label: "Expired", value: "expired" },
       ],
       cell: (l) => (
@@ -1040,9 +1036,6 @@ export function ListingReviewQueue({
           title={`${dlg.l.inventoryId}`}
           decision={dlg.decision}
           busy={decide.isPending}
-          price={
-            dlg.decision === "approve" ? (dlg.l.indicativePrice ?? dlg.l.suggestedPrice) : undefined
-          }
           gpsNeeded={
             !dlg.l.gps || ["not_declared", "field_check_pending"].includes(dlg.l.gps.state)
           }
@@ -1068,69 +1061,7 @@ export function ListingReviewQueue({
         onClose={() => setCalItem(undefined)}
       />
 
-      <ListingHistoryModal id={histId} onClose={() => setHistId(undefined)} />
+      <ListingHistoryDialog id={histId} scope="admin" onClose={() => setHistId(undefined)} />
     </KCard>
-  );
-}
-
-function ListingHistoryModal({ id, onClose }: { id: string | undefined; onClose: () => void }) {
-  const hist = useListingHistory(id, "admin");
-  const rows = hist.data ?? [];
-  return (
-    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>
-            Change history <span className="font-mono text-[13px] text-mute">{id}</span>
-          </DialogTitle>
-        </DialogHeader>
-        <DataTable
-          data={rows}
-          keyExtractor={(h, i) => `${h.changedAt}-${h.field}-${i}`}
-          loading={hist.isPending}
-          defaultPageSize={5}
-          emptyTitle="No changes recorded"
-          searchPlaceholder="Filter field or actor..."
-          columns={[
-            {
-              id: "changedAt",
-              header: "When",
-              accessorKey: "changedAt",
-              sortable: true,
-              className: "whitespace-nowrap text-[12px] text-mute",
-              cell: (h) => fmtDate(h.changedAt),
-            },
-            {
-              id: "field",
-              header: "Field",
-              accessorKey: "field",
-              sortable: true,
-              filterable: true,
-              className: "font-mono text-[12px]",
-            },
-            {
-              id: "old",
-              header: "Old",
-              accessorFn: (h) => String(h.old ?? "—"),
-              className: "text-mute text-[12px]",
-            },
-            {
-              id: "new",
-              header: "New",
-              accessorFn: (h) => String(h.new ?? "—"),
-              className: "text-[12px]",
-            },
-            {
-              id: "changedBy",
-              header: "Changed by",
-              accessorKey: "changedBy",
-              sortable: true,
-              className: "text-mute text-[12px]",
-              cell: (h) => <UserName id={h.changedBy} />,
-            },
-          ]}
-        />
-      </DialogContent>
-    </Dialog>
   );
 }

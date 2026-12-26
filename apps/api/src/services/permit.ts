@@ -187,7 +187,7 @@ export async function runPermitExpiry(now = new Date()) {
         { session },
       ).lean<{ version: number }>();
       if (!inv) return false;
-      await writeHistory(p._id, [{ field: "status", old: "approved", new: "expired" }], "SYSTEM", inv.version, session);
+      await writeHistory(p._id, [{ field: "status", old: "approved", new: "expired", reason: `Permit expired on ${p.validTo}` }], "SYSTEM", inv.version, session);
       await audit(null, { action: "inventory.expired", entity: "inventory", entityId: p._id, before: { status: "approved" }, after: { status: "expired" }, reason: `Permit expired on ${p.validTo}`, userId: null, role: "system" }, session);
       return true;
     });

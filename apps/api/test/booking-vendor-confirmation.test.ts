@@ -54,6 +54,12 @@ describe("Booking waits for vendor confirmation", () => {
 
     const lead = await request(app).get(`/api/v1/admin/leads/${q.leadId}`).set(A);
     expect(lead.body.data.latestQuoteHolds).toEqual([expect.objectContaining({ inventoryId: q.inv, status: "pending_vendor" })]);
+    // UAT U4: the date a quotation gets when nobody chooses one stands in the form beforehand.
+    expect(lead.body.data.newQuoteValidUntil).toBe(lead.body.data.quotes[0].validUntil);
+
+    // UAT U5: the list of approved quotations says the same before anybody tries to book.
+    const waiting = async () => ((await request(app).get("/api/v1/admin/bookings/awaiting").set(A)).body.data as { quoteId: string; holds: { inventoryId: string; status: string }[] }[]).find((x) => x.quoteId === q.quoteId);
+    expect((await waiting())?.holds).toEqual([expect.objectContaining({ inventoryId: q.inv, status: "pending_vendor" })]);
 
     const early = await request(app).post("/api/v1/admin/bookings").set(A).send({ quoteId: q.quoteId });
     expect(early.status).toBe(409);
@@ -61,6 +67,7 @@ describe("Booking waits for vendor confirmation", () => {
 
     const ok = await request(app).post(`/api/v1/availability-requests/${q.requestId}/vendor-response`).set(bearer(vendor.token)).send({ response: "confirm" });
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await waiting())?.holds).toEqual([expect.objectContaining({ inventoryId: q.inv, status: "held" })]);
 
     const booked = await request(app).post("/api/v1/admin/bookings").set(A).send({ quoteId: q.quoteId });
     expect(booked.status, JSON.stringify(booked.body)).toBe(201);

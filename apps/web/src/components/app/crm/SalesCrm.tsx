@@ -29,13 +29,13 @@ type Section = "leads" | "appointments" | "report";
 type View = "mine" | "all";
 
 /** Sales leads (SLD-): media owners and advertisers to win. Client inquiries stay in the Inbox. */
-export function SalesCrm() {
+export function SalesCrm({ show }: { show?: string | undefined } = {}) {
   const role = useSession().data?.role;
   if (!role) return <Loading />;
-  return <Crm start={scopeFor(role, "crm.read") === "all" ? "all" : "mine"} />;
+  return <Crm start={scopeFor(role, "crm.read") === "all" ? "all" : "mine"} show={show} />;
 }
 
-function Crm({ start }: { start: View }) {
+function Crm({ start, show }: { start: View; show: string | undefined }) {
   const [section, setSection] = useState<Section>("leads");
   const report = useCan("crm.report");
   return (
@@ -49,7 +49,7 @@ function Crm({ start }: { start: View }) {
           ...(report ? [{ id: "report" as const, label: "Report" }] : []),
         ]}
       />
-      {section === "leads" && <Leads start={start} />}
+      {section === "leads" && <Leads start={start} show={show} />}
       {section === "appointments" && <Appointments start={start} />}
       {section === "report" && <Report />}
     </div>
@@ -121,10 +121,13 @@ const FollowUp = ({ l }: { l: SalesLeadItem }) =>
     <span className="text-mute">—</span>
   );
 
-function Leads({ start }: { start: View }) {
+const stageText = (l: SalesLeadItem) =>
+  l.status === "open" ? l.stage : SALES_LEAD_STATUS_LABEL[l.status];
+
+function Leads({ start, show }: { start: View; show: string | undefined }) {
   const nav = useNavigate();
   const [view, setView] = useState<View>(start);
-  const [due, setDue] = useState<"any" | "today" | "late">("any");
+  const [due, setDue] = useState<"any" | "today" | "late">(show === "late" ? "late" : "any");
   const [adding, setAdding] = useState(false);
   const q = useSalesLeads({ view, due: due === "any" ? undefined : due });
 
@@ -150,9 +153,10 @@ function Leads({ start }: { start: View }) {
     {
       id: "stage",
       header: "Stage",
-      accessorFn: (l) => (l.status === "open" ? l.stage : SALES_LEAD_STATUS_LABEL[l.status]),
+      accessorFn: stageText,
       sortable: true,
       filterable: true,
+      filterFn: (l, v) => (v === "open" ? l.status === "open" : stageText(l) === v),
       cell: (l) => <SalesStatePill l={l} />,
     },
     {
@@ -218,6 +222,9 @@ function Leads({ start }: { start: View }) {
           columns={columns}
           keyExtractor={(l) => l.salesLeadId}
           loading={q.isPending}
+          startFilters={
+            show === "open" ? { stage: { label: "All open", values: ["open"] } } : undefined
+          }
           emptyTitle="No leads"
           searchPlaceholder="Search business, contact, mobile..."
           exportable

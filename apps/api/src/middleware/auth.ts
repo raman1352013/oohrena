@@ -114,12 +114,18 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
+/** Outside this person's role: refused, and the attempt is written to the audit log (UAT-AC-02). */
+async function refuse(req: Request, next: NextFunction) {
+  await audit(req, { action: "access.denied", entity: "route", entityId: `${req.method} ${req.baseUrl}${req.path}`.slice(0, 200) });
+  next(forbidden());
+}
+
 /** Role check from the shared matrix. Object-level (own/assigned) checks happen in each handler using req.scope. */
 export function requirePermission(permission: Permission) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) return next(unauthenticated());
     const scope = scopeFor(req.user.role, permission);
-    if (!scope) return next(forbidden());
+    if (!scope) return void refuse(req, next).catch(next);
     req.scope = scope;
     next();
   };
@@ -135,7 +141,7 @@ export function requireReadOrWrite(read: Permission, write: Permission) {
 export function requireRole(...roles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) return next(unauthenticated());
-    if (!roles.includes(req.user.role)) return next(forbidden());
+    if (!roles.includes(req.user.role)) return void refuse(req, next).catch(next);
     next();
   };
 }
@@ -145,9 +151,7 @@ export function requireVendorRole(...allowed: VendorRole[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) return next(unauthenticated());
     if (req.user.role === "admin") return next();
-    if (req.user.role !== "vendor") return next(forbidden());
-    const vRole = req.user.vendorRole ?? "owner";
-    if (!allowed.includes(vRole)) return next(forbidden());
+    if (req.user.role !== "vendor" || !allowed.includes(req.user.vendorRole ?? "owner")) return void refuse(req, next).catch(next);
     next();
   };
 }

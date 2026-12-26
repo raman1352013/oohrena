@@ -173,10 +173,15 @@ function clearSession(qc: ReturnType<typeof useQueryClient>) {
   qc.removeQueries({ predicate: (q) => q.queryKey[0] !== SESSION_KEY[0] });
 }
 
-export function useLogout() {
+/** Ends this session, or every session of the account on every device. */
+export function useLogout({ everywhere = false }: { everywhere?: boolean } = {}) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api<{ ok: true }>("/auth/logout", { method: "POST", body: {} }),
+    mutationFn: () =>
+      api<{ ok: true }>(everywhere ? "/auth/logout-all" : "/auth/logout", {
+        method: "POST",
+        body: {},
+      }),
     // Clear local state once the server has ended the session (or it had already expired). If the server
     // refused (e.g. a blocked origin), keep it: pretending to be signed out while the cookie lives on
     // made the login page sign the user straight back in.

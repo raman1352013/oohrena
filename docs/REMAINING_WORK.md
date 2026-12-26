@@ -200,6 +200,33 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] C14 Partners (printing, installation, monitoring) got no e-mail when an order was issued to them or cancelled, and nobody was told when a partner rejected one — `service-work-orders.test.ts` (branch `feat/partner-order-message`)
 - [ ] C15 Proofs and Approvals don't say that a waiting photo set belongs to a cancelled booking (the photos stay for a person to decide, since they may mean pay: D50)
 
+### UAT practice round, 26 Dec 2026 (branches `fix/vendor-team-invite`, `fix/uat-dec26`)
+
+All 88 UAT cases and the 122 browser cases (`docs/CLAUDE_DUET_TEST_PROMPT.md`) gone through by the development team in a real browser on the practice system (`npm run rehearse -- --stay`, Orai, every role signed in, second city Jhansi opened on the way). Results, record IDs and the defect log: `docs/uat/OOHRENA_UAT_SHEET.xlsx`. The official UAT by the Orai team is still open. The numbers D-… are those of the sheet's defect log.
+
+- [x] D-001 Issues and listing history showed `USR-…` instead of names to Operations, City Managers and Verifiers — `execution.test.ts`, `price-on-request.test.ts`
+- [x] D-002 One bank account number that can't be read hid Finance's whole list (500); it is marked now and the vendor enters it again — `finance.test.ts`
+- [x] D-003 Vendor review: Approve looked possible before the PAN and the required documents were there
+- [x] D-004 A new quotation didn't show the "Valid until" date it would get
+- [x] D-005 "Approved, waiting for booking" didn't say that a site still waits for the vendor — `booking-vendor-confirmation.test.ts`
+- [x] D-006 Listings couldn't be filtered by Draft
+- [x] **D-007 (blocks launch) Every invited vendor team member got the same password, written in the source** — own link by email now, the old password opens no account (`vendor-rbac.test.ts`), live since 26 Dec 2026
+- [x] D-008 Approving a listing asked for a client price, and a later approval could put another price in place of the approved media rate — `price-on-request.test.ts`
+- [x] D-009 "Not allowed" on a lead page came only after seconds
+- [x] D-010 The vendor's own page didn't mark a possible duplicate — `test-report-p1.test.ts`
+- [x] D-011 Audit log: names, before / after and search by record number were missing — `audit-chain.test.ts`
+- [x] D-012, D-020 A figure on the Overview opened the whole list; now every counted figure opens the same records
+- [x] D-013 No way to sign out everywhere; Account & Security has Signed-in devices → Sign out everywhere
+- [x] D-014 The check of the audit chain called two entries of the same moment tampering — `audit-chain.test.ts`
+- [x] D-015 Refusals for a role weren't in the audit log, only refusals for another city — `foundation.test.ts` (`access.denied`)
+- [x] D-016 Employee history showed IDs instead of names — `employees.test.ts`
+- [x] D-017 A vendor whose KYC was turned down before the eight steps were finished didn't see the reason — `onboarding.test.ts`
+- [x] D-018 Listing history kept no reasons — `listing-status-d8.test.ts`, `reverification.test.ts`
+- [x] D-019 "Export CSV" of a table was made in the browser without a log entry, and formula-like names were saved as they were — `reports-notifications.test.ts`, `data-table.test.tsx`
+- [x] D-021 Marketplace cards didn't show the size of the board — `format.test.ts`
+- [x] D-022 On a vendor's page the menu marked "Overview" instead of "Vendors"
+- Not a fault, for the owner to think about: final verification isn't held up by a client's issue that nobody has looked at yet (only one marked mandatory does); the closure checklist does count it.
+
 ## 0. Acceptance tests (MVP doc §4) — where each stands
 
 | Test | Covered by | Status |

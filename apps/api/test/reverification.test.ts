@@ -101,7 +101,7 @@ describe("V1.17 re-verification", () => {
     const inv = (await Inventory.findById(x.inv).lean())!;
     expect(inv.status).toBe("expired");
     expect(inv.statusReason).toBe(`Re-verification was due on ${dayText(istDay(90))}`);
-    expect(await InventoryHistory.countDocuments({ inventoryId: x.inv, field: "status", new: "expired" })).toBe(1);
+    expect(await InventoryHistory.countDocuments({ inventoryId: x.inv, field: "status", new: "expired", reason: inv.statusReason })).toBe(1);
     expect(await AuditLog.countDocuments({ action: "reverify.expired", entityId: x.inv })).toBe(1);
     expect((await Booking.findById(x.bookingId).lean())!.status).toBe(bookingBefore);
     expect((await request(app).get(`/api/v1/inventory/${x.inv}`)).status).toBe(404);

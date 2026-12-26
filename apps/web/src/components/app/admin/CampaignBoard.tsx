@@ -18,7 +18,7 @@ const STATUS_TONE = {
 } as const;
 
 /** Running campaigns (from the work order on), and every campaign from its inquiry by stage. */
-export function Campaigns() {
+export function Campaigns({ show }: { show?: string | undefined } = {}) {
   const [section, setSection] = useState<"running" | "stages">("running");
   return (
     <div className="space-y-5">
@@ -30,14 +30,22 @@ export function Campaigns() {
           { id: "stages", label: "By stage" },
         ]}
       />
-      {section === "running" ? <CampaignBoard /> : <CampaignPipeline />}
+      {section === "running" ? <CampaignBoard show={show} /> : <CampaignPipeline />}
     </div>
   );
 }
 
+/** What a figure on the Overview counted. */
+const SHOWN: Record<string, { label: string; values: readonly string[] }> = {
+  scheduled: { label: "Scheduled", values: ["scheduled"] },
+  live: { label: "Live", values: ["live"] },
+  done: { label: "Completed or closed", values: ["completed", "closed"] },
+};
+
 /** Module 3: every active campaign on one screen — work orders, proof and issues at a glance. */
-function CampaignBoard() {
-  const [view, setView] = useState<"active" | "all">("active");
+function CampaignBoard({ show }: { show: string | undefined }) {
+  const shown = show ? SHOWN[show] : undefined;
+  const [view, setView] = useState<"active" | "all">(shown ? "all" : "active");
   const board = useCampaignBoard(view);
   const [verify, setVerify] = useState<string>();
   const rows = board.data ?? [];
@@ -195,6 +203,7 @@ function CampaignBoard() {
           columns={columns}
           keyExtractor={(c) => c.campaignId}
           loading={board.isPending}
+          startFilters={shown && { status: shown }}
           emptyTitle={view === "active" ? "No active campaigns" : "No campaigns"}
           searchPlaceholder="Search campaign, booking, client..."
           exportable

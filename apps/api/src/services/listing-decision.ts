@@ -9,6 +9,7 @@ import { Inventory, type InventoryDoc } from "../models/inventory.js";
 import { AssetOwnership } from "../models/partner-network.js";
 import { AssetVerification } from "../models/asset-verification.js";
 import { toOwnerView, writeHistory } from "./inventory.js";
+import { currentMediaRates } from "./media-rates.js";
 import { notify } from "./notifications.js";
 import { assertNotOwn } from "./own-work.js";
 import { assertPermitValidToday } from "./permit.js";
@@ -63,16 +64,17 @@ export async function decideListing(
     set.approvedBy = req.user!.userId;
     set.approvedAt = new Date();
     // D41 (owner, 24 Dec 2026): no OOHRENA margin on media, so the starting price is the vendor's own rate; the marketplace
-    // shows a price only once a media rate is approved (D45), and then the negotiated rate.
-    set.indicativePrice = indicativePrice ?? i.indicativePrice ?? i.rate;
+    // shows a price only once a media rate is approved (D45), and then that rate, whatever was sent with this decision.
+    const inUse = (await currentMediaRates([i._id])).get(i._id);
+    set.indicativePrice = inUse?.clientRate ?? indicativePrice ?? i.indicativePrice ?? i.rate;
     // Approval verifies a real listing unless an admin has explicitly marked it as DEMO.
     if (i.dataType !== "DEMO") set.dataType = "VERIFIED";
   }
   const updated = await Inventory.findOneAndUpdate({ _id: i._id, status: from }, { $set: set }, { returnDocument: "after", session }).lean<InventoryDoc>();
   if (!updated) throw new AppError(409, "CONFLICT", "Listing changed while deciding; refresh and try again");
-  const changes = [{ field: "status", old: from, new: to }];
-  if (set.indicativePrice !== undefined && set.indicativePrice !== i.indicativePrice) changes.push({ field: "indicativePrice", old: (i.indicativePrice ?? null) as never, new: set.indicativePrice as never });
-  if (set.dataType && set.dataType !== i.dataType) changes.push({ field: "dataType", old: (i.dataType ?? null) as never, new: set.dataType as never });
+  const changes: { field: string; old: unknown; new: unknown; reason?: string | null }[] = [{ field: "status", old: from, new: to, reason }];
+  if (set.indicativePrice !== undefined && set.indicativePrice !== i.indicativePrice) changes.push({ field: "indicativePrice", old: i.indicativePrice ?? null, new: set.indicativePrice });
+  if (set.dataType && set.dataType !== i.dataType) changes.push({ field: "dataType", old: i.dataType ?? null, new: set.dataType });
   await writeHistory(i._id, changes, req.user!.userId, i.version, session);
   await audit(req, { action: `inventory.${decision}`, entity: "inventory", entityId: i._id, before: { status: from, indicativePrice: i.indicativePrice ?? null, dataType: i.dataType ?? null }, after: { status: to, indicativePrice: updated.indicativePrice ?? null, dataType: updated.dataType ?? null, roundId: fromRound ?? null }, reason }, session);
   // V1.17: an approval (not a reinstatement) starts the re-verification cycle.

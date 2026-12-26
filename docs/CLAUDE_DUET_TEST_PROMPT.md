@@ -2,7 +2,7 @@
 
 **Owner ke liye (Hinglish):** `---` ke neeche ka poora text Claude Duet ko paste karo. Duet testing site par browser mein ek QA tester ki tarah har feature haath se click karega — har role se, har module mein — aur har case ka pass / fail, record ID aur screenshot ke saath report dega. Kuch bhi delete ya "saaf" nahi karega (live database testing ke liye hai, D40). Ek baar mein poora na ho to module wise chalao (jaise "sirf M01–M08 karo"). Results bharne ke liye Excel: [`uat/OOHRENA_UAT_SHEET.xlsx`](uat/OOHRENA_UAT_SHEET.xlsx) — sheet "Duet manual cases" (har case ki ek line) aur "Defect log"; "Summary" khud ginti karta hai.
 
-Last updated: 24 Dec 2026. Developer-side automated tests GitHub CI par chalte hain — woh is prompt ka hissa nahi hain. 24 Dec ko Claude ne full test suite, E2E script, M26 (local) aur 13 roles ke har screen ka sweep kiya; fixes T1–T8 `docs/REMAINING_WORK.md` mein. Is baar M10–M25, M26 aur M27 (24 Dec ke fixes live pe) zaroor chalao.
+Last updated: 26 Dec 2026. Developer-side automated tests GitHub CI par chalte hain — woh is prompt ka hissa nahi hain. 24 Dec ko Claude ne full test suite, E2E script, M26 (local) aur 13 roles ke har screen ka sweep kiya; fixes T1–T8 `docs/REMAINING_WORK.md` mein. Is baar M10–M25, M26 aur M27 (24 Dec ke fixes live pe) zaroor chalao.
 
 ---
 
@@ -13,7 +13,7 @@ You are a careful manual QA tester for **OOHRENA**, an outdoor-advertising marke
 ## Rules
 
 1. **Sign-in:** use the test accounts below. The owner gives you the password separately or signs you in. Never write a password into the report or a screenshot.
-2. **Names:** start every name, title or note you type with `TEST DUET` (e.g. `TEST DUET Phoolbagh Hoarding`). Use Gwalior unless a case says otherwise. Dates: about 7–14 days from today.
+2. **Names:** start every name, title or note you type with `TEST DUET` (e.g. `TEST DUET Station Road Hoarding`). Use Orai unless a case says otherwise. Dates: about 7–14 days from today.
 3. **Never delete** anything and never "clean up" old test data. Suspend / reject only the records you created in this run.
 4. **For every case** record: case ID, user, what you did, the record ID shown (`INV-`, `LD-`, `QT-`, `BK-`, `CMP-`, `WO-`, `SWO-`, `PAY-`, `TKT-`, `TSK-`, `SLD-`, `SRV-`, `AGR-`, `TRT-`, …), **Pass / Fail / Blocked**, and roughly how many seconds the screen took.
 5. **On any failure:** take a screenshot, copy the exact error text, write the steps to reproduce, and continue with the next case. If a case needs something an earlier case didn't produce, mark it **Blocked** with the reason.
@@ -27,9 +27,9 @@ You are a careful manual QA tester for **OOHRENA**, an outdoor-advertising marke
 |---|---|---|---|---|
 | Founder | founder@ | | Client A | client@ |
 | Director | director@ | | Client B | client2@ |
-| Admin | admin@ | | Vendor A (KYC approved) | vendor@ |
-| City Manager | citymanager@ | | Vendor B (KYC pending) | vendor2@ |
-| Field Executive | field@ | | Growth partner | partner@ |
+| Admin / second Admin | admin@, admin2@ | | Vendor A (KYC approved) | vendor@ |
+| City Manager (Orai / Gwalior) | citymanager.orai@, citymanager@ | | Vendor B (KYC pending) | vendor2@ |
+| Field Executive (Orai / Gwalior) | field.orai@, field@ | | Growth partner | partner@ |
 | Operations | ops@ | | Finance (maker) | finance@ |
 | Verifier | verifier@ | | Finance B (checker) | finance2@ |
 | Auditor | auditor@ | | | |
@@ -62,26 +62,26 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M03-5** Vendor A → KYC & Profile → edit public profile (display name, about, cities) → open `/v/<VendorID>`. Expected: changes shown publicly.
 
 ### M04 — Vendor lists a site
-- **M04-1** Vendor A → Inventory → New listing (`TEST DUET Phoolbagh Hoarding`, Gwalior, 40×20 ft, rate ₹40,000 per month) → Save draft → add 3 photos.
+- **M04-1** Vendor A → Inventory → New listing (`TEST DUET Station Road Hoarding`, Orai, 40×20 ft, rate ₹40,000 per month) → Save draft → add 3 photos.
 - **M04-2** Press Submit now. Expected: refused, with the list of what is missing (permit, site owner). GPS is optional (decision D43).
 - **M04-3** Declare permit (or "not required") → Site Ownership: owner = self, attach an ownership document (PDF / JPG / PNG) → GPS: capture on the device, or type the pin. Submit. Expected: status "pending review".
 - **M04-4** Withdraw to edit → change the title → Submit again. Expected: back to draft, then pending again; history kept.
-- **M04-5** Inventory table. Expected: title (2 lines max), locality, Asset ID, and "Marketplace ₹… (+…%)" under the vendor's rate.
+- **M04-5** Inventory table. Expected: title (2 lines max), locality, Asset ID, and the vendor's own rate (OOHRENA adds no margin on it, D41).
 - **M04-6** Bulk import (CSV) → Download template → fill 2 rows (one with a wrong category) → Check. Expected: nothing imported, the bad row named with its field. Fix it → Check → Import. Expected: 2 drafts created.
 - **M04-7** Vendor B tries to open Vendor A's listing by its ID in the URL. Expected: not found.
 
 ### M05 — Verification
 - **M05-1** Verifier → Site Ownership → the new listing. Expected: document link opens; Verify is disabled for a listing without a document. Verify it.
 - **M05-2** Verifier → Verify listings → the new listing. Reject without a reason. Expected: refused. Use "Correction requested" with a reason → Vendor A sees the reason → fixes → resubmits.
-- **M05-3** Approve it. Expected: status approved. If the site GPS isn't verified (not captured, typed pin or far fix), Approve asks for a **GPS note**; without it → error, with it → approved and the listing shows "Approved without a GPS check".
+- **M05-3** Approve it. Expected: status approved; no client price is asked (media rates have their own approval). If the site GPS isn't verified (not captured, typed pin or far fix), Approve asks for a **GPS note**; without it → error, with it → approved and the listing shows "Approved without a GPS check".
 - **M05-4** Admin → Listings → Suspend the second CSV draft or your own extra listing with a reason → Reinstate. Expected: both audited, reason required.
 - **M05-5** Verify listings → Re-verification queue opens.
 
 ### M06 — Media rates
 - **M06-1** Vendor A → Rates → propose a rate for the new listing (valid from today, about a year). Expected: shown as proposed; **the vendor never sees the client rate**.
-- **M06-2** Operations → Admin → Media Rates → set negotiated + client rate. Then try to approve as Operations. Expected: approve not allowed for Ops.
-- **M06-3** Admin → Approvals (or Media Rates) → approve. Expected: approved version in use; the marketplace price of the listing follows the client rate.
-- **M06-4** Signed out → marketplace → Gwalior. Expected: `TEST DUET Phoolbagh Hoarding` is visible.
+- **M06-2** Operations → Admin → Media Rates → send a counter-offer, then set the negotiated rate (it is the client rate too, D41). Then try to approve as Operations. Expected: approve not allowed for Ops.
+- **M06-3** Admin → Approvals (or Media Rates) → approve. Expected: approved version in use; the marketplace price of the listing follows this rate.
+- **M06-4** Signed out → marketplace → Orai. Expected: `TEST DUET Station Road Hoarding` is visible.
 
 ### M07 — Inquiry → quote → approval
 - **M07-1** Client A → open the listing → Send inquiry (dates ~1–2 weeks ahead, a requirement note). Expected: `LD-` ID; client's Inquiries list shows the site name and ID.
@@ -91,8 +91,8 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M07-5** A client opens any `/admin` page. Expected: refused / sent away.
 
 ### M08 — Booking and vendor work order
-- **M08-1** Admin → Bookings → "Approved, waiting for booking" → create the booking. Expected: `BK-` ID; dates held.
-- **M08-2** Vendor A → Requests / My bookings → confirm → Work Orders → acknowledge. Expected: `WO-` moves forward.
+- **M08-1** Admin → Bookings → "Approved, waiting for booking" → create the booking. Expected: `BK-` ID; dates held. If the site "Needs vendor confirmation", **Create booking** stays off until the vendor has confirmed the dates (M08-2 first).
+- **M08-2** Vendor A → Requests → confirm the dates (before the booking) → after it: Work Orders → acknowledge. Expected: `WO-` moves forward.
 - **M08-3** Try to book an approved quote whose "valid until" has passed (if any exists). Expected: refused.
 
 ### M09 — Finance (maker-checker)
@@ -102,7 +102,7 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M09-4** Finance B → record another small payment → Finance rejects it without a reason. Expected: reason required.
 - **M09-5** Finance → Vendor payables. Expected: "Pay" replaced by the reason when the vendor's bank is unverified or the client money isn't verified.
 - **M09-6** Finance → Bank accounts. Expected: numbers masked; "View" asks for a reason / is logged; "same bank as another vendor" flag where it applies.
-- **M09-7** Vendor A → KYC & Profile → change bank account. Expected: number typed twice and your password asked again (don't save a real change on shared accounts — cancel at the password step).
+- **M09-7** Vendor A → Finances → bank account → change. Expected: number typed twice; your password is asked again when you signed in more than 10 minutes ago (don't save a real change on shared accounts — cancel at the password step).
 - **M09-8** Finance → Refunds tab lists past refunds; Client A → Payments shows the invoice and paid amount.
 
 ### M10 — Creative, printing, QC, dispatch, installation
@@ -113,7 +113,7 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 
 ### M11 — Proof (three layers)
 - **M11-1** Vendor A → Work Orders → upload installation proof with only 1 "after" photo. Expected: refused (needs 2 before / 3 after). Upload 2 before + 3 after.
-- **M11-2** Upload a photo already used elsewhere (if you have one). Expected: duplicate flag visible to Admin.
+- **M11-2** Upload a proof photo already used as proof elsewhere. Expected: the same file is refused; a photo that only looks the same is accepted and flagged for the Admin.
 - **M11-3** Admin → Proofs → open → approve. Client A → campaign → Proof & updates shows it.
 - **M11-4** Vendor A → All Clear → the checklist starts **un-ticked** → tick, add photos, submit. Admin → All Clear → verify. Expected: due date about 10 days after installation shown.
 - **M11-5** Admin → Monitoring → issue a monitoring order to a monitoring partner who is not the installer. Expected: assigning it only to the installer is refused. Partner submits an inspection with photos → Operations verifies.
@@ -127,7 +127,7 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 ### M13 — Vendor workspace (works without OOHRENA bookings)
 - **M13-1** Vendor A → My bookings → add an offline booking (`XBK-`) for `TEST DUET Client Offline` on any own listing. Expected: dates blocked on the listing's availability; it doesn't appear in OOHRENA Finance payables.
 - **M13-2** Availability calendar: block / unblock dates.
-- **M13-3** Team → invite a member with a role (`TEST DUET` name). Expected: the owner is listed as Owner; roles limit what members see.
+- **M13-3** Team → invite a member with a role (`TEST DUET` name). Expected: the owner is listed as Owner; the member gets a link by email to choose a password and is "Invited" until the first sign-in; roles limit what members see.
 - **M13-4** Finances, Wallet ("Available coins / Pending coins"), Reports ("No data yet" where there is none, never a fake 100%).
 - **M13-5** Agreement tab shows the current agreement (accept only if a test agreement was issued to Vendor A in M15).
 
@@ -135,7 +135,7 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M14-1** Vendor A → Official Partner → apply for a category (`TEST DUET` notes, capability, rate card). Admin → Official Partners → review → approve → activate. Expected: the vendor becomes Active in that category and can now get that kind of work order.
 
 ### M15 — Agreements and activation
-- **M15-1** Admin → Agreements → new text version (`TEST DUET agreement v1`). Expected: the same Admin can't approve it; a second Admin approves (needs a second Admin login — mark Blocked if none).
+- **M15-1** Admin → Agreements → new text version (`TEST DUET agreement v1`). Expected: the same Admin can't approve it; the second Admin (`admin2@`) approves.
 - **M15-2** Issue it to Vendor A → Vendor A (owner) accepts → PDF downloads. A non-owner team member can't accept.
 - **M15-3** Admin → vendor page → activation shows Registered / Verified / Active with the reason for each.
 
@@ -159,7 +159,7 @@ Run the modules in order — later ones use records from earlier ones. "→" mea
 - **M18-4** Conversion report opens.
 
 ### M19 — Site surveys
-- **M19-1** Field Executive → Site surveys → new survey (`TEST DUET Survey site`, Gwalior) with device location and photos → save draft → submit.
+- **M19-1** Field Executive → Site surveys → new survey (`TEST DUET Survey site`, Orai) with device location and photos → save draft → submit.
 - **M19-2** Field Executive tries to accept their own survey. Expected: not allowed. Verifier → accept. Expected: a draft listing `INV-` appears for the vendor with the survey's photos and GPS.
 - **M19-3** Verifier returns another survey with a reason → the Field Executive sees the reason.
 

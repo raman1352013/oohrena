@@ -31,13 +31,38 @@ const HEADLINE: readonly [key: string, label: string][] = [
 const show = (m: MetricValue) =>
   m.unit === "inr" ? inr(m.value) : m.value.toLocaleString("en-IN");
 
+/** The filter a list opens with, so that it shows the records the figure counted and no others. */
+const SHOW: Readonly<Record<string, string>> = {
+  staffActive: "staff",
+  tasksOverdue: "overdue",
+  tasksBlocked: "blocked",
+  vendorsPending: "pending",
+  vendorsApproved: "approved",
+  vendorsRejected: "refused",
+  sitesLive: "approved",
+  sitesPending: "pending",
+  leadsNew: "new",
+  leadsOpen: "progress",
+  leadsStale: "stale",
+  quotesOut: "quoted",
+  salesOpen: "open",
+  followUpsLate: "late",
+  bookingsActive: "active",
+  campaignsScheduled: "scheduled",
+  campaignsLive: "live",
+  campaignsDone: "done",
+  allClearLate: "late",
+};
+
 /** Where a figure's records are: an admin section, or the reports page. Plain text if this person can't open it. */
 function TabLink({
   tab,
+  metric,
   children,
   className,
 }: {
   tab: string | null;
+  metric: string;
   children: ReactNode;
   className?: string | undefined;
 }) {
@@ -52,7 +77,7 @@ function TabLink({
   return (
     <Link
       to="/admin"
-      search={{ tab: tab as AdminTab }}
+      search={{ tab: tab as AdminTab, show: SHOW[metric] }}
       className={cn(className, "hover:bg-canvas")}
     >
       {children}
@@ -94,6 +119,7 @@ export function CommandCentre() {
             <TabLink
               key={a.key}
               tab={a.tab}
+              metric={a.key}
               className="flex items-center gap-3 px-5 py-3 text-[13px]"
             >
               <span className="min-w-9 text-right font-bold tabular-nums text-destructive">
@@ -116,6 +142,7 @@ export function CommandCentre() {
                 <TabLink
                   key={m.key}
                   tab={m.tab}
+                  metric={m.key}
                   className="flex items-center justify-between gap-3 px-5 py-2.5 text-[13px]"
                 >
                   <span className="text-mute" title={m.source}>

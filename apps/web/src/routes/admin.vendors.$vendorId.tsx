@@ -25,7 +25,7 @@ import {
   useSaveVendorReview,
   type AdminVendorDetail,
 } from "@/lib/inventory-api";
-import { Btn, Empty, KCard, Loading, Row } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Pill, Row } from "@/components/app/kit";
 import { KycPill } from "@/components/app/status";
 import { ListingReviewQueue } from "@/components/app/admin/ReviewQueues";
 import { VendorAgreementCard } from "@/components/app/agreements/Agreements";
@@ -59,7 +59,7 @@ function VendorReviewPage() {
 function Workspace({ v }: { v: AdminVendorDetail }) {
   const missing = REQUIRED_KYC_DOCS.filter((t) => !v.documents.some((d) => d.type === t)).length;
   return (
-    <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-6 space-y-5">
+    <main className="max-w-[1280px] mx-auto px-4 md:px-8 py-6 space-y-5">
       <Link
         to="/admin"
         search={{ tab: "vendors" }}
@@ -76,6 +76,11 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
             Submitted {fmtDate(v.onboarding.submittedAt)}
           </span>
         )}
+        {v.duplicateFlags.map((f) => (
+          <Pill key={f} tone="danger">
+            {f}
+          </Pill>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px] items-start">
@@ -114,7 +119,7 @@ function Workspace({ v }: { v: AdminVendorDetail }) {
       </div>
 
       <ListingReviewQueue vendorId={v.vendorId} />
-    </div>
+    </main>
   );
 }
 
@@ -299,8 +304,13 @@ function ReviewForm({ v }: { v: AdminVendorDetail }) {
     setF((cur) => ({ ...cur, [k]: x }));
 
   const rejected = reviewHasRejection(f);
-  const missingDocs = v.documents.length === 0;
-  const canApprove = v.kycStatus === "pending" && !rejected;
+  const missing = REQUIRED_KYC_DOCS.filter((t) => !v.documents.some((d) => d.type === t));
+  const waitsFor = !v.pan
+    ? "No PAN yet"
+    : missing.length
+      ? `Missing: ${missing.map((t) => KYC_DOC_LABEL[t]).join(", ")}`
+      : undefined;
+  const canApprove = v.kycStatus === "pending" && !rejected && !waitsFor;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -348,7 +358,7 @@ function ReviewForm({ v }: { v: AdminVendorDetail }) {
                 An item is rejected. Approve stays off until it is fixed.
               </p>
             )}
-            {missingDocs && <p className="text-[12px] text-hold">No documents uploaded</p>}
+            {waitsFor && <p className="text-[12px] text-hold">{waitsFor}</p>}
             <div className="flex gap-2">
               <Btn
                 variant="secondary"

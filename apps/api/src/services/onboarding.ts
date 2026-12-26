@@ -228,6 +228,7 @@ export async function submitOnboarding(
     }
     vendor.set("onboarding.savedSteps.declaration", now);
     vendor.kycStatus = "pending";
+    vendor.kycReason = null; // an earlier rejection is answered by this submission
 
     await vendor.save({ session });
 

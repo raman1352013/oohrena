@@ -6,6 +6,7 @@ import {
   ROLE_LABELS,
   isCentralRole,
   isCityBoundRole,
+  STAFF_ROLES,
   isStaffRole,
   mayResetPasswordOf,
   staffCityProblem,
@@ -61,7 +62,7 @@ const statusTone = (s: AdminUserItem["status"]) =>
   s === "active" ? "verified" : s === "suspended" ? "danger" : "hold";
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function UserManagement() {
+export function UserManagement({ show }: { show?: string | undefined } = {}) {
   const [search, setSearch] = useState("");
   const { data, isLoading } = useAdminUsers({ q: search || undefined });
   const suspend = useSuspendUser();
@@ -321,6 +322,14 @@ export function UserManagement() {
           columns={columns}
           keyExtractor={(u) => u.userId}
           loading={isLoading}
+          startFilters={
+            show === "staff"
+              ? {
+                  role: { label: "Staff", values: STAFF_ROLES },
+                  status: { label: "Active", values: ["active"] },
+                }
+              : undefined
+          }
           emptyTitle="No users"
           searchPlaceholder="Search name, email, mobile..."
           onSearchChange={setSearch}

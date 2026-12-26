@@ -171,6 +171,23 @@ export type InboxLead = {
   contact: { name?: string; company?: string; email?: string; mobile?: string } | null;
   possibleDuplicates: string[];
 };
+export type QuoteHold = {
+  holdId: string;
+  inventoryId: string;
+  status: string;
+  expiresAt: string | null;
+};
+/** A booking waits until every site is confirmed (managed listing or vendor said yes) and no hold has lapsed. */
+export const holdState = (h: QuoteHold) =>
+  h.status === "held" && (!h.expiresAt || Date.parse(h.expiresAt) > Date.now())
+    ? "confirmed"
+    : h.status === "pending_vendor"
+      ? "waiting"
+      : h.status === "declined"
+        ? "declined"
+        : "lapsed";
+export const allConfirmed = (holds: QuoteHold[]) =>
+  holds.every((h) => holdState(h) === "confirmed");
 export type LeadDetail = Omit<InboxLead, "possibleDuplicates" | "clientId" | "inventoryIds"> & {
   client: { clientId: string; companyName: string | null; gstin: string | null } | null;
   items: (PublicListing & {
@@ -195,12 +212,9 @@ export type LeadDetail = Omit<InboxLead, "possibleDuplicates" | "clientId" | "in
   }[];
   quotes: QuoteView[];
   /** Holds of the latest quote: "held" = confirmed (or managed); "pending_vendor" = waiting for the vendor. */
-  latestQuoteHolds: {
-    holdId: string;
-    inventoryId: string;
-    status: string;
-    expiresAt: string | null;
-  }[];
+  latestQuoteHolds: QuoteHold[];
+  /** The last day a new quotation gets when nobody chooses one. */
+  newQuoteValidUntil: string;
   booking: BookingView | null;
   workOrders: WorkOrderView[];
   possibleDuplicates: string[];
@@ -255,7 +269,6 @@ export const useLeadDetail = (id: string) =>
   useQuery({
     queryKey: ["admin", "lead", id],
     queryFn: () => api<LeadDetail>(`/admin/leads/${id}`),
-    retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2,
   });
 export type AwaitingBooking = {
   quoteId: string;
@@ -266,6 +279,7 @@ export type AwaitingBooking = {
   pastValidity: boolean;
   approvedAt: string | null;
   sites: number;
+  holds: QuoteHold[];
 };
 /** F4: client-approved quotes with no booking yet. */
 export const useAwaitingBookings = () =>

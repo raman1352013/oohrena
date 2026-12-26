@@ -166,7 +166,8 @@ async function priceItems(leadId: string, items: ItemIn[], serviceFeePct: number
   return { items: priced, services: svc.lines, cityIds: await cityIdsOfListings(priced.map((l) => l.inventoryId)), ...sums };
 }
 
-const defaultValidity = async () => {
+/** The last day of a new quotation when nobody chooses one. */
+export const defaultValidity = async () => {
   const days = (await getSetting("quote.valid_days")) ?? DEFAULT_QUOTE_VALIDITY_DAYS;
   return fromDay(toDay(todayIST()) + days * 86_400_000);
 };

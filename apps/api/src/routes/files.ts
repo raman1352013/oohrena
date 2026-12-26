@@ -35,7 +35,11 @@ export function fileRoutes(cfg: Config) {
     // Whoever decides KYC / listings must be able to open the documents and photos they decide on.
     const reviewer = (f.kind === "kyc_document" && can(u.role, "vendors.kyc.decide")) || (["inventory_photo", "permit_document"].includes(f.kind) && can(u.role, "inventory.read"));
     const allowed = isOwnerVendor || u.role === "admin" || (u.role === "finance" && f.kind === "kyc_document") || ownershipReviewer || reviewer;
-    if (!allowed) throw notFound("File not found");
+    if (!allowed) {
+      // The answer doesn't tell that the file exists; an attempt on private papers is written to the audit log (UAT-KY-04).
+      if (["kyc_document", "ownership_document", "permit_document"].includes(f.kind)) await audit(req, { action: "access.denied", entity: "file", entityId: f._id, after: { kind: f.kind, vendorId: f.vendorId } });
+      throw notFound("File not found");
+    }
     // Staff limited to some cities: only files of vendors in their cities.
     if (u.cityIds) {
       if (!f.vendorId) throw notFound("File not found");

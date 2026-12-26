@@ -65,6 +65,7 @@ export type IssueView = {
   bookingId: string;
   workOrderId: string | null;
   raisedBy: string;
+  raisedByName?: string | null;
   raisedByRole: string;
   category: string;
   description: string;

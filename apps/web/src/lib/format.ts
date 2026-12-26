@@ -16,6 +16,12 @@ export function valueText(v: unknown): string {
   return String(v);
 }
 
+/** The size of a media face in words ("40 × 20 ft"); null for media sold by vehicle, slot or venue. */
+export const sizeText = (attributes: Record<string, unknown>) =>
+  attributes["widthFt"] && attributes["heightFt"]
+    ? `${String(attributes["widthFt"])} × ${String(attributes["heightFt"])} ft`
+    : null;
+
 export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 /** Unit rates keep paise (₹13.5 per sq ft); totals use `inr`. */
 export const inrRate = (n: number) => "₹" + n.toLocaleString("en-IN", { maximumFractionDigits: 2 });

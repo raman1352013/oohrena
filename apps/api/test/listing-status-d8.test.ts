@@ -64,6 +64,8 @@ describe("D8 Correction Requested (Master Blueprint §4.4, §5.2)", () => {
     expect(await status(id)).toBe("pending");
     const h = await InventoryHistory.find({ inventoryId: id, field: "status" }).lean();
     expect(h.map((x) => `${x.old}>${x.new}`)).toEqual(expect.arrayContaining(["pending>correction_requested", "correction_requested>pending"]));
+    // UAT-VF-04: the history keeps who decided and why.
+    expect(h.find((x) => x.new === "correction_requested")).toMatchObject({ changedBy: expect.stringMatching(/^USR-/), reason: expect.stringMatching(/\w/) });
     expect((await decide(id, { decision: "approve", indicativePrice: 50000 })).status).toBe(200);
   });
 });
@@ -83,7 +85,7 @@ describe("D8 Expired (permit lapsed)", () => {
     expect(await search(id)).toBe(false);
     expect(await AuditLog.exists({ action: "inventory.expired", entityId: id })).toBeTruthy();
     await runPermitExpiry(); // idempotent
-    expect(await InventoryHistory.countDocuments({ inventoryId: id, field: "status", new: "expired" })).toBe(1);
+    expect(await InventoryHistory.countDocuments({ inventoryId: id, field: "status", new: "expired", reason: /^Permit expired on / })).toBe(1);
 
     // Admin can't re-approve it directly; vendor must renew and resubmit.
     expect((await decide(id, { decision: "reinstate" })).status).toBe(409);

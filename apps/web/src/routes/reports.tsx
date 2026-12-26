@@ -9,7 +9,7 @@ import {
 import { VendorShell } from "@/components/app/vendor/VendorShell";
 import { useState } from "react";
 import { Download } from "lucide-react";
-import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
+import { dayRange, fmtDate, fmtDay, inr, valueText } from "@/lib/format";
 import { REPORT_TABS, reportTabsFor, type ReportTab } from "@/lib/admin-access";
 import { ROLE_HOME, isAdminSide, useCurrentUser } from "@/lib/auth";
 import { CityFilter } from "@/components/app/admin/CityFilter";
@@ -22,12 +22,14 @@ import {
   useFunnelReport,
   useRevenueReport,
   useVendorPerformance,
+  type AuditLogItem,
   type RevenueReportView,
 } from "@/lib/reports-api";
-import { assetUrl } from "@/lib/api";
-import { Btn, Empty, KCard, Loading, Pill, Stats, Tabs } from "@/components/app/kit";
+import { assetUrl, fieldLabel } from "@/lib/api";
+import { Btn, Empty, KCard, Loading, Pill, Row, Stats, Tabs } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ProofReportList } from "@/components/app/Verification";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 
 /** A percentage, or "No data yet" when there was nothing to count. */
@@ -731,13 +733,16 @@ function VendorPerformanceTab() {
 function AuditSearchTab() {
   const [action, setAction] = useState("");
   const [entity, setEntity] = useState("");
+  const [entityId, setEntityId] = useState("");
   const [userId, setUserId] = useState("");
   const [page, setPage] = useState(1);
+  const [open, setOpen] = useState<AuditLogItem | null>(null);
   const pageSize = 50;
 
   const logs = useAuditLogs({
     action: action.trim() || undefined,
     entity: entity.trim() || undefined,
+    entityId: entityId.trim() || undefined,
     userId: userId.trim() || undefined,
     page,
     pageSize,
@@ -748,6 +753,7 @@ function AuditSearchTab() {
     q.set("format", fmt);
     if (action.trim()) q.set("action", action.trim());
     if (entity.trim()) q.set("entity", entity.trim());
+    if (entityId.trim()) q.set("entityId", entityId.trim());
     if (userId.trim()) q.set("userId", userId.trim());
     return assetUrl(`/api/v1/audit-logs?${q.toString()}`);
   };
@@ -801,14 +807,25 @@ function AuditSearchTab() {
     {
       id: "actor",
       header: "Actor & Reason",
-      accessorFn: (i) => `${i.userId ?? "system"} ${i.ip ?? ""} ${i.reason ?? ""}`,
+      accessorFn: (i) =>
+        `${i.userName ?? ""} ${i.userId ?? "system"} ${i.ip ?? ""} ${i.reason ?? ""}`,
       sortable: true,
       cell: (i) => (
         <div className="text-[12px] text-mute">
+          {i.userName && <span className="text-ink">{i.userName} </span>}
           <span className="font-mono text-ink">{i.userId ?? "system"}</span>
           {i.ip && ` · ${i.ip}`}
           {i.reason && ` · “${i.reason}”`}
         </div>
+      ),
+    },
+    {
+      id: "open",
+      header: "",
+      cell: (i) => (
+        <Btn variant="secondary" size="sm" onClick={() => setOpen(i)}>
+          Details
+        </Btn>
       ),
     },
   ];
@@ -820,6 +837,7 @@ function AuditSearchTab() {
           [
             ["Action", action, setAction],
             ["Entity", entity, setEntity],
+            ["Record ID", entityId, setEntityId],
             ["User ID", userId, setUserId],
           ] as const
         ).map(([label, value, set]) => (
@@ -881,6 +899,63 @@ function AuditSearchTab() {
           exportFilename="audit-logs.csv"
         />
       </KCard>
+      {open && <AuditDetails i={open} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+const valuesOf = (v: unknown): Record<string, unknown> => {
+  if (v === null || v === undefined) return {};
+  return typeof v === "object" && !Array.isArray(v) ? { ...v } : { value: v };
+};
+
+/** One entry in full: who, when, which record, the reason, and every value before and after. */
+function AuditDetails({ i, onClose }: { i: AuditLogItem; onClose: () => void }) {
+  const before = valuesOf(i.before);
+  const after = valuesOf(i.after);
+  const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{i.action}</DialogTitle>
+        </DialogHeader>
+        <div className="divide-y divide-line">
+          <Row k="Time" v={fmtDate(i.at)} />
+          <Row k="User" v={[i.userName, i.userId ?? "System"].filter(Boolean).join(" · ")} />
+          {i.role && <Row k="Role" v={ROLE_LABELS[i.role as Role] ?? i.role} />}
+          <Row k="Record" v={[i.entityId, fieldLabel(i.entity)].filter(Boolean).join(" · ")} />
+          {i.reason && <Row k="Reason" v={i.reason} />}
+          {i.ip && <Row k="IP address" v={i.ip} />}
+        </div>
+        {fields.length > 0 && (
+          <DataTable
+            data={fields}
+            keyExtractor={(f) => f}
+            defaultPageSize={25}
+            columns={[
+              {
+                id: "field",
+                header: "Field",
+                accessorFn: (f) => fieldLabel(f),
+                className: "text-[12px]",
+              },
+              {
+                id: "before",
+                header: "Before",
+                accessorFn: (f) => valueText(before[f]),
+                className: "text-mute break-words [overflow-wrap:anywhere] text-[12px]",
+              },
+              {
+                id: "after",
+                header: "After",
+                accessorFn: (f) => valueText(after[f]),
+                className: "break-words [overflow-wrap:anywhere] text-[12px]",
+              },
+            ]}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

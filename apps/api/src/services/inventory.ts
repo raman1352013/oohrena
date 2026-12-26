@@ -53,7 +53,7 @@ export function diff(before: Flat, after: Flat) {
   return [...keys].filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null)).map((k) => ({ field: k, old: before[k] ?? null, new: after[k] ?? null }));
 }
 
-export async function writeHistory(inventoryId: string, changes: { field: string; old: unknown; new: unknown }[], by: string, version: number, session?: ClientSession) {
+export async function writeHistory(inventoryId: string, changes: { field: string; old: unknown; new: unknown; reason?: string | null }[], by: string, version: number, session?: ClientSession) {
   if (!changes.length) return;
   const at = new Date();
   await InventoryHistory.insertMany(changes.map((c) => ({ inventoryId, ...c, changedBy: by, changedAt: at, version })), { session });

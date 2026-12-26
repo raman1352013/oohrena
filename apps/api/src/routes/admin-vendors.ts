@@ -101,6 +101,7 @@ export function adminVendorRoutes() {
     const v = await Vendor.findById(String(req.params.id)).lean();
     if (!v) throw notFound("Vendor not found");
     const u = await User.findById(v.userId).select("_id fullName email mobile").lean();
+    const dups = await duplicateVendorFlags([{ _id: v._id, pan: v.pan ?? null, userId: v.userId }], u ? [u] : [], req.user!.cityIds ?? null);
     await audit(req, { action: "vendor.kyc.view", entity: "vendor", entityId: v._id });
     res.json({
       data: {
@@ -118,6 +119,7 @@ export function adminVendorRoutes() {
         sla: v.sla ?? null,
         declaration: v.declaration ?? null,
         review: (v.review as VendorReview | null) ?? null,
+        duplicateFlags: dups.get(v._id) ?? [],
       },
     });
   });

@@ -166,10 +166,14 @@ export type AuditLogItem = {
   logId: string;
   at: string;
   userId: string | null;
+  userName: string | null;
   role: string | null;
   action: string;
   entity: string;
   entityId: string | null;
+  /** The values that changed; passwords and whole bank numbers never get into them. */
+  before: unknown;
+  after: unknown;
   reason: string | null;
   ip: string | null;
 };
@@ -237,6 +241,7 @@ export function useAuditLogs(
   params: {
     userId?: string | undefined;
     entity?: string | undefined;
+    entityId?: string | undefined;
     action?: string | undefined;
     from?: string | undefined;
     to?: string | undefined;
@@ -247,6 +252,7 @@ export function useAuditLogs(
   const q = new URLSearchParams();
   if (params.userId) q.set("userId", params.userId);
   if (params.entity) q.set("entity", params.entity);
+  if (params.entityId) q.set("entityId", params.entityId);
   if (params.action) q.set("action", params.action);
   if (params.from) q.set("from", params.from);
   if (params.to) q.set("to", params.to);

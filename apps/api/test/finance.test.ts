@@ -4,11 +4,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gstWithin, rupees } from "@oohrena/shared";
+import { encryptString } from "../src/lib/crypto.js";
 import { AuditLog } from "../src/models/audit-log.js";
 import { Booking } from "../src/models/booking.js";
 import { Invoice, Payment } from "../src/models/finance.js";
 import { Session, Vendor } from "../src/models/foundation.js";
 import { ServiceWorkOrder } from "../src/models/service-work-order.js";
+import { VendorBank } from "../src/models/vendor-kyc.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { PDF, approvedVendor, bookedWorkOrder, dayPlus, png } from "./fixtures.js";
 import { approveInstallation, installationProof } from "./fixtures.js";
@@ -375,6 +377,31 @@ describe("Bank change and duplicate accounts (test report 14 Dec)", () => {
     await bank(b.token, { accountName: "Other Name", accountNo: "111122223333", accountNoConfirm: "111122223333", ifsc: "ICIC0001111" });
     const again = (await request(app).get("/api/v1/finance/vendor-banks?status=all").set(bearer(fin1.token))).body.data as { vendorId: string; duplicateFlags: string[] }[];
     expect(again.find((r) => r.vendorId === b.vendorId)?.duplicateFlags).toEqual([`Same account number as ${a.vendorId}`]);
+  });
+
+  it("one account number that can't be read any more doesn't hide the others; it is marked and can't be verified (UAT U2)", async () => {
+    const a = await approvedVendor(app, admin.token);
+    const b = await approvedVendor(app, admin.token);
+    await bank(a.token, { accountName: "Readable Holder", accountNo: "777788889999", accountNoConfirm: "777788889999", ifsc: "HDFC0007777" });
+    await bank(b.token, { accountName: "Old Key Holder", accountNo: "222233334444", accountNoConfirm: "222233334444", ifsc: "ICIC0002222" });
+    await VendorBank.updateOne({ vendorId: b.vendorId }, { $set: { accountNoEnc: encryptString(Buffer.alloc(32, 9), "222233334444") } });
+
+    const res = await request(app).get("/api/v1/finance/vendor-banks?status=all").set(bearer(fin1.token));
+    expect(res.status).toBe(200);
+    const list = res.body.data as { vendorId: string; duplicateFlags: string[] }[];
+    expect(list.find((r) => r.vendorId === a.vendorId)?.duplicateFlags).toEqual([]);
+    expect(list.find((r) => r.vendorId === b.vendorId)?.duplicateFlags).toEqual(["Account number can't be read: the vendor has to enter it again"]);
+
+    const view = await request(app).get(`/api/v1/finance/vendors/${b.vendorId}/bank`).set(bearer(fin1.token));
+    expect(view.status).toBe(409);
+    expect(view.body.error.message).toMatch(/can't be read/);
+    const verify = await request(app).post(`/api/v1/finance/vendors/${b.vendorId}/bank/verify`).set(bearer(fin1.token)).send({ duplicateReviewNote: "Checked by phone" });
+    expect(verify.status).toBe(409);
+    expect((await request(app).get(`/api/v1/finance/vendors/${a.vendorId}/bank`).set(bearer(fin1.token))).body.data.accountNo).toBe("777788889999");
+
+    // The vendor enters it again: everything works.
+    expect((await bank(b.token, { accountName: "Old Key Holder", accountNo: "222233334444", accountNoConfirm: "222233334444", ifsc: "ICIC0002222" })).status).toBe(200);
+    expect((await request(app).post(`/api/v1/finance/vendors/${b.vendorId}/bank/verify`).set(bearer(fin1.token)).send({})).status).toBe(200);
   });
 });
 

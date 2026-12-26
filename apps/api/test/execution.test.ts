@@ -6,6 +6,7 @@ import path from "node:path";
 import { AuditLog } from "../src/models/audit-log.js";
 import { WorkOrder } from "../src/models/booking.js";
 import { Campaign, ProofSchedule } from "../src/models/execution.js";
+import { User } from "../src/models/foundation.js";
 import { runBookingStart } from "../src/services/start-alert.js";
 import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp } from "./helpers.js";
 import { approvedVendor, approveInstallation, bookedWorkOrder, installationProof, png } from "./fixtures.js";
@@ -163,6 +164,11 @@ describe("Issue Raised workflow → admin issue tracker", () => {
 
     const list = (await request(app).get("/api/v1/admin/issues").set(A())).body.data;
     expect(list.find((i: { issueId: string }) => i.issueId === iss.body.data.issueId)).toMatchObject({ status: "open", category: "damage" });
+    // UAT U1: Operations works on issues but can't read the user list, so the name comes with the issue.
+    const ops = await createStaff(app, cfg, "ops");
+    const seen = (await request(app).get("/api/v1/admin/issues").set(bearer(ops.token))).body.data as { issueId: string; raisedBy: string; raisedByName: string }[];
+    const raiser = await User.findOne({ orgId: vendor.vendorId }).lean();
+    expect(seen.find((i) => i.issueId === iss.body.data.issueId)).toMatchObject({ raisedBy: raiser!._id, raisedByName: raiser!.fullName });
     await request(app).patch(`/api/v1/admin/issues/${iss.body.data.issueId}`).set(A()).send({ owner: "Ops — Rahul", dueDate: "2026-12-20", status: "in_progress" });
     expect((await request(app).patch(`/api/v1/admin/issues/${iss.body.data.issueId}`).set(A()).send({ status: "resolved" })).status).toBe(400);
     const done = await request(app).patch(`/api/v1/admin/issues/${iss.body.data.issueId}`).set(A()).send({ status: "resolved", resolutionNote: "Vendor replaced flex; new proof uploaded" });

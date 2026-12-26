@@ -137,6 +137,7 @@ describe("T-01 Vendor registration & KYC approval", () => {
     expect((await request(app).get(`/api/v1/files/${doc.fileId}`).set(bearer(a.token))).status).toBe(200);
     expect((await request(app).get(`/api/v1/files/${doc.fileId}`).set(bearer(b.token))).status).toBe(404);
     expect((await request(app).get(`/api/v1/files/${doc.fileId}`).set(bearer(client))).status).toBe(404);
+    expect(await AuditLog.countDocuments({ action: "access.denied", entity: "file", entityId: doc.fileId })).toBe(2);
     const fin = await request(app).get(`/api/v1/files/${doc.fileId}`).set(bearer(finance.token));
     expect(fin.status).toBe(200);
     expect(fin.body.subarray?.(0, 4).toString() ?? Buffer.from(fin.body).subarray(0, 4).toString()).toBe("%PDF");

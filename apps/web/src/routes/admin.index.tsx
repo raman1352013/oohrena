@@ -16,10 +16,13 @@ import { LEAD_SOURCE_LABEL, type LeadStatus } from "@oohrena/shared";
 import { dayRange, fmtDate, fmtDay, inr } from "@/lib/format";
 import {
   useAdminBookings,
+  allConfirmed,
+  holdState,
   useAwaitingBookings,
   useCreateBooking,
   useDashboard,
   useInbox,
+  type QuoteHold,
 } from "@/lib/deals-api";
 import { cn } from "@/lib/utils";
 import {
@@ -132,7 +135,7 @@ const age = (d: string) => {
 };
 
 function AdminTower() {
-  const { tab: asked, vendor } = useSearch({ from: "/admin" });
+  const { tab: asked, vendor, show } = useSearch({ from: "/admin" });
   const user = useSession().data;
   if (!user) return <Loading />;
   const tab = asked ?? firstTab(user);
@@ -145,7 +148,8 @@ function AdminTower() {
       {!tab ? (
         <Empty title="No section is open for your role yet" />
       ) : canOpen(user, tab) ? (
-        <Section tab={tab} vendor={vendor} />
+        // Another filter in the address starts the list again with it.
+        <Section key={`${tab}:${show ?? ""}`} tab={tab} vendor={vendor} show={show} />
       ) : (
         <Empty title="This section isn't part of your role" />
       )}
@@ -214,7 +218,15 @@ function WorkStats() {
   return <Stats items={kpis} />;
 }
 
-function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined }) {
+function Section({
+  tab,
+  vendor,
+  show,
+}: {
+  tab: AdminTab;
+  vendor: string | undefined;
+  show: string | undefined;
+}) {
   const nav = useNavigate();
   const management = useCan("management.view");
   return (
@@ -227,32 +239,33 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
       )}
       {tab === "my-day" && <MyDay />}
       {tab === "approvals" && <ApprovalQueue />}
-      {tab === "tasks" && <TaskBoard />}
+      {tab === "tasks" && <TaskBoard show={show} />}
       {tab === "reports-daily" && <DailyReports />}
-      {tab === "crm" && <SalesCrm />}
+      {tab === "crm" && <SalesCrm show={show} />}
       {tab === "support" && <SupportDesk />}
       {tab === "surveys" && <SiteSurveys />}
       {tab === "training" && <TrainingRecords />}
       {tab === "inbox" && <WorkStats />}
-      {tab === "inbox" && <Inbox />}
-      {tab === "bookings" && <Bookings />}
-      {tab === "campaigns" && <Campaigns />}
+      {tab === "inbox" && <Inbox show={show} />}
+      {tab === "bookings" && <Bookings show={show} />}
+      {tab === "campaigns" && <Campaigns show={show} />}
       {tab === "inventory" && <InventoryDashboard />}
       {tab === "listings" && (
         <ListingReviewQueue
+          show={show}
           vendorId={vendor}
           onClearVendor={() => void nav({ to: "/admin", search: { tab: "listings" } })}
         />
       )}
-      {tab === "vendors" && <VendorKycQueue />}
+      {tab === "vendors" && <VendorKycQueue show={show} />}
       {tab === "proofs" && <ProofQueue />}
-      {tab === "allclear" && <AdminAllClear />}
+      {tab === "allclear" && <AdminAllClear show={show} />}
       {tab === "verify" && <VerifierConsole />}
       {tab === "permits" && <AdminPermits />}
       {tab === "monitoring" && <AdminMonitoring />}
       {tab === "issues" && <IssueTracker />}
       {tab === "employees" && <Employees />}
-      {tab === "users" && <UserManagement />}
+      {tab === "users" && <UserManagement show={show} />}
       {tab === "locations" && <LocationMasters />}
       {tab === "cities" && <CityRollout />}
       {tab === "agreements" && <AgreementsAdmin />}
@@ -267,8 +280,14 @@ function Section({ tab, vendor }: { tab: AdminTab; vendor: string | undefined })
   );
 }
 
-function Inbox() {
-  const [status, setStatus] = useState<LeadStatus | undefined>("new");
+const DAY_MS = 86_400_000;
+const IN_PROGRESS = { label: "In progress", values: ["under_review", "assigned", "quoted"] };
+const STALE = { label: "More than a day ago", values: ["stale"] };
+
+function Inbox({ show }: { show: string | undefined }) {
+  const [status, setStatus] = useState<LeadStatus | undefined>(
+    show === "progress" ? undefined : show === "quoted" ? "quoted" : "new",
+  );
   const inbox = useInbox(status);
   const rows = inbox.data?.items ?? [];
   const columns: ColumnDef<(typeof rows)[number]>[] = [
@@ -361,6 +380,10 @@ function Inbox() {
       header: "Received",
       accessorKey: "createdAt",
       sortable: true,
+      filterable: true,
+      filterPlaceholder: "Any age",
+      filterOptions: [{ label: STALE.label, value: "stale" }],
+      filterFn: (l) => Date.now() - new Date(l.createdAt).getTime() > DAY_MS,
       className: "text-[12px] text-mute whitespace-nowrap",
       cell: (l) => age(l.createdAt),
     },
@@ -396,6 +419,13 @@ function Inbox() {
           columns={columns}
           keyExtractor={(l) => l.leadId}
           loading={inbox.isPending}
+          startFilters={
+            show === "progress"
+              ? { status: IN_PROGRESS }
+              : show === "stale"
+                ? { createdAt: STALE }
+                : undefined
+          }
           emptyTitle={status === "new" ? "No new inquiries" : "Nothing in this view"}
           searchPlaceholder="Search lead, client, city..."
           exportable
@@ -406,7 +436,7 @@ function Inbox() {
   );
 }
 
-function Bookings() {
+function Bookings({ show }: { show: string | undefined }) {
   const b = useAdminBookings();
   const rows = b.data ?? [];
   const columns: ColumnDef<(typeof rows)[number]>[] = [
@@ -523,6 +553,11 @@ function Bookings() {
           columns={columns}
           keyExtractor={(x) => x.bookingId}
           loading={b.isPending}
+          startFilters={
+            show === "active"
+              ? { status: { label: "Confirmed or live", values: ["confirmed", "live"] } }
+              : undefined
+          }
           emptyTitle="No bookings"
           searchPlaceholder="Search booking, lead, site..."
           exportable
@@ -531,6 +566,20 @@ function Bookings() {
       </KCard>
     </>
   );
+}
+
+/** What an approved quotation still waits for: the vendor's yes, or a new version because a site is lost. */
+function HoldsPill({ holds }: { holds: QuoteHold[] }) {
+  const n = (s: ReturnType<typeof holdState>) => holds.filter((h) => holdState(h) === s).length;
+  const lost = n("declined") + n("lapsed");
+  if (lost) return <Pill tone="danger">{n("declined") ? "Vendor declined" : "Hold lapsed"}</Pill>;
+  if (n("waiting"))
+    return (
+      <Pill tone="hold">
+        Waiting for vendor{holds.length > 1 && ` (${n("waiting")} of ${holds.length})`}
+      </Pill>
+    );
+  return null;
 }
 
 /** F4: quotes the client approved that still need a booking. Past-validity quotes can't be booked. */
@@ -560,10 +609,11 @@ function AwaitingBookings() {
           ) : (
             <Pill>Valid until {fmtDay(x.validUntil)}</Pill>
           )}
+          <HoldsPill holds={x.holds} />
           <Btn
             variant="dark"
             size="sm"
-            disabled={x.pastValidity || book.isPending}
+            disabled={x.pastValidity || !allConfirmed(x.holds) || book.isPending}
             onClick={() =>
               book.mutate(x.quoteId, {
                 onSuccess: (b) => toast.success(`${b.bookingId} created`),

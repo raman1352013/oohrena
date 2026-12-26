@@ -81,8 +81,8 @@ const ADMIN_VIEWS = [
 type AdminView = (typeof ADMIN_VIEWS)[number]["id"];
 
 /** Admin / Ops (Monitoring Manager): review submitted reports and follow up overdue ones. */
-export function AdminAllClear() {
-  const [view, setView] = useState<AdminView>("submitted");
+export function AdminAllClear({ show }: { show?: string | undefined } = {}) {
+  const [view, setView] = useState<AdminView>(show === "late" ? "late" : "submitted");
   const q = useAllClears();
   const rows = (q.data ?? []).filter((t) =>
     view === "all"

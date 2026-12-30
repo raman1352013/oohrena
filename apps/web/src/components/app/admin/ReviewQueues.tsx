@@ -729,6 +729,9 @@ export function ListingReviewQueue({
             <div className="text-mute text-[12px]">
               {l.categoryName} · {tidyName(l.locality)}, {tidyName(l.city)} {l.pin}
             </div>
+            {l.status !== "draft" && (
+              <SiteOwnerPill inventoryId={l.inventoryId} owner={l.siteOwner} />
+            )}
             {l.statusReason && <div className="text-[11px] text-hold">{l.statusReason}</div>}
             {l.openDuplicates.map((d) => (
               <div
@@ -866,9 +869,6 @@ export function ListingReviewQueue({
       cell: (l) => (
         <div className="flex flex-col gap-1 items-start">
           <ListingPill status={l.status} />
-          {l.status !== "draft" && (
-            <SiteOwnerPill inventoryId={l.inventoryId} owner={l.siteOwner} />
-          )}
           {l.gps && l.gps.state !== "captured" && (
             <span title={gpsDetail(l.gps)}>
               <SiteGpsPill g={l.gps} />

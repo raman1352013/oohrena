@@ -203,7 +203,7 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 **Client staging test, 30 Dec 2026** (LD-2026-000020 / CMP-2026-000020; branch `fix/client-staging-dec30`)
 
 - [x] S1 A refused approval didn't say where to verify the site ownership. The error now carries a link to that listing under Site Ownership (also in Verify listings), and every listing row shows the ownership status (not declared / no document / to verify / verified / rejected / authorisation ended) — `ownership-document.test.ts`
-- [x] S2 The approve dialog names an open duplicate flag and says that it doesn't block approval. Whether it should: D52 (owner)
+- [x] S2 The approve dialog names an open duplicate flag and says that it doesn't block approval. D52 (owner, 30 Dec 2026): it stays a warning
 - [x] S3 A rate waiting for approval shows who can approve it, or that a second Admin is missing. Approvals shows the amount, who can decide the viewer's own requests, and how many of them wait — `media-rates.test.ts`
 - [x] S4 The quotation form showed a total without the media rent. While a site has no approved media rate there is no total and no draft, with a link to that rate (the API already refused such a draft with 409, `quote-media-rates.test.ts`)
 

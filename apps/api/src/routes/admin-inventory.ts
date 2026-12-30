@@ -11,6 +11,7 @@ import { withTransaction } from "../lib/tx.js";
 import { requireReadOrWrite } from "../middleware/auth.js";
 import { parseQuery, validateBody } from "../middleware/validate.js";
 import { Vendor } from "../models/foundation.js";
+import { AssetOwnership } from "../models/partner-network.js";
 import { DuplicateFlag, Inventory, InventoryHistory, type InventoryDoc } from "../models/inventory.js";
 import { toOwnerView, writeHistory } from "../services/inventory.js";
 import { currentMediaRates } from "../services/media-rates.js";
@@ -71,7 +72,13 @@ export function adminInventoryRoutes(cfg: Config) {
     ]);
     const vendors = await Vendor.find({ _id: { $in: [...new Set(items.map((i) => i.vendorId))] } }).select("_id legalName kycStatus").lean();
     const ids = items.map((i) => i._id);
-    const [gps, priced] = await Promise.all([siteGpsViews(items), currentMediaRates(ids)]);
+    const [gps, priced, owners] = await Promise.all([
+      siteGpsViews(items), currentMediaRates(ids), AssetOwnership.find({ _id: { $in: ids } }).select("status documents ownerType authorisedUntil").lean(),
+    ]);
+    const owner = new Map(owners.map((o) => [o._id, {
+      status: o.status, documents: (o.documents ?? []).length,
+      authorisationEnded: o.ownerType === "third_party" && !!o.authorisedUntil && fromDay(o.authorisedUntil.getTime()) < todayIST(),
+    }]));
     const dups = await DuplicateFlag.find(allOf({ entityType: "inventory", resolution: "open", $or: [{ entityA: { $in: ids } }, { entityB: { $in: ids } }] }, await duplicateScope({ own: req.user!.cityIds ?? null, asked: null }))).lean();
     res.json({
       data: {
@@ -82,6 +89,7 @@ export function adminInventoryRoutes(cfg: Config) {
             cityId: i.cityId ?? null,
             vendor: v ? { vendorId: v._id, legalName: v.legalName, kycStatus: v.kycStatus } : null,
             gps: gps.get(i._id) ?? null,
+            siteOwner: owner.get(i._id) ?? null, // must be verified before approval (G-08); null = not declared
             priceOnRequest: !priced.has(i._id), // D45: no price for clients before a media rate is approved
             openDuplicates: dups.filter((d) => d.entityA === i._id || d.entityB === i._id).map((d) => ({ flagId: String(d._id), other: d.entityA === i._id ? d.entityB : d.entityA, score: d.score, reasons: d.reasons })),
           };

@@ -48,7 +48,13 @@ describe("G-08 Ownership / authorisation document, verified before approval", ()
 
     // Declared without a document: can't be verified, the listing can't be approved.
     expect((await verify(id, { result: "verified" })).body.error.message).toMatch(/No ownership document/);
-    expect((await approve(id)).body.error.message).toMatch(/Verify the site ownership/);
+    const refused = await approve(id);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.message).toMatch(/Verify the site ownership/);
+    // The error names the screen that solves it, and the review row shows where the check stands.
+    expect(refused.body.error.details.fix).toEqual({ tab: "ownership", show: id, label: "Open Site Ownership" });
+    const row = async () => (await request(app).get("/api/v1/admin/inventory?status=pending").set(bearer(admin))).body.data.items.find((x: { inventoryId: string }) => x.inventoryId === id).siteOwner;
+    expect(await row()).toEqual({ status: "declared", documents: 0, authorisationEnded: false });
 
     // Missing file 400, wrong type 400, another vendor's listing 404, staff can't upload 403.
     expect((await request(app).post(`/api/v1/asset-ownership/me/${id}/documents`).set(bearer(vendor.token))).status).toBe(400);
@@ -72,6 +78,12 @@ describe("G-08 Ownership / authorisation document, verified before approval", ()
 
     // Verifier verifies; the listing is approved.
     expect((await verify(id, { result: "verified" }, verifier)).status).toBe(200);
+    expect(await row()).toEqual({ status: "verified", documents: 1, authorisationEnded: false });
+    const one = (token: string, listing = id) => request(app).get(`/api/v1/asset-ownership?inventoryId=${listing}`).set(bearer(token));
+    expect((await one(ops)).body.data.map((o: { inventoryId: string }) => o.inventoryId)).toEqual([id]);
+    expect((await one(ops, "INV-HRD-999999")).body.data).toEqual([]);
+    expect((await one(finance)).status).toBe(403);
+    expect((await one(other.token)).status).toBe(404);
     expect((await approve(id)).status).toBe(200);
     expect(await AuditLog.countDocuments({ action: "asset_ownership.document.add", entityId: id })).toBe(1);
   });

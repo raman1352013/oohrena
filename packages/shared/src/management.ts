@@ -149,6 +149,8 @@ export type ApprovalItem = {
   canDecide: boolean;
   /** Why not, when canDecide is false. */
   blockedBy: string | null;
+  /** The viewer's own request: names of the people who can decide it (empty = nobody else can yet). null otherwise. */
+  deciders: string[] | null;
   /** Simple decisions are made in the queue; null = open the screen to see the evidence first. */
   approve: ApprovalCall | null;
   reject: ApprovalCall | null;
@@ -156,7 +158,10 @@ export type ApprovalItem = {
   tab: string;
   detail: string | null;
 };
-export type ApprovalQueue = { items: ApprovalItem[]; counts: { type: string; label: string; count: number }[]; lateAfterHours: number };
+export type ApprovalQueue = { items: ApprovalItem[]; counts: { type: string; label: string; count: number }[]; lateAfterHours: number; /** The viewer's own requests that wait for someone else (not in the "for me" list). */ ownWaiting: number };
+
+/** In an error's `details`: the admin screen where the problem is solved, so the page can link to it. */
+export type ErrorFix = { tab: string; show?: string; label: string };
 
 export const approvalQuery = z.object({ mine: z.enum(["true", "false"]).default("true") });
 

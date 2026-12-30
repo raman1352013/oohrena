@@ -18,6 +18,7 @@ import type {
   ListingStatus,
   PricingUnit,
   VendorCategory,
+  SiteOwnerBrief,
   VendorReview,
   VendorReviewInput,
 } from "@oohrena/shared";
@@ -126,6 +127,7 @@ export type AdminListing = Listing & {
   vendor: { vendorId: string; legalName: string; kycStatus: KycStatus } | null;
   openDuplicates: { flagId: string; other: string; score: number; reasons: string[] }[];
   gps: SiteGpsView | null;
+  siteOwner: SiteOwnerBrief | null;
 };
 export type AdminVendorRow = {
   vendorId: string;

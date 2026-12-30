@@ -272,9 +272,9 @@ function Section({
       {tab === "partners" && <PartnerReview />}
       {tab === "work" && <ServiceWorkOrders />}
       {tab === "catalogue" && <ServiceCatalogueAdmin />}
-      {tab === "media-rates" && <MediaRates />}
+      {tab === "media-rates" && <MediaRates show={show} />}
       {tab === "rates" && <RateCardsAdmin />}
-      {tab === "ownership" && <OwnershipAdmin />}
+      {tab === "ownership" && <OwnershipAdmin show={show} />}
       {tab === "system" && <SystemOverview />}
     </>
   );

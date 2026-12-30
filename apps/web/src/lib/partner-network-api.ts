@@ -164,6 +164,17 @@ export const useOwnershipQueue = (
       api<AssetOwnershipItem[]>(`/asset-ownership${status ? `?status=${status}` : ""}`),
   });
 
+/** One listing's declaration, whatever its status; an empty list = not declared. */
+export const useOwnershipOf = (inventoryId: string | undefined) =>
+  useQuery({
+    queryKey: [...OWN, "one", inventoryId ?? ""],
+    enabled: !!inventoryId,
+    queryFn: () =>
+      api<AssetOwnershipItem[]>(
+        `/asset-ownership?inventoryId=${encodeURIComponent(inventoryId ?? "")}`,
+      ),
+  });
+
 /** F7: live listings with no ownership declaration (approved before the gate). */
 export const useUndeclaredOwnership = () =>
   useQuery({
@@ -179,6 +190,11 @@ export function useVerifyOwnership() {
   return useMutation({
     mutationFn: ({ inventoryId, ...body }: OwnershipVerifyInput & { inventoryId: string }) =>
       api<AssetOwnershipItem>(`/asset-ownership/${inventoryId}/verify`, { body }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: OWN }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: OWN });
+      // The listing review shows the ownership status.
+      void qc.invalidateQueries({ queryKey: ["admin", "inventory"] });
+      void qc.invalidateQueries({ queryKey: ["verify-case"] });
+    },
   });
 }

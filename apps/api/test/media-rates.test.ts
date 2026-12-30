@@ -1,7 +1,8 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { todayIST, type ApprovalItem, type MediaRateItem, type MediaRateList } from "@oohrena/shared";
+import { todayIST, type ApprovalItem, type ApprovalQueue, type MediaRateItem, type MediaRateList } from "@oohrena/shared";
 import { AuditLog } from "../src/models/audit-log.js";
+import { User } from "../src/models/foundation.js";
 import { Inventory } from "../src/models/inventory.js";
 import { MediaRate } from "../src/models/media-rate.js";
 import { runMediaRateSync } from "../src/services/media-rates.js";
@@ -12,7 +13,7 @@ import { bearer, createStaff, registerClient, startTestDb, stopTestDb, testApp }
 describe("media rates per listing (acceptance 7)", () => {
   const { app, cfg } = testApp();
   const R = "/api/v1/media-rates";
-  let admin = "", admin2 = "", ops = "", auditor = "", client = "";
+  let admin = "", admin2 = "", admin2Id = "", ops = "", auditor = "", client = "";
   let vA: { token: string; vendorId: string };
   let vB: { token: string; vendorId: string };
   let inv = "", inv2 = "";
@@ -25,6 +26,7 @@ describe("media rates per listing (acceptance 7)", () => {
   beforeAll(async () => {
     await startTestDb();
     [admin, admin2, ops, auditor] = (await Promise.all((["admin", "admin", "ops", "auditor"] as const).map((r) => createStaff(app, cfg, r)))).map((s) => s.token) as [string, string, string, string];
+    admin2Id = (await request(app).get("/api/v1/auth/me").set(bearer(admin2))).body.data.user.userId;
     client = (await registerClient(app)).token;
     vA = await approvedVendor(app, admin);
     vB = await approvedVendor(app, admin);
@@ -74,6 +76,17 @@ describe("media rates per listing (acceptance 7)", () => {
     const queue = async (t: string) => ((await request(app).get("/api/v1/management/approvals").set(bearer(t))).body.data.items as ApprovalItem[]).filter((i) => i.type === "media_rate");
     expect((await queue(admin2)).map((i) => [i.id, i.canDecide])).toEqual([[inv, true]]);
     expect(await queue(admin)).toEqual([]); // own request
+    // Both Admins are called "Test admin": the one who priced it isn't in the list, and the queue says it waits.
+    await User.updateOne({ _id: admin2Id }, { $set: { fullName: "Second Admin" } });
+    expect((await view(inv, admin)).approvers).toEqual(["Second Admin"]);
+    expect((await view(inv, vA.token)).approvers).toBeUndefined();
+    const all = async () => (await request(app).get("/api/v1/management/approvals?mine=false").set(bearer(admin))).body.data as ApprovalQueue;
+    expect((await request(app).get("/api/v1/management/approvals").set(bearer(admin))).body.data.ownWaiting).toBeGreaterThanOrEqual(1);
+    expect((await all()).items.find((i) => i.type === "media_rate")).toMatchObject({ id: inv, canDecide: false, deciders: ["Second Admin"], detail: "₹37,000 per month · Version 1" });
+    await User.updateOne({ _id: admin2Id }, { $set: { status: "suspended" } });
+    expect((await view(inv, admin)).approvers).toEqual([]);
+    expect((await all()).items.find((i) => i.type === "media_rate")!.deciders).toEqual([]);
+    await User.updateOne({ _id: admin2Id }, { $set: { status: "active" } });
     expect((await post(`${inv}/decision`, ops, { decision: "approve" })).status).toBe(403);
     expect((await post(`${inv}/decision`, admin, { decision: "approve" })).status).toBe(403);
     expect((await post(`${inv}/decision`, admin2, { decision: "reject" })).status).toBe(400);

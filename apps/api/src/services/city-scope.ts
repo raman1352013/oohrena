@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import type { Role } from "@oohrena/shared";
+import { ROLES, can, isCentralRole, isCityBoundRole, type Permission, type Role } from "@oohrena/shared";
 import { AppError } from "../lib/errors.js";
 import { Booking } from "../models/booking.js";
 import { User, Vendor } from "../models/foundation.js";
@@ -89,6 +89,14 @@ export async function staffRecipients(roles: Role[], cityIds: readonly (string |
   return users
     .filter((u) => coversCities(Array.isArray(u.cityIds) ? u.cityIds : null, cities))
     .map((u) => ({ userId: u._id, email: u.email, mobile: u.mobile }));
+}
+
+/** Names of the active staff who may decide something in these cities, without the people who asked for it. */
+export async function deciderNames(permission: Permission, cityIds: readonly (string | null | undefined)[], notBy: readonly (string | null | undefined)[]) {
+  const cities = cityIds.filter((x): x is string => !!x);
+  const roles = ROLES.filter((r) => can(r, permission));
+  const users = await User.find({ role: { $in: roles }, status: "active", _id: { $nin: notBy.filter((x): x is string => !!x) } }).select("fullName role cityIds").sort({ fullName: 1 }).lean();
+  return users.filter((u) => isCentralRole(u.role) || coversCities(Array.isArray(u.cityIds) ? u.cityIds : isCityBoundRole(u.role) ? [] : null, cities)).map((u) => u.fullName);
 }
 
 /** Same, for work on one listing. */

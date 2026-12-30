@@ -220,6 +220,20 @@ export const ownershipVerifyInput = z
   .refine((v) => v.result === "verified" || reason.safeParse(v.note).success, { path: ["note"], message: "Give a reason" });
 export type OwnershipVerifyInput = z.infer<typeof ownershipVerifyInput>;
 
+/** Where a listing's ownership check stands, for the listing review row. Only "verified" lets it be approved (T-015, G-08). */
+export type SiteOwnerBrief = { status: OwnershipStatus; documents: number; authorisationEnded: boolean };
+export type SiteOwnerState = "verified" | "to_verify" | "no_document" | "not_declared" | "rejected" | "ended";
+export const SITE_OWNER_LABEL: Record<SiteOwnerState, string> = {
+  verified: "Ownership verified",
+  to_verify: "Ownership to verify",
+  no_document: "No ownership document",
+  not_declared: "Ownership not declared",
+  rejected: "Ownership rejected",
+  ended: "Owner's authorisation ended",
+};
+export const siteOwnerState = (o: SiteOwnerBrief | null): SiteOwnerState =>
+  !o ? "not_declared" : o.status === "rejected" ? "rejected" : o.authorisationEnded ? "ended" : o.status === "verified" ? "verified" : o.documents ? "to_verify" : "no_document";
+
 export type AssetOwnershipItem = {
   inventoryId: string;
   title: string;

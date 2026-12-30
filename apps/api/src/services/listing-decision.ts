@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import type { ClientSession } from "mongoose";
-import { LISTING_TRANSITIONS, dayText, fromDay, todayIST, type ListingStatus } from "@oohrena/shared";
+import { LISTING_TRANSITIONS, dayText, fromDay, todayIST, type ErrorFix, type ListingStatus } from "@oohrena/shared";
 import type { Config } from "../config.js";
 import { audit } from "../lib/audit.js";
 import { AppError, notFound } from "../lib/errors.js";
@@ -18,6 +18,12 @@ import { scheduleAfterApproval } from "./reverification.js";
 
 export type ListingDecision = "approve" | "reject" | "suspend" | "reinstate" | "correction";
 const NEXT: Record<ListingDecision, ListingStatus> = { approve: "approved", reject: "rejected", suspend: "suspended", reinstate: "approved", correction: "correction_requested" };
+
+/** An ownership problem names the admin screen that solves it; the page shows that as a link beside the message. */
+const ownershipProblem = (inventoryId: string, message: string) => {
+  const fix: ErrorFix = { tab: "ownership", show: inventoryId, label: "Open Site Ownership" };
+  return new AppError(409, "CONFLICT", message, { fix });
+};
 
 /**
  * Admin decision on a listing (moved here from routes/admin-inventory.ts so the V1.13 verifier console uses the
@@ -51,13 +57,13 @@ export async function decideListing(
     if (decision === "approve") await assertGpsReady(req, i, session, d.gpsNote);
     // T-015: ownership or a valid owner authorisation must be on record (P-2), never rejected.
     const own = await AssetOwnership.findById(i._id).session(session).lean();
-    if (!own) throw new AppError(409, "CONFLICT", "Declare who owns this site (Site ownership) before approving it");
-    if (own.status === "rejected") throw new AppError(409, "CONFLICT", "The ownership declaration for this site was rejected; it can't be approved");
+    if (!own) throw ownershipProblem(i._id, "Declare who owns this site (Site ownership) before approving it");
+    if (own.status === "rejected") throw ownershipProblem(i._id, "The ownership declaration for this site was rejected; it can't be approved");
     if (own.ownerType === "third_party" && own.authorisedUntil && fromDay(own.authorisedUntil.getTime()) < todayIST()) {
-      throw new AppError(409, "CONFLICT", `The owner's authorisation ended on ${dayText(own.authorisedUntil)}`);
+      throw ownershipProblem(i._id, `The owner's authorisation ended on ${dayText(own.authorisedUntil)}`);
     }
     // G-08: the declaration and its document must be verified first (Admin / Verifier → Site ownership).
-    if (own.status !== "verified") throw new AppError(409, "CONFLICT", "Verify the site ownership and its document (Site ownership) before approving this listing");
+    if (own.status !== "verified") throw ownershipProblem(i._id, "Verify the site ownership and its document (Site ownership) before approving this listing");
   }
   const set: Record<string, unknown> = { status: to, statusReason: reason };
   if (to === "approved") {

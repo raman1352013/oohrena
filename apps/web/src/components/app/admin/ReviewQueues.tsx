@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, ExternalLink, Eye, FileText, History } from "lucide-react";
 import {
@@ -9,6 +9,7 @@ import {
   type ListingStatus,
   tidyName,
   SITE_GPS_STATE_LABEL,
+  siteOwnerState,
 } from "@oohrena/shared";
 import { assetUrl } from "@/lib/api";
 import { useCan } from "@/lib/auth";
@@ -24,10 +25,11 @@ import {
   type AdminListing,
   type AdminVendorRow,
 } from "@/lib/inventory-api";
-import { Btn, KCard, Loading, Photo, Pill, btnClass } from "@/components/app/kit";
+import { Btn, KCard, Notice, Loading, Photo, Pill, btnClass } from "@/components/app/kit";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { ask } from "@/components/app/ask";
 import { ListingHistoryDialog } from "@/components/app/ListingHistory";
+import { FixableError, SiteOwnerPill } from "@/components/app/admin/FixLink";
 import { SiteGpsPill } from "@/components/app/SiteGps";
 import { gpsDetail } from "@/lib/site-gps-api";
 import { useGpsFieldCheck } from "@/lib/site-gps-api";
@@ -60,6 +62,8 @@ function DecisionDialog({
   title,
   decision,
   gpsNeeded,
+  notes,
+  error,
   busy,
   onClose,
   onConfirm,
@@ -69,6 +73,10 @@ function DecisionDialog({
   decision: Decision;
   /** D43: the site GPS isn't verified — approving needs a GPS note. */
   gpsNeeded?: boolean | undefined;
+  /** What to know before deciding. */
+  notes?: ReactNode;
+  /** What the API answered, with the screen that solves it. */
+  error?: Error | undefined;
   busy: boolean;
   onClose: () => void;
   onConfirm: (v: { reason?: string; gpsNote?: string }) => void;
@@ -107,6 +115,7 @@ function DecisionDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3 text-[13px]">
+          {notes}
           {askGps && (
             <Field
               id="gps-note"
@@ -128,6 +137,7 @@ function DecisionDialog({
             />
           </div>
           {err && <p className="text-destructive text-[12px]">{err}</p>}
+          <FixableError error={error} />
         </div>
         <DialogFooter>
           <Btn variant="secondary" onClick={onClose}>
@@ -577,6 +587,28 @@ const LISTING_FILTERS: { id: ListingStatus | undefined; label: string }[] = [
   { id: "expired", label: "Expired" },
 ];
 
+/** Before approving: what still blocks it, and an open duplicate flag, which doesn't. */
+function ApproveNotes({ l }: { l: AdminListing }) {
+  return (
+    <>
+      {siteOwnerState(l.siteOwner) !== "verified" && (
+        <Notice tone="hold">
+          <span className="flex flex-wrap items-center gap-2">
+            Site ownership must be verified first
+            <SiteOwnerPill inventoryId={l.inventoryId} owner={l.siteOwner} />
+          </span>
+        </Notice>
+      )}
+      {l.openDuplicates.map((d) => (
+        <Notice key={d.flagId} tone="hold">
+          Open duplicate flag: <b className="font-mono">{d.other}</b> (score {d.score}). It doesn't
+          block approval; compare the two sites first.
+        </Notice>
+      ))}
+    </>
+  );
+}
+
 export function ListingReviewQueue({
   show,
   vendorId,
@@ -618,6 +650,10 @@ export function ListingReviewQueue({
   }
   const resolve = useResolveDuplicate();
   const [dlg, setDlg] = useState<{ l: AdminListing; decision: Decision }>();
+  const closeDlg = () => {
+    setDlg(undefined);
+    decide.reset();
+  };
   const [histId, setHistId] = useState<string>();
   const [calItem, setCalItem] = useState<{ inventoryId: string; title: string }>();
 
@@ -693,6 +729,9 @@ export function ListingReviewQueue({
             <div className="text-mute text-[12px]">
               {l.categoryName} · {tidyName(l.locality)}, {tidyName(l.city)} {l.pin}
             </div>
+            {l.status !== "draft" && (
+              <SiteOwnerPill inventoryId={l.inventoryId} owner={l.siteOwner} />
+            )}
             {l.statusReason && <div className="text-[11px] text-hold">{l.statusReason}</div>}
             {l.openDuplicates.map((d) => (
               <div
@@ -1039,16 +1078,17 @@ export function ListingReviewQueue({
           gpsNeeded={
             !dlg.l.gps || ["not_declared", "field_check_pending"].includes(dlg.l.gps.state)
           }
-          onClose={() => setDlg(undefined)}
+          notes={dlg.decision === "approve" && <ApproveNotes l={dlg.l} />}
+          error={decide.error ?? undefined}
+          onClose={closeDlg}
           onConfirm={(x) =>
             decide.mutate(
               { id: dlg.l.inventoryId, decision: dlg.decision, ...x },
               {
                 onSuccess: (r) => {
                   toast.success(`${r.inventoryId} is now ${r.status}`);
-                  setDlg(undefined);
+                  closeDlg();
                 },
-                onError: (e) => toast.error(e.message),
               },
             )
           }

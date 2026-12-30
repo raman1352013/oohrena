@@ -200,6 +200,13 @@ Full `npm test` on `main` (API 501, web 30, shared 59 with `TEST_MONGODB_URI`), 
 - [x] C14 Partners (printing, installation, monitoring) got no e-mail when an order was issued to them or cancelled, and nobody was told when a partner rejected one — `service-work-orders.test.ts` (branch `feat/partner-order-message`)
 - [x] C15 Proofs and Approvals didn't say that a waiting photo set belongs to a cancelled booking. Now the photo set, the single photo and the monitoring report show "Booking cancelled" there and under Monitoring; staff approve or reject (the photos stay for a person to decide, since they may mean pay: D50). A refusal asks the vendor for no new photos: no email, no exception (`cancel-closes-work.test.ts`, 26 Dec 2026)
 
+**Client staging test, 30 Dec 2026** (LD-2026-000020 / CMP-2026-000020; branch `fix/client-staging-dec30`)
+
+- [x] S1 A refused approval didn't say where to verify the site ownership. The error now carries a link to that listing under Site Ownership (also in Verify listings), and every listing row shows the ownership status (not declared / no document / to verify / verified / rejected / authorisation ended) — `ownership-document.test.ts`
+- [x] S2 The approve dialog names an open duplicate flag and says that it doesn't block approval. Whether it should: D52 (owner)
+- [x] S3 A rate waiting for approval shows who can approve it, or that a second Admin is missing. Approvals shows the amount, who can decide the viewer's own requests, and how many of them wait — `media-rates.test.ts`
+- [x] S4 The quotation form showed a total without the media rent. While a site has no approved media rate there is no total and no draft, with a link to that rate (the API already refused such a draft with 409, `quote-media-rates.test.ts`)
+
 ### UAT practice round, 26 Dec 2026 (branches `fix/vendor-team-invite`, `fix/uat-dec26`)
 
 All 88 UAT cases and the 122 browser cases (`docs/CLAUDE_DUET_TEST_PROMPT.md`) gone through by the development team in a real browser on the practice system (`npm run rehearse -- --stay`, Orai, every role signed in, second city Jhansi opened on the way). Results, record IDs and the defect log: `docs/uat/OOHRENA_UAT_SHEET.xlsx`. The official UAT by the Orai team is still open. The numbers D-… are those of the sheet's defect log.

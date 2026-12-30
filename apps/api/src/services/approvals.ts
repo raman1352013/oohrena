@@ -13,7 +13,7 @@ import { AssetOwnership, RateCard } from "../models/partner-network.js";
 import { SystemSetting } from "../models/settings.js";
 import { VendorBank } from "../models/vendor-kyc.js";
 import { BOOKING_CANCELLED, cancelledAmong } from "./cancellation.js";
-import { allOf, byBooking, byListing, byVendor, cityScopeOf, listingScope, vendorScope, type CityScope } from "./city-scope.js";
+import { allOf, deciderNames, byBooking, byListing, byVendor, cityScopeOf, listingScope, vendorScope, type CityScope } from "./city-scope.js";
 import { getSetting } from "./settings.js";
 
 /**
@@ -188,6 +188,9 @@ export async function approvalQueue(req: Request, mineOnly: boolean): Promise<Ap
   const cities = new Map((await CityRollout.find({ _id: { $in: [...new Set(drafts.flatMap((d) => d.cityIds ?? []).filter((x): x is string => !!x))] } }).select("city").lean()).map((c) => [c._id, c.city]));
   const lateAfterHours = Number(await getSetting("alerts.approval_wait_h")) || 48;
   const now = Date.now();
+  // Who can decide the viewer's own requests, so they know whom to ask.
+  const ownDrafts = drafts.filter((d) => (d.notBy ?? []).includes(u.userId) && can(role, d.permission) && !d.onlyBy);
+  const deciders = new Map(await Promise.all((mineOnly ? [] : ownDrafts).map(async (d) => [d, await deciderNames(d.permission, d.cityIds ?? [], d.notBy ?? [])] as const)));
   const items = drafts
     .map((d): ApprovalItem => {
       const allowed = can(role, d.permission);
@@ -200,6 +203,7 @@ export async function approvalQueue(req: Request, mineOnly: boolean): Promise<Ap
         requestedBy: d.requestedBy ?? null, requestedByName: d.requestedBy ? (people.get(d.requestedBy) ?? null) : null, requestedAt: d.requestedAt.toISOString(),
         waitingHours, late: waitingHours >= lateAfterHours, canDecide: allowed && !own && named,
         blockedBy: own ? "Your own request; someone else decides" : !allowed ? "Another role decides this" : named ? null : `Waiting for ${d.onlyBy!.map((id) => people.get(id) ?? id).join(", ")}`,
+        deciders: deciders.get(d) ?? null,
         approve: allowed && !own && named ? (d.approve ?? null) : null, reject: allowed && !own && named ? (d.reject ?? null) : null, tab: d.tab,
       };
     })
@@ -207,5 +211,5 @@ export async function approvalQueue(req: Request, mineOnly: boolean): Promise<Ap
     .sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
   const counts = new Map<string, { type: string; label: string; count: number }>();
   for (const i of items) counts.set(i.type, { type: i.type, label: i.typeLabel, count: (counts.get(i.type)?.count ?? 0) + 1 });
-  return { items, counts: [...counts.values()].sort((a, b) => b.count - a.count), lateAfterHours };
+  return { items, counts: [...counts.values()].sort((a, b) => b.count - a.count), lateAfterHours, ownWaiting: ownDrafts.length };
 }

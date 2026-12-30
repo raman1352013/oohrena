@@ -132,6 +132,8 @@ export type MediaRateItem = {
   currentVersion: number | null;
   /** The rate in use ends soon and nothing follows it. */
   expiring: boolean;
+  /** Staff only, while a rate waits for approval: names of the people who can approve it (never the one who priced it). */
+  approvers?: string[] | undefined;
   /** Oldest first. */
   versions: MediaRateVersion[];
 };

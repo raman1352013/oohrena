@@ -553,9 +553,9 @@ export function assetOwnershipRoutes(cfg: Config) {
   /** Staff queue. */
   r.get("/", requirePermission("ownership.read"), async (req, res) => {
     if (isVendor(req)) throw notFound();
-    const p = z.object({ status: z.enum(["declared", "verified", "rejected"]).optional() }).safeParse(req.query);
+    const p = z.object({ status: z.enum(["declared", "verified", "rejected"]).optional(), inventoryId: z.string().trim().max(40).optional() }).safeParse(req.query);
     if (!p.success) throw badRequest("Invalid filter", p.error.flatten());
-    const rows = await AssetOwnership.find(allOf(p.data.status ? { status: p.data.status } : {}, await byListing(cityScopeOf(req), "_id")) as never).sort({ updatedAt: 1 }).limit(500).lean();
+    const rows = await AssetOwnership.find(allOf(p.data.status ? { status: p.data.status } : {}, p.data.inventoryId ? { _id: p.data.inventoryId } : {}, await byListing(cityScopeOf(req), "_id")) as never).sort({ updatedAt: 1 }).limit(500).lean();
     const inv = await Inventory.find({ _id: { $in: rows.map((o) => o._id) } }, { title: 1, city: 1 }).lean();
     const by = new Map(inv.map((i) => [i._id, i]));
     res.json({ data: rows.filter((o) => by.has(o._id)).map((o) => shapeOwnership(by.get(o._id), o)) });

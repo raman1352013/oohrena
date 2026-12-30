@@ -8,17 +8,27 @@ import { Btn, Empty, KCard, Pill, Tabs, btnClass } from "@/components/app/kit";
 import { TaskLink } from "@/components/app/work/TaskBits";
 import { canOpen, type AdminTab } from "@/lib/admin-access";
 import { useCan, useSession } from "@/lib/auth";
-import { fmtDate } from "@/lib/format";
+import { count, fmtDate } from "@/lib/format";
 import { useApprovals, useDecide } from "@/lib/management-api";
 
 const waited = (h: number) =>
   h < 1 ? "Just now" : h < 48 ? `${h} h` : `${Math.floor(h / 24)} days`;
+
+/** Sections that open the one record named in the address. */
+const OPENS_ONE = ["media_rate", "ownership"];
 
 function Waiting({ i }: { i: ApprovalItem }) {
   return (
     <div className="space-y-1">
       <Pill tone={i.late ? "danger" : "neutral"}>{waited(i.waitingHours)}</Pill>
       {i.blockedBy && <div className="text-[12px] text-mute">{i.blockedBy}</div>}
+      {i.deciders && (
+        <div className="text-[12px] text-ink">
+          {i.deciders.length
+            ? `Can decide: ${i.deciders.join(", ")}`
+            : "Nobody else can decide yet"}
+        </div>
+      )}
     </div>
   );
 }
@@ -81,7 +91,7 @@ export function ApprovalQueue() {
       {i.type !== "task" && !i.approve && user && canOpen(user, i.tab) && (
         <Link
           to="/admin"
-          search={{ tab: i.tab as AdminTab }}
+          search={{ tab: i.tab as AdminTab, ...(OPENS_ONE.includes(i.type) && { show: i.id }) }}
           className={btnClass({ variant: "secondary", size: "sm" })}
         >
           Open
@@ -167,6 +177,16 @@ export function ApprovalQueue() {
         ) : undefined
       }
     >
+      {mine && !!q.data?.ownWaiting && (
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-mute">
+          {count(q.data.ownWaiting, "request")} of yours waiting for someone else
+          {wide && (
+            <Btn size="sm" variant="secondary" onClick={() => setMine(false)}>
+              Show
+            </Btn>
+          )}
+        </div>
+      )}
       {counts.length > 1 && (
         <Tabs
           value={open}

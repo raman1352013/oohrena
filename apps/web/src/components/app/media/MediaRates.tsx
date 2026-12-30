@@ -16,7 +16,7 @@ import { Field } from "@/components/app/AuthShell";
 import { ask } from "@/components/app/ask";
 import { DataTable, type ColumnDef } from "@/components/app/DataTable";
 import { FormDialog, problemsOf, type Errors } from "@/components/app/fields";
-import { Btn, Empty, KCard, Loading, Pill, Row, Tabs } from "@/components/app/kit";
+import { Btn, Empty, KCard, Loading, Notice, Pill, Row, Tabs } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCan, useSession } from "@/lib/auth";
 import { fmtDay, inrRate } from "@/lib/format";
@@ -59,12 +59,13 @@ const latest = (i: MediaRateItem) => i.versions[i.versions.length - 1];
 const inUse = (i: MediaRateItem) => i.versions.find((v) => v.version === i.currentVersion);
 
 /** Module 08: rates per media listing. The same list for a vendor (own listings) and for OOHRENA. */
-export function MediaRates() {
+export function MediaRates({ show }: { show?: string | undefined } = {}) {
   const vendor = useSession().data?.role === "vendor";
   const [state, setState] = useState<MediaRateFilter | "all">("all");
   const [text, setText] = useState("");
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState<string>();
+  // An approval or a quotation links to one listing's rate.
+  const [open, setOpen] = useState<string | undefined>(show);
   const search = useDeferredValue(text.trim());
   const q = useMediaRates({
     state: state === "all" ? undefined : state,
@@ -339,10 +340,23 @@ function VersionCard({ i, v, vendor }: { i: MediaRateItem; v: MediaRateVersion; 
 
       {isLast && v.status === "negotiating" && mayOffer && <OfferForm i={i} vendor={vendor} />}
       {isLast && v.status === "negotiating" && !vendor && negotiate && <PriceForm i={i} v={v} />}
+      {isLast && v.status === "pending_approval" && i.approvers && (
+        <div className="mt-3">
+          {i.approvers.length ? (
+            <Row k="Can approve" v={i.approvers.join(", ")} />
+          ) : (
+            <Notice tone="hold">
+              Nobody else can approve this rate yet. Add a second Admin under Users.
+            </Notice>
+          )}
+        </div>
+      )}
       {isLast && v.status === "pending_approval" && !vendor && approve && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
           {v.pricedBy === me?.userId ? (
-            <span className="text-[13px] text-mute">Another admin approves this rate</span>
+            <span className="text-[13px] text-mute">
+              You set this rate, so you can't approve it
+            </span>
           ) : (
             <>
               <Btn

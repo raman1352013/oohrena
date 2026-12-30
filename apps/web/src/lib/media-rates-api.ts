@@ -43,6 +43,8 @@ function useRateAction<T extends object>(path: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: KEY });
       void qc.invalidateQueries({ queryKey: ["management"] });
+      // Open inquiries show the approved rate of each site.
+      void qc.invalidateQueries({ queryKey: ["admin", "lead"] });
     },
   });
 }

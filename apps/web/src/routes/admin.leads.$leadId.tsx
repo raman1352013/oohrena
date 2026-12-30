@@ -206,7 +206,11 @@ function LeadWorkspace({ l }: { l: LeadDetail }) {
                       {inrRate(i.mediaRate.negotiated)} {PRICING_UNIT_LABEL[i.pricingUnit]}
                     </>
                   ) : (
-                    <Link to="/admin" search={{ tab: "media-rates" }} className="hover:underline">
+                    <Link
+                      to="/admin"
+                      search={{ tab: "media-rates", show: i.inventoryId }}
+                      className="hover:underline"
+                    >
                       <Pill tone="danger">No approved rate</Pill>
                     </Link>
                   )}
@@ -555,7 +559,15 @@ function QuoteEditor({
   onDone: () => void;
 }) {
   const act = useLeadActions(l.leadId);
-  const [lines, setLines] = useState<Line[]>(() => linesFrom(l, draft));
+  const [typed, setLines] = useState<Line[]>(() => linesFrom(l, draft));
+  // The approved rate always comes from the inquiry, so a rate approved meanwhile counts at once.
+  const lines = typed.map((x) => ({
+    ...x,
+    approved: l.items.find((i) => i.inventoryId === x.inventoryId)?.mediaRate ?? null,
+  }));
+  const noRate = lines.filter((x) => !x.approved);
+  /** Without every rent the sum would be wrong, so none is shown (and the API refuses the draft). */
+  const sum = (v: number) => (noRate.length ? "—" : inr(v));
   const [fee, setFee] = useState(String(draft?.serviceFeePct ?? DEFAULT_SERVICE_FEE_PCT));
   const [validUntil, setValidUntil] = useState(draft?.validUntil ?? l.newQuoteValidUntil);
   const [terms, setTerms] = useState(draft?.terms ?? "");
@@ -714,7 +726,7 @@ function QuoteEditor({
                     {x.approved ? inr(x.approved.negotiated * n(x.qty) * n(x.billableUnits)) : "—"}
                   </td>
                   <td className="py-1 leading-9 font-semibold whitespace-nowrap">
-                    {inr(preview.items[i]?.lineTotal ?? 0)}
+                    {x.approved ? inr(preview.items[i]?.lineTotal ?? 0) : "—"}
                   </td>
                 </tr>
               ))}
@@ -755,23 +767,23 @@ function QuoteEditor({
             )}
             <div className="flex justify-between">
               <span className="text-mute">Subtotal</span>
-              <span>{inr(preview.subtotal)}</span>
+              <span>{sum(preview.subtotal)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-mute">Fee</span>
-              <span>{inr(preview.serviceFee)}</span>
+              <span>{sum(preview.serviceFee)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-mute">GST 18%</span>
-              <span>{inr(preview.gst)}</span>
+              <span>{sum(preview.gst)}</span>
             </div>
             <div className="flex justify-between font-semibold">
               <span>Total</span>
-              <span>{inr(preview.total)}</span>
+              <span>{sum(preview.total)}</span>
             </div>
           </div>
         </div>
-        {!!l.budget && preview.total > l.budget && (
+        {!noRate.length && !!l.budget && preview.total > l.budget && (
           <Notice tone="hold">
             Total {inr(preview.total)} is {inr(preview.total - l.budget)} above the client's budget
             of {inr(l.budget)}
@@ -783,9 +795,30 @@ function QuoteEditor({
           </label>
           <Textarea id="terms" rows={2} value={terms} onChange={(e) => setTerms(e.target.value)} />
         </div>
+        {noRate.length > 0 && (
+          <Notice tone="hold">
+            <div>No total and no draft until the media rate is approved:</div>
+            <ul className="mt-1 space-y-1">
+              {noRate.map((x) => (
+                <li key={x.inventoryId}>
+                  <Link
+                    to="/admin"
+                    search={{ tab: "media-rates", show: x.inventoryId }}
+                    className="font-semibold underline"
+                  >
+                    {x.title} · {x.inventoryId}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Notice>
+        )}
         {err && <p className="text-destructive text-[12px]">{err}</p>}
         <div className="flex gap-2">
-          <Btn onClick={save} disabled={act.createQuote.isPending || act.updateQuote.isPending}>
+          <Btn
+            onClick={save}
+            disabled={noRate.length > 0 || act.createQuote.isPending || act.updateQuote.isPending}
+          >
             Save draft
           </Btn>
         </div>

@@ -1,10 +1,12 @@
 import type { Request } from "express";
 import {
   MEDIA_RATE_FILTERS,
+  PRICING_UNIT_LABEL,
   fromDay,
   mediaRateOn,
   mediaRateState,
   rateChangePct,
+  rupees,
   toDay,
   dayText,
   todayIST,
@@ -27,7 +29,7 @@ import { MediaRate } from "../models/media-rate.js";
 import { agreementInForce } from "./agreements.js";
 import { registerApprovalSource } from "./approvals.js";
 import { writeHistory } from "./inventory.js";
-import { allOf, byListing, listingScope, type CityScope } from "./city-scope.js";
+import { allOf, byListing, deciderNames, listingScope, type CityScope } from "./city-scope.js";
 import { getSetting } from "./settings.js";
 
 /**
@@ -136,7 +138,11 @@ export async function rateListing(inventoryId: string, vendorId?: string): Promi
 }
 
 export async function mediaRateView(l: Listing, forVendor: boolean): Promise<MediaRateItem> {
-  return (await shape([{ l, rate: (await loadRate(l._id)) ?? undefined }], forVendor))[0]!;
+  const rate = (await loadRate(l._id)) ?? undefined;
+  const view = (await shape([{ l, rate }], forVendor))[0]!;
+  const last = rate?.versions[rate.versions.length - 1];
+  if (!forVendor && last?.status === "pending_approval") view.approvers = await deciderNames("rates.approve", [l.cityId], [last.pricedBy]);
+  return view;
 }
 
 export type UsableRate = { version: number; negotiated: number; clientRate: number; validUntil: string };
@@ -298,7 +304,7 @@ registerApprovalSource({
       const change = rateChangePct(v.previousClientRate, v.clientRate);
       const flag = change !== null && Math.abs(change) > guard ? `, ${change > 0 ? "+" : ""}${change}% against the rate in use` : "";
       return [{
-        type: "media_rate", typeLabel: "Media rate", id: r._id, title: inv.get(r._id)?.title ?? r._id, detail: `Version ${v.version}${flag}`, cityIds: [inv.get(r._id)?.cityId],
+        type: "media_rate", typeLabel: "Media rate", id: r._id, title: inv.get(r._id)?.title ?? r._id, detail: `${v.clientRate != null ? `${rupees(v.clientRate)} ${PRICING_UNIT_LABEL[v.unit as PricingUnit]} · ` : ""}Version ${v.version}${flag}`, cityIds: [inv.get(r._id)?.cityId],
         requestedBy: v.pricedBy ?? null, notBy: [v.pricedBy], requestedAt: v.pricedAt ?? r.updatedAt, permission: "rates.approve" as const, tab: "media-rates",
       }];
     });

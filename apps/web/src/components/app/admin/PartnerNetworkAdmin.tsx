@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
@@ -19,7 +20,7 @@ import {
   type RateUnit,
   type RateVersionStatus,
 } from "@oohrena/shared";
-import { Btn, Empty, KCard, Loading, Pill, Row, Tabs } from "@/components/app/kit";
+import { Btn, Empty, KCard, Notice, Loading, Pill, Row, Tabs } from "@/components/app/kit";
 import { Field, FormError } from "@/components/app/AuthShell";
 import { ask } from "@/components/app/ask";
 import { Label } from "@/components/ui/label";
@@ -29,6 +30,7 @@ import { fmtDate, fmtDay, selectCls } from "@/lib/format";
 import {
   useAddServiceItem,
   useAddStarterItems,
+  useOwnershipOf,
   useOwnershipQueue,
   useUndeclaredOwnership,
   useRateCards,
@@ -571,11 +573,14 @@ export function OwnershipDocs({ docs }: { docs: AssetOwnershipItem["documents"] 
   );
 }
 
-export function OwnershipAdmin() {
+/** `show`: one listing, opened from its review row or from an approval that needs it. */
+export function OwnershipAdmin({ show }: { show?: string | undefined } = {}) {
   const role = useRole();
   const verifyRight = !!role && can(role, "ownership.verify");
   const [status, setStatus] = useState<"declared" | "verified" | "rejected">("declared");
-  const q = useOwnershipQueue(status);
+  const queue = useOwnershipQueue(status, !show);
+  const one = useOwnershipOf(show);
+  const q = show ? one : queue;
   const verify = useVerifyOwnership();
 
   async function reject(inventoryId: string, title: string) {
@@ -592,14 +597,28 @@ export function OwnershipAdmin() {
 
   return (
     <div className="space-y-4">
-      <UndeclaredLive />
-      <Tabs tabs={OWN_QUEUE} value={status} onChange={setStatus} />
+      {show ? (
+        <div className="flex flex-wrap items-center gap-3 text-[13px]">
+          <span className="font-mono">{show}</span>
+          <Link to="/admin" search={{ tab: "ownership" }} className="underline">
+            All sites
+          </Link>
+          <Link to="/admin" search={{ tab: "listings", show: "pending" }} className="underline">
+            Pending listings
+          </Link>
+        </div>
+      ) : (
+        <>
+          <UndeclaredLive />
+          <Tabs tabs={OWN_QUEUE} value={status} onChange={setStatus} />
+        </>
+      )}
       {q.isPending ? (
         <Loading />
       ) : q.isError ? (
         <div className="text-destructive text-[13px]">{q.error.message}</div>
       ) : q.data.length === 0 ? (
-        <Empty title="No declarations" />
+        <Empty title={show ? "The vendor hasn't declared who owns this site" : "No declarations"} />
       ) : (
         q.data.map((o) => (
           <KCard
@@ -636,6 +655,11 @@ export function OwnershipAdmin() {
             />
             <OwnershipDocs docs={o.documents} />
             {o.note && <Row k="Note" v={o.note} />}
+            {o.status === "declared" && !o.documents.length && (
+              <Notice tone="hold">
+                The vendor must upload a document before it can be verified
+              </Notice>
+            )}
             {verifyRight && o.status === "declared" && (
               <div className="flex justify-end gap-2 mt-3">
                 <Btn

@@ -37,6 +37,7 @@ import {
 } from "@/lib/verifier-api";
 import { ask } from "@/components/app/ask";
 import { FormError } from "@/components/app/AuthShell";
+import { FixableError } from "@/components/app/admin/FixLink";
 import { Btn, ChipGroup, Empty, KCard, Loading, Photo, Pill, Row } from "@/components/app/kit";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -509,7 +510,7 @@ function RoundPanel({
   const [reasonCode, setReason] = useState("");
   const [remarks, setRemarks] = useState("");
   const [gpsNote, setGpsNote] = useState("");
-  const [err, setErr] = useState<string>();
+  const [err, setErr] = useState<Error | string>();
   const ready = allItemsPass(round.checklist);
   const reverify = round.kind === "reverify";
 
@@ -537,7 +538,7 @@ function RoundPanel({
       {
         onSuccess: () =>
           toast.success(result === "approved" ? "Listing approved" : "Decision sent to the vendor"),
-        onError: (x) => setErr(x.message),
+        onError: (x) => setErr(x),
       },
     );
   }
@@ -625,7 +626,7 @@ function RoundPanel({
           onChange={(e) => setRemarks(e.target.value)}
           rows={3}
         />
-        <FormError message={err} />
+        <FixableError error={err} />
         <Btn
           size="sm"
           variant={result === "rejected" ? "danger" : "primary"}
